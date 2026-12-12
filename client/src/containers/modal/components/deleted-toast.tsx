@@ -1,5 +1,5 @@
 import type { DeletedEntry } from "@/contexts/modal";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { Fieldset } from "@/components";
 
@@ -18,7 +18,8 @@ interface DeletedToastProps {
 }
 
 // After Delete (M-17): what was deleted, with Undo, which writes the entry back, and Dismiss. It closes by itself, but
-// not during an Undo: if that fails, the toast is usable again, for its whole time.
+// not during an Undo: if that fails, the toast is usable again, for its whole time. An Undo that was overtaken wrote
+// nothing, and the toast says so, also for its whole time.
 export const DeletedToast = ({
 	deleted,
 	onUndo,
@@ -32,15 +33,29 @@ export const DeletedToast = ({
 		return () => clearTimeout(timer);
 	}, [deleted, onDismiss, isUndoing]);
 
+	// The Undo button is gone then, so the focus it had goes to Dismiss
+	const { isOvertaken } = deleted;
+	const dismiss = useRef<HTMLButtonElement>(null);
+	useLayoutEffect(() => {
+		if (isOvertaken && !isPending && document.activeElement === document.body)
+			dismiss.current?.focus();
+	}, [isOvertaken, isPending]);
+
 	return (
 		<div className="toast" role="status">
-			<p className="toast__text">{deleted.summary}</p>
+			<p className="toast__text">
+				{deleted.summary}
+				{isOvertaken &&
+					" Undo restored nothing: the entry has changed since in another tab or on another device."}
+			</p>
 			<div className="toast__actions">
 				<Fieldset disabled={isPending}>
-					<button type="button" className="button" onClick={onUndo}>
-						Undo
-					</button>
-					<button type="button" className="button" onClick={() => onDismiss(deleted)}>
+					{!isOvertaken && (
+						<button type="button" className="button" onClick={onUndo}>
+							Undo
+						</button>
+					)}
+					<button type="button" className="button" ref={dismiss} onClick={() => onDismiss(deleted)}>
 						Dismiss
 					</button>
 				</Fieldset>

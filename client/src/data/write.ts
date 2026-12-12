@@ -96,13 +96,13 @@ export async function putSettings(
 	});
 }
 
-/** Writes or (with `data` null) deletes an entry record. Only inside `write`. */
+/** Writes or (with `data` null) deletes an entry record, and returns its new stamp. Only inside `write`. */
 export async function putEntry(
 	database: AppDatabase,
 	date: string,
 	targetId: string,
 	data: EntryData | null
-) {
+): Promise<Hlc> {
 	const id = `${date}:${targetId}`;
 	// The id is the entry's natural key: a mismatch would store it under the wrong key, which the server refuses
 	if (data && (data.date !== date || data.targetId !== targetId))
@@ -115,6 +115,7 @@ export async function putEntry(
 			: { id, hlc, deleted: true, date, targetId }
 	);
 	await database.outbox.put({ key: outboxKey("entry", id), type: "entry", id, hlc });
+	return hlc;
 }
 
 /** Asks the browser for persistent storage once per database (the first local write); a refusal is fine. */

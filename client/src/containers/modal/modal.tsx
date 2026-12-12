@@ -1,7 +1,7 @@
 import { useCommit } from "@/contexts/alert";
 import type { DeletedEntry, ModalData, ModalMode } from "@/contexts/modal";
 import type { PublicProtocol } from "@workout-optimizer/shared";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { ALERT_ID } from "@/containers/alert/alert";
 import EntryModal from "@/containers/entry-modal";
@@ -65,6 +65,8 @@ const Modal = ({
 	// The toast can show over a dialog, and one's write decides what becomes of the other (a Delete replaces the toast),
 	// so a write of either blocks both
 	const isPending = isSaving || isUndoing;
+	// The menu has a dialog of its own open. The alert then belongs to that one: an element can have only one owner
+	const [isCovered, setIsCovered] = useState(false);
 
 	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
 	useEffect(() => {
@@ -92,7 +94,7 @@ const Modal = ({
 						className="modal__card"
 						role="dialog"
 						aria-modal="true"
-						aria-owns={ALERT_ID}
+						aria-owns={isCovered ? undefined : ALERT_ID}
 						tabIndex={-1}
 						{...name}
 					>
@@ -103,6 +105,7 @@ const Modal = ({
 								closeModal={closeModal}
 								isPending={isPending}
 								commit={commit}
+								setIsCovered={setIsCovered}
 							/>
 						)}
 						{mode === "protocol-target" && (

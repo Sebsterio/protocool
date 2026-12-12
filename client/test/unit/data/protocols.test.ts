@@ -19,7 +19,6 @@
 //   left, the starter protocol is written again and becomes current.
 //   Current protocol = settings.currentProtocolId; if that is unset, missing or deleted, the `standard` protocol.
 import { db } from "@/data/db.ts";
-import { getEntry, saveEntry } from "@/data/entries.ts";
 import { importedTargetId, uuidV5 } from "@/data/ids.ts";
 import {
 	activateLibraryProtocol,
@@ -47,6 +46,7 @@ import {
 	protocolData,
 	target,
 } from "../support/builders.ts";
+import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
 

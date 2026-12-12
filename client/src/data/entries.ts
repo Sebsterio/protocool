@@ -1,4 +1,4 @@
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData, Hlc } from "@workout-optimizer/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
@@ -6,48 +6,132 @@ import type { AppDatabase } from "./db.ts";
 import { isEmptyEntry } from "./entry-utils.ts";
 import { putEntry, write } from "./write.ts";
 
-/** The entry without whitespace-only notes (M-22); notes with text are kept as typed. */
-function withoutBlankNotes(data: EntryData): EntryData {
-	if (data.notes === undefined || data.notes.trim()) return data;
-	const rest = { ...data };
-	delete rest.notes;
-	return rest;
+/**
+ * What a cell stores for `data`: the entry without whitespace-only notes (notes with text are kept as typed), or null when
+ * that leaves it empty, because an empty entry is never stored (M-22).
+ */
+function storedForm(date: string, targetId: string, data: EntryData | null): EntryData | null {
+	// Checked for an empty entry too, which deletes and wouldn't reach putEntry's own check
+	if (data && (data.date !== date || data.targetId !== targetId))
+		throw new Error(
+			`An entry for ${data.date}:${data.targetId} can't be saved as ${date}:${targetId}.`
+		);
+	if (!data || isEmptyEntry(data)) return null;
+	const entry = { ...data };
+	if (!entry.notes?.trim()) delete entry.notes;
+	return entry;
 }
 
 /**
- * Saves the entry of one target on one local date (`YYYY-MM-DD`); `null` deletes it. An empty entry is never stored
- * (M-22): saving one writes a tombstone when a live record exists, and nothing at all (no row, no outbox entry)
- * otherwise. Whitespace-only notes are dropped first.
+ * Which version of a cell's record was read or written: its stamp, and whether it is a tombstone. Null: there was no
+ * record. Every write gives a record a new stamp, so two reads with the same stamp saw the same version.
+ */
+export type EntryStamp = { hlc: Hlc; deleted: boolean } | null;
+
+/** A cell as one read found it; no `entry` means the cell was empty. */
+export interface EntryRead {
+	entry?: EntryData;
+	stamp: EntryStamp;
+}
+
+/** What a save did. `changed`: it wrote nothing, because the cell holds another version than expected: `stamp`. */
+export type SaveResult =
+	| { status: "written"; stamp: NonNullable<EntryStamp> }
+	| { status: "nothing-to-write" }
+	| { status: "changed"; stamp: EntryStamp };
+
+/** An entry just deleted, as it was then, and the stamp of the deletion, which Undo expects to find (M-17). */
+export interface Deletion {
+	entry: EntryData;
+	stamp: EntryStamp;
+}
+
+/** Reads the cell of one target on one local date, with the stamp that a later save compares. */
+export async function readEntry(
+	date: string,
+	targetId: string,
+	database: AppDatabase = db
+): Promise<EntryRead> {
+	const row = await database.entries.get(`${date}:${targetId}`);
+	if (!row) return { stamp: null };
+	const stamp = { hlc: row.hlc, deleted: row.deleted };
+	return row.deleted ? { stamp } : { entry: row.data, stamp };
+}
+
+const holdsEntry = (stamp: EntryStamp) => !!stamp && !stamp.deleted;
+const isSameVersion = (a: EntryStamp, b: EntryStamp) => a?.hlc === b?.hlc;
+
+/** Writes the cell, with null as a tombstone. Only inside `write`. */
+async function replaceEntry(
+	database: AppDatabase,
+	date: string,
+	targetId: string,
+	entry: EntryData | null
+): Promise<SaveResult> {
+	const hlc = await putEntry(database, date, targetId, entry);
+	return { status: "written", stamp: { hlc, deleted: !entry } };
+}
+
+/**
+ * Saves the entry of one target on one local date (`YYYY-MM-DD`) over the version `expected`; `null` empties the cell.
+ * When the cell holds another version by now, it writes nothing and returns that one's stamp: saving again with that
+ * stamp overwrites it (M-24). The comparison and the write are one transaction, so no other tab or sync can get between
+ * them.
+ *
+ * - An empty entry deletes the cell's entry (M-22). When there is none to delete, because the cell was empty as expected
+ *   or is by now, there is nothing to write, whatever the stamps say (M-24).
+ * - A cell that was empty as expected and is empty now counts as unchanged, whatever the stamps say: there is nothing to
+ *   overwrite.
  */
 export const saveEntry = (
 	date: string,
 	targetId: string,
 	data: EntryData | null,
+	expected: EntryStamp,
 	database: AppDatabase = db
-) =>
+): Promise<SaveResult> =>
 	write(database, async () => {
-		// Checked before the empty case too, which writes a tombstone and wouldn't reach putEntry's own check
-		if (data && (data.date !== date || data.targetId !== targetId))
-			throw new Error(
-				`An entry for ${data.date}:${data.targetId} can't be saved as ${date}:${targetId}.`
-			);
-		const entry = data && withoutBlankNotes(data);
-		if (entry && isEmptyEntry(entry)) {
-			const existing = await database.entries.get(`${date}:${targetId}`);
-			if (!existing || existing.deleted) return;
-			return putEntry(database, date, targetId, null);
-		}
-		return putEntry(database, date, targetId, entry);
+		const entry = storedForm(date, targetId, data);
+		const { stamp } = await readEntry(date, targetId, database);
+		const wasEmpty = !holdsEntry(expected);
+		const isEmpty = !holdsEntry(stamp);
+		if (!entry && (wasEmpty || isEmpty)) return { status: "nothing-to-write" };
+		if (!(wasEmpty && isEmpty) && !isSameVersion(stamp, expected))
+			return { status: "changed", stamp };
+		return replaceEntry(database, date, targetId, entry);
 	});
 
-export async function getEntry(
+/**
+ * Undo: puts back what a cell held before the write that left the stamp `expected`; `null` empties it. Stricter than
+ * `saveEntry`: anything newer than that write stops it, also another deletion (M-17).
+ */
+export const restoreEntry = (
+	date: string,
+	targetId: string,
+	data: EntryData | null,
+	expected: EntryStamp,
+	database: AppDatabase = db
+): Promise<SaveResult> =>
+	write(database, async () => {
+		const entry = storedForm(date, targetId, data);
+		const { stamp } = await readEntry(date, targetId, database);
+		if (!isSameVersion(stamp, expected)) return { status: "changed", stamp };
+		if (!entry && !holdsEntry(stamp)) return { status: "nothing-to-write" };
+		return replaceEntry(database, date, targetId, entry);
+	});
+
+/** Deletes the cell's entry as it is now (M-17). Returns null, and writes nothing, when it is already gone. */
+export const deleteEntry = (
 	date: string,
 	targetId: string,
 	database: AppDatabase = db
-): Promise<EntryData | undefined> {
-	const row = await database.entries.get(`${date}:${targetId}`);
-	return row?.deleted ? undefined : row?.data;
-}
+): Promise<Deletion | null> =>
+	write(database, async () => {
+		const { entry } = await readEntry(date, targetId, database);
+		if (!entry) return null;
+		const hlc = await putEntry(database, date, targetId, null);
+		return { entry, stamp: { hlc, deleted: true } };
+	});
 
 /** The live entries from `fromDate` to `toDate`, both included, by date and then target. */
 export async function listEntries(

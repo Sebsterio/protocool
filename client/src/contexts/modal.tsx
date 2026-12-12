@@ -1,8 +1,8 @@
 // The modal (the menus that open over a page), the pick mode of "Duplicate" in the Entry modal (D-1 to D-3), and the
 // toast that follows a Delete there (M-17). Replaces the Redux `modal` slice. None of this state is persisted.
-import { getEntry, saveEntry } from "@/data/entries";
+import { readEntry, restoreEntry } from "@/data/entries";
+import type { Deletion, EntryRead } from "@/data/entries";
 import type { Target } from "@/data/protocol-targets";
-import type { EntryData } from "@workout-optimizer/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -23,10 +23,11 @@ export interface CellRef {
 	target: Target;
 }
 
-/** What the Delete toast shows and what Undo writes back (M-17). */
-export interface DeletedEntry {
-	entry: EntryData;
+/** What the Delete toast shows, what Undo writes back, and the deletion it expects to find (M-17). */
+export interface DeletedEntry extends Deletion {
 	summary: string;
+	/** Undo found something newer than the deletion and wrote nothing: the toast says so. */
+	isOvertaken?: boolean;
 }
 
 interface ModalState {
@@ -38,7 +39,7 @@ interface ModalState {
 	 * while the modal or the confirmation is open: its result would replace what is open there.
 	 */
 	opening: CellRef | null;
-	/** Duplicate: the source cell, holding its saved entry, while the user picks a destination (D-1, D-5). */
+	/** Duplicate: the source cell, holding its entry and stamp as saved, while the user picks a destination (D-1, D-5). */
 	picking: ModalData | null;
 	/** Duplicate: the picked destination that already holds an entry, until the user confirms (D-3). */
 	confirming: ModalData | null;
@@ -61,7 +62,11 @@ interface ModalValue extends Omit<ModalState, "opening"> {
 	cancelOpening: () => void;
 	/** Closes the modal; it also ends a Duplicate. The toast stays. */
 	closeModal: () => void;
-	/** Hides the Entry modal and waits for a destination cell; `source` is the cell with its saved entry (D-1, D-5). */
+	/**
+	 * Hides the Entry modal and waits for a destination cell (D-1). `source` is the cell with its entry as just saved and
+	 * that save's stamp (D-5): the source's modal returns with them, so its next save doesn't take this one for a change
+	 * from elsewhere (M-24).
+	 */
 	startDuplicate: (source: ModalData) => void;
 	/** Leaves the pick mode, and the source's modal returns (D-1). */
 	cancelPicking: () => void;
@@ -72,7 +77,10 @@ interface ModalValue extends Omit<ModalState, "opening"> {
 	showDeleted: (deleted: DeletedEntry) => void;
 	/** Ends this toast; does nothing once another one has replaced it, whose Undo is the only way back for its entry. */
 	dismissDeleted: (deleted: DeletedEntry) => void;
-	/** Writes the deleted entry again, then ends the toast. A failure shows the alert, and the toast stays (M-17). */
+	/**
+	 * Writes the deleted entry again, then ends the toast. When something newer has replaced the deletion, it writes
+	 * nothing, and the toast says so (M-17). A failure shows the alert, and the toast stays.
+	 */
 	undoDelete: (deleted: DeletedEntry) => void;
 }
 
@@ -105,10 +113,11 @@ const copyOnto = (s: ModalState, cell: ModalData): ModalState => ({
 	deleted: toastAfterOpening(s.deleted, "entry", cell),
 });
 
-// The clicked cell with its entry as just read: the pick mode's destination (D-2, D-3), or the cell to edit (M-1)
-const withEntry = (s: ModalState, opening: CellRef, entry: EntryData | undefined): ModalState => {
-	const cell = { ...opening, entry };
-	if (s.picking) return entry ? { ...s, opening: null, confirming: cell } : copyOnto(s, cell);
+// The clicked cell with its entry and stamp from one read: the pick mode's destination (D-2, D-3), or the cell to edit
+// (M-1)
+const withEntry = (s: ModalState, opening: CellRef, read: EntryRead): ModalState => {
+	const cell = { ...opening, ...read };
+	if (s.picking) return read.entry ? { ...s, opening: null, confirming: cell } : copyOnto(s, cell);
 	return {
 		...s,
 		...CLOSED,
@@ -131,9 +140,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		if (!opening) return;
 		let current = true;
-		getEntry(opening.date, opening.target.id).then(
-			(entry) => {
-				if (current) setState((s) => (s.opening === opening ? withEntry(s, opening, entry) : s));
+		readEntry(opening.date, opening.target.id).then(
+			(read) => {
+				if (current) setState((s) => (s.opening === opening ? withEntry(s, opening, read) : s));
 			},
 			(error: unknown) => {
 				if (!current) return;
@@ -201,13 +210,16 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			setState((s) => (s.deleted === deleted ? { ...s, deleted: null } : s)),
 		[]
 	);
-	// A new write with a new stamp, which wins like any later one (ADR 0032)
+	// A new write with a new stamp, which wins like any later one (ADR 0032), but only over the deletion itself
 	const undoDelete = useCallback(
 		(deleted: DeletedEntry) =>
 			void commitUndo(async () => {
-				const { entry } = deleted;
-				await saveEntry(entry.date, entry.targetId, entry);
-				dismissDeleted(deleted);
+				const { entry, stamp } = deleted;
+				const result = await restoreEntry(entry.date, entry.targetId, entry, stamp);
+				if (result.status !== "changed") return dismissDeleted(deleted);
+				setState((s) =>
+					s.deleted === deleted ? { ...s, deleted: { ...deleted, isOvertaken: true } } : s
+				);
 			}),
 		[commitUndo, dismissDeleted]
 	);
