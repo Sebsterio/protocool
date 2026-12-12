@@ -70,7 +70,8 @@ interface ModalValue extends Omit<ModalState, "opening"> {
 	/** Leaves the destination as it was, and the pick mode goes on (D-3). */
 	cancelReplace: () => void;
 	showDeleted: (deleted: DeletedEntry) => void;
-	dismissDeleted: () => void;
+	/** Ends this toast; does nothing once another one has replaced it, whose Undo is the only way back for its entry. */
+	dismissDeleted: (deleted: DeletedEntry) => void;
 	/** Writes the deleted entry again, then ends the toast. A failure shows the alert, and the toast stays (M-17). */
 	undoDelete: (deleted: DeletedEntry) => void;
 }
@@ -194,16 +195,21 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 		(deleted: DeletedEntry) => setState((s) => ({ ...s, deleted })),
 		[]
 	);
-	const dismissDeleted = useCallback(() => setState((s) => ({ ...s, deleted: null })), []);
+	// Only this toast: its timer can still fire between a later Delete's toast appearing and React's cleanup of this one
+	const dismissDeleted = useCallback(
+		(deleted: DeletedEntry) =>
+			setState((s) => (s.deleted === deleted ? { ...s, deleted: null } : s)),
+		[]
+	);
 	// A new write with a new stamp, which wins like any later one (ADR 0032)
 	const undoDelete = useCallback(
 		(deleted: DeletedEntry) =>
 			void commitUndo(async () => {
 				const { entry } = deleted;
 				await saveEntry(entry.date, entry.targetId, entry);
-				setState((s) => (s.deleted === deleted ? { ...s, deleted: null } : s));
+				dismissDeleted(deleted);
 			}),
-		[commitUndo]
+		[commitUndo, dismissDeleted]
 	);
 
 	const value = useMemo(

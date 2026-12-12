@@ -304,6 +304,35 @@ describe("The Delete toast's Undo (M-17)", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
+	it("M-17: #212: the first toast's timer can't remove the toast of a second Delete", async () => {
+		const { container, user, seeded } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		// The first toast's time runs out right after the second one is in the page, before React has run the first one's
+		// cleanup. `act` would run it at once, so this goes without, as in a browser
+		const ranOut = Promise.withResolvers();
+		const observer = new globalThis.MutationObserver(() => {
+			if (!toast()?.textContent.includes("Wed Dec 09 2026")) return;
+			observer.disconnect();
+			vi.advanceTimersByTime(10_000);
+			ranOut.resolve();
+		});
+		observer.observe(globalThis.document.body, { childList: true, subtree: true });
+		const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
+		globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+		try {
+			button(dialog, "Delete").click();
+			await ranOut.promise;
+		} finally {
+			globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
+		}
+
+		await wait(0); // renders what the timer did
+		expect(toast()).toHaveTextContent("Deleted squats, Wed Dec 09 2026");
+		await user.click(button(toast(), "Undo"));
+		await waitFor(() => expect(toast()).toBeNull());
+		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[1]);
+	});
+
 	it("D-3: #212: the confirmation is blocked during the restore", async () => {
 		const { container, user } = await deleteOne([
 			[PAST, SQUATS.id, { notes: "source" }],
@@ -535,6 +564,8 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		failWrites();
 		await userEvent.click(button(ask, "Delete protocol, keep data"));
 		await screen.findByRole("alert");
+		const owned = globalThis.document.getElementById(ask.getAttribute("aria-owns"));
+		expect(owned).toContainElement(alert());
 		await waitFor(() => expect(button(ask, "Cancel")).toBeEnabled());
 
 		await userEvent.keyboard("{Escape}");

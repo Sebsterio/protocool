@@ -41,7 +41,7 @@ export interface ModalProps {
 	deleted: DeletedEntry | null;
 	undoDelete: (deleted: DeletedEntry) => void;
 	isUndoing: boolean;
-	dismissDeleted: () => void;
+	dismissDeleted: (deleted: DeletedEntry) => void;
 }
 
 const Modal = ({

@@ -9,7 +9,8 @@ export const TOAST_MS = 10_000;
 interface DeletedToastProps {
 	deleted: DeletedEntry;
 	onUndo: () => void;
-	onDismiss: () => void;
+	/** A stable function: a new one restarts the timer. */
+	onDismiss: (deleted: DeletedEntry) => void;
 	/** A write is under way, here or in the dialog under the toast: the buttons are blocked. */
 	isPending: boolean;
 	/** The write is this toast's Undo. */
@@ -27,7 +28,7 @@ export const DeletedToast = ({
 }: DeletedToastProps) => {
 	useEffect(() => {
 		if (isUndoing) return;
-		const timer = setTimeout(onDismiss, TOAST_MS);
+		const timer = setTimeout(() => onDismiss(deleted), TOAST_MS);
 		return () => clearTimeout(timer);
 	}, [deleted, onDismiss, isUndoing]);
 
@@ -39,7 +40,7 @@ export const DeletedToast = ({
 					<button type="button" className="button" onClick={onUndo}>
 						Undo
 					</button>
-					<button type="button" className="button" onClick={onDismiss}>
+					<button type="button" className="button" onClick={() => onDismiss(deleted)}>
 						Dismiss
 					</button>
 				</Fieldset>
