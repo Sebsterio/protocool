@@ -1,4 +1,4 @@
-import { useReport } from "@/contexts/alert";
+import { useCommit, useReport } from "@/contexts/alert";
 import {
 	deleteProtocol,
 	duplicateProtocol,
@@ -16,17 +16,20 @@ import type { ProtocolSnippetParentProps } from "./protocol-snippet";
 const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 	const { protocol } = props;
 	const report = useReport();
+	const { isPending, commit } = useCommit();
 	const current = useCurrentProtocol();
 	// "Saved" means a protocol record with this id exists (a library protocol is saved under its own id)
 	const saved = useProtocol(protocol.id);
 	// Delete (or Reset, P-7) asks first (P-6)
 	const [asking, setAsking] = useState(false);
 
-	// Keep data: the protocol goes and its targets are archived, entries kept. And data: their entries go too (P-6)
-	const remove = (deleteData: boolean) => {
-		setAsking(false);
-		report(() => deleteProtocol(protocol.id, undefined, { deleteData }));
-	};
+	// Keep data: the protocol goes and its targets are archived, entries kept. And data: their entries go too (P-6).
+	// The dialog closes once that has committed
+	const remove = (deleteData: boolean) =>
+		commit(async () => {
+			await deleteProtocol(protocol.id, undefined, { deleteData });
+			setAsking(false);
+		});
 
 	return (
 		<>
@@ -42,6 +45,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 				<AskDialog
 					title={`Delete ${protocol.name}?`}
 					onCancel={() => setAsking(false)}
+					isPending={isPending}
 					choices={[
 						{ label: "Delete protocol, keep data", onChoose: () => remove(false) },
 						{ label: "Delete protocol and data", onChoose: () => remove(true) },

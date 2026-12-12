@@ -1,12 +1,12 @@
 // The modal (the menus that open over a page), the pick mode of "Duplicate" in the Entry modal (D-1 to D-3), and the
 // toast that follows a Delete there (M-17). Replaces the Redux `modal` slice. None of this state is persisted.
-import { getEntry } from "@/data/entries";
+import { getEntry, saveEntry } from "@/data/entries";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@workout-optimizer/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-import { errorMessage, useAlert } from "./alert";
+import { errorMessage, useAlert, useCommit } from "./alert";
 
 export type ModalMode = "entry" | "protocol-target" | "protocol";
 
@@ -47,11 +47,14 @@ interface ModalState {
 
 interface ModalValue extends Omit<ModalState, "opening"> {
 	isPickingDate: boolean;
+	/** Undo is writing the deleted entry back: the toast stays, blocked, until that has committed (M-17). */
+	isUndoing: boolean;
 	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
 	/**
 	 * A click on a tracker cell; ignored once the modal or the confirmation is open. Reads the cell's entry, then opens
 	 * the Entry modal on it, or in the pick mode takes it as the destination: a filled one asks first (D-3), an empty one
-	 * opens the copy (D-2). A failed read shows the alert and changes nothing else.
+	 * opens the copy (D-2). A failed read shows the alert and changes nothing else. Also ignored on the cell that Undo is
+	 * restoring: opening it ends the toast, and if the write then failed, the deleted entry would be lost.
 	 */
 	openCell: (cell: CellRef) => void;
 	/** Forgets a cell whose entry is still being read. */
@@ -68,6 +71,8 @@ interface ModalValue extends Omit<ModalState, "opening"> {
 	cancelReplace: () => void;
 	showDeleted: (deleted: DeletedEntry) => void;
 	dismissDeleted: () => void;
+	/** Writes the deleted entry again, then ends the toast. A failure shows the alert, and the toast stays (M-17). */
+	undoDelete: (deleted: DeletedEntry) => void;
 }
 
 const CLOSED = {
@@ -80,15 +85,14 @@ const CLOSED = {
 };
 const ModalContext = createContext<ModalValue | null>(null);
 
+// Whether the toast is about an entry of this cell
+const isCellOf = (deleted: DeletedEntry | null, cell: ModalData) =>
+	!!deleted && deleted.entry.date === cell.date && deleted.entry.targetId === cell.target?.id;
+
 // Opening the Entry modal on the cell whose entry the toast could restore ends the toast: Undo would otherwise
 // overwrite what the user writes there next (M-17)
 const toastAfterOpening = (deleted: DeletedEntry | null, mode: ModalMode, cell: ModalData) =>
-	deleted &&
-	mode === "entry" &&
-	deleted.entry.date === cell.date &&
-	deleted.entry.targetId === cell.target?.id
-		? null
-		: deleted;
+	mode === "entry" && isCellOf(deleted, cell) ? null : deleted;
 
 // The Entry modal on a destination, prefilled with the source's saved entry (D-2)
 const copyOnto = (s: ModalState, cell: ModalData): ModalState => ({
@@ -118,6 +122,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const [state, setState] = useState<ModalState>({ ...CLOSED, deleted: null });
 	const { opening } = state;
 	const { showAlert } = useAlert();
+	const { isPending: isUndoing, commit: commitUndo } = useCommit();
 
 	// Reads the clicked cell's entry. Only the read of the current `opening` counts: another click replaces it, and
 	// whatever opens or closes the modal or asks to confirm clears it, so a late result does nothing. The updaters check
@@ -145,9 +150,11 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const openCell = useCallback(
 		({ date, dateOffset, target }: CellRef) =>
 			setState((s) =>
-				s.isOpen || s.confirming ? s : { ...s, opening: { date, dateOffset, target } }
+				s.isOpen || s.confirming || (isUndoing && isCellOf(s.deleted, { date, target }))
+					? s
+					: { ...s, opening: { date, dateOffset, target } }
 			),
-		[]
+		[isUndoing]
 	);
 	const cancelOpening = useCallback(
 		() => setState((s) => (s.opening ? { ...s, opening: null } : s)),
@@ -188,6 +195,16 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 		[]
 	);
 	const dismissDeleted = useCallback(() => setState((s) => ({ ...s, deleted: null })), []);
+	// A new write with a new stamp, which wins like any later one (ADR 0032)
+	const undoDelete = useCallback(
+		(deleted: DeletedEntry) =>
+			void commitUndo(async () => {
+				const { entry } = deleted;
+				await saveEntry(entry.date, entry.targetId, entry);
+				setState((s) => (s.deleted === deleted ? { ...s, deleted: null } : s));
+			}),
+		[commitUndo]
+	);
 
 	const value = useMemo(
 		() => ({
@@ -197,6 +214,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 				? toastAfterOpening(state.deleted, "entry", state.opening)
 				: state.deleted,
 			isPickingDate: !!state.picking,
+			isUndoing,
 			openModal,
 			openCell,
 			cancelOpening,
@@ -207,9 +225,11 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			cancelReplace,
 			showDeleted,
 			dismissDeleted,
+			undoDelete,
 		}),
 		[
 			state,
+			isUndoing,
 			openModal,
 			openCell,
 			cancelOpening,
@@ -220,6 +240,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			cancelReplace,
 			showDeleted,
 			dismissDeleted,
+			undoDelete,
 		]
 	);
 	return <ModalContext.Provider value={value}>{children}</ModalContext.Provider>;

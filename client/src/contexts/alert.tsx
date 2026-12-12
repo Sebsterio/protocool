@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
 interface AlertValue {
 	message: string;
 	showAlert: (message: string) => void;
-	clearAlert: () => void;
+	/** Takes the message away; with `only`, unless another one has replaced that message. */
+	clearAlert: (only?: string) => void;
 }
 
 const AlertContext = createContext<AlertValue | null>(null);
@@ -22,7 +23,11 @@ export function errorMessage(error: unknown): string {
 export function AlertProvider({ children }: { children: ReactNode }) {
 	const [message, setMessage] = useState("");
 	const showAlert = useCallback((next: string) => setMessage(next), []);
-	const clearAlert = useCallback(() => setMessage(""), []);
+	const clearAlert = useCallback(
+		(only?: string) =>
+			setMessage((current) => (only === undefined || only === current ? "" : current)),
+		[]
+	);
 	const value = useMemo(
 		() => ({ message, showAlert, clearAlert }),
 		[message, showAlert, clearAlert]
@@ -50,7 +55,10 @@ export function useReport(): (work: () => Promise<unknown>) => void {
 export interface Commit {
 	/** Whether the work is under way: whatever started it is blocked meanwhile. */
 	isPending: boolean;
-	/** Runs the work unless one is already under way, and shows its failure as an alert. */
+	/**
+	 * Runs the work unless one is already under way, and shows its failure as an alert. Trying again takes that alert
+	 * away: it no longer holds after a success, and a second failure is announced again.
+	 */
 	commit: (work: () => Promise<void>) => Promise<void>;
 }
 
@@ -59,25 +67,29 @@ export interface Commit {
  * that step (closes the editor, resets the form), so a failed write skips it and the draft stays.
  */
 export function useCommit(): Commit {
-	const { showAlert } = useAlert();
+	const { showAlert, clearAlert } = useAlert();
 	const [isPending, setIsPending] = useState(false);
 	// Besides the state: a second click can come before the next render
 	const running = useRef(false);
+	const failure = useRef<string | null>(null);
 	const commit = useCallback(
 		async (work: () => Promise<void>) => {
 			if (running.current) return;
 			running.current = true;
 			setIsPending(true);
+			if (failure.current !== null) clearAlert(failure.current);
+			failure.current = null;
 			try {
 				await work();
 			} catch (error) {
-				showAlert(errorMessage(error));
+				failure.current = errorMessage(error);
+				showAlert(failure.current);
 			} finally {
 				running.current = false;
 				setIsPending(false);
 			}
 		},
-		[showAlert]
+		[showAlert, clearAlert]
 	);
 	return { isPending, commit };
 }

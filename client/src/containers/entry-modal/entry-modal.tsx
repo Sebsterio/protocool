@@ -2,7 +2,7 @@ import type { CellRef } from "@/contexts/modal";
 import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 
-import { Button, Input, Menu, Row, Separator, Stack, Text } from "@/components";
+import { Button, Fieldset, Input, Menu, Row, Separator, Stack, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
 
 import { DetailsSection, LevelsSection } from "./components";
@@ -22,8 +22,11 @@ interface EntryModalProps {
 	cellData: EntryCell;
 	/** The heading's id, which names the dialog. */
 	titleId?: string;
+	/** A write is under way: the modal is blocked until it has committed or failed. */
+	isPending: boolean;
+	/** Saves the entry, then closes the modal. */
 	saveEntry: (data: EntryData) => void;
-	/** Deletes the cell's stored entry (M-17). */
+	/** Deletes the cell's stored entry, then closes the modal (M-17). */
 	deleteEntry: () => void;
 	/** Saves the edits, then starts picking the destination with the saved entry (D-1, D-5). */
 	duplicateEntry: (data: EntryData) => void;
@@ -31,10 +34,12 @@ interface EntryModalProps {
 }
 
 // The Entry modal (spec: tracker.md, M-1 to M-22). It edits a copy of the entry in its own state; Save, a level button
-// and Clear level write it, and Cancel drops it. "Today" is the device's local date (ADR 0032).
+// and Clear level write it, and Cancel drops it. A failed write leaves the draft as it is. "Today" is the device's
+// local date (ADR 0032).
 const EntryModal = ({
 	cellData: { date, dateOffset, target, entry, template },
 	titleId,
+	isPending,
 	saveEntry,
 	deleteEntry,
 	duplicateEntry,
@@ -83,15 +88,7 @@ const EntryModal = ({
 
 	// Save, a level button (M-12) and Clear level (M-14) save the edits and close. An entry left empty is deleted by the
 	// data layer, and an empty cell stays unwritten (M-22).
-	const submit = (chosen?: EntryLevel | null) => {
-		saveEntry(build(chosen));
-		closeModal();
-	};
-
-	const handleDelete = () => {
-		deleteEntry();
-		closeModal();
-	};
+	const submit = (chosen?: EntryLevel | null) => saveEntry(build(chosen));
 
 	const header = (
 		<Stack compact>
@@ -108,7 +105,7 @@ const EntryModal = ({
 
 	const footer = (
 		<Row spread>
-			<Button text="Delete" handler={handleDelete} disabled={!entry} />
+			<Button text="Delete" handler={deleteEntry} disabled={!entry} />
 			<Button text="Duplicate" handler={() => duplicateEntry(build())} disabled={!entry} />
 			<Button text="Cancel" handler={closeModal} />
 			<Button text="Save" handler={() => submit()} />
@@ -116,45 +113,47 @@ const EntryModal = ({
 	);
 
 	return (
-		<Menu header={header} footer={footer} contentLabel="Entry">
-			<Stack compact>
-				{target.description && (
-					<Row>
-						<Text size="small">{target.description}</Text>
-					</Row>
-				)}
+		<Fieldset disabled={isPending}>
+			<Menu header={header} footer={footer} contentLabel="Entry">
+				<Stack compact>
+					{target.description && (
+						<Row>
+							<Text size="small">{target.description}</Text>
+						</Row>
+					)}
 
-				<Row stretch>
-					<Input
-						type="textarea"
-						label="Notes"
-						name="notes"
-						rows={3}
-						value={notes}
-						handler={(text) => setNotes(cleanNotes(text))}
+					<Row stretch>
+						<Input
+							type="textarea"
+							label="Notes"
+							name="notes"
+							rows={3}
+							value={notes}
+							handler={(text) => setNotes(cleanNotes(text))}
+						/>
+					</Row>
+
+					{/* A target with no metrics has no Details section (M-4) */}
+					{!!target.metrics.length && (
+						<>
+							<Separator text="Details" />
+							<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
+						</>
+					)}
+
+					<Separator text="Level" />
+					<LevelsSection
+						{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
+						onTap={(tapped) => submit(tapped)}
 					/>
-				</Row>
-
-				{/* A target with no metrics has no Details section (M-4) */}
-				{!!target.metrics.length && (
-					<>
-						<Separator text="Details" />
-						<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
-					</>
-				)}
-
-				<Separator text="Level" />
-				<LevelsSection
-					{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
-					onTap={(tapped) => submit(tapped)}
-				/>
-				{level && (
-					<Row center>
-						<Button text="Clear level" handler={() => submit(null)} />
-					</Row>
-				)}
-			</Stack>
-		</Menu>
+					{level && (
+						<Row center>
+							<Button text="Clear level" handler={() => submit(null)} />
+						</Row>
+					)}
+				</Stack>
+			</Menu>
+		</Fieldset>
 	);
 };
 

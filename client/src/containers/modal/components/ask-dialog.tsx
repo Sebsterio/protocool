@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Fieldset } from "@/components";
+import { ALERT_ID } from "@/containers/alert/alert";
 
 export interface AskChoice {
 	label: string;
@@ -57,6 +58,8 @@ export const AskDialog = ({
 				className="modal__card"
 				role="alertdialog"
 				aria-modal="true"
+				aria-owns={ALERT_ID}
+				tabIndex={-1}
 				aria-labelledby={titleId}
 				aria-describedby={textId}
 			>

@@ -1,0 +1,544 @@
+// What follows a write waits until the write has committed on the device (#212, audit A1-02; ADR 0034, section 4): the
+// Entry modal, the Delete toast's Undo, the library preview and deleting a protocol. Until then everything in the dialog
+// or the toast is blocked; a failed write leaves it as it was, with the reason in the alert, and it can be tried again.
+// The writes are held or failed, not timed. The protocol editor and the target editor: protocol-edits.test.jsx.
+import { db } from "@/data/db.ts";
+import {
+	deleteProtocol,
+	getCurrentProtocol,
+	getProtocol,
+	listSavedProtocols,
+} from "@/data/protocols.ts";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+	LIGHT,
+	MEDIUM_LEVEL,
+	NOW,
+	PAST,
+	ROW,
+	SQUATS,
+	SQUATS_LINE,
+	TODAY,
+	cellButton,
+	entryOf,
+	fixToday,
+	levelButton,
+	openCell,
+	seedEntry,
+	setupTracker,
+	stored,
+} from "./entry-support.js";
+import { getPath, renderApp } from "./render.jsx";
+import { startGuest, target, withProtocol } from "./seed.js";
+import { server } from "./server.js";
+import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
+
+const BANNER = "Pick a day to copy to";
+
+const button = (scope, name) => within(scope).getByRole("button", { name });
+const outside = () => globalThis.document.querySelector(".modal__bg");
+const alert = () => screen.queryByRole("alert");
+const gone = (role) => waitFor(() => expect(screen.queryByRole(role)).toBeNull());
+
+// Every input and button in the dialog or the toast
+const expectBlocked = (element) => {
+	const controls = element.querySelectorAll("button, input, textarea, select");
+	expect(controls.length).toBeGreaterThan(0);
+	for (const control of controls) expect(control).toBeDisabled();
+};
+// The other ways to close a dialog. `fireEvent` too: userEvent skips what a browser wouldn't click
+const tryToLeave = async () => {
+	await userEvent.keyboard("{Escape}");
+	fireEvent.click(outside());
+};
+
+describe("The Entry modal", () => {
+	fixToday();
+
+	const SEED = { details: [SQUATS_LINE], level: MEDIUM_LEVEL, notes: "before" };
+	const EDITED = { ...SEED, notes: "before, edited" };
+	const notes = () => within(screen.getByRole("dialog")).getByRole("textbox", { name: "Notes" });
+
+	const openEdited = async () => {
+		const { container, user, seeded } = await setupTracker([[NOW, SQUATS.id, SEED]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.type(notes(), ", edited");
+		return { container, user, seeded, dialog };
+	};
+	const closed = async () => {
+		await gone("dialog");
+		expect(screen.queryByRole("status")).toBeNull();
+	};
+	const tapped = { levelId: LIGHT.id, intensity: LIGHT.intensity, recovery: 0, done: true };
+
+	// The action, what it stores, and what follows it
+	const ACTIONS = [
+		["M-20", "Save", (d) => button(d, "Save"), EDITED, closed],
+		["M-12", "a level tap", (d) => levelButton(d, "Light"), { ...EDITED, level: tapped }, closed],
+		["M-14", "Clear level", (d) => button(d, "Clear level"), { ...EDITED, level: null }, closed],
+		[
+			"M-17",
+			"Delete",
+			(d) => button(d, "Delete"),
+			null,
+			async () => {
+				expect(await screen.findByRole("status")).toHaveTextContent("Undo");
+				expect(screen.queryByRole("dialog")).toBeNull();
+			},
+		],
+		[
+			"D-1, D-5",
+			"Duplicate",
+			(d) => button(d, "Duplicate"),
+			EDITED,
+			async () => {
+				expect(await screen.findByText(BANNER)).toBeVisible();
+				expect(screen.queryByRole("dialog")).toBeNull();
+			},
+		],
+	];
+	const expectStored = async (data) => {
+		const entry = await stored(NOW, SQUATS.id);
+		if (data) expect(entry).toEqual(entryOf(NOW, SQUATS.id, data));
+		else expect(entry).toBeFalsy();
+	};
+
+	it.each(ACTIONS)(
+		"%s: #212: %s blocks the modal until its write commits, moves on only then, and writes once",
+		async (_id, _name, control, result, followUp) => {
+			const { dialog, user } = await openEdited();
+			const release = await holdWrites();
+			const writes = countEntryWrites();
+			await user.dblClick(control(dialog));
+
+			expect(screen.getByRole("dialog")).toBe(dialog);
+			expect(notes()).toHaveValue(EDITED.notes);
+			expectBlocked(dialog);
+			await tryToLeave();
+			expect(screen.getByRole("dialog")).toBe(dialog);
+			expect(screen.queryByRole("status")).toBeNull(); // neither the toast nor the pick banner
+			expect(writes).toHaveLength(0);
+
+			await release();
+			await followUp();
+			await expectStored(result);
+			expect(writes).toHaveLength(1);
+			expect(alert()).toBeNull();
+		}
+	);
+
+	it.each(ACTIONS)(
+		"%s: #212: when %s can't be written, the draft stays with the reason, and a retry works",
+		async (_id, _name, control, result, followUp) => {
+			const { dialog, user } = await openEdited();
+			const recover = failWrites();
+			await user.click(control(dialog));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+			expect(screen.getByRole("dialog")).toBe(dialog);
+			expect(notes()).toHaveValue(EDITED.notes);
+			expect(notes()).toBeEnabled();
+			expect(control(dialog)).toBeEnabled();
+			expect(control(dialog)).toHaveFocus();
+			expect(screen.queryByRole("status")).toBeNull();
+			await expectStored(SEED);
+
+			recover();
+			await user.click(control(dialog));
+			await followUp();
+			await expectStored(result);
+			expect(alert()).toBeNull(); // the failure is over
+		}
+	);
+
+	it("#212: a second Save before the next render writes nothing", async () => {
+		const { dialog } = await openEdited();
+		const writes = countEntryWrites();
+		const save = button(dialog, "Save");
+		// In one act, so React renders only after both
+		await act(async () => {
+			save.click();
+			save.click();
+		});
+		await gone("dialog");
+		expect(writes).toHaveLength(1);
+	});
+
+	it("D-2: #212: when the copy can't be written, its modal stays with the copy, and a retry writes it", async () => {
+		const { container, dialog, user } = await openEdited();
+		await user.click(button(dialog, "Duplicate"));
+		await screen.findByText(BANNER);
+		await user.click(cellButton(container, PAST, ROW.squats));
+		const copy = await screen.findByRole("dialog");
+		const recover = failWrites();
+		await user.click(button(copy, "Save"));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		expect(notes()).toHaveValue(EDITED.notes);
+		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
+
+		recover();
+		await user.click(button(copy, "Save"));
+		await gone("dialog");
+		expect(await stored(PAST, SQUATS.id)).toEqual(entryOf(PAST, SQUATS.id, EDITED));
+	});
+});
+
+describe("The Delete toast's Undo (M-17)", () => {
+	fixToday();
+
+	const SEED = { details: [SQUATS_LINE], notes: "deleted by mistake" };
+	const toast = () => screen.queryByRole("status");
+
+	const deleteOne = async (others = []) => {
+		const setup = await setupTracker([[NOW, SQUATS.id, SEED], ...others]);
+		const dialog = await openCell(setup.user, setup.container, NOW, ROW.squats);
+		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest); time still advances by itself
+		vi.useRealTimers();
+		vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
+		vi.setSystemTime(TODAY);
+		await setup.user.click(button(dialog, "Delete"));
+		await screen.findByRole("status");
+		return setup;
+	};
+	const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+	it("M-17: #212: the toast stays, blocked, until the restore commits, also past its 10 seconds", async () => {
+		const { user, seeded } = await deleteOne();
+		const release = await holdWrites();
+		const writes = countEntryWrites();
+		await user.dblClick(button(toast(), "Undo"));
+
+		expectBlocked(toast());
+		await wait(11_000);
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
+		expectBlocked(toast());
+		expect(writes).toHaveLength(0);
+
+		await release();
+		await waitFor(() => expect(toast()).toBeNull());
+		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
+		expect(writes).toHaveLength(1);
+	});
+
+	it("M-17: #212: when the restore can't be written, the toast stays usable for 10 more seconds", async () => {
+		const { user, seeded } = await deleteOne();
+		await wait(8000);
+		const recover = failWrites();
+		await user.click(button(toast(), "Undo"));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
+		expect(button(toast(), "Dismiss")).toBeEnabled();
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+		await wait(8000);
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
+
+		recover();
+		await user.click(button(toast(), "Undo"));
+		await waitFor(() => expect(toast()).toBeNull());
+		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
+		expect(alert()).toBeNull();
+	});
+
+	it("M-17: #212: after a failed restore the toast still closes by itself", async () => {
+		const { user } = await deleteOne();
+		failWrites();
+		await user.click(button(toast(), "Undo"));
+		await screen.findByRole("alert");
+		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
+		await wait(11_000);
+		expect(toast()).toBeNull();
+	});
+
+	it("#212: the entry's cell can't be opened during the restore, so a failure keeps the toast", async () => {
+		const { container, user } = await deleteOne();
+		const release = await holdWrites();
+		const recover = failWrites();
+		await user.click(button(toast(), "Undo"));
+		await user.click(cellButton(container, NOW, ROW.squats));
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026"); // a cell being opened hides its toast at once
+		await release();
+
+		await screen.findByRole("alert");
+		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		// Both work again
+		recover();
+		await user.click(cellButton(container, NOW, ROW.squats));
+		expect(within(await screen.findByRole("dialog")).getByText("Add entry")).toBeVisible();
+	});
+
+	it("#212: a dialog under the toast is blocked during the restore, and keeps its draft", async () => {
+		const { container, user } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), ", edited");
+		const release = await holdWrites();
+		await user.click(button(toast(), "Undo"));
+		expectBlocked(dialog);
+		await tryToLeave();
+		await release();
+
+		await waitFor(() => expect(toast()).toBeNull());
+		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
+		await waitFor(() => expect(notes).toBeEnabled());
+		expect(notes).toHaveValue("other, edited");
+	});
+
+	it("#212: Undo is blocked during another Delete, whose toast then replaces this one", async () => {
+		const { container, user } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		const release = await holdWrites();
+		await user.click(button(dialog, "Delete"));
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
+		expectBlocked(toast());
+		await release();
+
+		await waitFor(() => expect(toast()).toHaveTextContent("Deleted squats, Wed Dec 09 2026"));
+		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
+	it("D-3: #212: the confirmation is blocked during the restore", async () => {
+		const { container, user } = await deleteOne([
+			[PAST, SQUATS.id, { notes: "source" }],
+			[NOW, "00000000-0000-4000-8000-000000000003", { notes: "occupied" }], // stretch
+		]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		await user.click(button(dialog, "Duplicate"));
+		await screen.findByText(BANNER);
+		await user.click(cellButton(container, NOW, ROW.stretch));
+		const ask = await screen.findByRole("alertdialog");
+		const release = await holdWrites();
+		await user.click(screen.getByRole("button", { name: "Undo" }));
+		expectBlocked(ask);
+		await tryToLeave();
+		expect(ask).toBeVisible();
+		await release();
+		await waitFor(() => expect(button(ask, "Continue")).toBeEnabled());
+	});
+});
+
+describe("The library preview (P-12)", () => {
+	const ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+	const openPreview = async () => {
+		server.use(
+			http.get("*/api/library", () =>
+				HttpResponse.json([
+					{
+						id: ID,
+						name: "Strength 5x5",
+						author: "Bob",
+						description: "Five sets of five",
+						publishedAt: "2024-05-01T00:00:00.000Z",
+						allowRepublish: true,
+						sources: [],
+						targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
+					},
+				])
+			)
+		);
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await screen.findByRole("button", { name: "View" }));
+		return screen.findByRole("dialog");
+	};
+	const ACTIONS = [
+		["Save", "/protocols/public", "standard"],
+		["Activate", "/protocols/private", ID],
+	];
+
+	it.each(ACTIONS)(
+		"P-12: #212: %s blocks the preview until its write commits, and moves on only then",
+		async (name, path, current) => {
+			const dialog = await openPreview();
+			const release = await holdWrites();
+			await userEvent.dblClick(button(dialog, name));
+
+			expectBlocked(dialog);
+			await tryToLeave();
+			expect(screen.getByRole("dialog")).toBe(dialog);
+			expect(getPath()).toBe("/protocols/public");
+
+			await release();
+			await gone("dialog");
+			expect((await getProtocol(ID)).name).toBe("Strength 5x5");
+			expect((await getCurrentProtocol()).id).toBe(current);
+			expect(getPath()).toBe(path);
+		}
+	);
+
+	it.each(ACTIONS)(
+		"P-12: #212: when %s can't be written, the preview stays with the reason, and a retry works",
+		async (name, path, current) => {
+			const dialog = await openPreview();
+			const recover = failWrites();
+			await userEvent.click(button(dialog, name));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+			expect(screen.getByRole("dialog")).toBe(dialog);
+			expect(button(dialog, name)).toBeEnabled();
+			expect(button(dialog, name)).toHaveFocus();
+			expect(getPath()).toBe("/protocols/public");
+			expect(await getProtocol(ID)).toBeUndefined();
+
+			recover();
+			await userEvent.click(button(dialog, name));
+			await gone("dialog");
+			expect((await getCurrentProtocol()).id).toBe(current);
+			expect(await getProtocol(ID)).toBeTruthy();
+			expect(getPath()).toBe(path);
+		}
+	);
+});
+
+describe("Deleting a protocol from the Private list (P-6, P-7)", () => {
+	const MINE = "00000000-0000-4000-8000-0000000000d1";
+	const ARMS = target("00000000-0000-4000-8000-0000000000d2", "arms");
+
+	// `opener` is the button that opens the dialog: Reset for the only saved protocol that isn't the starter
+	const openAsk = async (opener) => {
+		await startGuest();
+		await withProtocol(MINE, { name: "Mine", targets: [ARMS] }, { current: true });
+		if (opener === "Reset") await deleteProtocol("standard");
+		await seedEntry(NOW, ARMS.id, { notes: "an entry" });
+		await renderApp("/protocols/private");
+		const row = (await screen.findByText("Mine")).closest(".snippet");
+		await userEvent.click(button(row, opener));
+		return screen.findByRole("alertdialog");
+	};
+	const CHOICES = [
+		["Delete", "Delete protocol, keep data", true],
+		["Delete", "Delete protocol and data", false],
+		["Reset", "Delete protocol, keep data", true],
+		["Reset", "Delete protocol and data", false],
+	];
+	const expectDeleted = async (keepsData) => {
+		expect((await listSavedProtocols()).map((p) => p.name)).toEqual(["Standard protocol"]);
+		expect(!!(await stored(NOW, ARMS.id))).toBe(keepsData);
+	};
+
+	it.each(CHOICES)(
+		"P-6, P-7: #212: %s, then %s: the dialog is blocked until the write commits, and closes only then",
+		async (opener, choice, keepsData) => {
+			const ask = await openAsk(opener);
+			const release = await holdWrites();
+			await userEvent.dblClick(button(ask, choice));
+
+			expectBlocked(ask);
+			await tryToLeave();
+			expect(screen.getByRole("alertdialog")).toBe(ask);
+
+			await release();
+			await gone("alertdialog");
+			await expectDeleted(keepsData);
+		}
+	);
+
+	it.each(CHOICES)(
+		"P-6, P-7: #212: %s, then %s: when it can't be written, the dialog stays, and a retry works",
+		async (opener, choice, keepsData) => {
+			const ask = await openAsk(opener);
+			const before = await db.protocols.toArray();
+			const recover = failWrites();
+			await userEvent.click(button(ask, choice));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+			expect(screen.getByRole("alertdialog")).toBe(ask);
+			expect(button(ask, choice)).toBeEnabled();
+			expect(button(ask, choice)).toHaveFocus();
+			expect(await db.protocols.toArray()).toEqual(before);
+			expect(await stored(NOW, ARMS.id)).toBeTruthy();
+
+			recover();
+			await userEvent.click(button(ask, choice));
+			await gone("alertdialog");
+			await expectDeleted(keepsData);
+		}
+	);
+});
+
+// Where it sits on the screen, and the pointer, are tested in a browser: test/e2e/alert.spec.js
+describe("The alert over an open dialog (#211, step 5)", () => {
+	fixToday();
+
+	const failSave = async () => {
+		const { container, user } = await setupTracker();
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
+		await user.type(notes, "my draft");
+		const recover = failWrites();
+		await user.click(button(dialog, "Save"));
+		await screen.findByRole("alert");
+		const dismiss = screen.getByRole("button", { name: "Dismiss message" });
+		return { user, dialog, notes, recover, dismiss };
+	};
+
+	it("#211: is announced, and belongs to the dialog for assistive technology", async () => {
+		const { dialog } = await failSave();
+		expect(alert()).toHaveTextContent(/^disk full$/);
+		// Not under the page that `aria-modal` hides
+		const owned = globalThis.document.getElementById(dialog.getAttribute("aria-owns"));
+		expect(owned).toContainElement(alert());
+	});
+
+	it.each([
+		["a click", (user, x) => user.click(x)],
+		[
+			"the keyboard",
+			async (user, x) => {
+				// Tab goes round the page, so it gets there from anywhere
+				for (let i = 0; i < 50 && globalThis.document.activeElement !== x; i++) await user.tab();
+				expect(x).toHaveFocus();
+				await user.keyboard("{Enter}");
+			},
+		],
+	])("#211: dismissing it with %s keeps the dialog and its draft", async (_how, dismissWith) => {
+		const { user, dialog, notes, recover, dismiss } = await failSave();
+		await dismissWith(user, dismiss);
+
+		expect(alert()).toBeNull();
+		expect(screen.getByRole("dialog")).toBe(dialog);
+		expect(notes).toHaveValue("my draft");
+		expect(dialog).toContainElement(globalThis.document.activeElement); // the focus isn't lost with the button
+
+		recover();
+		await user.click(button(dialog, "Save"));
+		await gone("dialog");
+		expect((await stored(NOW, SQUATS.id)).notes).toBe("my draft");
+	});
+
+	it("#211: a retry takes it away, and a second failure with the same reason is announced again", async () => {
+		const { user, dialog } = await failSave();
+		const first = alert();
+		const release = await holdWrites();
+		await user.click(button(dialog, "Save"));
+		expect(alert()).toBeNull();
+		await release();
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		expect(first).not.toBeInTheDocument(); // a new element, which is what gets announced
+	});
+
+	it("A-8: Escape still closes a confirmation that has the alert above it", async () => {
+		await startGuest();
+		await withProtocol("p1", { name: "Mine", targets: [] });
+		await renderApp("/protocols/private");
+		const row = (await screen.findByText("Mine")).closest(".snippet");
+		await userEvent.click(button(row, "Delete"));
+		const ask = await screen.findByRole("alertdialog");
+		failWrites();
+		await userEvent.click(button(ask, "Delete protocol, keep data"));
+		await screen.findByRole("alert");
+		await waitFor(() => expect(button(ask, "Cancel")).toBeEnabled());
+
+		await userEvent.keyboard("{Escape}");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(alert()).toHaveTextContent("disk full");
+	});
+});
