@@ -99,7 +99,8 @@ EntryLevel = {
   removed metrics still count, so such an entry reads "Edit entry" and can be deleted even when its cell shows no
   text (M-1, M-17, M-22; *derived*).
 - **Delete and Undo** (M-17): Delete writes a tombstone, and Undo writes the entry again with a new stamp, which wins
-  like any later write.
+  like any later write. (Since 2026-12-12, #219: Undo writes nothing when something newer has replaced the tombstone,
+  M-17.)
 - **Entries outlive targets.** An entry needs no protocol that holds its target (an archived target, P-21), so nothing
   checks that its target exists.
 

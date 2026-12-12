@@ -39,3 +39,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted |
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033) |
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
+| [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted |
