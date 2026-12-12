@@ -86,27 +86,45 @@ describe("The protocol editor's Save (P-15)", () => {
 	});
 
 	it.each([
-		["a space added", "", " "],
-		["another name typed and taken back", "x", "{Backspace}"],
+		["a space added to the name", "name", "", " "],
+		["another name typed and taken back", "name", "x", "{Backspace}"],
+		["another description typed and taken back", "description", "x", "{Backspace}"],
 	])(
-		"P-15: %s isn't an edit, so Save keeps a rename made elsewhere",
-		async (_what, before, after) => {
+		"P-15: %s isn't an edit, so Save keeps a change made elsewhere",
+		async (_what, field, before, after) => {
+			const fields = { name: nameField, description: descriptionField };
+			const ours = { name: "Mine", description: "Old text" };
+			const theirs = { name: "Theirs", description: "Their text" };
+			const other = field === "name" ? "description" : "name";
 			await openEditor();
-			await userEvent.type(nameField(), before || after);
-			// The untouched description shows when the page has seen the other tab's write
-			await updateProtocol(P, { name: "Theirs", description: "Their text" });
-			await waitFor(() => expect(descriptionField()).toHaveValue("Their text"));
-			if (before) await userEvent.type(nameField(), after);
-			expect(nameField().value.trim()).toBe("Mine"); // what is typed stays on screen until Save
-			await userEvent.type(descriptionField(), ", and mine");
+			await userEvent.type(fields[field](), before || after);
+			// The untouched field shows when the page has seen the other tab's write
+			await updateProtocol(P, theirs);
+			await waitFor(() => expect(fields[other]()).toHaveValue(theirs[other]));
+			if (before) await userEvent.type(fields[field](), after);
+			expect(fields[field]().value.trim()).toBe(ours[field]); // what is typed stays on screen until Save
+			await userEvent.type(fields[other](), ", and mine");
 			await userEvent.click(button("Save"));
 
-			await waitFor(async () => expect((await saved()).description).toBe("Their text, and mine"));
-			expect((await saved()).name).toBe("Theirs");
-			await waitFor(() => expect(nameField()).toHaveValue("Theirs"));
+			await waitFor(async () => expect((await saved())[other]).toBe(`${theirs[other]}, and mine`));
+			expect((await saved())[field]).toBe(theirs[field]);
+			await waitFor(() => expect(fields[field]()).toHaveValue(theirs[field]));
 			expect(button("Save")).toBeDisabled();
 		}
 	);
+
+	it("P-15: after another tab saved the same text, going back to the old name is an edit", async () => {
+		await openEditor();
+		await userEvent.type(nameField(), "x");
+		expect(button("Save")).toBeEnabled();
+		await updateProtocol(P, { name: "Minex" });
+		await waitFor(() => expect(button("Save")).toBeDisabled()); // clean: nothing left to save
+		await userEvent.type(nameField(), "{Backspace}");
+		await userEvent.click(button("Save"));
+
+		await waitFor(async () => expect((await saved()).name).toBe("Mine"));
+		expect(nameField()).toHaveValue("Mine");
+	});
 
 	it("P-15: after saving a name that gets trimmed, the field shows it and the form is clean", async () => {
 		await openEditor();

@@ -132,7 +132,8 @@ const ProtocolMenu = ({
 	// Typing the saved value again leaves the field unedited
 	const handleEdit = (field: Field, text: string) => {
 		const { [field]: previous, ...others } = draft;
-		const from = previous?.from ?? saved[field];
+		// A draft that equals the saved value (another tab saved the same text) is clean, so the edit starts over from it
+		const from = previous && previous.text !== saved[field] ? previous.from : saved[field];
 		setDraft(text === saved[field] ? others : { ...others, [field]: { text, from } });
 	};
 
