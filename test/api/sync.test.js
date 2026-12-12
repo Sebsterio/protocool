@@ -324,7 +324,7 @@ describe("spike A scenarios", () => {
 			// A device with the same skew that pulled first merges A's stamp into its clock, and its next edit is newer.
 			await behind.pull();
 			const edit = entryChange(day(0), TARGET, behind.stamp(), { level: entryLevel(8) });
-			expect(shared.isNewer(edit.hlc, fromA.hlc)).toBe(true);
+			expect(edit.hlc > fromA.hlc).toBe(true);
 			expect(shared.parseHlc(edit.hlc).wall).toBe(shared.parseHlc(fromA.hlc).wall);
 			const res = await behind.push([edit]);
 			expect(res.accepted).toEqual([refOf(edit)]);
@@ -618,6 +618,18 @@ describe("POST /api/sync: push and pull", () => {
 		expect(res.body.cursor).toBe(1);
 	});
 
+	it("ADR 0020: the counter is the user's own: another user's higher one doesn't make a cursor valid", async () => {
+		const other = await registerUser();
+		const theirs = Array.from({ length: 50 }, (_, i) => entryChange(day(i), TARGET, stampAt(BASE)));
+		expect((await post(other, { cursor: 0, changes: theirs })).body.cursor).toBe(50);
+		const user = await registerUser();
+		const change = entryChange(day(0), TARGET, stampAt(BASE));
+		await post(user, { cursor: 0, changes: [change] });
+		const { body } = await post(user, { cursor: 41, changes: [] });
+		expect(body.changes).toEqual([{ ...change, rev: 1 }]);
+		expect(body).toMatchObject({ cursor: 1, more: false });
+	});
+
 	it("assigns revisions in change order, and an ignored change leaves a gap", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
@@ -778,6 +790,206 @@ describe("POST /api/sync: push and pull", () => {
 });
 
 // ------------------------------------------------------------------------------------------------------------------
+// The rules the client's sync tests take for granted: their fake server only replays scripted answers
+// (client/test/unit/support/fake-sync-server.ts). Stamps and expected values are written out, never computed with the
+// shared clock code, which is under test here too.
+
+describe("POST /api/sync: last write wins, by stamp", () => {
+	const STORED = "001700000000000:00002:9f3c1a7be2d04c55";
+
+	describe("a change against the stored record", () => {
+		it.each([
+			["a later wall time", "001700000000001:00000:0000000000000001", true],
+			["an earlier wall time", "001699999999999:99999:ffffffffffffffff", false],
+			["the same time and a higher counter", "001700000000000:00003:0000000000000001", true],
+			["the same time and a lower counter", "001700000000000:00001:ffffffffffffffff", false],
+			["the same time and counter, a higher node", "001700000000000:00002:9f3c1a7be2d04c56", true],
+			["the same time and counter, a lower node", "001700000000000:00002:9f3c1a7be2d04c54", false],
+			["the same stamp and other data", STORED, false],
+		])("ADR 0020: %s (%s): written = %s", async (_name, hlc, written) => {
+			const user = await registerUser();
+			const stored = entryChange(day(0), TARGET, STORED, { level: entryLevel(1) });
+			await post(user, { cursor: 0, changes: [stored] });
+			const incoming = entryChange(day(0), TARGET, hlc, { level: entryLevel(2) });
+			const { body } = await post(user, { cursor: 1, changes: [incoming] });
+
+			const ref = { type: "entry", id: stored.id, hlc };
+			expect(body.accepted).toEqual(written ? [ref] : []);
+			expect(body.ignored).toEqual(written ? [] : [ref]);
+			// An ignored change gives the record no new revision, so a device that has it isn't sent it again.
+			expect(body.changes).toEqual(written ? [{ ...incoming, rev: 2 }] : []);
+			const records = await raw("entries").find({}).toArray();
+			expect(records).toHaveLength(1);
+			expect(records[0]).toMatchObject(
+				written
+					? { hlc, rev: 2, data: { level: entryLevel(2) } }
+					: { hlc: STORED, rev: 1, data: { level: entryLevel(1) } }
+			);
+		});
+	});
+
+	describe("a tombstone, for every record type", () => {
+		const OLDER = "001699999999999:00000:0000000000000001";
+		const NEWER = "001700000000001:00000:0000000000000001";
+		const id = randomUUID();
+		const types = [
+			["protocol", "protocols", id, (hlc) => protocolChange(id, hlc)],
+			["entry", "entries", entryId(day(0), TARGET), (hlc) => entryChange(day(0), TARGET, hlc)],
+			["settings", "settings", "settings", (hlc) => settingsChange(hlc)],
+		];
+
+		it.each(types)(
+			"ADR 0020: %s: an older change can't bring a deleted record back, a newer one can",
+			async (type, collection, recordId, live) => {
+				const user = await registerUser();
+				await post(user, { cursor: 0, changes: [tombstone(type, recordId, STORED)] });
+
+				const older = await post(user, { cursor: 0, changes: [live(OLDER)] });
+				expect(older.body.ignored).toEqual([{ type, id: recordId, hlc: OLDER }]);
+				expect(older.body.changes).toEqual([
+					{ type, id: recordId, hlc: STORED, deleted: true, rev: 1 },
+				]);
+				const kept = await raw(collection).findOne({});
+				expect(kept).toMatchObject({ hlc: STORED, deleted: true });
+				expect(kept).not.toHaveProperty("data");
+
+				const newer = live(NEWER);
+				const revived = await post(user, { cursor: 0, changes: [newer] });
+				expect(revived.body.accepted).toEqual([{ type, id: recordId, hlc: NEWER }]);
+				expect(revived.body.changes).toEqual([{ ...newer, rev: 3 }]);
+			}
+		);
+
+		it.each(types)(
+			"ADR 0020: %s: an older tombstone doesn't delete a newer record",
+			async (type, collection, recordId, live) => {
+				const user = await registerUser();
+				const record = live(STORED);
+				await post(user, { cursor: 0, changes: [record] });
+				const res = await post(user, { cursor: 0, changes: [tombstone(type, recordId, OLDER)] });
+				expect(res.body.ignored).toEqual([{ type, id: recordId, hlc: OLDER }]);
+				expect(res.body.changes).toEqual([{ ...record, rev: 1 }]);
+				expect(await raw(collection).findOne({})).toMatchObject({
+					hlc: STORED,
+					deleted: false,
+					data: record.data,
+				});
+			}
+		);
+	});
+
+	// ADR 0022: the starter protocol and the settings the app writes itself carry the floor stamp (wall 0, counter 0).
+	describe("a device that joins an account pushes its defaults with the floor stamp", () => {
+		const FLOOR = "000000000000000:00000:1111111111111111";
+		const defaults = [
+			protocolChange("standard", FLOOR, protocolData({ name: "Starter" })),
+			settingsChange(FLOOR, "standard"),
+		];
+
+		it("ADR 0022: they lose to the account's own records, which come back in the same answer", async () => {
+			const user = await registerUser();
+			const current = randomUUID();
+			const account = [
+				protocolChange("standard", STORED, protocolData({ name: "Edited starter" })),
+				protocolChange(current, STORED, protocolData({ name: "Account current" })),
+				settingsChange(STORED, current),
+			];
+			await post(user, { cursor: 0, changes: account });
+
+			const entry = entryChange(day(0), TARGET, "001700000000005:00000:1111111111111111");
+			const { body } = await post(user, { cursor: 0, changes: [entry, ...defaults] });
+			expect(body.accepted).toEqual([{ type: "entry", id: entry.id, hlc: entry.hlc }]);
+			expect(body.ignored).toEqual([
+				{ type: "protocol", id: "standard", hlc: FLOOR },
+				{ type: "settings", id: "settings", hlc: FLOOR },
+			]);
+			expect(body.changes).toEqual([
+				{ ...account[0], rev: 1 },
+				{ ...account[1], rev: 2 },
+				{ ...account[2], rev: 3 },
+				{ ...entry, rev: 4 },
+			]);
+			expect((await raw("protocols").findOne({ id: "standard" })).data.name).toBe("Edited starter");
+			expect((await raw("settings").findOne({})).data).toEqual({ currentProtocolId: current });
+		});
+
+		it("ADR 0022: a new account stores them, and any real edit then replaces them", async () => {
+			const user = await registerUser();
+			const first = await post(user, { cursor: 0, changes: defaults });
+			expect(first.body.accepted).toHaveLength(2);
+			const edit = protocolChange("standard", STORED, protocolData({ name: "Edited starter" }));
+			const second = await post(user, { cursor: 2, changes: [edit] });
+			expect(second.body.accepted).toEqual([{ type: "protocol", id: "standard", hlc: STORED }]);
+			expect(second.body.changes).toEqual([{ ...edit, rev: 3 }]);
+		});
+	});
+
+	it("ADR 0020: a lost answer followed by an edit: the edit is stored over the first push, as one record", async () => {
+		const user = await registerUser();
+		const first = entryChange(day(0), TARGET, STORED, { level: entryLevel(1) });
+		const other = entryChange(day(1), TARGET, "001700000000000:00003:9f3c1a7be2d04c55");
+		// The answer to this push is lost, so the cursor stays 0 and both records stay in the outbox...
+		expect((await post(user, { cursor: 0, changes: [first, other] })).status).toBe(200);
+		// ...and one of them is edited before the retry.
+		const edit = entryChange(day(0), TARGET, "001700000000009:00000:9f3c1a7be2d04c55", {
+			level: entryLevel(2),
+		});
+		const { body } = await post(user, { cursor: 0, changes: [edit, other] });
+		expect(body.accepted).toEqual([{ type: "entry", id: edit.id, hlc: edit.hlc }]);
+		expect(body.ignored).toEqual([{ type: "entry", id: other.id, hlc: other.hlc }]);
+		expect(body.changes).toEqual([
+			{ ...other, rev: 2 },
+			{ ...edit, rev: 3 },
+		]);
+		expect(await raw("entries").countDocuments()).toBe(2);
+	});
+});
+
+describe("POST /api/sync: the cursor when a request also pushes", () => {
+	// Three records another device pushed: revisions 1 to 3
+	const others = [0, 1, 2].map((i) =>
+		entryChange(day(i), TARGET, `00170000000000${i}:00000:9f3c1a7be2d04c55`)
+	);
+	const mine = [10, 11].map((i) =>
+		entryChange(day(i), TARGET, `0017000000000${i}:00000:1111111111111111`)
+	);
+
+	it("ADR 0020: the answer holds what came after the cursor, the pushed changes last", async () => {
+		const user = await registerUser();
+		await post(user, { cursor: 0, changes: others });
+		const { body } = await post(user, { cursor: 1, changes: mine });
+		expect(body.changes).toEqual([
+			{ ...others[1], rev: 2 },
+			{ ...others[2], rev: 3 },
+			{ ...mine[0], rev: 4 },
+			{ ...mine[1], rev: 5 },
+		]);
+		expect(body).toMatchObject({ cursor: 5, more: false });
+	});
+
+	it("ADR 0020: a cursor beyond the counter, even after the push, starts again from 0", async () => {
+		const user = await registerUser();
+		await post(user, { cursor: 0, changes: others });
+		const { body } = await post(user, { cursor: 41, changes: mine });
+		expect(body.accepted).toHaveLength(2);
+		expect(body.changes.map((c) => c.rev)).toEqual([1, 2, 3, 4, 5]);
+		expect(body).toMatchObject({ cursor: 5, more: false });
+	});
+
+	// The server compares the cursor with the counter after the push raised it (3 to 5), so 4 looks valid and revisions
+	// 1 to 3 are never sent (A3-01).
+	it.fails(
+		"#225: ADR 0020: a cursor beyond the counter that the push raises past it starts again from 0",
+		async () => {
+			const user = await registerUser();
+			await post(user, { cursor: 0, changes: others });
+			const { body } = await post(user, { cursor: 4, changes: mine });
+			expect(body.changes.map((c) => c.rev)).toEqual([1, 2, 3, 4, 5]);
+		}
+	);
+});
+
+// ------------------------------------------------------------------------------------------------------------------
 // Paging
 
 describe("POST /api/sync: pull paging", () => {
@@ -851,6 +1063,31 @@ describe("POST /api/sync: pull paging", () => {
 		const next = await post(user, { cursor: res.body.cursor, changes: [] });
 		expect(next.body.changes.map((c) => c.id)).toEqual([latest.id]);
 		expect(next.body.more).toBe(false);
+	});
+
+	it("ADR 0020: records written between two pages move to the end: nothing is missed, and the last copy is the newest", async () => {
+		const user = await registerUser();
+		const d = createDevice(user, { now: at(0) });
+		const all = entries(d, 502);
+		await pushOnly(user, all);
+		const first = await post(user, { cursor: 0, changes: [] });
+		expect(first.body).toMatchObject({ cursor: 500, more: true });
+
+		// Meanwhile another device edits a record of page 1 and one of page 2, and adds one.
+		const b = createDevice(user, { now: at(5000) });
+		const sentEdit = entryChange(day(0), TARGET, b.stamp(), { level: entryLevel(1) });
+		const waitingEdit = entryChange(day(500), TARGET, b.stamp(), { level: entryLevel(2) });
+		const added = entryChange(day(900), TARGET, b.stamp());
+		await pushOnly(user, [sentEdit, waitingEdit, added]);
+
+		const second = await post(user, { cursor: 500, changes: [] });
+		expect(second.body.changes).toEqual([
+			{ ...all[501], rev: 502 },
+			{ ...sentEdit, rev: 503 },
+			{ ...waitingEdit, rev: 504 },
+			{ ...added, rev: 505 },
+		]);
+		expect(second.body).toMatchObject({ cursor: 505, more: false });
 	});
 
 	it("stops a page once its serialized size passes 1 MB, always sends at least one change, and loses none", async () => {
@@ -1232,7 +1469,7 @@ describe("test helpers", () => {
 		const device = createDevice({ token: "" }, { node: "0123456789abcdef", now: at(0) });
 		const a = device.stamp();
 		const b = device.stamp();
-		expect(shared.isNewer(b, a)).toBe(true);
+		expect(b > a).toBe(true);
 		expect(shared.parseHlc(a).node).toBe("0123456789abcdef");
 	});
 
