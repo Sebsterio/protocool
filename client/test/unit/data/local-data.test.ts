@@ -2,9 +2,9 @@
 // (sign-in), the mode and cursor in meta, and removing the old redux-persist keys.
 //
 // Contract these tests fix:
-//   @/data/local-data.ts  clearLocalData(database = db): Promise<void>   empties every table, then writes the starter
+//   @/sync/sync-service.ts  clearLocalData(): Promise<void>             empties every table, then writes the starter
 //                                                                        protocol and settings again (ensureStarter)
-//                         enqueueAll(database = db): Promise<void>       one outbox entry per protocol, entry and
+//   @/data/local-data.ts  enqueueAll(database = db): Promise<void>       one outbox entry per protocol, entry and
 //                                                                        settings record (tombstones too), each with the
 //                                                                        record's own stamp (no new stamps), and the cursor
 //                                                                        reset to 0, in one transaction
@@ -14,10 +14,11 @@
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
 import { saveEntry } from "@/data/entries.ts";
-import { clearLocalData, enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
+import { enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
 import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
 import { deleteProtocol, ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
 import { starterProtocol } from "@/data/starter-protocol.ts";
+import { clearLocalData } from "@/sync/sync-service.ts";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, entryData, protocolData } from "../support/builders.ts";

@@ -9,7 +9,7 @@
 //       runs one sync, or, if one is running, queues one more run (any number of calls meanwhile share that one run);
 //       resolves when a run that started after the call has finished. Never rejects: failures set the status.
 //       Without a started service it resolves and does nothing.
-//   scheduleSync(): void              the debounced request the data layer makes after a write
+//   startSync also sets the data layer's `setAfterWrite` callback, which makes the debounced request after a write
 //   getSyncStatus(): "idle" | "syncing" | "error"
 //   useSyncStatus(): { status, pending }   hook over the two values above and the outbox size
 // The service talks to the API through `call(sync, { body: { cursor, changes } })` (client/src/api/call.ts).

@@ -14,10 +14,10 @@
 // sends back is tested in test/api/sync.test.js. `harness.start()` then `await syncNow()` is two runs.
 import { db } from "@/data/db.ts";
 import { saveEntry } from "@/data/entries.ts";
-import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
+import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setMeta } from "@/data/meta.ts";
 import { ensureStarter, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
-import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
+import { clearLocalData, getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { afterEach, describe, expect, it } from "vitest";

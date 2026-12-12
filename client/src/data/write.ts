@@ -15,8 +15,6 @@ import {
 } from "@workout-optimizer/shared";
 import type { Hlc } from "@workout-optimizer/shared";
 
-import { scheduleSync } from "../sync/sync-service.ts";
-
 import { outboxKey } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
@@ -131,12 +129,22 @@ async function askForPersistentStorage(database: AppDatabase) {
 	if (firstTime) await storage.persist();
 }
 
-/** Runs `fn` as one write transaction, then tells the sync service and asks for persistent storage. */
+let afterWrite: (() => void) | undefined;
+
+/**
+ * Sets the one callback that `write` calls after its transaction has committed. The sync service sets it when it starts;
+ * a write before that only waits in the outbox, which the first sync sends.
+ */
+export function setAfterWrite(callback: () => void) {
+	afterWrite = callback;
+}
+
+/** Runs `fn` as one write transaction, then calls the `setAfterWrite` callback and asks for persistent storage. */
 export async function write<T>(database: AppDatabase, fn: () => Promise<T>): Promise<T> {
 	// `async () => fn()`, not `fn`: Dexie commits early when the scope function returns a native promise without being
 	// an async function itself (PrematureCommitError), and callers pass plain arrows.
 	const result = await database.transaction("rw", database.allTables, async () => fn());
-	scheduleSync();
+	afterWrite?.();
 	// Best effort and not awaited: it must neither delay nor fail the write.
 	void askForPersistentStorage(database).catch(() => undefined);
 	return result;

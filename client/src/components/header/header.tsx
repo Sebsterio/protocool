@@ -1,8 +1,14 @@
 import { NavLink } from "react-router";
 
-import type { NavRoute } from "@/routes/routes";
-
 import "./header.scss";
+
+/** An entry of the nav bar. */
+export interface NavRoute {
+	path: string;
+	name: string;
+	inNavBar: boolean;
+	icon: string;
+}
 
 const Header = ({ routes }: { routes: NavRoute[] }) => {
 	return (

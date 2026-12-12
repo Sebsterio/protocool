@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
+import type { NavRoute } from "@/components/header";
 import Account from "@/containers/account";
 import { Guarded, RequireStart } from "@/containers/guards";
 import NotFound from "@/containers/not-found";
@@ -15,13 +16,6 @@ import optionsIcon from "@/assets/icons/nav/options.svg";
 import protocolsIcon from "@/assets/icons/nav/protocols.svg";
 import statisticsIcon from "@/assets/icons/nav/statistics.svg";
 import trackerIcon from "@/assets/icons/nav/tracker.svg";
-
-export interface NavRoute {
-	path: string;
-	name: string;
-	inNavBar: boolean;
-	icon: string;
-}
 
 // Nav bar entries (the Header renders these)
 export const routes: NavRoute[] = [
