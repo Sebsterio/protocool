@@ -41,6 +41,20 @@ export const failWrites = () => {
 	return recover;
 };
 
+/** The writes of entry records from here on, new ones and deletions included, one item each. */
+export const countEntryWrites = () => {
+	const writes = [];
+	const created = (id) => void writes.push(id);
+	const updated = (_changes, id) => void writes.push(id);
+	db.entries.hook("creating", created);
+	db.entries.hook("updating", updated);
+	onTestFinished(() => {
+		db.entries.hook("creating").unsubscribe(created);
+		db.entries.hook("updating").unsubscribe(updated);
+	});
+	return writes;
+};
+
 /** The updates of protocol records from here on, one item each. */
 export const countProtocolWrites = () => {
 	const writes = [];

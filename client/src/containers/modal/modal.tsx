@@ -3,6 +3,7 @@ import type { DeletedEntry, ModalData, ModalMode } from "@/contexts/modal";
 import type { PublicProtocol } from "@workout-optimizer/shared";
 import { useEffect, useId } from "react";
 
+import { ALERT_ID } from "@/containers/alert/alert";
 import EntryModal from "@/containers/entry-modal";
 import type { EntryCell } from "@/containers/entry-modal/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
@@ -39,7 +40,8 @@ export interface ModalProps {
 	cancelReplace: () => void;
 	deleted: DeletedEntry | null;
 	undoDelete: (deleted: DeletedEntry) => void;
-	dismissDeleted: () => void;
+	isUndoing: boolean;
+	dismissDeleted: (deleted: DeletedEntry) => void;
 }
 
 const Modal = ({
@@ -54,11 +56,15 @@ const Modal = ({
 	cancelReplace,
 	deleted,
 	undoDelete,
+	isUndoing,
 	dismissDeleted,
 }: ModalProps) => {
 	const titleId = useId();
 	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
-	const { isPending, commit } = useCommit();
+	const { isPending: isSaving, commit } = useCommit();
+	// The toast can show over a dialog, and one's write decides what becomes of the other (a Delete replaces the toast),
+	// so a write of either blocks both
+	const isPending = isSaving || isUndoing;
 
 	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
 	useEffect(() => {
@@ -82,9 +88,22 @@ const Modal = ({
 			{isOpen && (
 				<div className="modal">
 					<div className="modal__bg" onClick={isPending ? undefined : closeModal}></div>
-					<div className="modal__card" role="dialog" aria-modal="true" {...name}>
+					<div
+						className="modal__card"
+						role="dialog"
+						aria-modal="true"
+						aria-owns={ALERT_ID}
+						tabIndex={-1}
+						{...name}
+					>
 						{mode === "entry" && (
-							<EntryModal cellData={data as EntryCell} titleId={titleId} closeModal={closeModal} />
+							<EntryModal
+								cellData={data as EntryCell}
+								titleId={titleId}
+								closeModal={closeModal}
+								isPending={isPending}
+								commit={commit}
+							/>
 						)}
 						{mode === "protocol-target" && (
 							<ProtocolTargetMenu
@@ -94,7 +113,13 @@ const Modal = ({
 								commit={commit}
 							/>
 						)}
-						{mode === "protocol" && <ProtocolPreview protocol={data as PublicProtocol} />}
+						{mode === "protocol" && (
+							<ProtocolPreview
+								protocol={data as PublicProtocol}
+								isPending={isPending}
+								commit={commit}
+							/>
+						)}
 					</div>
 				</div>
 			)}
@@ -105,6 +130,7 @@ const Modal = ({
 					cell={confirming as EntryCell}
 					onContinue={confirmReplace}
 					onCancel={cancelReplace}
+					isPending={isPending}
 				/>
 			)}
 			{deleted && (
@@ -113,6 +139,8 @@ const Modal = ({
 					deleted={deleted}
 					onUndo={() => undoDelete(deleted)}
 					onDismiss={dismissDeleted}
+					isPending={isPending}
+					isUndoing={isUndoing}
 				/>
 			)}
 		</>

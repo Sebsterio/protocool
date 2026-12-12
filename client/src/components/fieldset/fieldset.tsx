@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import "./fieldset.scss";
@@ -16,7 +16,8 @@ interface FieldsetProps {
 export const Fieldset = ({ disabled, children }: FieldsetProps) => {
 	const focused = useRef<HTMLElement | null>(null);
 
-	useEffect(() => {
+	// A layout effect: the focus is back as soon as the controls are, before a key press could get lost
+	useLayoutEffect(() => {
 		// Only when nothing else took the focus meanwhile
 		if (!disabled && document.activeElement === document.body) focused.current?.focus();
 	}, [disabled]);

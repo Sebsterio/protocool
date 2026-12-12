@@ -113,6 +113,27 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
 	return [original as Source, ...rest.slice(-(MAX_SOURCES - 1))];
 }
 
+/** Saves the library protocol unless it is saved already; `ids` are its targets' new ids. Only inside `write`. */
+async function importIn(database: AppDatabase, protocol: PublicProtocol, ids: string[]) {
+	const saved = await database.protocols.get(protocol.id);
+	if (saved && !saved.deleted) return;
+	await putProtocol(database, protocol.id, {
+		name: protocol.name,
+		description: protocol.description,
+		// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
+		targets: protocol.targets.map((target, i) => {
+			const copy: Target = { ...target, id: ids[i] as string };
+			delete copy.hidden;
+			return copy;
+		}),
+		sources: sourcesOfImport(protocol),
+	});
+}
+
+/** Derived before the transaction: an await on anything but Dexie inside it would end it early. */
+const importedIds = (protocol: PublicProtocol) =>
+	Promise.all(protocol.targets.map((t) => importedTargetId(protocol.id, t.id)));
+
 /**
  * Saves a library protocol as the user's own, under the library copy's id, so "saved" means a record with that id
  * exists. Its targets get ids derived from the copy's (`importedTargetId`), so the import shares no history with another
@@ -120,22 +141,19 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
  * protocol: edits change it in place, and saving it again adds nothing and keeps those edits (P-13).
  */
 export async function saveLibraryProtocol(protocol: PublicProtocol, database: AppDatabase = db) {
-	// Derived before the transaction: an await on anything but Dexie inside it would end it early
-	const ids = await Promise.all(protocol.targets.map((t) => importedTargetId(protocol.id, t.id)));
+	const ids = await importedIds(protocol);
+	return write(database, () => importIn(database, protocol, ids));
+}
+
+/** Saves a library protocol as above, if needed, and makes it current (P-12): both or neither, in one transaction. */
+export async function activateLibraryProtocol(
+	protocol: PublicProtocol,
+	database: AppDatabase = db
+) {
+	const ids = await importedIds(protocol);
 	return write(database, async () => {
-		const saved = await database.protocols.get(protocol.id);
-		if (saved && !saved.deleted) return;
-		await putProtocol(database, protocol.id, {
-			name: protocol.name,
-			description: protocol.description,
-			// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
-			targets: protocol.targets.map((target, i) => {
-				const copy: Target = { ...target, id: ids[i] as string };
-				delete copy.hidden;
-				return copy;
-			}),
-			sources: sourcesOfImport(protocol),
-		});
+		await importIn(database, protocol, ids);
+		await putSettings(database, { currentProtocolId: protocol.id });
 	});
 }
 

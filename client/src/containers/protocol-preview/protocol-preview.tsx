@@ -1,6 +1,6 @@
 import type { PublicProtocol } from "@workout-optimizer/shared";
 
-import { Button, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
+import { Button, Fieldset, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
 
 import { TargetPreview } from "./components";
 
@@ -8,10 +8,13 @@ interface ProtocolPreviewProps {
 	protocol: PublicProtocol;
 	isSaved: boolean;
 	isActivated: boolean;
+	/** A write is under way: the preview is blocked until it has committed or failed. */
+	isPending: boolean;
+	/** Saves the protocol, then closes the preview. */
 	save: () => void;
+	/** Saves the protocol if needed and makes it current, then goes to the Private list. */
 	activate: () => void;
 	closeModal: () => void;
-	goToProtocols: () => void;
 }
 
 const ProtocolPreview = ({
@@ -20,56 +23,44 @@ const ProtocolPreview = ({
 	// state
 	isSaved,
 	isActivated,
+	isPending,
 	save,
 	activate,
 	closeModal,
-	goToProtocols,
 }: ProtocolPreviewProps) => {
 	const { name, description, targets, author, publishedAt } = protocol;
-
-	const handleSave = () => {
-		save();
-		closeModal();
-	};
-	const handleActivate = () => {
-		activate();
-		closeModal();
-		goToProtocols();
-	};
 
 	const menuHeader = <Heading small text={name}></Heading>;
 
 	const menuFooter = (
 		<Row>
 			<Button text="Back" handler={closeModal} />
-			<Button
-				text={isSaved ? "Saved" : "Save"}
-				handler={handleSave}
-				disabled={isSaved || isActivated}
-			/>
+			<Button text={isSaved ? "Saved" : "Save"} handler={save} disabled={isSaved || isActivated} />
 			<Button
 				text={isActivated ? "Activated" : "Activate"}
-				handler={handleActivate}
+				handler={activate}
 				disabled={isActivated}
 			/>
 		</Row>
 	);
 
 	return (
-		<Menu header={menuHeader} footer={menuFooter} contentLabel="Protocol details">
-			<Stack>
-				<Text size="small" secondary>
-					By {author}, published {new Date(publishedAt).toDateString()}
-				</Text>
-				<Text>{description}</Text>
+		<Fieldset disabled={isPending}>
+			<Menu header={menuHeader} footer={menuFooter} contentLabel="Protocol details">
+				<Stack>
+					<Text size="small" secondary>
+						By {author}, published {new Date(publishedAt).toDateString()}
+					</Text>
+					<Text>{description}</Text>
 
-				<Separator text="Targets" />
+					<Separator text="Targets" />
 
-				{targets.map((target) => (
-					<TargetPreview target={target} key={target.id} />
-				))}
-			</Stack>
-		</Menu>
+					{targets.map((target) => (
+						<TargetPreview target={target} key={target.id} />
+					))}
+				</Stack>
+			</Menu>
+		</Fieldset>
 	);
 };
 
