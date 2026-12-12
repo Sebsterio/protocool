@@ -445,6 +445,19 @@ describe("The target's delete dialog (P-21)", () => {
 		}
 	);
 
+	it("P-20: a target hidden meanwhile loses Hide in its open dialog", async () => {
+		const ask = await openAsk();
+		expect(ask.getByRole("button", { name: "Hide" })).toBeVisible();
+		await hideTargetIn(P, ARMS.id);
+		await waitFor(() =>
+			expect(ask.getAllByRole("button").map((b) => b.textContent)).toEqual([
+				"Cancel",
+				"Archive",
+				"Delete",
+			])
+		);
+	});
+
 	it.each(["Hide", "Archive", "Delete"])(
 		"#213: when %s can't be written, the dialog stays and nothing has changed",
 		async (choice) => {

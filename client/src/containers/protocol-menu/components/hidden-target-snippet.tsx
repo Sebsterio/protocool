@@ -26,9 +26,9 @@ export const HiddenTargetSnippet = ({
 		</Col>
 
 		<Col>
-			<Button handler={onShow} text="Show" label={`Show ${target.name}`} />
-			<Button handler={onEdit} text="Edit" label={`Edit ${target.name}`} />
-			<Button handler={onDelete} text="Delete" label={`Delete ${target.name}`} />
+			<Button handler={onShow} text="Show" subject={target.name} />
+			<Button handler={onEdit} text="Edit" subject={target.name} />
+			<Button handler={onDelete} text="Delete" subject={target.name} />
 		</Col>
 	</Snippet>
 );

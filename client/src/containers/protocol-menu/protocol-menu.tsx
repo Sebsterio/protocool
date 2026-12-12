@@ -92,7 +92,8 @@ const ProtocolMenu = ({
 	const description = draft.description?.text ?? saved.description;
 	const isDirty = name !== saved.name || description !== saved.description;
 
-	// The target whose Delete asks Hide, Archive or Delete (P-21; a hidden one has no Hide, P-20), and whether the Hidden section is open (P-20)
+	// The target whose Delete asks Hide, Archive or Delete (P-21; a hidden one has no Hide, P-20), and whether the
+	// Hidden section is open (P-20)
 	const [deleting, setDeleting] = useState<Target | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
 
