@@ -18,10 +18,13 @@ import { startGuest, withProtocol } from "./seed.js";
 /** The fixed "today" of these tests: Thursday 2026-12-10, noon, local time. */
 export const TODAY = new Date(2026, 11, 10, 12, 0, 0);
 
-/** Freezes the system time (only the clock, not the timers) at TODAY for every test of the calling file. */
-export const fixToday = () => {
+/**
+ * Freezes the system time (only the clock, not the timers) at TODAY for every test of the calling file; `also` names more
+ * to freeze with it.
+ */
+export const fixToday = ({ also = [] } = {}) => {
 	beforeEach(() => {
-		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.useFakeTimers({ toFake: ["Date", ...also] });
 		vi.setSystemTime(TODAY);
 	});
 	afterEach(() => vi.useRealTimers());

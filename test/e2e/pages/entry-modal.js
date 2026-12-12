@@ -148,8 +148,18 @@ export class EntryModal {
 		await expect(this.warningCancelButton).toBeFocused();
 	}
 
+	// Overwrite ignores presses in the warning's first half second. Needs `page.clock.install()`
 	async overwrite() {
+		await this.page.clock.fastForward(500);
 		await this.overwriteButton.click();
+	}
+
+	// Types after each of enough Shift+Tabs to go from the warning through every control of the modal
+	async typeBehindWarning(text) {
+		for (let i = 0; i < 20; i++) {
+			await this.page.keyboard.press("Shift+Tab");
+			await this.page.keyboard.type(text);
+		}
 	}
 
 	async cancelWarning() {

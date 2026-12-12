@@ -301,6 +301,7 @@ test("M-24, M-17: #219: an entry changed in another tab isn't overwritten unaske
 }) => {
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
+	await page.clock.install();
 	await openAsGuest(page);
 	await days.open(TARGET, -1);
 	await addLogWith(modal, 0, [3, 10, 20]);
@@ -342,6 +343,11 @@ test("M-24, M-17: #219: an entry changed in another tab isn't overwritten unaske
 	await saveInTab2("Edit entry", 8);
 	await modal.overwrite();
 	await modal.expectWarning("was changed again in");
+	// The modal can't be edited under the warning, whose Overwrite saves what was there before
+	await modal.typeBehindWarning("6");
+	await expect(modal.warning).toBeVisible();
+	await expect(modal.metric(0, "sets")).toHaveValue("5");
+	await expect(modal.notes).toHaveValue("");
 	await days2.expectLines(TARGET, -1, [["log", "8-10-20"]]);
 	await modal.overwrite();
 	await modal.expectClosed();

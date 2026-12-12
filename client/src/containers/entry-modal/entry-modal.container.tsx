@@ -2,6 +2,7 @@ import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import { deleteEntry, saveEntry } from "@/data/entries";
 import type { EntryStamp } from "@/data/entries";
+import { isEmptyEntry } from "@/data/entry-utils";
 import type { EntryData } from "@workout-optimizer/shared";
 import { useLayoutEffect, useState } from "react";
 
@@ -84,6 +85,7 @@ const EntryModalContainer = ({
 				cellData={cellData}
 				titleId={titleId}
 				isPending={isPending}
+				isCovered={isWarning}
 				saveEntry={(data) => save({ data, next: "close" })}
 				deleteEntry={handleDelete}
 				duplicateEntry={(data) => save({ data, next: "pick" })}
@@ -97,6 +99,7 @@ const EntryModalContainer = ({
 					date={date}
 					stamp={conflict.stamp}
 					isAgain={conflict.isAgain}
+					isDeletion={isEmptyEntry(conflict.data)}
 					onOverwrite={() => save(conflict, conflict)}
 					onCancel={() => setConflict(null)}
 					opener={conflict.opener}

@@ -1,6 +1,6 @@
 // The modal (the menus that open over a page), the pick mode of "Duplicate" in the Entry modal (D-1 to D-3), and the
 // toast that follows a Delete there (M-17). Replaces the Redux `modal` slice. None of this state is persisted.
-import { readEntry, saveEntry } from "@/data/entries";
+import { readEntry, restoreEntry } from "@/data/entries";
 import type { Deletion, EntryRead } from "@/data/entries";
 import type { Target } from "@/data/protocol-targets";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -215,7 +215,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 		(deleted: DeletedEntry) =>
 			void commitUndo(async () => {
 				const { entry, stamp } = deleted;
-				const result = await saveEntry(entry.date, entry.targetId, entry, stamp);
+				const result = await restoreEntry(entry.date, entry.targetId, entry, stamp);
 				if (result.status !== "changed") return dismissDeleted(deleted);
 				setState((s) =>
 					s.deleted === deleted ? { ...s, deleted: { ...deleted, isOvertaken: true } } : s

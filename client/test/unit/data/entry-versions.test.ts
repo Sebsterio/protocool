@@ -2,7 +2,7 @@
 // D-3). A version is the record's stamp, so the same text saved again is another version. "Elsewhere" is a second tab on
 // the same database; `support/entries.ts` writes there without comparing.
 import { db } from "@/data/db.ts";
-import { deleteEntry, readEntry, saveEntry } from "@/data/entries.ts";
+import { deleteEntry, readEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, entryData } from "../support/builders.ts";
@@ -128,16 +128,76 @@ describe("saveEntry", () => {
 		expect(await everything()).toEqual(now);
 	});
 
+	it.each([
+		["no record, then a deleted entry", [], [withNotes("b"), null]],
+		["a deleted entry, then another one", [withNotes("a"), null], [withNotes("b"), null]],
+		["a deleted entry, then no record", [withNotes("a"), null], "cleared"],
+	] as const)(
+		"M-24: writes over a cell that was empty and is empty: %s",
+		async (_, before, after) => {
+			for (const data of before) await write(DAY, TARGET_X, data);
+			const read = await opened();
+			if (after === "cleared") await db.entries.clear();
+			else for (const data of after) await elsewhere(data);
+			expect((await opened())?.hlc).not.toBe(read?.hlc);
+
+			expect(await saveEntry(DAY, TARGET_X, withNotes("mine"), read)).toEqual({
+				status: "written",
+				stamp: await opened(),
+			});
+			expect((await cell()).entry).toEqual(withNotes("mine"));
+		}
+	);
+
 	it("M-24: of two saves at once over the same version, one writes and the other is told", async () => {
 		await write(DAY, TARGET_X, withNotes("a"));
-		const read = await opened();
+		// Open before the race: a tab opens at its first use, and would otherwise come too late to overlap
+		const tab = openTab();
+		const read = (await readEntry(DAY, TARGET_X, tab)).stamp;
 		const results = await Promise.all([
 			saveEntry(DAY, TARGET_X, withNotes("here"), read, db),
-			saveEntry(DAY, TARGET_X, withNotes("there"), read, openTab()),
+			saveEntry(DAY, TARGET_X, withNotes("there"), read, tab),
 		]);
 		expect(results.map((r) => r.status).sort()).toEqual(["changed", "written"]);
 		const winner = results[0]?.status === "written" ? "here" : "there";
 		expect((await cell()).entry).toEqual(withNotes(winner));
+	});
+});
+
+describe("restoreEntry", () => {
+	it("M-17: puts the deleted entry back over its own deletion", async () => {
+		await write(DAY, TARGET_X, withNotes("a"));
+		const deletion = await deleteEntry(DAY, TARGET_X);
+		const result = await restoreEntry(DAY, TARGET_X, deletion!.entry, deletion!.stamp);
+		expect(result).toEqual({ status: "written", stamp: await opened() });
+		expect((await cell()).entry).toEqual(withNotes("a"));
+	});
+
+	it.each([
+		["an entry was saved", [withNotes("b")]],
+		["an entry was saved and deleted", [withNotes("b"), null]],
+	])("M-17: writes nothing when %s there since", async (_, after) => {
+		await write(DAY, TARGET_X, withNotes("a"));
+		const deletion = await deleteEntry(DAY, TARGET_X);
+		for (const data of after) await elsewhere(data);
+		const now = await everything();
+		expect(await restoreEntry(DAY, TARGET_X, deletion!.entry, deletion!.stamp)).toEqual({
+			status: "changed",
+			stamp: await opened(),
+		});
+		expect(await everything()).toEqual(now);
+	});
+
+	it("M-17, D-6: empties a cell that was empty before, unless that write was replaced", async () => {
+		const copy = await saveEntry(DAY, TARGET_X, withNotes("copy"), null);
+		if (copy.status !== "written") throw new Error("expected a write");
+		expect(await restoreEntry(DAY, TARGET_X, null, copy.stamp)).toMatchObject({
+			status: "written",
+		});
+		expect((await cell()).entry).toBeUndefined();
+		expect(await restoreEntry(DAY, TARGET_X, null, copy.stamp)).toMatchObject({
+			status: "changed",
+		});
 	});
 });
 

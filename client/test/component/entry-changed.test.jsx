@@ -4,6 +4,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { GUARD_MS } from "@/containers/entry-modal/components";
+
 import { saveEntry } from "../unit/support/entries.ts";
 
 import {
@@ -27,7 +29,8 @@ import {
 } from "./entry-support.js";
 import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
 
-fixToday();
+// `performance` too: the warning measures how long it has been open with it
+fixToday({ also: ["performance"] });
 
 const BANNER = "Pick a day to copy to";
 const SEED = { details: [SQUATS_LINE], level: MEDIUM_LEVEL, notes: "before" };
@@ -39,6 +42,11 @@ const modal = () => screen.getByRole("dialog");
 const notes = () => within(modal()).getByRole("textbox", { name: "Notes" });
 const warning = () => screen.findByRole("alertdialog");
 const noWarning = () => expect(screen.queryByRole("alertdialog")).toBeNull();
+// Overwrite, once the warning has been open long enough to be read
+const overwrite = (user, dialog) => {
+	vi.advanceTimersByTime(GUARD_MS);
+	return user.click(button(dialog, "Overwrite"));
+};
 const gone = (role) => waitFor(() => expect(screen.queryByRole(role)).toBeNull());
 const closed = async () => {
 	await gone("dialog");
@@ -103,7 +111,7 @@ describe("The warning before an overwrite (M-24)", () => {
 
 			// Cancel accepted nothing: the same action asks again
 			await user.click(control(dialog));
-			await user.click(button(await warning(), "Overwrite"));
+			await overwrite(user, await warning());
 			await followUp();
 			await expectStored(result);
 			expect(writes).toHaveLength(1);
@@ -119,7 +127,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		await user.click(button(dialog, name));
 		const ask = await warning();
 		await expectStored(THEIRS);
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		await followUp();
 		await expectStored(SEED);
 	});
@@ -142,7 +150,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		const newer = { ...THEIRS, notes: "theirs, newer" };
 		await changeElsewhere(newer);
 		const writes = countEntryWrites();
-		await user.click(button(first, "Overwrite"));
+		await overwrite(user, first);
 
 		await waitFor(() =>
 			expect(screen.getByRole("alertdialog")).toHaveTextContent("was changed again in another tab")
@@ -158,7 +166,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		expect(button(dialog, "Save")).toHaveFocus();
 		expect(notes()).toHaveValue(EDITED.notes);
 		await user.click(button(dialog, "Save"));
-		await user.click(button(await warning(), "Overwrite"));
+		await overwrite(user, await warning());
 		await closed();
 		await expectStored(EDITED);
 	});
@@ -170,7 +178,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		await user.click(button(dialog, "Save"));
 		const ask = await warning();
 		await expectStored(THEIRS);
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		await closed();
 		await expectStored({ notes: "mine" });
 	});
@@ -182,7 +190,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		const ask = await warning();
 		expect(ask).toHaveTextContent("was deleted in another tab or on another device");
 		await expectStored(null);
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		await closed();
 		await expectStored(EDITED);
 	});
@@ -194,9 +202,87 @@ describe("The warning before an overwrite (M-24)", () => {
 		await user.click(button(dialog, "Save"));
 		const ask = await warning();
 		await expectStored(THEIRS);
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		await closed();
 		await expectStored(null);
+	});
+
+	it("M-24: #219: Overwrite ignores the second tap of a double tap that opened the warning", async () => {
+		const { dialog, user } = await openEdited();
+		await changeElsewhere();
+		const writes = countEntryWrites();
+		await user.click(levelButton(dialog, "Light"));
+		const ask = await warning();
+		vi.advanceTimersByTime(GUARD_MS - 1);
+		await user.click(button(ask, "Overwrite"));
+		expect(button(ask, "Overwrite")).toBeEnabled(); // not disabled, and nothing is being saved
+		expect(await warning()).toBe(ask);
+
+		vi.advanceTimersByTime(1);
+		await user.click(button(ask, "Overwrite"));
+		await closed();
+		await expectStored({ ...EDITED, level: tapped });
+		expect(writes).toHaveLength(1);
+	});
+
+	it("M-24: #219: a double click on Overwrite doesn't accept the second warning", async () => {
+		const { dialog, user } = await openEdited();
+		await changeElsewhere();
+		await user.click(button(dialog, "Save"));
+		const first = await warning();
+		const newer = { ...THEIRS, notes: "theirs, newer" };
+		await changeElsewhere(newer);
+		await overwrite(user, first);
+		await waitFor(() => expect(screen.getByRole("alertdialog")).not.toBe(first));
+		const second = screen.getByRole("alertdialog");
+		await user.click(button(second, "Overwrite"));
+		expect(button(second, "Overwrite")).toBeEnabled();
+		expect(await warning()).toBe(second);
+		await expectStored(newer);
+
+		await overwrite(user, second);
+		await closed();
+		await expectStored(EDITED);
+	});
+
+	// jsdom has no `inert`: that the keyboard can't reach the modal is tested in test/e2e/entries.spec.js
+	it("M-24: #219: the modal is inert under the warning, and only then", async () => {
+		const { dialog, user } = await openEdited();
+		await changeElsewhere();
+		await user.click(button(dialog, "Save"));
+		const ask = await warning();
+		for (const control of dialog.querySelectorAll("button, input, textarea"))
+			expect(!!control.closest("[inert]")).toBe(!ask.contains(control));
+		await user.click(button(ask, "Cancel"));
+		await gone("alertdialog");
+		expect(dialog.querySelector("[inert]")).toBeNull();
+		expect(button(dialog, "Save")).toHaveFocus();
+	});
+
+	it.each([
+		["Clear level", { level: MEDIUM_LEVEL }, () => {}],
+		["Save", { notes: "before" }, (user) => user.clear(notes())],
+	])(
+		"M-24, M-14, M-22: #219: when %s leaves the entry empty, the warning says that Overwrite deletes",
+		async (name, seed, edit) => {
+			const { dialog, user } = await open(seed);
+			await edit(user);
+			await changeElsewhere();
+			await user.click(button(dialog, name));
+			const ask = await warning();
+			expect(ask).toHaveTextContent("Overwrite deletes that version");
+			expect(ask).not.toHaveTextContent("Overwrite replaces");
+			await overwrite(user, ask);
+			await closed();
+			await expectStored(null);
+		}
+	);
+
+	it("M-24: #219: otherwise the warning says that Overwrite replaces the newer version", async () => {
+		const { dialog, user } = await openEdited();
+		await changeElsewhere();
+		await user.click(button(dialog, "Clear level")); // the lines and the notes stay
+		expect(await warning()).toHaveTextContent("Overwrite replaces that version with yours");
 	});
 
 	it.each([
@@ -227,7 +313,7 @@ describe("The warning before an overwrite (M-24)", () => {
 
 		const release = await holdWrites();
 		const recover = failWrites();
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		for (const control of dialog.querySelectorAll("button, input, textarea"))
 			expect(control).toBeDisabled();
 		await user.keyboard("{Escape}");
@@ -242,7 +328,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		await gone("alertdialog");
 		expect(owners()).toEqual([dialog]);
 		await user.click(button(dialog, "Save"));
-		await user.click(button(await warning(), "Overwrite"));
+		await overwrite(user, await warning());
 		await closed();
 		await expectStored(EDITED);
 	});
@@ -288,6 +374,18 @@ describe("Nothing to write never warns (M-24)", () => {
 	);
 });
 
+describe("Nothing to overwrite never warns (M-24)", () => {
+	it("M-24: #219: an entry created and deleted elsewhere in a cell that opened empty", async () => {
+		const { dialog, user } = await open(null);
+		await user.type(notes(), "mine");
+		await changeElsewhere();
+		await deleteElsewhere();
+		await user.click(button(dialog, "Save"));
+		await closed();
+		await expectStored({ notes: "mine" });
+	});
+});
+
 describe("The app's own write is no change (M-24)", () => {
 	// Edits the open modal once more and saves it, which must not warn
 	const saveOnce = async (user, text) => {
@@ -321,7 +419,7 @@ describe("The app's own write is no change (M-24)", () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere();
 		await user.click(button(dialog, "Duplicate"));
-		await user.click(button(await warning(), "Overwrite"));
+		await overwrite(user, await warning());
 		await picking();
 		await user.keyboard("{Escape}");
 		await screen.findByRole("dialog");
@@ -374,7 +472,7 @@ describe("Duplicate's cells", () => {
 		await user.click(button(copy, "Save"));
 		const ask = await warning();
 		await expectStored(THEIRS, PAST);
-		await user.click(button(ask, "Overwrite"));
+		await overwrite(user, ask);
 		await closed();
 		await expectStored(SEED, PAST);
 	});
