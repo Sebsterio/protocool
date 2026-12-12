@@ -43,8 +43,11 @@ describe("POST /api/sync with an empty body", () => {
 		const after = await fetch(`${base}/api/library`, { signal: AbortSignal.timeout(5_000) });
 		expect(after.status).toBe(200);
 		expect(await after.json()).toEqual([]);
-		// The request above was answered, so the process is up unless it has exited by now
-		expect(await Promise.race([exited, "running"])).toBe("running");
+		// The crash of #38 came right after the answer, so the answered request is no proof: nothing in the process
+		// says that it has survived, so this waits a bounded time for an exit (time is the only signal here).
+		expect(
+			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
+		).toBe("running");
 	}, 60_000);
 });
 
@@ -78,7 +81,12 @@ describe("before MongoDB has connected", () => {
 			signal: AbortSignal.timeout(10_000),
 		});
 		expect(session.status).toBe(503);
-		// The requests above were answered, so the process is up unless it has exited by now
+		// A crash right after the last answer ends the process before it can answer another request: this one
+		// has to reach it, so the exit (or a refused connection) shows before the check below.
+		const last = await fetch(`${base}/api/auth/get-session`, {
+			signal: AbortSignal.timeout(10_000),
+		});
+		expect(last.status).toBe(503);
 		expect(await Promise.race([exited, "running"])).toBe("running");
 	}, 60_000);
 });

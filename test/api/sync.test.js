@@ -1029,7 +1029,7 @@ describe("POST /api/sync: pull paging", () => {
 	const entries = (device, n, from = 0) =>
 		Array.from({ length: n }, (_, i) => entryChange(day(from + i), TARGET, device.stamp()));
 
-	it("sends at most 500 changes with more: true, and the next page continues with no change missed or repeated", async () => {
+	it("ADR 0020: sends at most 500 changes with more: true, and the next page continues with no change missed or repeated", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		// Mixed types, so a page boundary falls inside a merge of two collections: 300 entries and 200 protocols...
@@ -1083,7 +1083,7 @@ describe("POST /api/sync: pull paging", () => {
 		expect(reader.cursor).toBe(520);
 	});
 
-	it("a push whose answer has more pages returns the first page, and the next request (no changes) continues", async () => {
+	it("ADR 0020: a push whose answer has more pages returns the first page, and the next request (no changes) continues", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		await store(user, entries(d, 500));
@@ -1122,7 +1122,7 @@ describe("POST /api/sync: pull paging", () => {
 		expect(second.body).toMatchObject({ cursor: 505, more: false });
 	});
 
-	it("stops a page once its serialized size passes 1 MB, always sends at least one change, and loses none", async () => {
+	it("ADR 0020: stops a page once its serialized size passes 1 MB, always sends at least one change, and loses none", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		// A protocol as large as the schemas allow in ASCII: about 60 kB.

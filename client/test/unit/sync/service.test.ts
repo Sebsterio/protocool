@@ -132,7 +132,7 @@ describe("when it runs", () => {
 		expect(sent()).toEqual([`protocol:${ID_A}`, `protocol:${ID_B}`]);
 	});
 
-	it("every interval, until stopped", async () => {
+	it("ADR 0020: every interval, until stopped", async () => {
 		vi.useFakeTimers({ toFake: FAKED });
 		fake.nothingNewAfter(0);
 		const stop = harness.start({ intervalMs: 60 });
@@ -151,36 +151,30 @@ describe("when it runs", () => {
 	});
 
 	it("waits 2 s after a write and then runs every 60 s (the real timing, with fake timers)", async () => {
-		vi.useFakeTimers({
-			toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
-		});
-		try {
-			fake.nothingNewAfter(0);
-			harness.startWithDefaultTiming();
-			await until(() => fake.requests.length >= 1);
-			await flushIo();
-			const settled = fake.requests.length;
+		vi.useFakeTimers({ toFake: FAKED });
+		fake.nothingNewAfter(0);
+		harness.startWithDefaultTiming();
+		await until(() => fake.requests.length >= 1);
+		await flushIo();
+		const settled = fake.requests.length;
 
-			fake.push(0, storedFrom(1));
-			fake.nothingNewAfter(1);
-			await saveProtocol(ID_A, protocolData("A"));
-			await flushIo();
-			await vi.advanceTimersByTimeAsync(1999);
-			await flushIo();
-			expect(fake.requests).toHaveLength(settled);
-			await vi.advanceTimersByTimeAsync(1);
-			await until(() => fake.pushes().length === 1);
-			await flushIo();
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		await saveProtocol(ID_A, protocolData("A"));
+		await flushIo();
+		await vi.advanceTimersByTimeAsync(1999);
+		await flushIo();
+		expect(fake.requests).toHaveLength(settled);
+		await vi.advanceTimersByTimeAsync(1);
+		await until(() => fake.pushes().length === 1);
+		await flushIo();
 
-			const afterWrite = fake.requests.length;
-			await vi.advanceTimersByTimeAsync(57_999); // 59 999 ms since the start
-			await flushIo();
-			expect(fake.requests).toHaveLength(afterWrite);
-			await vi.advanceTimersByTimeAsync(1); // 60 000 ms
-			await until(() => fake.requests.length > afterWrite);
-		} finally {
-			vi.useRealTimers();
-		}
+		const afterWrite = fake.requests.length;
+		await vi.advanceTimersByTimeAsync(57_999); // 59 999 ms since the start
+		await flushIo();
+		expect(fake.requests).toHaveLength(afterWrite);
+		await vi.advanceTimersByTimeAsync(1); // 60 000 ms
+		await until(() => fake.requests.length > afterWrite);
 	});
 });
 
@@ -276,7 +270,7 @@ describe("failures", () => {
 		expect((await db.outbox.toArray()).map((e) => e.key)).toEqual([`entry:2026-04-11:${TARGET_X}`]);
 	});
 
-	it("a 401 stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again", async () => {
+	it("#96: a 401 stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
 		fake.push(0, {
 			status: 401,

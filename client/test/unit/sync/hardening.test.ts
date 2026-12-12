@@ -221,7 +221,7 @@ describe("the account is checked before every request", () => {
 });
 
 describe("clearing the local data during a sync", () => {
-	it("waits for the running sync, and nothing of the old account is left", async () => {
+	it("ADR 0034: waits for the running sync, and nothing of the old account is left", async () => {
 		await saveProtocol(ID_A, protocolData("Old"));
 		const gate = Promise.withResolvers<void>();
 		fake.push(0, async (request) => {

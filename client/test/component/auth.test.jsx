@@ -450,7 +450,7 @@ describe("data never crosses accounts", () => {
 	};
 	const u2 = { id: "u2", name: "Bob" };
 
-	it("startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
+	it("ADR 0022: startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
 		await deviceOfU1();
 		routeSync();
 		const signOut = [];
@@ -472,7 +472,7 @@ describe("data never crosses accounts", () => {
 		expect(fake.requests).toEqual([]);
 	});
 
-	it("Cancel whose sign-out fails, then a reload: the session stays but nothing is pushed", async () => {
+	it("ADR 0022: Cancel whose sign-out fails, then a reload: the session stays but nothing is pushed", async () => {
 		await deviceOfU1();
 		routeSync();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));

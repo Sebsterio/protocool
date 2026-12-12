@@ -272,7 +272,7 @@ describe("persistent storage", () => {
 		delete (navigator as unknown as { storage?: unknown }).storage;
 	});
 
-	it("is asked for once, after the first write, and never again", async () => {
+	it("ADR 0022: is asked for once, after the first write, and never again", async () => {
 		const persist = vi.fn().mockResolvedValue(true);
 		setStorage({ persist });
 		await saveProtocol(ID_A, protocolData());
