@@ -16,7 +16,6 @@
 // The server's answers are scripted (support/fake-sync-server.ts): what it does with a push is tested in
 // test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { countPending } from "@/data/meta.ts";
 import { deleteProtocol, getProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
@@ -34,6 +33,7 @@ import {
 	shiftStamp,
 	target,
 } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";

@@ -13,7 +13,6 @@
 // The server's answers are scripted (support/fake-sync-server.ts); which changes the real server refuses, ignores and
 // sends back is tested in test/api/sync.test.js. `harness.start()` then `await syncNow()` is two runs.
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setMeta } from "@/data/meta.ts";
 import { ensureStarter, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
@@ -32,6 +31,7 @@ import {
 	remoteStamp,
 	shiftStamp,
 } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import type { Failure } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";

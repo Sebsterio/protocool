@@ -1,4 +1,5 @@
 import type { CellRef } from "@/contexts/modal";
+import type { EntryStamp } from "@/data/entries";
 import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 
@@ -10,10 +11,12 @@ import type { CustomInputs } from "./components";
 import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
 import type { Row as LineRow } from "./entry-modal.utils";
 
-/** What the modal opens on: a tracker cell, the entry read from it at that moment, and a copy to start from. */
+/** What the modal opens on: a tracker cell, what one read found in it at that moment, and a copy to start from. */
 export interface EntryCell extends CellRef {
 	/** The cell's stored entry; none means the cell is empty. */
 	entry?: EntryData;
+	/** The version of the cell that `entry` is from, also when it was empty: a save compares it (M-24). */
+	stamp: EntryStamp;
 	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
 	template?: EntryData;
 }

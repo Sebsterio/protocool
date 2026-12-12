@@ -8,11 +8,10 @@
 //   @/data/meta.ts     getNode(database = db): Promise<string> (16 hex; created once per database, race-safe),
 //                      getClock(database = db): Promise<Hlc | null> (the meta.clock row), countPending(database = db).
 //   @/data/protocols.ts deleteProtocol(id, database = db).
-//   @/data/entries.ts      saveEntry(date, targetId, data | null, database = db) (null deletes).
+//   ../support/entries.ts   saveEntry(date, targetId, data | null, database = db) (null deletes).
 //   Every async data-layer function takes an optional trailing `database` (default `db`). That is the only way a test can
 //   write through the second tab. A write asks for persistent storage once (navigator.storage.persist, guarded).
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { getClock, getNode } from "@/data/meta.ts";
 import { deleteProtocol } from "@/data/protocols.ts";
 import { Hlc, parseHlc } from "@workout-optimizer/shared";
@@ -28,6 +27,7 @@ import {
 	entryLevel,
 	protocolData,
 } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
 

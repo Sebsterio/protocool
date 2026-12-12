@@ -3,7 +3,6 @@
 // finders for the tracker's cells. Written before the code (#161, #162, #163), to the shapes and accessible names of
 // #160's brief.
 import { db } from "@/data/db.ts";
-import { getEntry, saveEntry } from "@/data/entries.ts";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -11,6 +10,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
+import { getEntry, saveEntry } from "../unit/support/entries.ts";
 import { renderAt } from "./render.jsx";
 import { startGuest, withProtocol } from "./seed.js";
 

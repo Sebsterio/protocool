@@ -15,19 +15,23 @@ interface AskDialogProps {
 	/** The choices besides Cancel, in order. */
 	choices: AskChoice[];
 	onCancel: () => void;
+	/** Where the focus goes when the dialog closes; by default, where it was when the dialog opened. */
+	opener?: Element | null;
 	/** A choice is being carried out: the dialog is blocked until it closes or the choice fails. */
 	isPending?: boolean;
 }
 
 /**
  * A confirmation over the page (`role=alertdialog`): a question, Cancel first and focused, then the choices. Escape and a
- * click outside cancel. Used by Duplicate (D-3) and the protocol and target deletes (P-6, P-21).
+ * click outside cancel. Used by Duplicate (D-3), an entry that changed elsewhere (M-24) and the protocol and target
+ * deletes (P-6, P-21).
  */
 export const AskDialog = ({
 	title,
 	children,
 	choices,
 	onCancel,
+	opener: givenOpener,
 	isPending = false,
 }: AskDialogProps) => {
 	const titleId = useId();
@@ -43,9 +47,11 @@ export const AskDialog = ({
 
 	// Focus goes back where it was (the button that opened the dialog) when the dialog closes. Read during the first
 	// render: autoFocus moves focus to Cancel before any effect runs
-	const [opener] = useState(() => document.activeElement);
+	const [opener] = useState(() => givenOpener ?? document.activeElement);
 	useEffect(
 		() => () => {
+			// Only when nothing else took it meanwhile, such as a dialog that replaces this one
+			if (document.activeElement !== document.body) return;
 			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
 		},
 		[opener]
