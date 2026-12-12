@@ -37,7 +37,13 @@ afterEach(cleanup);
 afterEach(() => vi.useRealTimers());
 
 /** What a test fakes to run the service's own timers: setImmediate stays real (fake-indexeddb and Dexie need it). */
-const FAKED = ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] as const;
+const FAKED: ("setTimeout" | "clearTimeout" | "setInterval" | "clearInterval" | "Date")[] = [
+	"setTimeout",
+	"clearTimeout",
+	"setInterval",
+	"clearInterval",
+	"Date",
+];
 
 /** The `<type>:<id>` of every change sent, in order. */
 const sent = () => fake.pushes().flatMap((r) => r.changes.map((c) => `${c.type}:${c.id}`));
