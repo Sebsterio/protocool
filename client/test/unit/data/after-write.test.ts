@@ -15,10 +15,11 @@ import {
 	setAfterWrite,
 } from "@/data/sync-store.ts";
 import { putProtocol, write } from "@/data/write.ts";
+import type { PulledChange } from "@workout-optimizer/shared";
 import Dexie from "dexie";
 import { describe, expect, it, vi } from "vitest";
 
-import { ID_A, ID_B, TARGET_X, entryData, protocolData } from "../support/builders.ts";
+import { ID_A, ID_B, TARGET_X, entryData, protocolData, remoteStamp } from "../support/builders.ts";
 import { page } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
@@ -79,9 +80,16 @@ describe("the data layer's callback", () => {
 		await markRejected([mine!]);
 		expect(await pendingChanges()).toEqual([]);
 		await clearRejectedMarks();
-		const pulled = { ...mine!, id: ID_B, rev: 1 };
+		const pulled: PulledChange = {
+			type: "protocol",
+			id: ID_B,
+			hlc: remoteStamp(0, 1),
+			deleted: false,
+			data: protocolData("Theirs"),
+			rev: 1,
+		};
 		await applyResponse("user-1", page([pulled], 1), [mine!]);
-		expect((await getProtocol(ID_B))?.name).toBe("Mine");
+		expect((await getProtocol(ID_B))?.name).toBe("Theirs");
 		expect(await countPending()).toBe(0);
 		await enqueueAll();
 		await emptyTables();
