@@ -52,7 +52,7 @@ describe("the data layer's callback", () => {
 		expect(afterWrite).toHaveBeenCalledTimes(1);
 		expect(await seen).toBe(2);
 
-		await saveEntry(DATE, TARGET_X, entryData(DATE, TARGET_X));
+		await saveEntry(DATE, TARGET_X, entryData(DATE, TARGET_X), null);
 		expect(afterWrite).toHaveBeenCalledTimes(2);
 	});
 

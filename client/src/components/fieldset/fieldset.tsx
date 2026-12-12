@@ -10,10 +10,12 @@ import "./fieldset.scss";
 
 interface FieldsetProps {
 	disabled: boolean;
+	/** A dialog covers it: nothing inside can take the focus or be clicked, and assistive technology skips it. */
+	inert?: boolean;
 	children?: ReactNode;
 }
 
-export const Fieldset = ({ disabled, children }: FieldsetProps) => {
+export const Fieldset = ({ disabled, inert = false, children }: FieldsetProps) => {
 	const focused = useRef<HTMLElement | null>(null);
 
 	// A layout effect: the focus is back as soon as the controls are, before a key press could get lost
@@ -26,6 +28,7 @@ export const Fieldset = ({ disabled, children }: FieldsetProps) => {
 		<fieldset
 			className="fieldset"
 			disabled={disabled}
+			inert={inert}
 			onFocus={(e) => (focused.current = e.target)}
 			onBlur={(e) => {
 				// Not when disabling the fieldset is what took the focus away

@@ -7,7 +7,6 @@
 // (`deleteProtocol(id, db, { deleteData })`, `deleteTargetFrom(protocolId, targetId, db, { deleteData })`). The test data is built
 // here, with the ids of support/builders.ts.
 import { db } from "@/data/db.ts";
-import { getEntry, saveEntry } from "@/data/entries.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
 import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
@@ -15,6 +14,7 @@ import type { EntryData } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, TARGET_Y } from "../support/builders.ts";
+import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
 

@@ -1,13 +1,13 @@
 // The Tracker page (route "/", the app's home once signed in or as a guest; main container: containers/tracker).
 import { db } from "@/data/db.ts";
-import { getEntry } from "@/data/entries.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
+
+import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
 import { renderAt } from "./render.jsx";
 import { startGuest } from "./seed.js";

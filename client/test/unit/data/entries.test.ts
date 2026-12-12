@@ -2,7 +2,8 @@
 // <local date>:<targetId>, read by date range.
 //
 // Contract these tests fix:
-//   @/data/entries.ts
+//   @/data/entries.ts (saveEntry and getEntry through support/entries.ts, which leaves out the version that the app
+//   compares; that comparison: entry-versions.test.ts)
 //     saveEntry(date: "YYYY-MM-DD", targetId, data: EntryData | null, database = db): Promise<void>
 //         id = `${date}:${targetId}`; the row also has `date` and `targetId` (indexes date, targetId, [targetId+date]);
 //         null writes a tombstone (deleted: true, no data, date and targetId kept)
@@ -12,10 +13,11 @@
 //   Hook (a useLiveQuery wrapper): useEntries(fromDate, toDate). The recovery look-back is recoveryTailDays
 //   (entry-utils.test.ts), computed per screen by the tracker's Day.
 import { db } from "@/data/db.ts";
-import { getEntry, listEntries, saveEntry } from "@/data/entries.ts";
+import { listEntries } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, TARGET_Y, entryData, entryLevel, line } from "../support/builders.ts";
+import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();

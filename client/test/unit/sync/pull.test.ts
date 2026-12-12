@@ -3,10 +3,11 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { getClock, getCursor, setCursor } from "@/data/meta.ts";
+import { readEntry, saveEntry } from "@/data/entries.ts";
+import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
 import { getCurrentProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
-import { parseHlc } from "@workout-optimizer/shared";
+import { clampHlc, parseHlc } from "@workout-optimizer/shared";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
@@ -305,6 +306,54 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			2
 		);
 		expect((await getCurrentProtocol())?.id).toBe(ID_A);
+	});
+
+	it("M-24: #135: the app's own entry coming back, also with a clamped stamp, is no change", async () => {
+		const DAY = "2026-12-04";
+		const mine = entryData(DAY, TARGET_X, { notes: "mine" });
+		await saveEntry(DAY, TARGET_X, mine, null);
+		const { stamp } = await readEntry(DAY, TARGET_X);
+		// The server stores a stamp from a fast clock as an earlier one, and names the sent one in `accepted`
+		fake.push(0, (request) => {
+			const answer = storedFrom(1)(request);
+			const changes = answer.changes.map((c) => ({
+				...c,
+				hlc: clampHlc(c.hlc, Date.now() - 3_600_000),
+			}));
+			expect(changes[0]?.hlc).not.toBe(stamp?.hlc);
+			return { ...answer, changes };
+		});
+		fake.nothingNewAfter(1);
+		harness.start();
+		await syncNow();
+
+		expect(await countPending()).toBe(0); // marked as sent
+		expect(await readEntry(DAY, TARGET_X)).toEqual({ entry: mine, stamp });
+		expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "written" });
+	});
+
+	it("M-24: an entry pulled from another device is a change", async () => {
+		const DAY = "2026-12-04";
+		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X), null);
+		const { stamp } = await readEntry(DAY, TARGET_X);
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		harness.start();
+		await syncNow();
+		const theirs = entryData(DAY, TARGET_X, { notes: "theirs" });
+		await syncPulling({
+			type: "entry",
+			id: `${DAY}:${TARGET_X}`,
+			hlc: remoteStamp(1000),
+			deleted: false,
+			data: theirs,
+			rev: 2,
+		});
+
+		expect(await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X), stamp)).toMatchObject({
+			status: "changed",
+		});
+		expect((await readEntry(DAY, TARGET_X)).entry).toEqual(theirs);
 	});
 });
 

@@ -14,7 +14,6 @@
 // The server's answers are scripted (support/fake-sync-server.ts). The fake itself fails a test in which two requests
 // are open at once. `harness.start()` then `await syncNow()` is two runs: the one on start, and one queued behind it.
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
 import { ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
@@ -24,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
 import { ID_A, ID_B, TARGET_X, days, entryData, protocolData } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import type { Failure } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";

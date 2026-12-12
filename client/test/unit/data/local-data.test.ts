@@ -13,7 +13,6 @@
 //                         getCursor(database = db): Promise<number> (0 when never stored); setCursor(n, database = db)
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
 import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
 import { deleteProtocol, ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
@@ -22,6 +21,7 @@ import { clearLocalData } from "@/sync/sync-service.ts";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, entryData, protocolData } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
 
