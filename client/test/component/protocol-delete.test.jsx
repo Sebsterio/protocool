@@ -215,7 +215,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 		expect(toggle).toHaveAttribute("aria-expanded", "true");
 		const row = await rowOf("secret");
 		expect(row).toBeVisible();
-		await userEvent.click(within(row).getByRole("button", { name: "Show" }));
+		await userEvent.click(within(row).getByRole("button", { name: "Show secret" }));
 
 		await waitFor(async () => expect(await names(OWN)).toEqual(["squats", "stretch", "secret"]));
 		expect((await getProtocol(OWN)).targets.at(-1).hidden).toBeFalsy();
@@ -224,7 +224,9 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 	it("P-22: Show restores a hidden target with its history", async () => {
 		await openEditor();
 		await userEvent.click(screen.getByRole("button", { name: /^Hidden/ }));
-		await userEvent.click(within(await rowOf("secret")).getByRole("button", { name: "Show" }));
+		await userEvent.click(
+			within(await rowOf("secret")).getByRole("button", { name: "Show secret" })
+		);
 
 		await waitFor(async () => expect((await getProtocol(OWN)).targets.at(-1).name).toBe("secret"));
 		expect((await stored(NOW, SECRET.id)).notes).toBe("entry of secret");
