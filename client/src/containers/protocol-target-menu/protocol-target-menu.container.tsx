@@ -1,34 +1,33 @@
+import type { Commit } from "@/contexts/alert";
+import { addTargetTo, updateTarget } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
-import { useProtocol } from "@/data/protocols";
-
-import { useModifyProtocol } from "@/containers/protocol-menu/use-modify-protocol";
 
 import ProtocolTargetMenu from "./protocol-target-menu";
 
-// `data` is { protocolId, target, isNew? }: the protocol is read live, so a save changes the protocol as it is now.
 export interface ProtocolTargetMenuData {
 	protocolId: string;
+	/** What the menu starts from. Save changes only the fields edited here, on the target as it is saved by then. */
 	target: Target;
 	/** A blank target from Add target: Save adds it at the end, Cancel discards it (P-17). */
 	isNew?: boolean;
 }
 
-interface ProtocolTargetMenuContainerProps {
+interface ProtocolTargetMenuContainerProps extends Commit {
 	data: ProtocolTargetMenuData;
 	closeModal: () => void;
 }
 
-const ProtocolTargetMenuContainer = ({ data, closeModal }: ProtocolTargetMenuContainerProps) => {
-	const modifyProtocol = useModifyProtocol();
-	const protocol = useProtocol(data.protocolId);
-	if (!protocol) return null;
+// Doesn't read the protocol: the draft stays on screen when the protocol or the target is deleted elsewhere, and Save
+// then says so
+const ProtocolTargetMenuContainer = ({ data, ...props }: ProtocolTargetMenuContainerProps) => {
+	const { protocolId, target, isNew = false } = data;
 	return (
 		<ProtocolTargetMenu
-			protocol={protocol}
-			target={data.target}
-			isNew={!!data.isNew}
-			closeModal={closeModal}
-			modifyProtocol={modifyProtocol}
+			{...props}
+			target={target}
+			isNew={isNew}
+			addTarget={(added) => addTargetTo(protocolId, added)}
+			updateTarget={(changes) => updateTarget(protocolId, target.id, changes)}
 		/>
 	);
 };

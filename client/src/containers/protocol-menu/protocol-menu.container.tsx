@@ -1,22 +1,33 @@
 import { call } from "@/api/call";
-import { errorMessage, useAlert } from "@/contexts/alert";
+import { errorMessage, useAlert, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
+import {
+	deleteTargetFrom,
+	duplicateTargetIn,
+	hideTargetIn,
+	moveTargetIn,
+	showTargetIn,
+	updateProtocol,
+} from "@/data/protocol-edits";
 import { useProtocol } from "@/data/protocols";
 import type { SavedProtocol } from "@/data/protocols";
 import { useMutation } from "@tanstack/react-query";
 import { endpoints } from "@workout-optimizer/shared";
+import { useState } from "react";
 import { useParams } from "react-router";
 
 import Spinner from "@/components/spinner";
 import NotFound from "@/containers/not-found";
 
 import ProtocolMenu from "./protocol-menu";
-import { useModifyProtocol } from "./use-modify-protocol";
 
 const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const protocol = useProtocol(protocolId);
-	const modify = useModifyProtocol();
+	// The protocol as last seen: if it's deleted elsewhere while the editor is open, an unsaved draft stays on screen
+	const [lastSeen, setLastSeen] = useState<SavedProtocol | null>(null);
+	if (protocol && protocol !== lastSeen) setLastSeen(protocol);
+	const report = useReport();
 	const { openModal } = useModal();
 	const { user } = useAuth();
 	const { showAlert } = useAlert();
@@ -31,16 +42,22 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 
 	if (protocol === undefined) return <Spinner />;
 	// An id that isn't a saved protocol (a stale link, cleared storage)
-	if (protocol === null) return <NotFound />;
+	const shown = protocol ?? lastSeen;
+	if (!shown) return <NotFound />;
 	return (
 		<ProtocolMenu
-			// Keyed on the id so the name and description inputs start over for another protocol
-			key={protocolId}
-			protocol={protocol}
-			modify={modify}
+			protocol={shown}
+			isDeleted={protocol === null}
+			updateProtocol={(changes) => updateProtocol(protocolId, changes)}
+			hideTarget={(id) => hideTargetIn(protocolId, id)}
+			deleteTarget={(id, deleteData) => deleteTargetFrom(protocolId, id, undefined, { deleteData })}
+			// Nothing waits on these three
+			duplicateTarget={(id) => report(() => duplicateTargetIn(protocolId, id))}
+			moveTarget={(id, direction) => report(() => moveTargetIn(protocolId, id, direction))}
+			showTarget={(id) => report(() => showTargetIn(protocolId, id))}
 			openModal={openModal}
-			canPublish={!!user}
-			publish={() => publication.mutate(protocol)}
+			canPublish={!!user && protocol !== null}
+			publish={() => publication.mutate(shown)}
 			isPublishing={publication.isPending}
 			isPublished={publication.isSuccess}
 		/>
@@ -50,7 +67,8 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 // The route element: takes the protocol id from the URL
 const ProtocolMenuRoute = () => {
 	const { protocolId } = useParams();
-	return <ProtocolMenuContainer protocolId={protocolId ?? ""} />;
+	// Keyed on the id so the inputs and the last seen protocol start over for another protocol
+	return <ProtocolMenuContainer key={protocolId} protocolId={protocolId ?? ""} />;
 };
 
 export default ProtocolMenuRoute;

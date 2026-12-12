@@ -12,4 +12,5 @@ export * from "./page";
 export * from "./block";
 export * from "./col";
 export * from "./stack";
+export * from "./fieldset";
 export * from "./color-picker";

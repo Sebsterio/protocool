@@ -3,12 +3,7 @@
 // clock. See push.test.ts for the service's API; the server is the fake in support/fake-sync-server.ts.
 import { db } from "@/data/db.ts";
 import { getClock, getCursor, setCursor } from "@/data/meta.ts";
-import {
-	getCurrentProtocol,
-	getProtocol,
-	listSavedProtocols,
-	saveProtocol,
-} from "@/data/protocols.ts";
+import { getCurrentProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { Hlc, parseHlc } from "@workout-optimizer/shared";
 import { HttpResponse, http } from "msw";
@@ -27,6 +22,7 @@ import {
 } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 import { syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();

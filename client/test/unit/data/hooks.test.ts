@@ -5,12 +5,13 @@
 //   @/data/protocols.ts  useProtocols(): SavedProtocol[] | undefined   (undefined until the first result)
 //   @/data/meta.ts      usePendingCount(): number | undefined        (the outbox size)
 import { usePendingCount } from "@/data/meta.ts";
-import { ensureStarter, saveProtocol, setCurrentProtocol, useProtocols } from "@/data/protocols.ts";
+import { ensureStarter, setCurrentProtocol, useProtocols } from "@/data/protocols.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ID_A, protocolData } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 afterEach(cleanup);

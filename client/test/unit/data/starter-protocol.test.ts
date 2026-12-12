@@ -8,13 +8,14 @@
 //   @/data/protocols.ts         ensureStarter(database = db): writes the starter protocol record and the settings record
 //                              pointing to it, both stamped and queued, when no protocol is saved; otherwise does nothing.
 import { db } from "@/data/db.ts";
-import { ensureStarter, saveProtocol } from "@/data/protocols.ts";
+import { ensureStarter } from "@/data/protocols.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "@/data/starter-protocol.ts";
 import { ProtocolData } from "@workout-optimizer/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ID_A, protocolData } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 

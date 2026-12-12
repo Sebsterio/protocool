@@ -1,7 +1,9 @@
 // Database seeding helpers shared by the component tests (the database itself is fresh for every test, setup.js).
 import { db } from "@/data/db.ts";
 import { setMeta, setMode } from "@/data/meta.ts";
-import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
+import { ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
+
+import { saveProtocol } from "../unit/support/save-protocol.ts";
 
 // The app's first start: the starter protocol is saved (App does this at startup)
 export const withStandardProtocol = () => ensureStarter();

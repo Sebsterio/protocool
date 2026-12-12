@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
+import { Fieldset } from "@/components";
+
 export interface AskChoice {
 	label: string;
 	onChoose: () => void;
@@ -12,23 +14,31 @@ interface AskDialogProps {
 	/** The choices besides Cancel, in order. */
 	choices: AskChoice[];
 	onCancel: () => void;
+	/** A choice is being carried out: the dialog is blocked until it closes or the choice fails. */
+	isPending?: boolean;
 }
 
 /**
  * A confirmation over the page (`role=alertdialog`): a question, Cancel first and focused, then the choices. Escape and a
  * click outside cancel. Used by Duplicate (D-3) and the protocol and target deletes (P-6, P-21).
  */
-export const AskDialog = ({ title, children, choices, onCancel }: AskDialogProps) => {
+export const AskDialog = ({
+	title,
+	children,
+	choices,
+	onCancel,
+	isPending = false,
+}: AskDialogProps) => {
 	const titleId = useId();
 	const textId = useId();
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onCancel();
+			if (e.key === "Escape" && !isPending) onCancel();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [onCancel]);
+	}, [onCancel, isPending]);
 
 	// Focus goes back where it was (the button that opened the dialog) when the dialog closes. Read during the first
 	// render: autoFocus moves focus to Cancel before any effect runs
@@ -42,7 +52,7 @@ export const AskDialog = ({ title, children, choices, onCancel }: AskDialogProps
 
 	return (
 		<div className="modal">
-			<div className="modal__bg" onClick={onCancel}></div>
+			<div className="modal__bg" onClick={isPending ? undefined : onCancel}></div>
 			<div
 				className="modal__card"
 				role="alertdialog"
@@ -55,14 +65,16 @@ export const AskDialog = ({ title, children, choices, onCancel }: AskDialogProps
 				</h2>
 				<div id={textId}>{children}</div>
 				<div className="modal__actions">
-					<button type="button" className="button" onClick={onCancel} autoFocus>
-						Cancel
-					</button>
-					{choices.map(({ label, onChoose }) => (
-						<button key={label} type="button" className="button" onClick={onChoose}>
-							{label}
+					<Fieldset disabled={isPending}>
+						<button type="button" className="button" onClick={onCancel} autoFocus>
+							Cancel
 						</button>
-					))}
+						{choices.map(({ label, onChoose }) => (
+							<button key={label} type="button" className="button" onClick={onChoose}>
+								{label}
+							</button>
+						))}
+					</Fieldset>
 				</div>
 			</div>
 		</div>

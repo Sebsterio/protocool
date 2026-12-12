@@ -3,7 +3,6 @@
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { getMeta, getMode, setMeta } from "@/data/meta.ts";
-import { saveProtocol } from "@/data/protocols.ts";
 import { startSync, syncNow } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import Account from "@/containers/account";
 
 import { FakeSyncServer } from "../unit/support/fake-sync-server.ts";
+import { saveProtocol } from "../unit/support/save-protocol.ts";
 
 import { renderAt } from "./render.jsx";
 import { startAccount, target, user } from "./seed.js";

@@ -17,7 +17,7 @@
 import { db } from "@/data/db.ts";
 import { saveEntry } from "@/data/entries.ts";
 import { countPending } from "@/data/meta.ts";
-import { deleteProtocol, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
+import { deleteProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { SYNC_LIMITS } from "@workout-optimizer/shared";
 import { HttpResponse, http } from "msw";
@@ -36,6 +36,7 @@ import {
 } from "../support/builders.ts";
 import { fakeSyncServer } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 import { syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();

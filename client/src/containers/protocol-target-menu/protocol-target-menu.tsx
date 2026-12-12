@@ -1,16 +1,14 @@
-import { useAlert } from "@/contexts/alert";
-import { MAX_TARGETS, addTarget, replaceTarget } from "@/data/protocol-targets";
+import type { Commit } from "@/contexts/alert";
+import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
-import type { SavedProtocol } from "@/data/protocols";
-import type { ProtocolData } from "@workout-optimizer/shared";
 import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { Button, Heading, Menu, Row, Stack } from "@/components";
+import { Button, Fieldset, Heading, Menu, Row, Stack } from "@/components";
 import { cleanInput } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
-import { renewRetypedIds, validateTarget } from "./protocol-target-menu.utils";
+import { changedFields, renewRetypedIds } from "./protocol-target-menu.utils";
 import type { Level, Metric } from "./protocol-target-menu.utils";
 
 /** Everything a tab can use; each tab's component takes the part it needs. */
@@ -56,24 +54,24 @@ const tabsList: Tab[] = [
 	},
 ];
 
-interface ProtocolTargetMenuProps {
-	protocol: SavedProtocol;
+interface ProtocolTargetMenuProps extends Commit {
 	target: Target;
 	/** A blank target from Add target, not in the protocol until Save (P-17). */
 	isNew: boolean;
 	closeModal: () => void;
-	modifyProtocol: (protocol: SavedProtocol, changes: Partial<ProtocolData>) => void;
+	addTarget: (target: Target) => Promise<void>;
+	updateTarget: (changes: TargetChanges) => Promise<void>;
 }
 
 const ProtocolTargetMenu = ({
-	protocol,
 	target,
 	isNew,
 	closeModal,
-	modifyProtocol,
+	addTarget,
+	updateTarget,
+	isPending,
+	commit,
 }: ProtocolTargetMenuProps) => {
-	const { showAlert } = useAlert();
-
 	const [name, setName] = useState(target.name || "");
 	const [description, setDescription] = useState(target.description || "");
 	const [levels, setLevels] = useState<Level[]>(target.levels || []);
@@ -89,30 +87,20 @@ const ProtocolTargetMenu = ({
 
 	const handleSubmit = (e: MouseEvent) => {
 		e.preventDefault();
-		const otherNames = protocol.targets.filter((f) => f.id !== target.id).map((f) => f.name);
-		const problem = validateTarget({ name, description, levels, metrics }, otherNames);
-		if (problem) return showAlert(problem);
-		// The id stays, so the target's entries stay with it. The fields the menu doesn't edit (hidden) come from the
-		// target as saved now, so a Hide made meanwhile (another tab, a sync) isn't undone
-		const live = protocol.targets.find((f) => f.id === target.id) ?? target;
-		const newTarget: Target = {
-			...live,
+		const draft = {
 			name,
-			levels,
-			// Against the target as saved now: a type change synced meanwhile is overwritten, as the whole target is
-			metrics: renewRetypedIds(live.metrics, metrics),
+			description,
 			icon,
+			levels,
+			// A type change gives the metric a new id (P-27)
+			metrics: renewRetypedIds(target.metrics, metrics),
 		};
-		if (description) newTarget.description = description;
-		else delete newTarget.description;
-		if (isNew && protocol.targets.length >= MAX_TARGETS)
-			return showAlert(`A protocol holds at most ${MAX_TARGETS} targets.`);
-		// A new target goes at the end (P-17); an edited one stays in its place
-		const targets = isNew
-			? addTarget(protocol.targets, newTarget)
-			: replaceTarget(protocol.targets, target.id, newTarget);
-		modifyProtocol(protocol, { targets });
-		closeModal();
+		// The rules (P-25 to P-29) are checked against the protocol as it is now, so the save refuses what breaks them
+		commit(async () => {
+			if (isNew) await addTarget({ ...target, ...draft });
+			else await updateTarget(changedFields(target, draft));
+			closeModal();
+		});
 	};
 
 	// Uniqueness is checked at Save (P-25), so a name can grow through another target's name ("arms" to "arms 2")
@@ -144,21 +132,26 @@ const ProtocolTargetMenu = ({
 	);
 
 	return (
-		<Menu header={menuHeader} footer={menuFooter}>
-			{/* Main content */}
-			{tab.render({
-				name,
-				handleEditName,
-				description,
-				setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
-				icon,
-				setIcon,
-				metrics,
-				setMetrics,
-				levels,
-				setLevels,
-			})}
-		</Menu>
+		<Fieldset disabled={isPending}>
+			<Menu header={menuHeader} footer={menuFooter}>
+				{/* Main content */}
+				{tab.render({
+					name,
+					handleEditName,
+					description,
+					setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
+					icon,
+					// The icons aren't form controls, so the fieldset doesn't block them
+					setIcon: (key) => {
+						if (!isPending) setIcon(key);
+					},
+					metrics,
+					setMetrics,
+					levels,
+					setLevels,
+				})}
+			</Menu>
+		</Fieldset>
 	);
 };
 

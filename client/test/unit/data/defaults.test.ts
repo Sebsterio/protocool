@@ -13,7 +13,6 @@ import {
 	deleteProtocol,
 	ensureStarter,
 	getCurrentProtocol,
-	saveProtocol,
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
 import { formatHlc, isNewer } from "@workout-optimizer/shared";
@@ -21,6 +20,7 @@ import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, protocolData, target } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 

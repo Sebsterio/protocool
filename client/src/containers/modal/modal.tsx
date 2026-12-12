@@ -1,3 +1,4 @@
+import { useCommit } from "@/contexts/alert";
 import type { DeletedEntry, ModalData, ModalMode } from "@/contexts/modal";
 import type { PublicProtocol } from "@workout-optimizer/shared";
 import { useEffect, useId } from "react";
@@ -56,6 +57,8 @@ const Modal = ({
 	dismissDeleted,
 }: ModalProps) => {
 	const titleId = useId();
+	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
+	const { isPending, commit } = useCommit();
 
 	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
 	useEffect(() => {
@@ -78,13 +81,18 @@ const Modal = ({
 		<>
 			{isOpen && (
 				<div className="modal">
-					<div className="modal__bg" onClick={closeModal}></div>
+					<div className="modal__bg" onClick={isPending ? undefined : closeModal}></div>
 					<div className="modal__card" role="dialog" aria-modal="true" {...name}>
 						{mode === "entry" && (
 							<EntryModal cellData={data as EntryCell} titleId={titleId} closeModal={closeModal} />
 						)}
 						{mode === "protocol-target" && (
-							<ProtocolTargetMenu data={data as ProtocolTargetMenuData} closeModal={closeModal} />
+							<ProtocolTargetMenu
+								data={data as ProtocolTargetMenuData}
+								closeModal={closeModal}
+								isPending={isPending}
+								commit={commit}
+							/>
 						)}
 						{mode === "protocol" && <ProtocolPreview protocol={data as PublicProtocol} />}
 					</div>

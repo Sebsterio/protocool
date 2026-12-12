@@ -1,0 +1,4 @@
+// No box of its own, so the content is laid out as if it weren't there
+.fieldset {
+	display: contents;
+}
