@@ -1,4 +1,5 @@
-// The sync service (ADR 0020, 0022): runs outside React, talks to POST /api/sync and writes through Dexie.
+// The sync service (ADR 0020, 0022): runs outside React, talks to POST /api/sync, and reads and writes the device's
+// data through `data/` (ADR 0034).
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
 // debounce after a local write, and an interval. It never runs in guest mode, and only for the account whose data the
@@ -6,18 +7,19 @@
 // must never push or pull into another account's data). It never runs twice at once: a request made during a sync
 // queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
-import { db, outboxKey } from "@/data/db.ts";
+import { emptyTables } from "@/data/empty-tables.ts";
+import { getCursor, getMeta, getMode, usePendingCount, useRejectedCount } from "@/data/meta.ts";
+import { ensureStarter } from "@/data/protocols.ts";
 import {
-	getCursor,
-	getMeta,
-	getMode,
-	nodeIn,
-	setMeta,
-	usePendingCount,
-	useRejectedCount,
-} from "@/data/meta.ts";
-import { SYNC_LIMITS, isNewer, mergeHlc, sync } from "@workout-optimizer/shared";
-import type { Change, ChangeRef, PulledChange, SyncResponse } from "@workout-optimizer/shared";
+	AccountChanged,
+	applyResponse,
+	clearRejectedMarks,
+	markRejected,
+	pendingChanges,
+	setAfterWrite,
+} from "@/data/sync-store.ts";
+import { SYNC_LIMITS, sync } from "@workout-optimizer/shared";
+import type { Change } from "@workout-optimizer/shared";
 import { useSyncExternalStore } from "react";
 
 export type SyncStatus = "idle" | "syncing" | "error";
@@ -67,9 +69,6 @@ export function useSyncStatus() {
 
 type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, "onUnauthorized">;
 
-/** The account's data was cleared or replaced while a sync ran: nothing of that run may be written. */
-class AccountChanged extends Error {}
-
 let config: Config | null = null;
 /** Resolves when the refused marks of the latest start are cleared; every run waits for it. */
 let ready: Promise<void> = Promise.resolve();
@@ -90,6 +89,7 @@ export function startSync(options: SyncOptions): () => void {
 		...options,
 	};
 	config = started;
+	setAfterWrite(scheduleSync);
 	// Once per start every refused change gets another try (a fixed client or server); the server marks it again if it
 	// still refuses it.
 	ready = clearRejectedMarks().catch(() => undefined);
@@ -108,8 +108,8 @@ export function startSync(options: SyncOptions): () => void {
 	};
 }
 
-/** The data layer calls this after every write; the sync starts `debounceMs` after the last call. */
-export function scheduleSync() {
+/** The data layer calls this after every local write; the sync starts `debounceMs` after the last call. */
+function scheduleSync() {
 	const scheduled = config;
 	if (!scheduled) return;
 	clearTimeout(debounceTimer);
@@ -126,8 +126,8 @@ export function syncNow(): Promise<void> {
 }
 
 /**
- * Stops new runs and waits for the running one (and the one queued behind it) to finish. Call it before the device's
- * data is cleared, so a sync in flight can't write the old account's data back; `resumeSync` lets runs start again.
+ * Stops new runs and waits for the running one (and the one queued behind it) to finish; `resumeSync` lets runs start
+ * again. To clear the device's data, call `clearLocalData`, which does both.
  */
 export async function pauseSync(): Promise<void> {
 	paused = true;
@@ -137,6 +137,21 @@ export async function pauseSync(): Promise<void> {
 
 export function resumeSync() {
 	paused = false;
+}
+
+/**
+ * Logout, account deletion and another user's sign-in: empties the device, then writes the starter protocol again. The
+ * only way to clear the device (ADR 0034): a sync in flight would write the old account's data back, so it stops the
+ * triggers and waits for that sync first.
+ */
+export async function clearLocalData(): Promise<void> {
+	await pauseSync();
+	try {
+		await emptyTables();
+		await ensureStarter();
+	} finally {
+		resumeSync();
+	}
 }
 
 function request(): Promise<void> {
@@ -192,26 +207,6 @@ async function runOnce() {
 // --- Push ----------------------------------------------------------------------------------------------------------
 
 const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
-
-/**
- * The outbox as changes, built from the current records: the outbox holds only keys and stamps. An entry whose record
- * is gone (the data was cleared) is dropped.
- */
-async function pendingChanges(): Promise<Change[]> {
-	const changes: Change[] = [];
-	for (const entry of await db.outbox.orderBy("key").toArray()) {
-		if (entry.rejected) continue; // refused by the server; tried again at the next start
-		const record = await db.recordTables[entry.type].get(entry.id);
-		if (!record) {
-			await db.outbox.delete(entry.key);
-			continue;
-		}
-		const { id, hlc, deleted, data } = record;
-		// The ids and data were validated when written; the server validates again. The union is too wide for TypeScript.
-		changes.push({ type: entry.type, id, hlc, deleted, ...(deleted ? {} : { data }) } as Change);
-	}
-	return changes;
-}
 
 /**
  * Splits changes into requests of at most `pushMaxChanges` changes and under `pushMaxBytes` serialized bytes. A change
@@ -288,7 +283,7 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 			signal: run.signal(),
 		});
 		// Accepted and ignored changes are both done. The response also carries the pull for this cursor.
-		await applyResponse(run, response, [...response.accepted, ...response.ignored]);
+		await applyResponse(run.accountId, response, [...response.accepted, ...response.ignored]);
 	} catch (error) {
 		const named = namedChanges(error, changes.length);
 		if (named.size === 0) throw error;
@@ -300,23 +295,6 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 	}
 }
 
-/** Marks refused changes in the outbox (only while the entry still holds the refused stamp). */
-async function markRejected(changes: Change[]) {
-	await db.transaction("rw", db.outbox, async () => {
-		for (const change of changes) {
-			const key = outboxKey(change.type, change.id);
-			const entry = await db.outbox.get(key);
-			if (entry?.hlc === change.hlc) await db.outbox.put({ ...entry, rejected: true });
-		}
-	});
-}
-
-async function clearRejectedMarks() {
-	await db.outbox.toCollection().modify((entry) => {
-		if (entry.rejected) delete entry.rejected;
-	});
-}
-
 // --- Pull ----------------------------------------------------------------------------------------------------------
 
 async function pull(run: Run) {
@@ -326,57 +304,7 @@ async function pull(run: Run) {
 			body: { cursor: await getCursor(), changes: [] },
 			signal: run.signal(),
 		});
-		await applyResponse(run, response, []);
+		await applyResponse(run.accountId, response, []);
 		if (!response.more) return;
-	}
-}
-
-/**
- * Applies one response in one transaction: clears the pushed changes from the outbox, applies the pulled changes and
- * stores the cursor. The transaction first checks that the device still holds the data of the account the run is for
- * (the data may have been cleared or replaced meanwhile, here or in another tab) and writes nothing if not.
- */
-async function applyResponse(run: Run, response: SyncResponse, pushed: ChangeRef[]) {
-	await db.transaction("rw", db.allTables, async () => {
-		if ((await getMeta("accountId", db)) !== run.accountId) throw new AccountChanged();
-
-		for (const { type, id, hlc } of pushed) {
-			// Only if the entry still holds the stamp that was pushed. An edit made during the push replaced the entry
-			// with a newer stamp, and that change hasn't been sent.
-			const key = outboxKey(type, id);
-			if ((await db.outbox.get(key))?.hlc === hlc) await db.outbox.delete(key);
-		}
-
-		const node = await nodeIn(db);
-		let clock = (await getMeta("clock", db)) ?? null;
-		for (const change of response.changes) {
-			// Every pulled stamp goes into the clock, so the next local stamp is newer than all of them.
-			clock = mergeHlc(clock, change.hlc, node, Date.now());
-			await applyPulledChange(change);
-		}
-		if (clock) await setMeta("clock", clock, db);
-
-		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
-		await setMeta("cursor", response.cursor, db);
-	});
-}
-
-/** Last write wins by stamp, except that a pending local change beats an older pulled one. Inside a transaction. */
-async function applyPulledChange(change: PulledChange) {
-	const pending = await db.outbox.get(outboxKey(change.type, change.id));
-	if (pending && pending.hlc >= change.hlc) return; // ours is newer and will be pushed
-	const table = db.recordTables[change.type];
-	if (!isNewer(change.hlc, (await table.get(change.id))?.hlc)) return;
-
-	// The pulled change replaces the record, so a pending (older) local change of it is obsolete
-	await db.outbox.delete(outboxKey(change.type, change.id));
-	const { id, hlc, deleted } = change;
-	// A tombstone keeps no data.
-	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };
-	if (change.type === "entry") {
-		const separator = id.indexOf(":");
-		await table.put({ ...row, date: id.slice(0, separator), targetId: id.slice(separator + 1) });
-	} else {
-		await table.put(row);
 	}
 }

@@ -5,10 +5,10 @@ import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
 import { isApiError } from "@/api/call.ts";
 import { useAlert } from "@/contexts/alert.tsx";
-import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
+import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/protocols.ts";
-import { syncNow } from "@/sync/sync-service.ts";
+import { clearLocalData, syncNow } from "@/sync/sync-service.ts";
 import {
 	createContext,
 	useCallback,

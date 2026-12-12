@@ -113,7 +113,8 @@ const copyOnto = (s: ModalState, cell: ModalData): ModalState => ({
 	deleted: toastAfterOpening(s.deleted, "entry", cell),
 });
 
-// The clicked cell with its entry and stamp from one read: the pick mode's destination (D-2, D-3), or the cell to edit (M-1)
+// The clicked cell with its entry and stamp from one read: the pick mode's destination (D-2, D-3), or the cell to edit
+// (M-1)
 const withEntry = (s: ModalState, opening: CellRef, read: EntryRead): ModalState => {
 	const cell = { ...opening, ...read };
 	if (s.picking) return read.entry ? { ...s, opening: null, confirming: cell } : copyOnto(s, cell);

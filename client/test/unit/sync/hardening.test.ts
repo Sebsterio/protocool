@@ -13,13 +13,13 @@
 // The server's answers are scripted (support/fake-sync-server.ts); which changes the real server refuses, ignores and
 // sends back is tested in test/api/sync.test.js. `harness.start()` then `await syncNow()` is two runs.
 import { db } from "@/data/db.ts";
-import { clearLocalData, enqueueAll } from "@/data/local-data.ts";
-import { countPending, getCursor, setMeta } from "@/data/meta.ts";
+import { enqueueAll } from "@/data/local-data.ts";
+import { countPending, getCursor, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
-import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
+import { clearLocalData, getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { until } from "../support/async.ts";
 import {
@@ -243,6 +243,47 @@ describe("clearing the local data during a sync", () => {
 		expect(getSyncStatus()).toBe("idle");
 		expect((await listSavedProtocols()).map((p) => p.id)).toEqual(["standard"]);
 		expect(await db.entries.count()).toBe(0);
+	});
+
+	it("ADR 0034: no sync starts until the device is cleared, not even one already queued; then sync works again", async () => {
+		const gate = Promise.withResolvers<void>();
+		fake.pull(0, async () => {
+			await gate.promise;
+			return page([live(1, ID_B, "Remote", remoteStamp(0, 1))], 1);
+		});
+		harness.start({ debounceMs: 1 });
+		await until(() => fake.requests.length === 1);
+		const queued = syncNow();
+
+		const clearing = clearLocalData();
+		const during = syncNow();
+		window.dispatchEvent(new Event("online"));
+		gate.resolve();
+		await Promise.all([clearing, queued, during]);
+		expect(fake.requests).toHaveLength(1); // only the run that was in flight
+		expect((await listSavedProtocols()).map((p) => p.id)).toEqual(["standard"]);
+		expect(await getCursor()).toBe(0);
+
+		// The next account on this device
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(2);
+		await setMode("account");
+		await setMeta("accountId", USER);
+		await syncNow();
+		expect(fake.pushes()[0]!.changes.map((c) => c.id)).toEqual(["standard", "settings"]);
+	});
+
+	it("ADR 0034: when clearing fails, the data is kept and sync works again", async () => {
+		await saveProtocol(ID_A, protocolData("Kept"));
+		vi.spyOn(db.meta, "clear").mockRejectedValueOnce(new Error("disk"));
+		await expect(clearLocalData()).rejects.toThrow("disk");
+		expect((await listSavedProtocols()).map((p) => p.id)).toEqual([ID_A]);
+
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		harness.start();
+		await syncNow();
+		expect(await countPending()).toBe(0);
 	});
 });
 

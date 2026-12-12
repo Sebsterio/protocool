@@ -1,5 +1,5 @@
 // The local database (ADR 0022): one Dexie database per browser profile. Records are the wire records of the sync
-// protocol (ADR 0020/0021) plus the stamp of their last change; only `src/data/` and `src/sync/` touch it.
+// protocol (ADR 0020/0021) plus the stamp of their last change; only `src/data/` touches it (ADR 0034).
 import type { EntryData, Hlc, ProtocolData, SettingsData } from "@workout-optimizer/shared";
 import Dexie from "dexie";
 import type { Table } from "dexie";

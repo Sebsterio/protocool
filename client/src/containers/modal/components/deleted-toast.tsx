@@ -46,7 +46,7 @@ export const DeletedToast = ({
 			<p className="toast__text">
 				{deleted.summary}
 				{isOvertaken &&
-					" Undo restored nothing: it was changed in another tab or on another device after that."}
+					" Undo restored nothing: the entry has changed since in another tab or on another device."}
 			</p>
 			<div className="toast__actions">
 				<Fieldset disabled={isPending}>
