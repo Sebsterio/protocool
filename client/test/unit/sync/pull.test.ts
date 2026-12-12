@@ -165,7 +165,11 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		["an earlier wall time", "001796358870122:99999:ffffffffffffffff", "Stored"],
 		["the same time and a higher counter", "001796358870123:00003:0000000000000001", "Pulled"],
 		["the same time and a lower counter", "001796358870123:00001:ffffffffffffffff", "Stored"],
-		["the same time and counter, a higher node", "001796358870123:00002:9f3c1a7be2d04c56", "Pulled"],
+		[
+			"the same time and counter, a higher node",
+			"001796358870123:00002:9f3c1a7be2d04c56",
+			"Pulled",
+		],
 		["the same time and counter, a lower node", "001796358870123:00002:9f3c1a7be2d04c54", "Stored"],
 		["the same stamp", "001796358870123:00002:9f3c1a7be2d04c55", "Stored"],
 	])("ADR 0020: a pulled change with %s: %s leaves %s", async (_name, incoming, kept) => {

@@ -21,9 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
  * request that stays open until the client aborts it.
  */
 export type Failure =
-	| { status: 400 | 401 | 500; body: ErrorBody | string }
-	| "network error"
-	| "no answer";
+	{ status: 400 | 401 | 500; body: ErrorBody | string } | "network error" | "no answer";
 /** A pull accepts and ignores nothing. */
 type Page = SyncResponse & { accepted: []; ignored: [] };
 /** A function runs while the request is open: it can hold the answer back, or write to the database first. */
