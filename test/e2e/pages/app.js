@@ -31,4 +31,34 @@ export class App {
 	alertText() {
 		return this.page.locator(".alert__message");
 	}
+
+	// What assistive technology announces; its X
+	announcement() {
+		return this.page.getByRole("alert");
+	}
+	dismissAlertButton() {
+		return this.page.getByRole("button", { name: "Dismiss message" });
+	}
+
+	// Whether the message is what the user sees at its place, with nothing (a dialog, its backdrop) over it
+	async expectAlertOnTop() {
+		await expect(this.alertText()).toBeVisible();
+		const isOnTop = await this.alertText().evaluate((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return element.contains(
+				element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2)
+			);
+		});
+		expect(isOnTop).toBe(true);
+	}
+
+	// Presses Tab until the alert's X has the focus; fails if it can't be reached
+	async tabToDismissAlert() {
+		const isFocused = () =>
+			this.dismissAlertButton().evaluate(
+				(element) => element === element.ownerDocument.activeElement
+			);
+		for (let i = 0; i < 100 && !(await isFocused()); i++) await this.page.keyboard.press("Tab");
+		await expect(this.dismissAlertButton()).toBeFocused();
+	}
 }
