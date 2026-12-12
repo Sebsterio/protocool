@@ -3,7 +3,7 @@ import { useModal } from "@/contexts/modal";
 import { deleteEntry, saveEntry } from "@/data/entries";
 import type { EntryStamp } from "@/data/entries";
 import type { EntryData } from "@workout-optimizer/shared";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { ChangedWarning } from "./components";
 import EntryModal from "./entry-modal";
@@ -48,7 +48,8 @@ const EntryModalContainer = ({
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 
 	const isWarning = !!conflict;
-	useEffect(() => {
+	// A layout effect: the alert changes owner before anyone can see or read both dialogs
+	useLayoutEffect(() => {
 		if (!isWarning) return;
 		setIsCovered(true);
 		return () => setIsCovered(false);
