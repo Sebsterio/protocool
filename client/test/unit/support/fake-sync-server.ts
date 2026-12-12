@@ -1,113 +1,155 @@
-// A tiny in-memory POST /api/sync on MSW: per-record last-write-wins by stamp, a revision counter and a cursor, the way
-// ADR 0020's addendum describes the server, so the sync service can be tested against realistic answers.
+// POST /api/sync on MSW with scripted answers: the test says what the server returns, request by request, and checks
+// what the client sent. The fake knows none of the server's rules (which change wins, which page comes next): those are
+// tested against the real server in test/api/sync.test.js.
 //
-//   const { fake, msw } = fakeSyncServer();   // call at the top of a test file
-//   fake.requests           every request body received, in order (already validated against the strict SyncRequest)
-//   fake.pushes()           the requests that carried changes
-//   fake.sizes              the UTF-8 byte length of each request body
-//   fake.records            Map "<type>:<id>" -> the stored change with its rev
-//   fake.seed(change)       stores a change as if another device had pushed it (bypasses last-write-wins, gets a new rev)
-//   fake.pageSize           most changes per response (default SYNC_LIMITS.pullMaxChanges)
-//   fake.beforeRespond      async hook run with (request, index) before the answer is computed (to edit data or block)
-//   fake.inflight/maxInflight  concurrent requests now / at most
-//   msw                     the MSW server; `msw.use(http.post("*/api/sync", ...))` overrides the fake for one test
-import { SYNC_LIMITS, SyncRequest, isNewer } from "@workout-optimizer/shared";
-import type { Change, ChangeRef, PulledChange } from "@workout-optimizer/shared";
+//   const fake = fakeSyncServer();            // call at the top of a test file
+//   fake.push(0, storedFrom(1))               the next request carries changes and cursor 0, and gets this answer
+//   fake.pull(1, page([change], 2))           the next one carries no changes and cursor 1, and gets this answer
+//   fake.nothingNewAfter(2)                   when no scripted request is left: any number of pulls from cursor 2
+//   fake.requests, pushes(), sizes            the request bodies so far, those with changes, and their UTF-8 sizes
+//
+// The test fails when a request isn't the scripted one (push or pull, and its cursor), when two requests are open at
+// once, when a scripted request never came, and when a request or an answer breaks the shared contract.
+import { SyncRequest, SyncResponse } from "@workout-optimizer/shared";
+import type { ErrorBody, PulledChange } from "@workout-optimizer/shared";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 
-type Request = ReturnType<typeof SyncRequest.parse>;
+/**
+ * A failure: a status with an error body (a string is a body that isn't the API's), a connection that breaks, or a
+ * request that stays open until the client aborts it.
+ */
+export type Failure =
+	{ status: 400 | 401 | 500; body: ErrorBody | string } | "network error" | "no answer";
+/** A pull accepts and ignores nothing. */
+type Page = SyncResponse & { accepted: []; ignored: [] };
+/** A function runs while the request is open: it can hold the answer back, or write to the database first. */
+type Scripted<T> = T | Failure | ((request: SyncRequest) => T | Failure | Promise<T | Failure>);
+
+interface Step {
+	kind: "push" | "pull";
+	cursor: number;
+	answer: Scripted<SyncResponse>;
+}
+
+/** An answer with these changes and no more pages after `cursor`, unless `more`. */
+export const page = (changes: PulledChange[], cursor: number, more = false): Page => ({
+	accepted: [],
+	ignored: [],
+	changes,
+	cursor,
+	more,
+});
+
+/** The answer to a push of which every change was stored: they come back with the revisions from `firstRev` on. */
+export const storedFrom =
+	(firstRev: number) =>
+	({ changes }: SyncRequest): SyncResponse => ({
+		accepted: changes.map(({ type, id, hlc }) => ({ type, id, hlc })),
+		ignored: [],
+		changes: changes.map((change, i) => ({ ...change, rev: firstRev + i })),
+		cursor: firstRev + changes.length - 1,
+		more: false,
+	});
+
+const describeStep = ({ kind, cursor }: Pick<Step, "kind" | "cursor">) =>
+	`a ${kind} from cursor ${cursor}`;
 
 export class FakeSyncServer {
-	requests: Request[] = [];
+	requests: SyncRequest[] = [];
 	sizes: number[] = [];
-	records = new Map<string, PulledChange>();
-	counter = 0;
-	pageSize: number = SYNC_LIMITS.pullMaxChanges;
-	beforeRespond?: (request: Request, index: number) => Promise<void> | void;
-	inflight = 0;
-	maxInflight = 0;
+	private steps: Step[] = [];
+	private idleCursor: number | undefined;
+	private open = 0;
+	private problems: string[] = [];
 
 	reset(): void {
 		this.requests = [];
 		this.sizes = [];
-		this.records = new Map();
-		this.counter = 0;
-		this.pageSize = SYNC_LIMITS.pullMaxChanges;
-		this.beforeRespond = undefined;
-		this.inflight = 0;
-		this.maxInflight = 0;
+		this.steps = [];
+		this.idleCursor = undefined;
+		this.open = 0;
+		this.problems = [];
 	}
 
-	pushes(): Request[] {
+	push(cursor: number, answer: Scripted<SyncResponse>): void {
+		this.steps.push({ kind: "push", cursor, answer });
+	}
+
+	pull(cursor: number, answer: Scripted<Page>): void {
+		this.steps.push({ kind: "pull", cursor, answer });
+	}
+
+	nothingNewAfter(cursor: number): void {
+		this.idleCursor = cursor;
+	}
+
+	pushes(): SyncRequest[] {
 		return this.requests.filter((r) => r.changes.length > 0);
 	}
 
-	seed(change: Change): void {
-		this.records.set(`${change.type}:${change.id}`, {
-			...change,
-			rev: ++this.counter,
-		} as PulledChange);
+	/** Fails the test when the requests weren't the scripted ones. Soft: a throw in `afterEach` would skip other hooks. */
+	verify(): void {
+		const missing = this.steps.map((step) => `never requested: ${describeStep(step)}`);
+		expect.soft([...this.problems, ...missing], "fake /api/sync").toEqual([]);
 	}
 
-	handle = async ({ request }: { request: globalThis.Request }) => {
-		const text = await request.text();
-		const parsed = SyncRequest.safeParse(JSON.parse(text));
-		if (!parsed.success) {
-			// A malformed request is the client's bug: say what is wrong so the failing test shows it.
-			return HttpResponse.json(
-				{ error: { message: "invalid sync request", issues: parsed.error.issues } },
-				{ status: 400 }
-			);
-		}
-		const body = parsed.data;
-		const index = this.requests.length;
-		this.requests.push(body);
-		this.sizes.push(new TextEncoder().encode(text).length);
-		this.inflight++;
-		this.maxInflight = Math.max(this.maxInflight, this.inflight);
+	handle = async ({ request }: { request: Request }): Promise<Response> => {
+		this.open++;
 		try {
-			await this.beforeRespond?.(body, index);
-
-			const accepted: ChangeRef[] = [];
-			const ignored: ChangeRef[] = [];
-			for (const change of body.changes) {
-				const key = `${change.type}:${change.id}`;
-				const ref = { type: change.type, id: change.id, hlc: change.hlc };
-				if (isNewer(change.hlc, this.records.get(key)?.hlc)) {
-					this.records.set(key, { ...change, rev: ++this.counter } as PulledChange);
-					accepted.push(ref);
-				} else {
-					ignored.push(ref);
-				}
-			}
-
-			// A cursor beyond the user's counter starts again from 0 (so the answer's cursor can be lower).
-			const after = body.cursor > this.counter ? 0 : body.cursor;
-			const later = [...this.records.values()]
-				.filter((r) => r.rev > after)
-				.sort((a, b) => a.rev - b.rev);
-			const page = later.slice(0, this.pageSize);
-			return HttpResponse.json({
-				accepted,
-				ignored,
-				changes: page,
-				cursor: page.length > 0 ? page[page.length - 1]!.rev : after,
-				more: later.length > page.length,
-			});
+			if (this.open > 1) this.problems.push("two requests open at once");
+			return await this.answer(await request.text(), request.signal);
+		} catch (error) {
+			this.problems.push(String(error));
+			return new HttpResponse(null, { status: 500 });
 		} finally {
-			this.inflight--;
+			this.open--;
 		}
 	};
+
+	private async answer(text: string, signal: AbortSignal): Promise<Response> {
+		const body = SyncRequest.parse(JSON.parse(text));
+		this.requests.push(body);
+		this.sizes.push(new TextEncoder().encode(text).length);
+
+		const answer = this.next(body);
+		const result = typeof answer === "function" ? await answer(body) : answer;
+		if (result === "no answer")
+			await new Promise((resolve) => signal.addEventListener("abort", resolve));
+		if (result === "no answer" || result === "network error") return HttpResponse.error();
+		if ("status" in result) {
+			const { body: failure, status } = result;
+			return typeof failure === "string"
+				? HttpResponse.text(failure, { status })
+				: HttpResponse.json(failure, { status });
+		}
+		return HttpResponse.json(SyncResponse.parse(result));
+	}
+
+	private next({ cursor, changes }: SyncRequest): Scripted<SyncResponse> {
+		const kind = changes.length > 0 ? "push" : "pull";
+		const step = this.steps.shift();
+		if (step?.kind === kind && step.cursor === cursor) return step.answer;
+		if (!step && kind === "pull" && cursor === this.idleCursor) return page([], cursor);
+		const expected = step ? describeStep(step) : "no request";
+		throw new Error(`got ${describeStep({ kind, cursor })}, expected ${expected}`);
+	}
 }
 
-export function fakeSyncServer() {
+/** A fake whose script is checked after every test. The test file routes `fake.handle` on its own MSW server. */
+export function scriptedSync(): FakeSyncServer {
 	const fake = new FakeSyncServer();
+	beforeEach(() => fake.reset());
+	afterEach(() => fake.verify());
+	return fake;
+}
+
+/** The same, on an MSW server of its own. */
+export function fakeSyncServer(): FakeSyncServer {
+	const fake = scriptedSync();
 	const msw = setupServer(http.post("*/api/sync", fake.handle));
 	beforeAll(() => msw.listen({ onUnhandledFrame: "error" }));
-	beforeEach(() => fake.reset());
-	afterEach(() => msw.resetHandlers());
 	afterAll(() => msw.close());
-	return { fake, msw };
+	return fake;
 }

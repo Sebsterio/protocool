@@ -229,8 +229,8 @@ export const liveIds = (device, type) =>
 		.sort();
 
 /**
- * Pushes changes without wanting anything back: the cursor is far past any revision, so the pull half is empty. Asserts
- * a 200 and returns the response body. Pushes in requests of at most 100 changes, and returns the last response.
+ * Pushes changes when the pulled changes don't matter (the cursor is far past any revision, so the pull starts again
+ * from 0). Asserts a 200 and returns the response body. Pushes in requests of at most 100 changes, and returns the last response.
  */
 export async function pushOnly(user, changes) {
 	let body;
