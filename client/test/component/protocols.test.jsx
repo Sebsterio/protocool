@@ -1,10 +1,12 @@
 // The Protocols page (routes "/protocols" -> redirect, "/protocols/private", "/protocols/public"; main container:
 // containers/protocols).
 import { deleteProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+
+import { flushIo } from "../unit/support/async.ts";
 
 import { getPath, renderApp } from "./render.jsx";
 import { startGuest, target, withProtocol } from "./seed.js";
@@ -154,7 +156,7 @@ describe("Protocols page, public list", () => {
 
 		await waitFor(() => expect(requests).toBe(1));
 		expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await act(() => flushIo()); // event-loop turns, not time: a refetch would have been requested by now
 		expect(globalThis.document.querySelector(".alert")).toBeNull();
 		// One fetch per mount: an empty answer used to refetch in a loop.
 		expect(requests).toBe(1);

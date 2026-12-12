@@ -34,6 +34,10 @@ freshDatabasePerTest();
 const fake = fakeSyncServer();
 const harness = syncHarness();
 afterEach(cleanup);
+afterEach(() => vi.useRealTimers());
+
+/** What a test fakes to run the service's own timers: setImmediate stays real (fake-indexeddb and Dexie need it). */
+const FAKED = ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] as const;
 
 /** The `<type>:<id>` of every change sent, in order. */
 const sent = () => fake.pushes().flatMap((r) => r.changes.map((c) => `${c.type}:${c.id}`));
@@ -123,18 +127,20 @@ describe("when it runs", () => {
 	});
 
 	it("every interval, until stopped", async () => {
+		vi.useFakeTimers({ toFake: FAKED });
 		fake.nothingNewAfter(0);
 		const stop = harness.start({ intervalMs: 60 });
 		await syncNow();
-		const settled = fake.requests.length;
-		await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(settled + 2), {
-			timeout: 3000,
-			interval: 10,
-		});
+		for (let round = 1; round <= 2; round++) {
+			const before = fake.requests.length;
+			await vi.advanceTimersByTimeAsync(60);
+			await until(() => fake.requests.length === before + 1 && getSyncStatus() === "idle");
+		}
 		stop();
 		await until(() => getSyncStatus() === "idle");
 		const stopped = fake.requests.length;
-		await new Promise((resolve) => setTimeout(resolve, 200));
+		await vi.advanceTimersByTimeAsync(10_000); // far more than the intervals the old test waited for
+		await flushIo();
 		expect(fake.requests).toHaveLength(stopped);
 	});
 
@@ -271,14 +277,13 @@ describe("failures", () => {
 			body: { error: { code: "unauthorized", message: "Not signed in" } },
 		});
 		const onUnauthorized = vi.fn();
+		vi.useFakeTimers({ toFake: FAKED });
 		harness.start({ onUnauthorized, debounceMs: 30, intervalMs: 40 });
-		await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1), {
-			timeout: 3000,
-			interval: 10,
-		});
+		await until(() => onUnauthorized.mock.calls.length === 1); // the run on start gets the 401
 		await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
 		window.dispatchEvent(new Event("online")); // …and so would this
-		await new Promise((resolve) => setTimeout(resolve, 250)); // several intervals and debounces
+		await vi.advanceTimersByTimeAsync(10_000); // many intervals and debounces
+		await flushIo();
 		expect(fake.requests).toHaveLength(1);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
 		expect(await countPending()).toBe(2);

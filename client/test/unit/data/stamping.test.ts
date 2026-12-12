@@ -18,6 +18,7 @@ import { deleteProtocol } from "@/data/protocols.ts";
 import { Hlc, parseHlc } from "@workout-optimizer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushIo } from "../support/async.ts";
 import {
 	ID_A,
 	ID_B,
@@ -278,7 +279,7 @@ describe("persistent storage", () => {
 		await vi.waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
 		await vi.waitFor(async () => expect((await db.meta.get("persistAsked"))?.value).toBe(true));
 		await saveProtocol(ID_B, protocolData("Other"));
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await flushIo();
 		expect(persist).toHaveBeenCalledTimes(1);
 	});
 

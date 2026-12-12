@@ -467,7 +467,8 @@ describe("data never crosses accounts", () => {
 		expect(confirm).toHaveBeenCalledTimes(1);
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		// The page is signed out, so the sync service was not started for this session
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
 		expect(fake.requests).toEqual([]);
 	});
 
@@ -483,7 +484,7 @@ describe("data never crosses accounts", () => {
 		// A reload: the same session cookie, the same device
 		await renderAt(Page, { url: "/account", user: u2 });
 		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible(); // abandoning the session has run to its end
 		expect(fake.requests).toEqual([]);
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");

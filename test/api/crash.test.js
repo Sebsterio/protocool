@@ -43,9 +43,8 @@ describe("POST /api/sync with an empty body", () => {
 		const after = await fetch(`${base}/api/library`, { signal: AbortSignal.timeout(5_000) });
 		expect(after.status).toBe(200);
 		expect(await after.json()).toEqual([]);
-		expect(
-			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
-		).toBe("running");
+		// The request above was answered, so the process is up unless it has exited by now
+		expect(await Promise.race([exited, "running"])).toBe("running");
 	}, 60_000);
 });
 
@@ -79,8 +78,7 @@ describe("before MongoDB has connected", () => {
 			signal: AbortSignal.timeout(10_000),
 		});
 		expect(session.status).toBe(503);
-		expect(
-			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
-		).toBe("running");
+		// The requests above were answered, so the process is up unless it has exited by now
+		expect(await Promise.race([exited, "running"])).toBe("running");
 	}, 60_000);
 });

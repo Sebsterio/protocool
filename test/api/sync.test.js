@@ -993,6 +993,38 @@ describe("POST /api/sync: the cursor when a request also pushes", () => {
 // Paging
 
 describe("POST /api/sync: pull paging", () => {
+	/**
+	 * Stores changes as pushing them would have, without the pushes: the next revisions of the user's counter, one insert
+	 * per collection. These tests need hundreds of records to page over, and pushing them (a read and a write each, in
+	 * requests of 100, each also answering with a page) is most of their time; the push has its own tests. Each change is
+	 * still checked against the shared schema, as a push would.
+	 */
+	async function store(user, changes) {
+		const userId = new mongoose.Types.ObjectId(user.id);
+		const counter = await SyncCounter.findOneAndUpdate(
+			{ userId },
+			{ $inc: { rev: changes.length } },
+			{ upsert: true, returnDocument: "after", lean: true }
+		);
+		const first = counter.rev - changes.length + 1;
+		const records = { protocol: [], entry: [], settings: [] };
+		for (const [i, change] of changes.entries()) {
+			shared.Change.parse(change);
+			const { type, id, hlc, deleted, data } = change;
+			records[type].push({
+				userId,
+				id,
+				hlc,
+				rev: first + i,
+				deleted,
+				...(deleted ? {} : { data }),
+			});
+		}
+		await ProtocolRecord.insertMany(records.protocol);
+		await EntryRecord.insertMany(records.entry);
+		await SettingsRecord.insertMany(records.settings);
+	}
+
 	/** `n` entries on distinct days from day `from`, all stamped by one device. */
 	const entries = (device, n, from = 0) =>
 		Array.from({ length: n }, (_, i) => entryChange(day(from + i), TARGET, device.stamp()));
@@ -1008,7 +1040,7 @@ describe("POST /api/sync: pull paging", () => {
 			...Array.from({ length: 100 }, () => protocolChange(randomUUID(), d.stamp())),
 			...entries(d, 100, 200),
 		];
-		await pushOnly(user, all);
+		await store(user, all);
 
 		// Exactly 500 changes fit one page: nothing is left.
 		const exact = await post(user, { cursor: 0, changes: [] });
@@ -1018,7 +1050,7 @@ describe("POST /api/sync: pull paging", () => {
 
 		// ...and 20 more protocols make 520.
 		const extra = Array.from({ length: 20 }, () => protocolChange(randomUUID(), d.stamp()));
-		await pushOnly(user, extra);
+		await store(user, extra);
 
 		const pages = [];
 		let cursor = 0;
@@ -1054,7 +1086,7 @@ describe("POST /api/sync: pull paging", () => {
 	it("a push whose answer has more pages returns the first page, and the next request (no changes) continues", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
-		await pushOnly(user, entries(d, 500));
+		await store(user, entries(d, 500));
 		const latest = entryChange(day(600), TARGET, d.stamp());
 		const res = await post(user, { cursor: 0, changes: [latest] });
 		expect(res.body.accepted).toEqual([refOf(latest)]);
@@ -1069,7 +1101,7 @@ describe("POST /api/sync: pull paging", () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const all = entries(d, 502);
-		await pushOnly(user, all);
+		await store(user, all);
 		const first = await post(user, { cursor: 0, changes: [] });
 		expect(first.body).toMatchObject({ cursor: 500, more: true });
 
@@ -1132,7 +1164,7 @@ describe("POST /api/sync: pull paging", () => {
 		const oneChange = size(protocols[0]) + 20;
 		// The test only means something if all 20 together are well past one page.
 		expect(oneChange * protocols.length).toBeGreaterThan(SYNC_LIMITS.pullMaxBytes + 2 * oneChange);
-		for (let i = 0; i < protocols.length; i += 2) await pushOnly(user, protocols.slice(i, i + 2));
+		await store(user, protocols);
 
 		const pages = [];
 		let cursor = 0;
