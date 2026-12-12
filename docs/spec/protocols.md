@@ -20,7 +20,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
   |---|---|---|
   | Cancel | kept | unchanged |
   | Delete protocol, keep data | deleted; its targets are archived (P-21) | kept, in statistics |
-  | Delete protocol and data | deleted | deleted |
+  | Delete protocol and data | deleted | deleted, as far as this device knows them (P-35) |
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
@@ -64,7 +64,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 ## Protocol editor
 - **P-15** The editor has a name (1 to 100 characters, trimmed) and a description (up to 2000), with Cancel and Save,
   which are enabled once something changes. Cancel restores the saved values. **Done** goes back, or to the Private
-  list. *(today)* Unsaved name and description input survives opening a target's editor and coming back. *(today)*
+  list. *(today)* Unsaved name and description input survives changes to the target list (Duplicate, Up, Down, Delete),
+  and opening a target's editor and coming back. *(today)*
 - **P-16** The target list shows each target's icon and name, with Edit, Duplicate, Up, Down and Delete. Up and Down
   swap a target with its neighbour, and do nothing at either end. *(today; the 2024 app wrapped around)* They step over
   hidden targets, which keep their places, so every move visibly changes the list (user, 2026-12-12).
@@ -88,10 +89,15 @@ publishing. Everything here works in guest mode except publishing (P-31).
   | Cancel | unchanged | unchanged |
   | Hide | stays in the protocol, hidden (P-22) | kept, in statistics |
   | Archive | leaves the protocol; it returns only when the same library copy is imported again (P-13), or with the starter protocol (P-8) | kept, in statistics |
-  | Delete | leaves the protocol | deleted |
+  | Delete | leaves the protocol | deleted, as far as this device knows them (P-35) |
 
 - **P-22** A hidden target isn't shown in the tracker and isn't published (P-31). Duplicating its protocol keeps it
   hidden. Show restores it with its history (P-20).
+- **P-35** Deleting entries with their protocol or target (P-6, P-21) covers only what this device has seen when the
+  user confirms. The app doesn't check the rest of the account first (user, 2026-12-12). An entry this device had
+  never seen is kept. For one it knew, the later of the deletion and the other device's change wins. Kept entries count
+  as an archived target's (P-21), unless a later edit of the protocol on another device brings the target back.
+  *(everything after the second sentence is derived)*
 - **P-23** *(later)* Cleaning up or compacting entries whose target is in no protocol.
 
 ## Target editor
