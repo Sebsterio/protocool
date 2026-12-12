@@ -1,4 +1,4 @@
-import type { Target } from "@/data/protocol-targets";
+import type { CellRef } from "@/contexts/modal";
 import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 
@@ -10,13 +10,9 @@ import type { CustomInputs } from "./components";
 import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
 import type { Row as LineRow } from "./entry-modal.utils";
 
-/** What a tracker cell hands to the modal: the cell's target and date, what it holds now, and a copy to start from. */
-export interface EntryCell {
-	date: string;
-	/** Days from today: the day rules depend on it. */
-	dateOffset: number;
-	target: Target;
-	/** The cell's stored entry. */
+/** What the modal opens on: a tracker cell, the entry read from it at that moment, and a copy to start from. */
+export interface EntryCell extends CellRef {
+	/** The cell's stored entry; none means the cell is empty. */
 	entry?: EntryData;
 	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
 	template?: EntryData;
