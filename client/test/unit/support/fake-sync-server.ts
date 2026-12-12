@@ -14,7 +14,7 @@ import { SyncRequest, SyncResponse } from "@workout-optimizer/shared";
 import type { ErrorBody, PulledChange } from "@workout-optimizer/shared";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 
 /**
  * A failure: a status with an error body (a string is a body that isn't the API's), a connection that breaks, or a
@@ -89,11 +89,10 @@ export class FakeSyncServer {
 		return this.requests.filter((r) => r.changes.length > 0);
 	}
 
-	/** Throws when the requests weren't the scripted ones. Runs after every test. */
+	/** Fails the test when the requests weren't the scripted ones. Soft: a throw in `afterEach` would skip other hooks. */
 	verify(): void {
 		const missing = this.steps.map((step) => `never requested: ${describeStep(step)}`);
-		const problems = [...this.problems, ...missing];
-		if (problems.length > 0) throw new Error(`fake /api/sync: ${problems.join("; ")}`);
+		expect.soft([...this.problems, ...missing], "fake /api/sync").toEqual([]);
 	}
 
 	handle = async ({ request }: { request: Request }): Promise<Response> => {

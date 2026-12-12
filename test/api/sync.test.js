@@ -618,6 +618,18 @@ describe("POST /api/sync: push and pull", () => {
 		expect(res.body.cursor).toBe(1);
 	});
 
+	it("ADR 0020: the counter is the user's own: another user's higher one doesn't make a cursor valid", async () => {
+		const other = await registerUser();
+		const theirs = Array.from({ length: 50 }, (_, i) => entryChange(day(i), TARGET, stampAt(BASE)));
+		expect((await post(other, { cursor: 0, changes: theirs })).body.cursor).toBe(50);
+		const user = await registerUser();
+		const change = entryChange(day(0), TARGET, stampAt(BASE));
+		await post(user, { cursor: 0, changes: [change] });
+		const { body } = await post(user, { cursor: 41, changes: [] });
+		expect(body.changes).toEqual([{ ...change, rev: 1 }]);
+		expect(body).toMatchObject({ cursor: 1, more: false });
+	});
+
 	it("assigns revisions in change order, and an ignored change leaves a gap", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });

@@ -3,7 +3,7 @@
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { getMeta, getMode, setMeta } from "@/data/meta.ts";
-import { startSync, syncNow } from "@/sync/sync-service.ts";
+import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -33,9 +33,12 @@ const routeSync = () => server.use(http.post("*/api/sync", fake.handle));
 const sentIds = () => fake.pushes().flatMap((r) => r.changes.map((c) => c.id));
 
 let stop;
-afterEach(() => {
+afterEach(async () => {
 	stop?.();
 	stop = undefined;
+	// Wait for the last run: a later request would reach the next test's script
+	await pauseSync();
+	resumeSync();
 });
 
 // The sync service as the app starts it (signed in); it sends the outbox at once

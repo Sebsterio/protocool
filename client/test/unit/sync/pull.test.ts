@@ -109,7 +109,7 @@ describe("pulling", () => {
 		expect(fake.requests.map((r) => r.cursor)).toEqual([0, 9]); // the next sync starts from it
 	});
 
-	it("accepts a LOWER cursor than the one it sent (the server started over) and goes on from there", async () => {
+	it("ADR 0020: accepts a LOWER cursor than the one it sent (the server started over) and goes on from there", async () => {
 		await setCursor(50);
 		const changes = [ID_A, ID_B, ID_C].map((id, i) => live(i + 1, id, `P${i}`, remoteStamp(0, i)));
 		fake.pull(50, page(changes.slice(0, 2), 2, true));
@@ -121,7 +121,7 @@ describe("pulling", () => {
 		expect(await db.protocols.count()).toBe(3);
 	});
 
-	it("applies the changes that come back with a push, and pulls on from the cursor it gave", async () => {
+	it("ADR 0020: applies the changes that come back with a push, and pulls on from the cursor it gave", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
 		const stamp = (await db.protocols.get(ID_A))!.hlc;
 		fake.push(0, (request) => {

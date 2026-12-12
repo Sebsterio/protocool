@@ -55,7 +55,7 @@ const bigProtocol = (name: string, character: string) =>
 	);
 
 describe("pushing the outbox", () => {
-	it("sends 101 changes in 2 requests: 100, then 1, the second with the cursor the first one gave", async () => {
+	it("ADR 0020: sends 101 changes in 2 requests: 100, then 1, the second with the cursor the first one gave", async () => {
 		for (const date of days(101)) await saveEntry(date, TARGET_X, entryData(date, TARGET_X));
 		fake.push(0, storedFrom(1));
 		fake.push(100, storedFrom(101));
@@ -187,17 +187,19 @@ describe("clearing the outbox after the answer", () => {
 		});
 	});
 
-	it("removes an ignored entry also when the answer brings no newer record (a retried push)", async () => {
+	it("ADR 0020: a retried push: the server ignores the change it already has and sends it back, and the entry is cleared", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
 		const a = (await db.protocols.get(ID_A))!.hlc;
 		fake.push(0, {
 			accepted: [],
 			ignored: [{ type: "protocol", id: ID_A, hlc: a }],
-			changes: [],
-			cursor: 0,
+			changes: [
+				{ type: "protocol", id: ID_A, hlc: a, deleted: false, data: protocolData("A"), rev: 1 },
+			],
+			cursor: 1,
 			more: false,
 		});
-		fake.nothingNewAfter(0);
+		fake.nothingNewAfter(1);
 		harness.start();
 		await syncNow();
 		expect(await db.outbox.count()).toBe(0);
