@@ -1,6 +1,8 @@
 import js from "@eslint/js";
+import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import reactHooks from "eslint-plugin-react-hooks";
+import reactX from "eslint-plugin-react-x";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -26,6 +28,69 @@ const baseRestrictedSyntax = [
 			"Property[key.name='$regex'][value.type!='Literal'], Property[key.value='$regex'][value.type!='Literal']",
 		message: "A MongoDB $regex built from a variable is forbidden (#34, ADR 0023).",
 	},
+];
+
+// The list of the package `confusing-browser-globals`, as CRA's react-app preset restricted it: bare globals that are easily
+// mistaken for a local variable (`name`, `event`, `location`...). Write `window.name` when the global is meant.
+const confusingBrowserGlobals = [
+	"addEventListener",
+	"blur",
+	"close",
+	"closed",
+	"confirm",
+	"defaultStatus",
+	"defaultstatus",
+	"event",
+	"external",
+	"find",
+	"focus",
+	"frameElement",
+	"frames",
+	"history",
+	"innerHeight",
+	"innerWidth",
+	"length",
+	"location",
+	"locationbar",
+	"menubar",
+	"moveBy",
+	"moveTo",
+	"name",
+	"onblur",
+	"onerror",
+	"onfocus",
+	"onload",
+	"onresize",
+	"onunload",
+	"open",
+	"opener",
+	"opera",
+	"outerHeight",
+	"outerWidth",
+	"pageXOffset",
+	"pageYOffset",
+	"parent",
+	"print",
+	"removeEventListener",
+	"resizeBy",
+	"resizeTo",
+	"screen",
+	"screenLeft",
+	"screenTop",
+	"screenX",
+	"screenY",
+	"scroll",
+	"scrollbars",
+	"scrollBy",
+	"scrollTo",
+	"scrollX",
+	"scrollY",
+	"self",
+	"status",
+	"statusbar",
+	"stop",
+	"toolbar",
+	"top",
 ];
 
 export default defineConfig([
@@ -81,6 +146,38 @@ export default defineConfig([
 	{
 		files: ["client/src/**"],
 		languageOptions: { globals: globals.browser },
+	},
+
+	{
+		files: ["client/src/**", "client/test/**"],
+		rules: { "no-restricted-globals": ["error", ...confusingBrowserGlobals] },
+	},
+
+	// CRA's jsx-a11y rules, plus a missing-key rule (#136), not the plugins' recommended sets. Changes to the UI or
+	// keyboard behaviour that they may call for belong to M4b (#220, #221).
+	{
+		files: ["client/**/*.{jsx,tsx}"],
+		plugins: { "react-x": reactX, "jsx-a11y": jsxA11y },
+		rules: {
+			"react-x/no-missing-key": "error",
+			"jsx-a11y/alt-text": "error",
+			"jsx-a11y/anchor-has-content": "error",
+			"jsx-a11y/anchor-is-valid": ["error", { aspects: ["noHref", "invalidHref"] }],
+			"jsx-a11y/aria-activedescendant-has-tabindex": "error",
+			"jsx-a11y/aria-props": "error",
+			"jsx-a11y/aria-proptypes": "error",
+			"jsx-a11y/aria-role": ["error", { ignoreNonDOM: true }],
+			"jsx-a11y/aria-unsupported-elements": "error",
+			"jsx-a11y/heading-has-content": "error",
+			"jsx-a11y/iframe-has-title": "error",
+			"jsx-a11y/img-redundant-alt": "error",
+			"jsx-a11y/no-access-key": "error",
+			"jsx-a11y/no-distracting-elements": "error",
+			"jsx-a11y/no-redundant-roles": "error",
+			"jsx-a11y/role-has-required-aria-props": "error",
+			"jsx-a11y/role-supports-aria-props": "error",
+			"jsx-a11y/scope": "error",
+		},
 	},
 
 	{

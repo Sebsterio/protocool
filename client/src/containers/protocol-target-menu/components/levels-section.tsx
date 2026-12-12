@@ -47,6 +47,7 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 
 	const LevelInput = (name: string, type: string, value: string | number, i: number) => (
 		<Input
+			key={name}
 			type={type}
 			name={name}
 			value={value}
@@ -59,7 +60,7 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 	const getTableRow = (level: Level, i: number) => {
 		const { label, intensity, recovery } = level;
 		return [
-			<Button text="-" handler={removeLevel} data={["index", i]} />,
+			<Button key="remove" text="-" handler={removeLevel} data={["index", i]} />,
 			LevelInput("label", "text", label, i),
 			LevelInput("intensity", "number", intensity, i),
 			LevelInput("recovery", "number", recovery, i),
