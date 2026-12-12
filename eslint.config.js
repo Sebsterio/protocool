@@ -28,6 +28,69 @@ const baseRestrictedSyntax = [
 	},
 ];
 
+// The list of the package `confusing-browser-globals`, as CRA's react-app preset restricted it: bare globals that are easily
+// mistaken for a local variable (`name`, `event`, `location`...). Write `window.name` when the global is meant.
+const confusingBrowserGlobals = [
+	"addEventListener",
+	"blur",
+	"close",
+	"closed",
+	"confirm",
+	"defaultStatus",
+	"defaultstatus",
+	"event",
+	"external",
+	"find",
+	"focus",
+	"frameElement",
+	"frames",
+	"history",
+	"innerHeight",
+	"innerWidth",
+	"length",
+	"location",
+	"locationbar",
+	"menubar",
+	"moveBy",
+	"moveTo",
+	"name",
+	"onblur",
+	"onerror",
+	"onfocus",
+	"onload",
+	"onresize",
+	"onunload",
+	"open",
+	"opener",
+	"opera",
+	"outerHeight",
+	"outerWidth",
+	"pageXOffset",
+	"pageYOffset",
+	"parent",
+	"print",
+	"removeEventListener",
+	"resizeBy",
+	"resizeTo",
+	"screen",
+	"screenLeft",
+	"screenTop",
+	"screenX",
+	"screenY",
+	"scroll",
+	"scrollbars",
+	"scrollBy",
+	"scrollTo",
+	"scrollX",
+	"scrollY",
+	"self",
+	"status",
+	"statusbar",
+	"stop",
+	"toolbar",
+	"top",
+];
+
 export default defineConfig([
 	globalIgnores([
 		"**/node_modules/**",
@@ -81,6 +144,11 @@ export default defineConfig([
 	{
 		files: ["client/src/**"],
 		languageOptions: { globals: globals.browser },
+	},
+
+	{
+		files: ["client/src/**", "client/test/**"],
+		rules: { "no-restricted-globals": ["error", ...confusingBrowserGlobals] },
 	},
 
 	{
