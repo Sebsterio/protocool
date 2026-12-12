@@ -240,7 +240,7 @@ describe("The target list's buttons (P-16, P-18, P-20)", () => {
 		await openEditor([{ ...ARMS, hidden: true }, BACK]);
 		await userEvent.click(button(/^Hidden/));
 		const release = await holdWrites(() => updateProtocol(P, { name: "Theirs" }));
-		await pressOn("arms", "Show");
+		await pressOn("arms", "Show arms");
 		await release();
 		await waitFor(async () => expect(await names()).toEqual(["back", "arms"]));
 		expect((await saved()).name).toBe("Theirs");
@@ -445,6 +445,19 @@ describe("The target's delete dialog (P-21)", () => {
 		}
 	);
 
+	it("P-20: a target hidden meanwhile loses Hide in its open dialog", async () => {
+		const ask = await openAsk();
+		expect(ask.getByRole("button", { name: "Hide" })).toBeVisible();
+		await hideTargetIn(P, ARMS.id);
+		await waitFor(() =>
+			expect(ask.getAllByRole("button").map((b) => b.textContent)).toEqual([
+				"Cancel",
+				"Archive",
+				"Delete",
+			])
+		);
+	});
+
 	it.each(["Hide", "Archive", "Delete"])(
 		"#213: when %s can't be written, the dialog stays and nothing has changed",
 		async (choice) => {
@@ -506,4 +519,98 @@ describe("The target's delete dialog (P-21)", () => {
 		expect(screen.getByRole("alertdialog")).toBeVisible();
 		expect(await stored(NOW, ARMS.id)).toBeTruthy();
 	});
+});
+
+describe("The Hidden section's Edit and Delete (P-20, P-21)", () => {
+	const HIDDEN = { ...ARMS, hidden: true };
+	const openHidden = async () => {
+		await openEditor([HIDDEN, BACK]);
+		await seedEntry(NOW, HIDDEN.id, { notes: "an entry" });
+		await userEvent.click(button(/^Hidden/));
+	};
+	const openAsk = async () => {
+		await openHidden();
+		await pressOn("arms", "Delete arms");
+		return within(await screen.findByRole("alertdialog"));
+	};
+
+	it("P-20: each hidden target's buttons are named for it", async () => {
+		await openEditor([HIDDEN, { ...BACK, hidden: true }]);
+		await userEvent.click(button(/^Hidden/));
+		for (const name of ["arms", "back"])
+			for (const action of ["Show", "Edit", "Delete"])
+				expect(button(`${action} ${name}`)).toHaveTextContent(action);
+	});
+
+	it("P-20: Edit opens the target's editor, and the saved target stays hidden", async () => {
+		await openHidden();
+		await pressOn("arms", "Edit arms");
+		await screen.findByRole("heading", { name: "Edit Target" });
+		expect(menuField("name")).toHaveValue("arms");
+		await userEvent.clear(menuField("name"));
+		await userEvent.type(menuField("name"), "biceps");
+		await pressInMenu("Save");
+		await menuClosed();
+
+		expect((await saved()).targets[0]).toEqual({ ...HIDDEN, name: "biceps" });
+		// Still listed under Hidden, not among the targets in use
+		expect(rowOf("biceps").getByRole("button", { name: "Show biceps" })).toBeVisible();
+	});
+
+	it("P-20: Delete offers Cancel, Archive and Delete, and no Hide", async () => {
+		const ask = await openAsk();
+		expect(ask.getAllByRole("button").map((b) => b.textContent)).toEqual([
+			"Cancel",
+			"Archive",
+			"Delete",
+		]);
+		expect(await names()).toEqual(["arms", "back"]); // nothing happens before the choice
+	});
+
+	it("P-21: Cancel changes nothing", async () => {
+		const ask = await openAsk();
+		const before = await record();
+		await userEvent.click(ask.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(await record()).toEqual(before);
+		expect(await stored(NOW, HIDDEN.id)).toBeTruthy();
+		expect(rowOf("arms").getByRole("button", { name: "Show arms" })).toBeVisible();
+	});
+
+	it("P-21: Archive removes the target and keeps its entries", async () => {
+		const ask = await openAsk();
+		await userEvent.click(ask.getByRole("button", { name: "Archive" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(await names()).toEqual(["back"]);
+		expect(await stored(NOW, HIDDEN.id)).toBeTruthy();
+		expect(screen.queryByText("arms")).toBeNull();
+	});
+
+	it("P-21: Delete removes the target and deletes its entries", async () => {
+		const ask = await openAsk();
+		await userEvent.click(ask.getByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(await names()).toEqual(["back"]);
+		expect(await stored(NOW, HIDDEN.id)).toBeFalsy();
+	});
+
+	it.each(["Archive", "Delete"])(
+		"#218: when %s can't be written, the dialog stays and nothing has changed",
+		async (choice) => {
+			const ask = await openAsk();
+			const before = await record();
+			const recover = failWrites();
+			await userEvent.click(ask.getByRole("button", { name: choice }));
+
+			expect(await screen.findByText(/disk full/)).toBeVisible();
+			expect(ask.getByRole("button", { name: choice })).toBeEnabled();
+			expect(await record()).toEqual(before);
+			expect(await stored(NOW, HIDDEN.id)).toBeTruthy();
+
+			recover();
+			await userEvent.click(ask.getByRole("button", { name: choice }));
+			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			expect(await names()).toEqual(["back"]);
+		}
+	);
 });

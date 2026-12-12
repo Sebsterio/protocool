@@ -93,13 +93,27 @@ describe("Protocol editor", () => {
 		);
 	});
 
-	it("keeps unsaved input in the name field when a target is edited", async () => {
+	it("P-15: keeps unsaved input in the name field when a target is duplicated", async () => {
 		await renderEditor();
 		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
 		const arm = screen.getByText("arms").closest(".snippet");
 		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
 		await screen.findByText("arms (copy)");
 		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol draft");
+	});
+
+	it("P-15: keeps unsaved name and description input when a target's editor is opened and cancelled", async () => {
+		await renderEditor();
+		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
+		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.click(within(arm).getByRole("button", { name: "Edit" }));
+		const menu = within(await screen.findByRole("dialog"));
+		await userEvent.click(menu.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol draft");
+		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push draft");
 	});
 });
 
