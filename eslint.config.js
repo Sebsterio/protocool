@@ -5,6 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
+import { readdirSync } from "node:fs";
 import tseslint from "typescript-eslint";
 
 const unusedVarsOptions = {
@@ -107,34 +108,52 @@ const clientLayers = {
 	routes: ["containers", "components", "assets", "utils"],
 };
 
+// Every folder on disk, so that a folder the table doesn't list is refused as well
+const clientFolders = readdirSync(new URL("./client/src/", import.meta.url), {
+	withFileTypes: true,
+})
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => entry.name)
+	.join("|");
+const extension = "(?:\\.[jt]sx?)?";
+
 const onlyDataImportsDexie = {
 	regex: "^dexie(?:[-/]|$)",
 	message: "Only data/ imports Dexie: call its read hooks and write functions instead (ADR 0034).",
 };
 const onlyDataUsesTheTables = {
-	regex: "(?:^|/)data/(?:.*/)?(?:db|write)(?:\\.ts)?$",
+	regex: `(?:^|/)data/(?:.*/)?(?:db|write)${extension}$`,
 	message:
 		"Only data/ uses its db.ts and write.ts: call its read hooks and write functions instead (ADR 0034).",
 };
 const onlySyncEmptiesTheTables = {
-	regex: "(?:^|/)empty-tables(?:\\.ts)?$",
+	regex: `(?:^|/)empty-tables${extension}$`,
 	message:
 		"Only sync/ empties the tables: call clearLocalData from sync/sync-service, which pauses sync first (ADR 0034).",
 };
-const clientOnlyRules = [onlyDataImportsDexie, onlyDataUsesTheTables, onlySyncEmptiesTheTables];
+const onlySyncUsesItsStore = {
+	regex: `(?:^|/)sync-store${extension}$`,
+	message:
+		"Only sync/ uses data/sync-store: a second setAfterWrite would stop the sync after a write (ADR 0034).",
+};
+const clientOnlyRules = [
+	onlyDataImportsDexie,
+	onlyDataUsesTheTables,
+	onlySyncEmptiesTheTables,
+	onlySyncUsesItsStore,
+];
 
 /**
  * The import rule of the files in one folder. It matches the path as written: `@/<folder>`, or a relative path that
- * climbs (`../`) and then enters one of the folders above.
+ * climbs (`../`) and then enters a folder of client/src.
  */
 function importsOf(folder, mayImport, onlyRules = clientOnlyRules) {
 	const allowed = [folder, ...mayImport].join("|");
-	const folders = Object.keys(clientLayers).join("|");
 	const layer = {
 		regex:
 			"^(?!.*\\.s?css$)" +
-			`(?:@/|(?:.*/)?\\.\\./(?:src/)?(?=(?:${folders})(?:/|$)))` +
-			`(?!(?:${allowed})(?:\\.ts)?(?:/|$))`,
+			`(?:@/|(?:.*/)?\\.\\./(?:src/)?(?=(?:${clientFolders})(?:/|$)))` +
+			`(?!(?:${allowed})${extension}(?:/|$))`,
 		message: `${folder}/ may import only from itself${mayImport.length > 0 ? ` and ${mayImport.join(", ")}` : ""} (ADR 0034).`,
 	};
 	return { "no-restricted-imports": ["error", { patterns: [layer, ...onlyRules] }] };
@@ -201,9 +220,27 @@ export default defineConfig([
 	},
 
 	// The client's layers (ADR 0034). A later block replaces the rule's options, so every block lists all its patterns.
-	// The first one is for index.tsx, which may import from every folder.
+	// The first one is for files outside the table's folders, the second for index.tsx, which may import from every folder.
 	{
 		files: ["client/src/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							regex: `^(?!.*\\.s?css$)(?:@/|(?:.*/)?\\.\\.?/(?:src/)?(?:${clientFolders})(?:/|$))`,
+							message:
+								"This folder has no layer yet: add it to ADR 0034's table and to clientLayers in eslint.config.js.",
+						},
+						...clientOnlyRules,
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["client/src/index.tsx"],
 		rules: { "no-restricted-imports": ["error", { patterns: clientOnlyRules }] },
 	},
 	...Object.entries(clientLayers).map(([folder, mayImport]) => ({
@@ -212,7 +249,7 @@ export default defineConfig([
 	})),
 	{
 		files: ["client/src/data/**"],
-		rules: importsOf("data", clientLayers.data, [onlySyncEmptiesTheTables]),
+		rules: importsOf("data", clientLayers.data, [onlySyncEmptiesTheTables, onlySyncUsesItsStore]),
 	},
 	{
 		files: ["client/src/sync/**"],
