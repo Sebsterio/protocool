@@ -153,8 +153,8 @@ export default defineConfig([
 		rules: { "no-restricted-globals": ["error", ...confusingBrowserGlobals] },
 	},
 
-	// The subset CRA's react-app preset enforced (#136), not the plugins' recommended sets: the missing-key rule and the
-	// same jsx-a11y rules. Changes to the UI or keyboard behaviour that they may call for belong to M4b (#220, #221).
+	// CRA's jsx-a11y rules, plus a missing-key rule (#136), not the plugins' recommended sets. Changes to the UI or
+	// keyboard behaviour that they may call for belong to M4b (#220, #221).
 	{
 		files: ["client/**/*.{jsx,tsx}"],
 		plugins: { "react-x": reactX, "jsx-a11y": jsxA11y },

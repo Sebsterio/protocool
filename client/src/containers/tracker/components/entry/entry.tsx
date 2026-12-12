@@ -1,9 +1,9 @@
-import type { ModalData, ModalMode } from "@/contexts/modal";
+import type { CellRef } from "@/contexts/modal";
 import { formatLine } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
+import type { EntryData } from "@workout-optimizer/shared";
 import type { CSSProperties } from "react";
 
-import type { EntryCell } from "@/containers/entry-modal/entry-modal";
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
 
 import { getIntensity, getRecoveryLevelStyles } from "./entry.utils";
@@ -13,11 +13,13 @@ import "./entry.scss";
 /** A cell shows at most this many lines of text, then "…" (T-8). */
 const MAX_SHOWN_LINES = 3;
 
-export interface EntryProps extends Omit<EntryCell, "template"> {
+export interface EntryProps extends CellRef {
+	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
+	entry?: EntryData;
 	recoveryLevel: RecoveryLevel | null;
-	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+	/** Opens the cell, or picks it as Duplicate's destination; its entry is read then. */
+	openCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
-	datePicked: (cell: ModalData) => void;
 }
 
 // One cell of the tracker (T-6 to T-9). Its markers: `data-level` (planned or done) and `data-intensity` (the level
@@ -29,19 +31,13 @@ const Entry = ({
 	target,
 	entry,
 	recoveryLevel,
-	openModal,
+	openCell,
 	isPickingDate,
-	datePicked,
 }: EntryProps) => {
 	const level = entry?.level ?? null;
 	const state = levelState(level);
 	// A cell with its own level shows no tail (T-9)
 	const tail = level ? null : recoveryLevel;
-
-	const handleClick = () => {
-		if (isPickingDate) datePicked({ date, dateOffset, target, entry });
-		else openModal({ mode: "entry", data: { date, dateOffset, target, entry } });
-	};
 
 	let entryClass = "entry";
 	let entryStyles: CSSProperties = {};
@@ -61,7 +57,7 @@ const Entry = ({
 		<div
 			className={entryClass}
 			style={entryStyles}
-			onClick={handleClick}
+			onClick={() => openCell({ date, dateOffset, target })}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}

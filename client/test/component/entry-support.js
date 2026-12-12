@@ -4,7 +4,7 @@
 // #160's brief.
 import { db } from "@/data/db.ts";
 import { getEntry, saveEntry } from "@/data/entries.ts";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -147,6 +147,64 @@ export const setupTracker = async (entries = [], targets = TARGETS) => {
 	await screen.findByText(targets.find((t) => !t.hidden).name);
 	await sleep(100);
 	return { container, user: userEvent.setup({ delay: null }), seeded };
+};
+
+/**
+ * Holds the next read of a single entry (a clicked cell's), which keeps the value it had when it was asked for.
+ * `release()` delivers it and `fail(message)` rejects it; both resolve once the app has handled the result.
+ * `releaseUnrendered()` delivers it and resolves before React has rendered it.
+ */
+export const holdCellRead = () => {
+	const read = db.entries.get.bind(db.entries);
+	let settle;
+	let row;
+	let held;
+	const gate = new Promise((resolve) => (settle = resolve));
+	const readAndWait = async (id) => {
+		row = read(id);
+		await row;
+		const error = await gate;
+		if (error) throw error;
+		return row;
+	};
+	vi.spyOn(db.entries, "get").mockImplementationOnce((id) => (held = readAndWait(id)));
+	const deliver = (error) =>
+		act(async () => {
+			settle(error);
+			// The database may still be reading. Once the held read is over, the app handles its result in microtasks, so
+			// before the next task
+			await Promise.allSettled([held]);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	// Without `act`: the app's updates from the result are queued, but not rendered yet. Rendering takes a task, so
+	// these microtasks only let the result reach the app
+	const releaseUnrendered = async () => {
+		await row;
+		settle();
+		for (let i = 0; i < 10; i++) await Promise.resolve();
+	};
+	return {
+		release: () => deliver(),
+		fail: (message) => deliver(new Error(message)),
+		releaseUnrendered,
+	};
+};
+
+/**
+ * Scrolls the tracker 8 days ahead, to the days 7, 8 and 9 from today, while their entries never load: the grid draws
+ * every cell there as empty. Returns the cell of `row` on day 8.
+ */
+export const AHEAD = 8;
+export const scrollAhead = (container, row) => {
+	vi.spyOn(db.entries, "where").mockReturnValue({
+		between: () => ({ toArray: () => new Promise(() => {}) }),
+	});
+	// jsdom has no layout (every width is 0), so this position alone decides how far the table moves
+	const table = screen.getByRole("region", { name: "Tracker table" });
+	table.scrollLeft = 360;
+	fireEvent.scroll(table);
+	const column = container.querySelectorAll(".tracker-column:not(.tracker-column--side)")[1];
+	return column.querySelectorAll(".tracker-column__cell")[row].querySelector(".entry");
 };
 
 /** The cell wrapper of the row `row` on the day `offset` from today (the tracker shows -1, 0 and +1 here). */
