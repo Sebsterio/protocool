@@ -74,8 +74,7 @@ const EntryModalContainer = ({
 		commit(async () => {
 			const deletion = await deleteEntry(date, target.id);
 			closeModal();
-			if (deletion)
-				showDeleted({ ...deletion, summary: deletedSummary(target, deletion.entry) });
+			if (deletion) showDeleted({ ...deletion, summary: deletedSummary(target, deletion.entry) });
 		});
 
 	return (

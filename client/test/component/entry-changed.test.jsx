@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 
 import { saveEntry } from "../unit/support/entries.ts";
+
 import {
 	LIGHT,
 	MEDIUM_LEVEL,
@@ -429,25 +430,28 @@ describe("Delete and its Undo (M-17)", () => {
 			() => changeElsewhere().then(() => deleteElsewhere()),
 			null,
 		],
-	])("M-17: #219: Undo restores nothing over %s, and the toast says so", async (_, change, left) => {
-		const { dialog, user } = await open();
-		await user.click(button(dialog, "Delete"));
-		await screen.findByRole("status");
-		await change();
-		const writes = countEntryWrites();
-		await user.click(button(toast(), "Undo"));
+	])(
+		"M-17: #219: Undo restores nothing over %s, and the toast says so",
+		async (_, change, left) => {
+			const { dialog, user } = await open();
+			await user.click(button(dialog, "Delete"));
+			await screen.findByRole("status");
+			await change();
+			const writes = countEntryWrites();
+			await user.click(button(toast(), "Undo"));
 
-		await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
-		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
-		expect(within(toast()).queryByRole("button", { name: "Undo" })).toBeNull();
-		expect(button(toast(), "Dismiss")).toHaveFocus();
-		expect(writes).toHaveLength(0);
-		await expectStored(left);
-		expect(screen.queryByRole("alert")).toBeNull();
+			await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
+			expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
+			expect(within(toast()).queryByRole("button", { name: "Undo" })).toBeNull();
+			expect(button(toast(), "Dismiss")).toHaveFocus();
+			expect(writes).toHaveLength(0);
+			await expectStored(left);
+			expect(screen.queryByRole("alert")).toBeNull();
 
-		await user.click(button(toast(), "Dismiss"));
-		expect(toast()).toBeNull();
-	});
+			await user.click(button(toast(), "Dismiss"));
+			expect(toast()).toBeNull();
+		}
+	);
 
 	it("M-17: #219: the toast that says so stays for another 10 seconds", async () => {
 		const { dialog, user } = await open();

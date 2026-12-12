@@ -55,12 +55,7 @@ export const DeletedToast = ({
 							Undo
 						</button>
 					)}
-					<button
-						type="button"
-						className="button"
-						ref={dismiss}
-						onClick={() => onDismiss(deleted)}
-					>
+					<button type="button" className="button" ref={dismiss} onClick={() => onDismiss(deleted)}>
 						Dismiss
 					</button>
 				</Fieldset>

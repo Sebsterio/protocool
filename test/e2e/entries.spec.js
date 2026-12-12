@@ -294,6 +294,72 @@ test("M-17: Delete removes the entry at once, and Undo restores it", async ({ pa
 	await days.expectEmpty(TARGET, -1);
 });
 
+test("M-24, M-17: #219: an entry changed in another tab isn't overwritten unasked, and Undo leaves a newer one", async ({
+	page,
+	context,
+	watch,
+}) => {
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await days.open(TARGET, -1);
+	await addLogWith(modal, 0, [3, 10, 20]);
+	await modal.save();
+	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+
+	const page2 = await context.newPage();
+	watch(page2);
+	const days2 = new TrackerDays(page2);
+	const modal2 = new EntryModal(page2);
+	await page2.goto("/");
+	await new TrackerPage(page2).expectVisible();
+	await days2.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	// Saves the cell in the other tab with this number of sets
+	const saveInTab2 = async (title, sets) => {
+		await days2.open(TARGET, -1);
+		await modal2.expectOpen(title);
+		if (title === "Add entry") await modal2.addLog();
+		await modal2.fillMetric(0, "sets", sets);
+		await modal2.save();
+		await modal2.expectClosed();
+	};
+
+	// Open here, saved there: Save asks first, and Cancel returns to the edits and the Save button
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Edit entry");
+	await modal.fillMetric(0, "sets", 5);
+	await saveInTab2("Edit entry", 7);
+	await modal.save();
+	await modal.expectWarning("was changed in another tab or on another device");
+	await modal.cancelWarning();
+	await expect(modal.metric(0, "sets")).toHaveValue("5");
+	await expect(modal.saveButton).toBeFocused();
+	await days2.expectLines(TARGET, -1, [["log", "7-10-20"]]);
+
+	// Saved there once more while the warning shows: Overwrite asks again
+	await modal.save();
+	await modal.expectWarning("was changed in");
+	await saveInTab2("Edit entry", 8);
+	await modal.overwrite();
+	await modal.expectWarning("was changed again in");
+	await days2.expectLines(TARGET, -1, [["log", "8-10-20"]]);
+	await modal.overwrite();
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+
+	// Deleted here, then saved there: Undo leaves the new entry and says so
+	await days.open(TARGET, -1);
+	await modal.delete();
+	await expect(modal.toast).toBeVisible();
+	await days2.expectEmpty(TARGET, -1);
+	await saveInTab2("Add entry", 9);
+	await modal.undo();
+	await expect(modal.overtakenToast).toBeVisible();
+	await expect(modal.overtakenDismissButton).toBeFocused();
+	await days.expectLines(TARGET, -1, [["log", "9-10-20"]]);
+});
+
 test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across two browsers", async ({
 	page,
 	newContext,

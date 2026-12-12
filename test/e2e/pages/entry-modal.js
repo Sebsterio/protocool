@@ -27,6 +27,18 @@ export class EntryModal {
 		this.undoButton = this.toast.getByRole("button", { name: "Undo", exact: true });
 		this.dismissButton = this.toast.getByRole("button", { name: "Dismiss", exact: true });
 
+		// The toast of an Undo that something newer overtook: only Dismiss is left
+		this.overtakenToast = page.getByRole("status").filter({ hasText: "Undo restored nothing" });
+		this.overtakenDismissButton = this.overtakenToast.getByRole("button", {
+			name: "Dismiss",
+			exact: true,
+		});
+
+		// The warning before overwriting an entry that changed elsewhere (M-24)
+		this.warning = page.getByRole("alertdialog", { name: "Overwrite the newer version?" });
+		this.overwriteButton = this.warning.getByRole("button", { name: "Overwrite", exact: true });
+		this.warningCancelButton = this.warning.getByRole("button", { name: "Cancel", exact: true });
+
 		// Duplicate (D-1, D-3)
 		this.pickBanner = page.getByRole("status").filter({ hasText: "Pick a day to copy to" });
 		this.pickCancelButton = this.pickBanner.getByRole("button", { name: "Cancel", exact: true });
@@ -128,6 +140,21 @@ export class EntryModal {
 
 	async dismiss() {
 		await this.dismissButton.click();
+	}
+
+	// The warning shows over the modal, and the keyboard is on its Cancel
+	async expectWarning(text) {
+		await expect(this.warning).toContainText(text);
+		await expect(this.warningCancelButton).toBeFocused();
+	}
+
+	async overwrite() {
+		await this.overwriteButton.click();
+	}
+
+	async cancelWarning() {
+		await this.warningCancelButton.click();
+		await expect(this.warning).toHaveCount(0);
 	}
 
 	async expectPicking(picking) {

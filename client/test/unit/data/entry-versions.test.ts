@@ -48,19 +48,22 @@ describe("saveEntry", () => {
 		["an empty cell", []],
 		["an entry", [withNotes("a")]],
 		["a deleted entry", [withNotes("a"), null]],
-	])("M-24: writes over %s that is as it was read, and returns the new stamp", async (_, before) => {
-		for (const data of before) await write(DAY, TARGET_X, data);
-		const result = await saveEntry(DAY, TARGET_X, withNotes("mine"), await opened());
-		expect(await cell()).toEqual({ entry: withNotes("mine"), stamp: await opened() });
-		expect(result).toEqual({ status: "written", stamp: await opened() });
+	])(
+		"M-24: writes over %s that is as it was read, and returns the new stamp",
+		async (_, before) => {
+			for (const data of before) await write(DAY, TARGET_X, data);
+			const result = await saveEntry(DAY, TARGET_X, withNotes("mine"), await opened());
+			expect(await cell()).toEqual({ entry: withNotes("mine"), stamp: await opened() });
+			expect(result).toEqual({ status: "written", stamp: await opened() });
 
-		// The returned stamp is good for the next save: the app's own write is no change
-		const own = result.status === "written" ? result.stamp : null;
-		expect(await saveEntry(DAY, TARGET_X, EMPTY, own)).toMatchObject({
-			status: "written",
-			stamp: { deleted: true },
-		});
-	});
+			// The returned stamp is good for the next save: the app's own write is no change
+			const own = result.status === "written" ? result.stamp : null;
+			expect(await saveEntry(DAY, TARGET_X, EMPTY, own)).toMatchObject({
+				status: "written",
+				stamp: { deleted: true },
+			});
+		}
+	);
 
 	it.each([
 		["an entry was changed", [withNotes("a")], [withNotes("b")]],
