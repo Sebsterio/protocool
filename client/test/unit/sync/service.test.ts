@@ -11,6 +11,8 @@
 //   - getSyncStatus() is "syncing" while a run is going, "error" after a failed run, "idle" otherwise.
 //   - useSyncStatus() returns { status, pending, rejected } (pending = the outbox size; rejected = records the server
 //     refused, set aside).
+// The server's answers are scripted (support/fake-sync-server.ts). The fake itself fails a test in which two requests
+// are open at once. `harness.start()` then `await syncNow()` is two runs: the one on start, and one queued behind it.
 import { db } from "@/data/db.ts";
 import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll } from "@/data/local-data.ts";
@@ -18,29 +20,31 @@ import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
 import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
 import { ID_A, ID_B, TARGET_X, days, entryData, protocolData } from "../support/builders.ts";
-import { fakeSyncServer } from "../support/fake-sync-server.ts";
+import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
+import type { Failure } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { USER, syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();
-const { fake, msw } = fakeSyncServer();
+const fake = fakeSyncServer();
 const harness = syncHarness();
 afterEach(cleanup);
 
-const unauthorized = () =>
-	HttpResponse.json({ error: { message: "Not signed in" } }, { status: 401 });
+/** The `<type>:<id>` of every change sent, in order. */
+const sent = () => fake.pushes().flatMap((r) => r.changes.map((c) => `${c.type}:${c.id}`));
 
 describe("when it runs", () => {
 	it("runs a sync on start", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
 		harness.start();
-		await until(() => fake.records.size === 1);
-		await until(() => getSyncStatus() === "idle" && fake.inflight === 0);
+		await until(() => fake.requests.length === 2 && getSyncStatus() === "idle");
+		expect(sent()).toEqual([`protocol:${ID_A}`]);
 		expect(await countPending()).toBe(0);
 	});
 
@@ -65,14 +69,19 @@ describe("when it runs", () => {
 		expect(fake.requests).toEqual([]);
 		expect(await countPending()).toBe(1);
 		signedIn = true;
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
 		await syncNow();
-		expect(fake.records.size).toBe(1);
+		expect(sent()).toEqual([`protocol:${ID_A}`]);
 		expect(await countPending()).toBe(0);
 	});
 
 	it("syncNow does nothing when the service isn't started or has been stopped", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
 		await syncNow();
+		expect(fake.requests).toEqual([]);
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
 		const stop = harness.start();
 		await syncNow();
 		stop();
@@ -86,14 +95,19 @@ describe("when it runs", () => {
 	});
 
 	it("on the window's online event", async () => {
+		fake.nothingNewAfter(0);
 		harness.start();
 		await syncNow();
 		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
 		window.dispatchEvent(new Event("online"));
-		await until(() => fake.records.size === 1);
+		await until(() => fake.pushes().length === 1);
+		expect(sent()).toEqual([`protocol:${ID_A}`]);
 	});
 
 	it("a short while after a write, once for a burst of writes", async () => {
+		fake.nothingNewAfter(0);
 		harness.start({ debounceMs: 150 });
 		await syncNow();
 		const settled = fake.requests.length;
@@ -101,12 +115,14 @@ describe("when it runs", () => {
 		await saveProtocol(ID_B, protocolData("B"));
 		await flushIo();
 		expect(fake.requests).toHaveLength(settled); // not yet
-		await vi.waitFor(() => expect(fake.records.size).toBe(2), { timeout: 3000, interval: 10 });
-		expect(fake.pushes()).toHaveLength(1);
-		expect(fake.pushes()[0]!.changes).toHaveLength(2);
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(2);
+		await vi.waitFor(() => expect(fake.pushes()).toHaveLength(1), { timeout: 3000, interval: 10 });
+		expect(sent()).toEqual([`protocol:${ID_A}`, `protocol:${ID_B}`]);
 	});
 
 	it("every interval, until stopped", async () => {
+		fake.nothingNewAfter(0);
 		const stop = harness.start({ intervalMs: 60 });
 		await syncNow();
 		const settled = fake.requests.length;
@@ -115,7 +131,7 @@ describe("when it runs", () => {
 			interval: 10,
 		});
 		stop();
-		await vi.waitFor(() => expect(fake.inflight).toBe(0));
+		await until(() => getSyncStatus() === "idle");
 		const stopped = fake.requests.length;
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		expect(fake.requests).toHaveLength(stopped);
@@ -126,18 +142,21 @@ describe("when it runs", () => {
 			toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
 		});
 		try {
+			fake.nothingNewAfter(0);
 			harness.startWithDefaultTiming();
 			await until(() => fake.requests.length >= 1);
 			await flushIo();
 			const settled = fake.requests.length;
 
+			fake.push(0, storedFrom(1));
+			fake.nothingNewAfter(1);
 			await saveProtocol(ID_A, protocolData("A"));
 			await flushIo();
 			await vi.advanceTimersByTimeAsync(1999);
 			await flushIo();
 			expect(fake.requests).toHaveLength(settled);
 			await vi.advanceTimersByTimeAsync(1);
-			await until(() => fake.records.size === 1);
+			await until(() => fake.pushes().length === 1);
 			await flushIo();
 
 			const afterWrite = fake.requests.length;
@@ -154,36 +173,37 @@ describe("when it runs", () => {
 
 describe("one sync at a time", () => {
 	it("requests made during a sync wait for it and share one more run", async () => {
-		let release!: () => void;
-		const gate = new Promise<void>((resolve) => (release = resolve));
-		fake.beforeRespond = async (_request, index) => {
-			if (index === 0) await gate;
-		};
+		const gate = Promise.withResolvers<void>();
+		fake.pull(0, async () => {
+			await gate.promise;
+			return page([], 0);
+		});
+		fake.pull(0, page([], 0));
 		harness.start(); // the run on start is the first request, held at the gate
-		await until(() => fake.inflight === 1);
+		await until(() => fake.requests.length === 1);
 		const calls = [syncNow(), syncNow(), syncNow()];
 		await flushIo();
-		expect(fake.inflight).toBe(1);
 		expect(fake.requests).toHaveLength(1);
-		release();
+		gate.resolve();
 		await Promise.all(calls);
-		expect(fake.maxInflight).toBe(1);
 		expect(fake.requests).toHaveLength(2); // the run on start, and one more for the three calls
 	});
 
 	it("a change written during a sync is picked up by the run it queued", async () => {
-		let release!: () => void;
-		const gate = new Promise<void>((resolve) => (release = resolve));
-		fake.beforeRespond = async (_request, index) => {
-			if (index === 0) await gate;
-		};
+		const gate = Promise.withResolvers<void>();
+		fake.pull(0, async () => {
+			await gate.promise;
+			return page([], 0);
+		});
 		harness.start();
-		await until(() => fake.inflight === 1);
+		await until(() => fake.requests.length === 1);
 		await saveProtocol(ID_A, protocolData("A"));
 		const queued = syncNow();
-		release();
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
+		gate.resolve();
 		await queued;
-		expect(fake.records.has(`protocol:${ID_A}`)).toBe(true);
+		expect(sent()).toEqual([`protocol:${ID_A}`]);
 		expect(await countPending()).toBe(0);
 	});
 });
@@ -191,59 +211,64 @@ describe("one sync at a time", () => {
 describe("failures", () => {
 	it("a network error keeps everything queued and sets the status to error; the next trigger retries", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
-		msw.use(http.post("*/api/sync", () => HttpResponse.error()));
+		fake.push(0, "network error");
+		fake.push(0, "network error");
 		harness.start();
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
 		expect(await countPending()).toBe(1);
 		expect(await db.protocols.get(ID_A)).toMatchObject({ deleted: false, data: protocolData("A") });
 
-		msw.resetHandlers();
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
 		await syncNow();
 		expect(getSyncStatus()).toBe("idle");
 		expect(await countPending()).toBe(0);
-		expect(fake.records.size).toBe(1);
+		// The same change each time
+		const [first, second, third] = fake.pushes();
+		expect(first!.changes.map((c) => c.id)).toEqual([ID_A]);
+		expect(second).toEqual(first);
+		expect(third).toEqual(first);
 	});
 
 	it("a server error (500) is treated the same way", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
-		msw.use(
-			http.post("*/api/sync", () =>
-				HttpResponse.json({ error: { message: "boom" } }, { status: 500 })
-			)
-		);
+		const boom: Failure = {
+			status: 500,
+			body: { error: { code: "internal", message: "boom" } },
+		};
+		fake.push(0, boom);
+		fake.push(0, boom);
 		harness.start();
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
 		expect(await countPending()).toBe(1);
-		msw.resetHandlers();
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
 		await syncNow();
 		expect(getSyncStatus()).toBe("idle");
-		expect(fake.records.size).toBe(1);
+		expect(await countPending()).toBe(0);
 	});
 
 	it("batches the server acknowledged stay cleared when a later batch fails; the rest stays queued", async () => {
 		for (const date of days(101)) await saveEntry(date, TARGET_X, entryData(date, TARGET_X));
-		let calls = 0;
-		msw.use(
-			http.post("*/api/sync", (info) => (++calls === 1 ? fake.handle(info) : HttpResponse.error()))
-		);
+		fake.push(0, storedFrom(1));
+		fake.push(100, "network error");
+		fake.push(100, "network error"); // the run syncNow queued sends only what is left
 		harness.start();
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
-		expect(fake.records.size).toBe(100);
-		expect(await countPending()).toBe(1);
+		expect(fake.pushes().map((r) => r.changes.length)).toEqual([100, 1, 1]);
+		// Day 101, the last in date order
+		expect((await db.outbox.toArray()).map((e) => e.key)).toEqual([`entry:2026-04-11:${TARGET_X}`]);
 	});
 
 	it("a 401 stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
-		let hits = 0;
-		msw.use(
-			http.post("*/api/sync", () => {
-				hits++;
-				return unauthorized();
-			})
-		);
+		fake.push(0, {
+			status: 401,
+			body: { error: { code: "unauthorized", message: "Not signed in" } },
+		});
 		const onUnauthorized = vi.fn();
 		harness.start({ onUnauthorized, debounceMs: 30, intervalMs: 40 });
 		await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1), {
@@ -253,40 +278,47 @@ describe("failures", () => {
 		await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
 		window.dispatchEvent(new Event("online")); // …and so would this
 		await new Promise((resolve) => setTimeout(resolve, 250)); // several intervals and debounces
-		expect(hits).toBe(1);
+		expect(fake.requests).toHaveLength(1);
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
 		expect(await countPending()).toBe(2);
 
-		msw.resetHandlers(); // signed in again
+		fake.push(0, storedFrom(1)); // signed in again
+		fake.nothingNewAfter(2);
 		await syncNow();
-		expect(fake.records.size).toBe(2);
+		expect(fake.pushes()[1]!.changes.map((c) => c.id)).toEqual([ID_A, ID_B]);
 		expect(await countPending()).toBe(0);
 	});
 });
 
 describe("the status", () => {
 	it("is idle, then syncing while a request is open, then idle again", async () => {
-		let release!: () => void;
-		const gate = new Promise<void>((resolve) => (release = resolve));
-		fake.beforeRespond = async (_request, index) => {
-			if (index === 0) await gate;
-		};
+		const gate = Promise.withResolvers<void>();
+		fake.pull(0, page([], 0));
+		fake.pull(0, async () => {
+			await gate.promise;
+			return page([], 0);
+		});
 		harness.start();
-		await until(() => getSyncStatus() === "syncing");
-		release();
-		await until(() => getSyncStatus() === "idle" && fake.inflight === 0);
+		await until(() => fake.requests.length === 1 && getSyncStatus() === "idle");
+		void syncNow();
+		await until(() => fake.requests.length === 2);
+		expect(getSyncStatus()).toBe("syncing");
+		gate.resolve();
+		await until(() => getSyncStatus() === "idle");
 	});
 
 	it("useSyncStatus follows the status and the number of unsent changes", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
-		msw.use(http.post("*/api/sync", () => HttpResponse.error()));
+		fake.push(0, "network error");
+		fake.push(0, "network error");
 		const { result } = renderHook(() => useSyncStatus());
 		harness.start();
 		await syncNow();
 		await waitFor(() =>
 			expect(result.current).toEqual({ status: "error", pending: 1, rejected: 0 })
 		);
-		msw.resetHandlers();
+		fake.push(0, storedFrom(1));
+		fake.pull(1, page([], 1));
 		await syncNow();
 		await waitFor(() =>
 			expect(result.current).toEqual({ status: "idle", pending: 0, rejected: 0 })
@@ -307,11 +339,13 @@ describe("signing in with local data (merge)", () => {
 
 		await enqueueAll(); // what sign-in and sign-up do…
 		await setMode("account");
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(5);
 		harness.start(); // …before the sync runs
 		await syncNow();
 
-		expect(fake.pushes()[0]!.cursor).toBe(0);
-		expect([...fake.records.keys()].sort()).toEqual([
+		expect(fake.pushes().map((r) => r.cursor)).toEqual([0]);
+		expect(sent()).toEqual([
 			`entry:2026-12-03:${TARGET_X}`,
 			`entry:2026-12-04:${TARGET_X}`,
 			`protocol:${ID_A}`,
@@ -319,6 +353,6 @@ describe("signing in with local data (merge)", () => {
 			"settings:settings",
 		]);
 		expect(await countPending()).toBe(0);
-		expect(await getCursor()).toBe(fake.counter);
+		expect(await getCursor()).toBe(5);
 	});
 });

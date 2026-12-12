@@ -1,6 +1,7 @@
 // M4 step 10 (#96), the pull half of one sync: pulling until `more` is false, storing the cursor, and applying pulled
 // changes with last-write-wins, a pending local change first, tombstones kept, and every pulled stamp merged into the
-// clock. See push.test.ts for the service's API; the server is the fake in support/fake-sync-server.ts.
+// clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
+// changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
 import { getClock, getCursor, setCursor } from "@/data/meta.ts";
 import {
@@ -10,8 +11,8 @@ import {
 	saveProtocol,
 } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
-import { Hlc, parseHlc } from "@workout-optimizer/shared";
-import { HttpResponse, http } from "msw";
+import { parseHlc } from "@workout-optimizer/shared";
+import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -25,24 +26,53 @@ import {
 	remoteStamp,
 	shiftStamp,
 } from "../support/builders.ts";
-import { fakeSyncServer } from "../support/fake-sync-server.ts";
+import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();
-const { fake, msw } = fakeSyncServer();
+const fake = fakeSyncServer();
 const harness = syncHarness();
 
-const protocolChange = (id: string, name: string, hlc: Hlc, deleted = false) =>
-	deleted
-		? ({ type: "protocol", id, hlc, deleted: true } as const)
-		: ({ type: "protocol", id, hlc, deleted: false, data: protocolData(name) } as const);
+const live = (rev: number, id: string, name: string, hlc: Hlc): PulledChange => ({
+	type: "protocol",
+	id,
+	hlc,
+	deleted: false,
+	data: protocolData(name),
+	rev,
+});
+const gone = (rev: number, id: string, hlc: Hlc): PulledChange => ({
+	type: "protocol",
+	id,
+	hlc,
+	deleted: true,
+	rev,
+});
 
-/** Saves a protocol, syncs it, and returns its stamp: the server then holds the same stamp. */
+/** Starts the service on a server that answers the first pull with these changes, then has nothing new. */
+async function syncFirstPull(changes: PulledChange[], cursor: number) {
+	fake.pull(0, page(changes, cursor));
+	fake.nothingNewAfter(cursor);
+	harness.start();
+	await syncNow();
+}
+
+/** Saves a protocol, syncs it as revision 1, and returns its stamp. The next pull is from cursor 1. */
 async function syncedProtocol(id: string, name: string): Promise<Hlc> {
 	await saveProtocol(id, protocolData(name));
+	fake.push(0, storedFrom(1));
+	fake.nothingNewAfter(1);
+	harness.start();
 	await syncNow();
 	return (await db.protocols.get(id))!.hlc;
+}
+
+/** One more sync, whose pull answers with this change as revision 2. */
+async function syncPulling(change: PulledChange) {
+	fake.pull(1, page([change], 2));
+	await syncNow();
+	expect(await getCursor()).toBe(2); // the answer was applied, whatever became of the change
 }
 
 describe("pulling", () => {
@@ -54,12 +84,15 @@ describe("pulling", () => {
 			"44444444-4444-4444-8444-444444444444",
 			"55555555-5555-4555-8555-555555555555",
 		];
-		for (const [i, id] of ids.entries()) fake.seed(protocolChange(id, `P${i}`, remoteStamp(0, i)));
-		fake.pageSize = 2;
+		const changes = ids.map((id, i) => live(i + 1, id, `P${i}`, remoteStamp(0, i)));
+		fake.pull(0, page(changes.slice(0, 2), 2, true));
+		fake.pull(2, page(changes.slice(2, 4), 4, true));
+		fake.pull(4, page(changes.slice(4), 5));
+		fake.nothingNewAfter(5);
 		harness.start();
 		await syncNow();
-		expect(fake.requests.slice(0, 3).map((r) => r.cursor)).toEqual([0, 2, 4]);
-		expect(fake.requests.slice(0, 3).every((r) => r.changes.length === 0)).toBe(true);
+		// The run on start, and the one syncNow queued
+		expect(fake.requests).toEqual([0, 2, 4, 5].map((cursor) => ({ cursor, changes: [] })));
 		expect(await getCursor()).toBe(5);
 		expect((await listSavedProtocols()).map((p) => p.name).sort()).toEqual([
 			"P0",
@@ -71,69 +104,52 @@ describe("pulling", () => {
 	});
 
 	it("stores the cursor of the last response", async () => {
-		fake.seed(protocolChange(ID_A, "A", remoteStamp()));
-		fake.seed(protocolChange(ID_B, "B", remoteStamp()));
-		harness.start();
-		await syncNow();
-		expect(await getCursor()).toBe(2);
-		expect(fake.requests.at(-1)!.cursor).toBe(2); // the next sync starts from it
+		await syncFirstPull(
+			// Revisions have gaps, so the cursor isn't the number of changes
+			[live(4, ID_A, "A", remoteStamp()), live(9, ID_B, "B", remoteStamp())],
+			9
+		);
+		expect(await getCursor()).toBe(9);
+		expect(fake.requests.map((r) => r.cursor)).toEqual([0, 9]); // the next sync starts from it
 	});
 
-	it("accepts a LOWER cursor than the one it sent (the server started over) and pulls from 0", async () => {
-		fake.seed(protocolChange(ID_A, "A", remoteStamp()));
-		fake.seed(protocolChange(ID_B, "B", remoteStamp()));
-		fake.seed(protocolChange(ID_C, "C", remoteStamp()));
+	it("accepts a LOWER cursor than the one it sent (the server started over) and goes on from there", async () => {
 		await setCursor(50);
+		const changes = [ID_A, ID_B, ID_C].map((id, i) => live(i + 1, id, `P${i}`, remoteStamp(0, i)));
+		fake.pull(50, page(changes.slice(0, 2), 2, true));
+		fake.pull(2, page(changes.slice(2), 3));
+		fake.nothingNewAfter(3);
 		harness.start();
 		await syncNow();
-		expect(fake.requests[0]!.cursor).toBe(50);
 		expect(await getCursor()).toBe(3);
 		expect(await db.protocols.count()).toBe(3);
 	});
 
-	it("applies the changes that come back with a push, without asking again", async () => {
+	it("applies the changes that come back with a push, and pulls on from the cursor it gave", async () => {
 		await saveProtocol(ID_A, protocolData("A"));
-		const other = protocolChange(ID_B, "From another device", remoteStamp());
-		let first = true;
-		msw.use(
-			http.post("*/api/sync", async ({ request }) => {
-				const body = (await request.json()) as {
-					cursor: number;
-					changes: { type: string; id: string; hlc: string }[];
-				};
-				const accepted = body.changes.map(({ type, id, hlc }) => ({ type, id, hlc }));
-				if (!first)
-					return HttpResponse.json({
-						accepted: [],
-						ignored: [],
-						changes: [],
-						cursor: body.cursor,
-						more: false,
-					});
-				first = false;
-				return HttpResponse.json({
-					accepted,
-					ignored: [],
-					changes: [{ ...other, rev: 7 }],
-					cursor: 7,
-					more: false,
-				});
-			})
-		);
+		const stamp = (await db.protocols.get(ID_A))!.hlc;
+		fake.push(0, (request) => {
+			const answer = storedFrom(7)(request);
+			return {
+				...answer,
+				changes: [live(6, ID_B, "From another device", remoteStamp()), ...answer.changes],
+			};
+		});
+		fake.nothingNewAfter(7);
 		harness.start();
 		await syncNow();
 		expect(await getProtocol(ID_B)).toMatchObject({ name: "From another device" });
 		expect(await getCursor()).toBe(7);
 		expect(await db.outbox.count()).toBe(0);
+		// The client's own change, which comes back too, changed nothing
+		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: stamp, data: protocolData("A") });
 	});
 });
 
 describe("applying a pulled change: last write wins by stamp", () => {
 	it("a new record is written as pulled", async () => {
 		const hlc = remoteStamp();
-		fake.seed(protocolChange(ID_A, "From the server", hlc));
-		harness.start();
-		await syncNow();
+		await syncFirstPull([live(1, ID_A, "From the server", hlc)], 1);
 		expect(await db.protocols.get(ID_A)).toEqual({
 			id: ID_A,
 			hlc,
@@ -143,28 +159,44 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		expect(await db.outbox.count()).toBe(0); // pulled data is not sent back
 	});
 
-	it("an older pulled change doesn't overwrite the local record", async () => {
+	// The stamps are written out, so the order they must sort in doesn't come from the code under test.
+	it.each([
+		["a later wall time", "001796358870124:00000:0000000000000001", "Pulled"],
+		["an earlier wall time", "001796358870122:99999:ffffffffffffffff", "Stored"],
+		["the same time and a higher counter", "001796358870123:00003:0000000000000001", "Pulled"],
+		["the same time and a lower counter", "001796358870123:00001:ffffffffffffffff", "Stored"],
+		["the same time and counter, a higher node", "001796358870123:00002:9f3c1a7be2d04c56", "Pulled"],
+		["the same time and counter, a lower node", "001796358870123:00002:9f3c1a7be2d04c54", "Stored"],
+		["the same stamp", "001796358870123:00002:9f3c1a7be2d04c55", "Stored"],
+	])("ADR 0020: a pulled change with %s: %s leaves %s", async (_name, incoming, kept) => {
+		const stored = "001796358870123:00002:9f3c1a7be2d04c55";
+		fake.pull(0, page([live(1, ID_A, "Stored", stored)], 1, true));
+		fake.pull(1, page([live(2, ID_A, "Pulled", incoming)], 2));
+		fake.nothingNewAfter(2);
 		harness.start();
-		const local = await syncedProtocol(ID_A, "Local");
-		fake.seed(protocolChange(ID_A, "Older", shiftStamp(local, -5000)));
 		await syncNow();
+		expect(await db.protocols.get(ID_A)).toMatchObject({
+			hlc: kept === "Pulled" ? incoming : stored,
+			data: protocolData(kept),
+		});
+	});
+
+	it("an older pulled change doesn't overwrite the local record", async () => {
+		const local = await syncedProtocol(ID_A, "Local");
+		await syncPulling(live(2, ID_A, "Older", shiftStamp(local, -5000)));
 		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: local, data: protocolData("Local") });
 	});
 
 	it("a pulled change with the same stamp changes nothing", async () => {
-		harness.start();
 		const local = await syncedProtocol(ID_A, "Local");
-		fake.seed(protocolChange(ID_A, "Same stamp, other data", local));
-		await syncNow();
+		await syncPulling(live(2, ID_A, "Same stamp, other data", local));
 		expect((await db.protocols.get(ID_A))?.data?.name).toBe("Local");
 	});
 
 	it("a newer pulled change overwrites it", async () => {
-		harness.start();
 		const local = await syncedProtocol(ID_A, "Local");
 		const newer = shiftStamp(local, 5000);
-		fake.seed(protocolChange(ID_A, "Newer", newer));
-		await syncNow();
+		await syncPulling(live(2, ID_A, "Newer", newer));
 		expect(await db.protocols.get(ID_A)).toMatchObject({
 			hlc: newer,
 			deleted: false,
@@ -174,60 +206,41 @@ describe("applying a pulled change: last write wins by stamp", () => {
 	});
 
 	it("a pending local change wins over an older pulled one (and stays queued)", async () => {
-		await saveProtocol(ID_A, protocolData("Local edit"));
-		const local = (await db.protocols.get(ID_A))!;
-		const older = protocolChange(ID_A, "Older", shiftStamp(local.hlc, -5000));
-		// A server that doesn't take the push this time but offers the older record.
-		msw.use(
-			http.post("*/api/sync", async ({ request }) => {
-				await request.text();
-				return HttpResponse.json({
-					accepted: [],
-					ignored: [],
-					changes: [{ ...older, rev: 1 }],
-					cursor: 1,
-					more: false,
-				});
-			})
-		);
-		harness.start();
+		await syncFirstPull([], 0);
+		let local: Hlc | undefined;
+		fake.pull(0, async () => {
+			await saveProtocol(ID_A, protocolData("Local edit")); // while the pull is out
+			local = (await db.protocols.get(ID_A))!.hlc;
+			return page([live(1, ID_A, "Older", shiftStamp(local, -5000))], 1);
+		});
 		await syncNow();
+		expect(await getCursor()).toBe(1);
 		expect(await db.protocols.get(ID_A)).toMatchObject({
-			hlc: local.hlc,
+			hlc: local,
 			data: protocolData("Local edit"),
 		});
-		expect((await db.outbox.get(`protocol:${ID_A}`))?.hlc).toBe(local.hlc);
+		expect((await db.outbox.get(`protocol:${ID_A}`))?.hlc).toBe(local);
 	});
 
 	it("a pulled change newer than a pending local one replaces the record", async () => {
-		await saveProtocol(ID_A, protocolData("Local edit"));
-		const local = (await db.protocols.get(ID_A))!;
-		const newer = protocolChange(ID_A, "Newer", shiftStamp(local.hlc, 5000));
-		msw.use(
-			http.post("*/api/sync", () =>
-				HttpResponse.json({
-					accepted: [],
-					ignored: [],
-					changes: [{ ...newer, rev: 1 }],
-					cursor: 1,
-					more: false,
-				})
-			)
-		);
-		harness.start();
+		await syncFirstPull([], 0);
+		let newer: Hlc | undefined;
+		fake.pull(0, async () => {
+			await saveProtocol(ID_A, protocolData("Local edit"));
+			newer = shiftStamp((await db.protocols.get(ID_A))!.hlc, 5000);
+			return page([live(1, ID_A, "Newer", newer)], 1);
+		});
 		await syncNow();
 		expect(await db.protocols.get(ID_A)).toMatchObject({
-			hlc: newer.hlc,
+			hlc: newer,
 			data: protocolData("Newer"),
 		});
 	});
 
 	it("a pulled tombstone deletes the record, keeping the tombstone and no data", async () => {
-		harness.start();
 		const local = await syncedProtocol(ID_A, "Local");
 		const stamp = shiftStamp(local, 5000);
-		fake.seed(protocolChange(ID_A, "", stamp, true));
-		await syncNow();
+		await syncPulling(gone(2, ID_A, stamp));
 		const record = (await db.protocols.get(ID_A))!;
 		expect(record).toMatchObject({ hlc: stamp, deleted: true });
 		expect(record.data).toBeUndefined();
@@ -235,10 +248,8 @@ describe("applying a pulled change: last write wins by stamp", () => {
 	});
 
 	it("an older pulled tombstone does not delete a newer local record", async () => {
-		harness.start();
 		const local = await syncedProtocol(ID_A, "Local");
-		fake.seed(protocolChange(ID_A, "", shiftStamp(local, -5000), true));
-		await syncNow();
+		await syncPulling(gone(2, ID_A, shiftStamp(local, -5000)));
 		expect(await db.protocols.get(ID_A)).toMatchObject({
 			deleted: false,
 			data: protocolData("Local"),
@@ -247,40 +258,30 @@ describe("applying a pulled change: last write wins by stamp", () => {
 
 	it("a pulled tombstone for a record never seen is kept, so an older change can't bring it back", async () => {
 		const stamp = remoteStamp(0);
-		fake.seed(protocolChange(ID_A, "", stamp, true));
-		harness.start();
-		await syncNow();
+		await syncFirstPull([gone(1, ID_A, stamp)], 1);
 		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: stamp, deleted: true });
-		fake.seed(protocolChange(ID_A, "Older", shiftStamp(stamp, -1000)));
-		await syncNow();
+		await syncPulling(live(2, ID_A, "Older", shiftStamp(stamp, -1000)));
 		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: stamp, deleted: true });
 	});
 
 	it("pulled entries get their date and targetId, also as a tombstone (a UUID target id contains hyphens)", async () => {
-		const live = {
-			type: "entry",
-			id: `2026-12-04:${TARGET_X}`,
-			hlc: remoteStamp(),
-			deleted: false,
-			data: entryData("2026-12-04", TARGET_X),
-		} as const;
-		const gone = {
-			type: "entry",
-			id: `2026-12-03:${TARGET_Y}`,
-			hlc: remoteStamp(0, 1),
-			deleted: true,
-		} as const;
-		fake.seed(live);
-		fake.seed(gone);
-		harness.start();
-		await syncNow();
-		expect(await db.entries.get(live.id)).toMatchObject({
+		const data = entryData("2026-12-04", TARGET_X);
+		const liveId = `2026-12-04:${TARGET_X}`;
+		const goneId = `2026-12-03:${TARGET_Y}`;
+		await syncFirstPull(
+			[
+				{ type: "entry", id: liveId, hlc: remoteStamp(), deleted: false, data, rev: 1 },
+				{ type: "entry", id: goneId, hlc: remoteStamp(0, 1), deleted: true, rev: 2 },
+			],
+			2
+		);
+		expect(await db.entries.get(liveId)).toMatchObject({
 			date: "2026-12-04",
 			targetId: TARGET_X,
 			deleted: false,
-			data: live.data,
+			data,
 		});
-		const tombstone = (await db.entries.get(gone.id))!;
+		const tombstone = (await db.entries.get(goneId))!;
 		expect(tombstone).toMatchObject({ date: "2026-12-03", targetId: TARGET_Y, deleted: true });
 		expect(tombstone.data).toBeUndefined();
 		expect(await db.entries.where("[targetId+date]").equals([TARGET_X, "2026-12-04"]).count()).toBe(
@@ -289,16 +290,20 @@ describe("applying a pulled change: last write wins by stamp", () => {
 	});
 
 	it("a pulled settings record switches the current protocol", async () => {
-		fake.seed(protocolChange(ID_A, "Alpha", remoteStamp()));
-		fake.seed({
-			type: "settings",
-			id: "settings",
-			hlc: remoteStamp(0, 1),
-			deleted: false,
-			data: { currentProtocolId: ID_A },
-		});
-		harness.start();
-		await syncNow();
+		await syncFirstPull(
+			[
+				live(1, ID_A, "Alpha", remoteStamp()),
+				{
+					type: "settings",
+					id: "settings",
+					hlc: remoteStamp(0, 1),
+					deleted: false,
+					data: { currentProtocolId: ID_A },
+					rev: 2,
+				},
+			],
+			2
+		);
 		expect((await getCurrentProtocol())?.id).toBe(ID_A);
 	});
 });
@@ -306,10 +311,13 @@ describe("applying a pulled change: last write wins by stamp", () => {
 describe("merging pulled stamps into the clock", () => {
 	it("the next local stamp is newer than every pulled stamp, even one 30 s ahead of this device's clock", async () => {
 		const ahead = remoteStamp(30_000, 5);
-		fake.seed(protocolChange(ID_A, "From a device whose clock is ahead", ahead));
-		fake.seed(protocolChange(ID_B, "Older one", remoteStamp(-60_000)));
-		harness.start();
-		await syncNow();
+		await syncFirstPull(
+			[
+				live(1, ID_A, "From a device whose clock is ahead", ahead),
+				live(2, ID_B, "Older one", remoteStamp(-60_000)),
+			],
+			2
+		);
 		expect((await getClock())! > ahead).toBe(true);
 		await saveProtocol(ID_C, protocolData("Mine"));
 		const mine = (await db.protocols.get(ID_C))!.hlc;

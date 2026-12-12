@@ -16,8 +16,14 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 
-/** A failure: a status with an error body (a string is a body that isn't the API's), or no answer at all. */
-type Failure = { status: 400 | 401 | 500; body: ErrorBody | string } | "network error";
+/**
+ * A failure: a status with an error body (a string is a body that isn't the API's), a connection that breaks, or a
+ * request that stays open until the client aborts it.
+ */
+export type Failure =
+	| { status: 400 | 401 | 500; body: ErrorBody | string }
+	| "network error"
+	| "no answer";
 /** A pull accepts and ignores nothing. */
 type Page = SyncResponse & { accepted: []; ignored: [] };
 /** A function runs while the request is open: it can hold the answer back, or write to the database first. */
@@ -96,7 +102,7 @@ export class FakeSyncServer {
 		this.open++;
 		try {
 			if (this.open > 1) this.problems.push("two requests open at once");
-			return await this.answer(await request.text());
+			return await this.answer(await request.text(), request.signal);
 		} catch (error) {
 			this.problems.push(String(error));
 			return new HttpResponse(null, { status: 500 });
@@ -105,14 +111,16 @@ export class FakeSyncServer {
 		}
 	};
 
-	private async answer(text: string): Promise<Response> {
+	private async answer(text: string, signal: AbortSignal): Promise<Response> {
 		const body = SyncRequest.parse(JSON.parse(text));
 		this.requests.push(body);
 		this.sizes.push(new TextEncoder().encode(text).length);
 
 		const answer = this.next(body);
 		const result = typeof answer === "function" ? await answer(body) : answer;
-		if (result === "network error") return HttpResponse.error();
+		if (result === "no answer")
+			await new Promise((resolve) => signal.addEventListener("abort", resolve));
+		if (result === "no answer" || result === "network error") return HttpResponse.error();
 		if ("status" in result) {
 			const { body: failure, status } = result;
 			return typeof failure === "string"

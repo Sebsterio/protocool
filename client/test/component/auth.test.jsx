@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Account from "@/containers/account";
 
-import { FakeSyncServer } from "../unit/support/fake-sync-server.ts";
+import { scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 
 import { renderAt } from "./render.jsx";
 import { startAccount, target, user } from "./seed.js";
@@ -26,18 +26,27 @@ const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ })
 
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 
+// POST /api/sync, with the answers each test scripts
+const fake = scriptedSync();
+const routeSync = () => server.use(http.post("*/api/sync", fake.handle));
+/** The ids of every change sent. */
+const sentIds = () => fake.pushes().flatMap((r) => r.changes.map((c) => c.id));
+
 let stop;
 afterEach(() => {
 	stop?.();
 	stop = undefined;
 });
 
-// The sync service as the app starts it (signed in), against a fake /api/sync
+// The sync service as the app starts it (signed in); it sends the outbox at once
 const withSync = () => {
-	const fake = new FakeSyncServer();
-	server.use(http.post("*/api/sync", fake.handle));
+	routeSync();
 	stop = startSync({ userId: () => "u1", debounceMs: 60_000, intervalMs: 60_000 });
-	return fake;
+};
+// The server takes the first push, which holds the starter protocol, the settings and the user's protocol
+const takesFirstPush = () => {
+	fake.push(0, storedFrom(1));
+	fake.nothingNewAfter(3);
 };
 
 // The requests the page sends, by "METHOD /path"
@@ -70,14 +79,15 @@ describe("Log out", () => {
 	it("sends what is unsent, signs out at '/api/auth/sign-out', then clears the local data (starter again, no mode)", async () => {
 		await signedInAccountPage();
 		await userData();
-		const fake = withSync();
+		takesFirstPush();
+		withSync();
 		const seen = record();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true })));
 
 		await logOut();
 
 		await waitFor(async () => expect(await getMode()).toBeUndefined());
-		expect(fake.pushes().length).toBeGreaterThan(0);
+		expect(sentIds()).toEqual([P1, "standard", "settings"]);
 		expect(seen.filter((r) => r !== "POST /api/sync")).toContain("POST /api/auth/sign-out");
 		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
 		expect(await db.entries.count()).toBe(0);
@@ -88,8 +98,10 @@ describe("Log out", () => {
 	it("asks before dropping changes that couldn't be sent, with their count; Cancel changes nothing", async () => {
 		await signedInAccountPage();
 		await userData();
+		// Offline: the sync on start, and the one Log out tries
+		fake.push(0, "network error");
+		fake.push(0, "network error");
 		withSync();
-		server.use(http.post("*/api/sync", () => HttpResponse.error())); // offline
 		const seen = record();
 		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
 
@@ -105,11 +117,10 @@ describe("Log out", () => {
 	it("goes on when the user confirms losing the unsent changes", async () => {
 		await signedInAccountPage();
 		await userData();
+		fake.push(0, "network error");
+		fake.push(0, "network error");
 		withSync();
-		server.use(
-			http.post("*/api/sync", () => HttpResponse.error()),
-			http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
-		);
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true })));
 		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
 
 		await logOut();
@@ -121,6 +132,7 @@ describe("Log out", () => {
 	it("a network error on sign-out: stays signed in, keeps the data and shows the error (#36)", async () => {
 		await signedInAccountPage();
 		await userData();
+		takesFirstPush();
 		withSync();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
 
@@ -135,6 +147,7 @@ describe("Log out", () => {
 	it("a 500 on sign-out: the same as offline, nothing is cleared (#36)", async () => {
 		await signedInAccountPage();
 		await userData();
+		takesFirstPush();
 		withSync();
 		server.use(
 			http.post("*/api/auth/sign-out", () =>
@@ -154,6 +167,7 @@ describe("Log out", () => {
 	it("a 401 on sign-out (the session already ended): the local data is cleared", async () => {
 		await signedInAccountPage();
 		await userData();
+		takesFirstPush();
 		withSync();
 		server.use(
 			http.post("*/api/auth/sign-out", () =>
@@ -175,6 +189,7 @@ describe("Log out, rejected changes", () => {
 	it("counts the changes the server refused among the unsent ones in the warning", async () => {
 		await signedInAccountPage();
 		await userData();
+		takesFirstPush();
 		withSync();
 		// Settle the first sync (it clears the refused marks at the start), then mark one row as refused
 		await waitFor(async () => expect(await db.outbox.count()).toBe(0));
@@ -253,10 +268,12 @@ describe("Delete account", () => {
 
 describe("Sign up", () => {
 	it("pushes the device's own data, in account mode, and keeps the starter when the account is new", async () => {
-		const fake = new FakeSyncServer();
+		// Only the device's own protocol: joining writes the starter after this first sync
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		routeSync();
 		let signedIn = false; // the session starts with the sign-up
 		server.use(
-			http.post("*/api/sync", fake.handle),
 			http.post("*/api/auth/sign-up/email", () => {
 				signedIn = true;
 				return HttpResponse.json({
@@ -284,7 +301,7 @@ describe("Sign up", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
-		await waitFor(() => expect(fake.records.has(`protocol:${P1}`)).toBe(true));
+		await waitFor(() => expect(sentIds()).toEqual([P1]));
 		await formClosed();
 		expect(await getMode()).toBe("account");
 	});
@@ -341,8 +358,8 @@ describe("An expired session, and signing in as another user", () => {
 
 	it("signing in as the same user syncs what was pending, without clearing", async () => {
 		await joinedDevice({ pending: true });
-		const fake = new FakeSyncServer();
-		server.use(http.post("*/api/sync", fake.handle));
+		takesFirstPush();
+		routeSync();
 		let signedIn = false;
 		stop = startSync({
 			userId: () => (signedIn ? "u1" : null),
@@ -364,7 +381,7 @@ describe("An expired session, and signing in as another user", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
-		await waitFor(() => expect(fake.records.has(`protocol:${P1}`)).toBe(true));
+		await waitFor(() => expect(sentIds()).toContain(P1));
 		await formClosed();
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
@@ -428,16 +445,11 @@ describe("data never crosses accounts", () => {
 		await setMeta("accountId", "u1");
 		await userData(); // an unsent protocol of u1
 	};
-	const syncServer = () => {
-		const fake = new FakeSyncServer();
-		server.use(http.post("*/api/sync", fake.handle));
-		return fake;
-	};
 	const u2 = { id: "u2", name: "Bob" };
 
 	it("startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
 		await deviceOfU1();
-		const fake = syncServer();
+		routeSync();
 		const signOut = [];
 		server.use(
 			http.post("*/api/auth/sign-out", () => {
@@ -458,7 +470,7 @@ describe("data never crosses accounts", () => {
 
 	it("Cancel whose sign-out fails, then a reload: the session stays but nothing is pushed", async () => {
 		await deviceOfU1();
-		const fake = syncServer();
+		routeSync();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
 		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
 		const first = await renderAt(Page, { url: "/account", user: u2 });
@@ -476,7 +488,10 @@ describe("data never crosses accounts", () => {
 
 	it("a sync trigger between the sign-in and the clear pushes nothing of the previous account", async () => {
 		await deviceOfU1();
-		const fake = syncServer();
+		// Bob's account takes the starter and the settings that the clear wrote
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(2);
+		routeSync();
 		server.use(
 			http.post("*/api/auth/sign-in/email", () =>
 				HttpResponse.json({ user: { id: "u2", name: "Bob", email: "u2@example.com" }, token: "t" })
@@ -496,12 +511,6 @@ describe("data never crosses accounts", () => {
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
-		expect(fake.records.has(`protocol:${P1}`)).toBe(false);
-		expect(
-			fake
-				.pushes()
-				.flatMap((r) => r.changes)
-				.some((c) => c.id === P1)
-		).toBe(false);
+		expect(sentIds()).toEqual(["standard", "settings"]);
 	});
 });
