@@ -92,7 +92,8 @@ const ProtocolMenu = ({
 	const description = draft.description?.text ?? saved.description;
 	const isDirty = name !== saved.name || description !== saved.description;
 
-	// The target whose Delete asks Hide, Archive or Delete (P-21), and whether the Hidden section is open (P-20)
+	// The target whose Delete asks Hide, Archive or Delete (P-21; a hidden one has no Hide, P-20), and whether the
+	// Hidden section is open (P-20)
 	const [deleting, setDeleting] = useState<Target | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
 
@@ -103,6 +104,9 @@ const ProtocolMenu = ({
 
 	const editTarget = (target: Target, isNew = false) =>
 		openModal({ mode: "protocol-target", data: { protocolId: protocol.id, target, isNew } });
+
+	// A target hidden meanwhile (by another tab) has no Hide either
+	const canHide = !(deleting && (targets.find((t) => t.id === deleting.id) ?? deleting).hidden);
 
 	// P-21: Hide keeps the target in place, hidden; Archive removes it and keeps its entries; Delete also deletes them
 	const removeTarget = (target: Target, how: "hide" | "archive" | "delete") =>
@@ -210,7 +214,7 @@ const ProtocolMenu = ({
 							/>
 						</Row>
 
-						{/* Hidden targets: a collapsed section, each with Show (P-20, P-22) */}
+						{/* Hidden targets: a collapsed section, each with Show, Edit and Delete (P-20, P-22) */}
 						{!!hidden.length && (
 							<>
 								<button
@@ -227,6 +231,8 @@ const ProtocolMenu = ({
 											key={target.id}
 											target={target}
 											onShow={() => showTarget(target.id)}
+											onEdit={() => editTarget(target)}
+											onDelete={() => setDeleting(target)}
 										/>
 									))}
 							</>
@@ -241,12 +247,12 @@ const ProtocolMenu = ({
 					onCancel={() => setDeleting(null)}
 					isPending={isPending}
 					choices={[
-						{ label: "Hide", onChoose: () => removeTarget(deleting, "hide") },
+						...(canHide ? [{ label: "Hide", onChoose: () => removeTarget(deleting, "hide") }] : []),
 						{ label: "Archive", onChoose: () => removeTarget(deleting, "archive") },
 						{ label: "Delete", onChoose: () => removeTarget(deleting, "delete") },
 					]}
 				>
-					<p>Hide keeps it in the protocol, out of the tracker, with its entries.</p>
+					{canHide && <p>Hide keeps it in the protocol, out of the tracker, with its entries.</p>}
 					<p>Archive removes it from the protocol and keeps its entries.</p>
 					<p>Delete removes it and deletes its entries.</p>
 				</AskDialog>
