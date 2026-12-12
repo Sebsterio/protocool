@@ -1,4 +1,5 @@
 import { newLocalId } from "@/data/ids";
+import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
 import { DATA_LIMITS } from "@workout-optimizer/shared";
 
@@ -13,9 +14,6 @@ export type InputValue = string | number | boolean;
 
 // What the sync accepts for a target (shared/src/sync.ts); a target over these would be rejected for good.
 export const LIMITS = {
-	name: DATA_LIMITS.targetName,
-	description: DATA_LIMITS.targetDescription,
-	label: DATA_LIMITS.label,
 	levels: DATA_LIMITS.levels,
 	metrics: DATA_LIMITS.metrics,
 	intensity: DATA_LIMITS.intensity,
@@ -103,39 +101,24 @@ export const renewRetypedIds = (saved: Metric[], edited: Metric[]): Metric[] =>
 		return before && before.type !== metric.type ? { ...metric, id: newLocalId() } : metric;
 	});
 
-// Whether a list of names, compared as the records store them (trimmed), repeats one
-const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
+/** The fields the menu edits, as it holds them: no description is an empty one. */
+type Draft = Required<TargetChanges>;
 
 /**
- * The first thing wrong with a target that the sync or the spec would refuse, or null. Checked at Save, not per
- * keystroke, so a name can grow through a prefix that another target uses. `otherNames` are the protocol's other
- * targets' names: a target's name is unique among them (P-25), and labels within its levels and its metrics (P-27, P-28).
+ * The fields whose draft differs from the target the menu started from, so Save leaves the others as they are by then.
+ * Names and labels are compared as the records store them (trimmed).
  */
-export function validateTarget(
-	{
-		name,
-		description,
-		levels,
-		metrics,
-	}: {
-		name: string;
-		description: string;
-		levels: Level[];
-		metrics: Metric[];
-	},
-	otherNames: string[] = []
-) {
-	const tooLong = (text: string) => text.trim().length < 1 || text.trim().length > LIMITS.label;
-	if (!name.trim() || name.trim().length > LIMITS.name)
-		return `The target name must be 1 to ${LIMITS.name} characters.`;
-	if (otherNames.some((other) => other.trim() === name.trim()))
-		return "Another target in this protocol has that name.";
-	if (description.length > LIMITS.description)
-		return `The description can be up to ${LIMITS.description} characters.`;
-	if ([...levels, ...metrics].some((item) => tooLong(item.label)))
-		return `Every level and metric needs a label of 1 to ${LIMITS.label} characters.`;
-	if (hasRepeat(levels.map((l) => l.label)) || hasRepeat(metrics.map((m) => m.label)))
-		return "Labels must be unique among the levels, and among the metrics.";
-	if (!levels.length && !metrics.length) return "A target needs at least one level or one metric.";
-	return null;
+export function changedFields(before: Target, draft: Draft): TargetChanges {
+	const changes: TargetChanges = {};
+	if (draft.name.trim() !== before.name) changes.name = draft.name;
+	if (draft.description !== (before.description ?? "")) changes.description = draft.description;
+	if (draft.icon !== before.icon) changes.icon = draft.icon;
+	if (!isSame(draft.levels, before.levels)) changes.levels = draft.levels;
+	if (!isSame(draft.metrics, before.metrics)) changes.metrics = draft.metrics;
+	return changes;
 }
+
+// Plain data whose keys stay in the schema's order, so equal lists give equal text
+const asText = (items: (Level | Metric)[]) =>
+	JSON.stringify(items.map((item) => ({ ...item, label: item.label.trim() })));
+const isSame = (a: (Level | Metric)[], b: (Level | Metric)[]) => asText(a) === asText(b);

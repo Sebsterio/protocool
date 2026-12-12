@@ -20,6 +20,10 @@ export class ProtocolEditor {
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
 		this.publishButton = page.getByRole("button", { name: /^(Publish|Publishing|Published)$/ });
+		// Inside the "Edit Target" modal
+		this.targetSaveButton = page
+			.locator(".modal")
+			.getByRole("button", { name: "Save", exact: true });
 	}
 
 	// A full page load of the editor for `protocolId`
@@ -77,6 +81,16 @@ export class ProtocolEditor {
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toBeVisible();
 	}
 
+	async archiveTarget(name) {
+		await this.targetRow(name).getByRole("button", { name: "Delete" }).click();
+		await this.page.getByRole("alertdialog").getByRole("button", { name: "Archive" }).click();
+		await expect(this.targetRow(name)).toHaveCount(0);
+	}
+
+	async expectAlert(message) {
+		await expect(this.page.getByText(message)).toBeVisible();
+	}
+
 	// Inside the "Edit Target" modal (Description tab)
 	targetDescription() {
 		return this.page.locator(".modal").getByLabel("description", { exact: true });
@@ -88,7 +102,7 @@ export class ProtocolEditor {
 	}
 
 	async saveTarget() {
-		await this.page.locator(".modal").getByRole("button", { name: "Save", exact: true }).click();
+		await this.targetSaveButton.click();
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toHaveCount(0);
 	}
 }

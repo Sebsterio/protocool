@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	changedFields,
 	renewRetypedIds,
 	withType,
 } from "@/containers/protocol-target-menu/protocol-target-menu.utils";
@@ -27,5 +28,36 @@ describe("renewRetypedIds", () => {
 		const added = { id: "m-new", label: "sets", type: "number", default: 1 };
 		const result = renewRetypedIds([kg], [{ ...kg, label: "lbs", default: 40 }, added]);
 		expect(result.map((m) => m.id)).toEqual([kg.id, "m-new"]);
+	});
+});
+
+describe("changedFields", () => {
+	const level = { id: "l-hard", label: "Hard", intensity: 3, recovery: 2 };
+	const before = { id: "t", name: "arms", icon: "arms", levels: [level], metrics: [kg] };
+	const untouched = { ...before, description: "" };
+
+	it("#213: an untouched draft changes nothing, also after an edit was undone", () => {
+		const metrics = [withType(withType(kg, "checkbox"), "number")];
+		expect(changedFields({ ...before, metrics }, { ...untouched, metrics: [...metrics] })).toEqual(
+			{}
+		);
+		expect(changedFields(before, { ...untouched, name: "arms " })).toEqual({});
+		const spaced = { levels: [{ ...level, label: "Hard " }], metrics: [{ ...kg, label: " kg" }] };
+		expect(changedFields(before, { ...untouched, ...spaced })).toEqual({});
+	});
+
+	it.each([
+		{ name: "biceps" },
+		{ description: "Curls" },
+		{ icon: "back" },
+		{ levels: [{ ...level, recovery: 1 }] },
+		{ metrics: [kg, reps] },
+	])("#213: names only the edited field: %o", (edit) => {
+		expect(changedFields(before, { ...untouched, ...edit })).toEqual(edit);
+	});
+
+	it("#213: an emptied description is a change", () => {
+		const described = { ...before, description: "Curls" };
+		expect(changedFields(described, untouched)).toEqual({ description: "" });
 	});
 });

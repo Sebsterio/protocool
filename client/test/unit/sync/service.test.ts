@@ -17,7 +17,7 @@ import { db } from "@/data/db.ts";
 import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
-import { ensureStarter, saveProtocol, setCurrentProtocol } from "@/data/protocols.ts";
+import { ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +27,7 @@ import { ID_A, ID_B, TARGET_X, days, entryData, protocolData } from "../support/
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import type { Failure } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 import { USER, syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();

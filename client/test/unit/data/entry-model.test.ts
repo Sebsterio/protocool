@@ -4,17 +4,19 @@
 // They were expected-fail (#160) until #161 landed the data layer's rules; now they pass and are ordinary tests.
 //
 // The data layer functions are called with the arguments ADR 0032 and the brief for #160 give them
-// (`deleteProtocol(id, db, { deleteData })`, `saveProtocol(id, data, db, { deleteEntriesOf })`). The test data is built
+// (`deleteProtocol(id, db, { deleteData })`, `deleteTargetFrom(protocolId, targetId, db, { deleteData })`). The test data is built
 // here, with the ids of support/builders.ts.
 import { db } from "@/data/db.ts";
 import { getEntry, saveEntry } from "@/data/entries.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
-import { deleteProtocol, getProtocol, saveProtocol } from "@/data/protocols.ts";
+import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
+import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
 import type { EntryData } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, TARGET_Y } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 
@@ -410,9 +412,7 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 	describe("P-21: deleting a target", () => {
 		it("P-21: Delete tombstones the target's entries and no others", async () => {
 			await seed();
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
-				deleteEntriesOf: [TARGET_Y],
-			});
+			await deleteTargetFrom(ID_A, TARGET_Y, db, { deleteData: true });
 
 			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
 			expect(await live(TARGET_Y)).toEqual([false, false]);
@@ -422,20 +422,9 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 			expect(await live(TARGET_Z)).toEqual([true, true]);
 		});
 
-		it("P-21: deleteEntriesOf naming a target the saved data still holds deletes nothing", async () => {
-			await seed();
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X), targetOf(TARGET_Y)]), db, {
-				deleteEntriesOf: [TARGET_Y],
-			});
-
-			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
-			expect(await live(TARGET_Y)).toEqual([true, true]);
-			expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
-		});
-
 		it("P-21: Archive removes the target and keeps its entries", async () => {
 			await seed();
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db);
+			await deleteTargetFrom(ID_A, TARGET_Y, db);
 
 			expect((await getProtocol(ID_A, db))?.targets.map((t) => t.id)).toEqual([TARGET_X]);
 			expect(await live(TARGET_Y)).toEqual([true, true]);
@@ -444,44 +433,31 @@ describe("P-6 and P-21: which entries data deletion removes", () => {
 
 		it("P-21: Hide keeps the target, hidden, and keeps its entries", async () => {
 			await seed();
-			await saveProtocol(
-				ID_A,
-				protocolOf("Alpha", [
-					targetOf(TARGET_X),
-					targetOf(TARGET_Y, { name: "Legs", hidden: true }),
-				]),
-				db
-			);
+			await hideTargetIn(ID_A, TARGET_Y, db);
 
 			const targets = (await getProtocol(ID_A, db))?.targets ?? [];
 			expect(targets.map((t) => t.id)).toEqual([TARGET_X, TARGET_Y]);
 			expect(targets[1]).toMatchObject({ id: TARGET_Y, hidden: true });
 			expect(await live(TARGET_Y)).toEqual([true, true]);
 		});
-	});
 
-	describe("saving is all or nothing (P-21)", () => {
-		it("P-21: a save the schema refuses deletes no entries and changes no protocol", async () => {
+		it("P-21: a Delete whose entries can't be deleted leaves the protocol as it was, too", async () => {
 			await seed();
 			const before = await db.protocols.get(ID_A);
-			const outboxBefore = await db.outbox.count();
-			const refused = protocolOf("", [targetOf(TARGET_X)]); // an empty name is refused
-
-			await expect(
-				saveProtocol(ID_A, refused, db, { deleteEntriesOf: [TARGET_Y, TARGET_Z] })
-			).rejects.toThrow(/can't be saved/);
+			const outboxBefore = await db.outbox.toArray();
+			const fail = () => {
+				throw new Error("boom");
+			};
+			db.entries.hook("updating", fail);
+			try {
+				await expect(deleteTargetFrom(ID_A, TARGET_Y, db, { deleteData: true })).rejects.toThrow();
+			} finally {
+				db.entries.hook("updating").unsubscribe(fail);
+			}
 
 			expect(await db.protocols.get(ID_A)).toEqual(before);
 			expect(await live(TARGET_Y)).toEqual([true, true]);
-			expect(await live(TARGET_Z)).toEqual([true, true]);
-			expect(await rowOf(DAY, TARGET_Y)).toMatchObject({ deleted: false });
-			expect(await db.outbox.count()).toBe(outboxBefore);
-
-			// The control: the same call with valid data deletes the entries of Y
-			await saveProtocol(ID_A, protocolOf("Alpha", [targetOf(TARGET_X)]), db, {
-				deleteEntriesOf: [TARGET_Y],
-			});
-			expect(await live(TARGET_Y)).toEqual([false, false]);
+			expect(await db.outbox.toArray()).toEqual(outboxBefore);
 		});
 	});
 });

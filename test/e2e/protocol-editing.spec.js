@@ -90,3 +90,46 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	await protocols.expectListed("Standard protocol");
 	await expect(protocols.row("Standard protocol (copy)")).toHaveCount(0);
 });
+
+test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one isn't brought back by the other", async ({
+	page,
+	context,
+}) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new App(page).expectHeaderVisible();
+
+	const here = new ProtocolEditor(page);
+	await here.goto("standard");
+	await here.expectOpen();
+	const there = new ProtocolEditor(await context.newPage());
+	await there.goto("standard");
+	await there.expectOpen();
+
+	// An unsaved name here, a description saved there: both stay
+	await here.rename("Renamed here  ");
+	await there.describe("Described there");
+	await there.save();
+	await expect(here.descriptionInput).toHaveValue("Described there");
+	await here.save();
+	await expect(here.nameInput).toHaveValue("Renamed here");
+	await expect(here.saveButton).toBeDisabled();
+	await expect(there.nameInput).toHaveValue("Renamed here");
+	await expect(there.descriptionInput).toHaveValue("Described there");
+
+	// The target open here is archived there
+	await here.editTarget("arms");
+	await here.targetDescription().fill("My draft");
+	await there.archiveTarget("arms");
+	await here.targetSaveButton.click();
+	await here.expectAlert(
+		"This target was removed in another tab or on another device. Nothing was changed."
+	);
+	await expect(here.targetDescription()).toHaveValue("My draft");
+	// The editor was blocked during the save; the keyboard is back where it was
+	await expect(here.targetSaveButton).toBeFocused();
+	await here.cancelTarget();
+	await expect(here.targetRow("arms")).toHaveCount(0);
+	await expect(there.targetRow("arms")).toHaveCount(0);
+});

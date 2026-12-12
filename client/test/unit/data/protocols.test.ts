@@ -2,10 +2,9 @@
 //
 // Contract these tests fix:
 //   @/data/protocols.ts
-//     saveProtocol(id, data: ProtocolData, database = db, options = {}): Promise<void>
 //     deleteProtocol(id, database = db, options = {}): Promise<void>   tombstone; if it was the current protocol, switches
 //                                                              (see below) in the same transaction. The options
-//                                                              (`deleteData`, `deleteEntriesOf`) are tested in entry-model.test.ts
+//                                                              (`deleteData`) are tested in entry-model.test.ts
 //     setCurrentProtocol(id, database = db): Promise<void>      writes the settings record { currentProtocolId: id }
 //     duplicateProtocol(id, database = db): Promise<string>     the new protocol's id (a UUID)
 //     saveLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>
@@ -29,7 +28,6 @@ import {
 	getProtocol,
 	listSavedProtocols,
 	saveLibraryProtocol,
-	saveProtocol,
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
 import { starterProtocol } from "@/data/starter-protocol.ts";
@@ -48,6 +46,7 @@ import {
 	target,
 } from "../support/builders.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 

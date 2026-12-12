@@ -4,12 +4,7 @@
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
 import { getClock, getCursor, setCursor } from "@/data/meta.ts";
-import {
-	getCurrentProtocol,
-	getProtocol,
-	listSavedProtocols,
-	saveProtocol,
-} from "@/data/protocols.ts";
+import { getCurrentProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { parseHlc } from "@workout-optimizer/shared";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
@@ -28,6 +23,7 @@ import {
 } from "../support/builders.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 import { syncHarness } from "../support/sync-harness.ts";
 
 freshDatabasePerTest();

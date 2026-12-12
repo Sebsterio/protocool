@@ -1,7 +1,7 @@
 // The alert (the banner at the top of the app). One message at a time; a new one replaces the old one. Replaces the
 // Redux `error` slice.
 import { isApiError } from "@/api/call.ts";
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 interface AlertValue {
@@ -36,7 +36,7 @@ export function useAlert(): AlertValue {
 	return value;
 }
 
-/** Runs a data-layer write and shows its failure as an alert; the caller doesn't wait for it. */
+/** Runs a data-layer write that nothing waits on and shows its failure as an alert (ADR 0034, section 4). */
 export function useReport(): (work: () => Promise<unknown>) => void {
 	const { showAlert } = useAlert();
 	return useCallback(
@@ -45,4 +45,39 @@ export function useReport(): (work: () => Promise<unknown>) => void {
 		},
 		[showAlert]
 	);
+}
+
+export interface Commit {
+	/** Whether the work is under way: whatever started it is blocked meanwhile. */
+	isPending: boolean;
+	/** Runs the work unless one is already under way, and shows its failure as an alert. */
+	commit: (work: () => Promise<void>) => Promise<void>;
+}
+
+/**
+ * For a data-layer write that the next step depends on (ADR 0034, section 4). The work awaits the write and then takes
+ * that step (closes the editor, resets the form), so a failed write skips it and the draft stays.
+ */
+export function useCommit(): Commit {
+	const { showAlert } = useAlert();
+	const [isPending, setIsPending] = useState(false);
+	// Besides the state: a second click can come before the next render
+	const running = useRef(false);
+	const commit = useCallback(
+		async (work: () => Promise<void>) => {
+			if (running.current) return;
+			running.current = true;
+			setIsPending(true);
+			try {
+				await work();
+			} catch (error) {
+				showAlert(errorMessage(error));
+			} finally {
+				running.current = false;
+				setIsPending(false);
+			}
+		},
+		[showAlert]
+	);
+	return { isPending, commit };
 }

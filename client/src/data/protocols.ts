@@ -47,29 +47,12 @@ export const ensureStarter = (database: AppDatabase = db) =>
  * Writes every entry of the given targets as a tombstone (P-6, P-21). A target belongs to one protocol (ADR 0033), so no
  * other protocol is checked. Only inside `write`.
  */
-async function deleteEntriesOf(database: AppDatabase, targetIds: Iterable<string>) {
+export async function deleteEntriesOf(database: AppDatabase, targetIds: Iterable<string>) {
 	for (const targetId of new Set(targetIds)) {
 		const rows = await database.entries.where("targetId").equals(targetId).toArray();
 		for (const row of rows) if (!row.deleted) await putEntry(database, row.date, targetId, null);
 	}
 }
-
-/**
- * Saves a protocol. `deleteEntriesOf` (P-21 Delete) also tombstones the entries of those targets, except any target the
- * saved data still holds. One transaction: a save the schema refuses deletes nothing.
- */
-export const saveProtocol = (
-	id: string,
-	data: ProtocolData,
-	database: AppDatabase = db,
-	options: { deleteEntriesOf?: string[] } = {}
-) =>
-	write(database, async () => {
-		await putProtocol(database, id, data);
-		const kept = new Set(data.targets.map((t) => t.id));
-		const gone = options.deleteEntriesOf?.filter((targetId) => !kept.has(targetId)) ?? [];
-		if (gone.length) await deleteEntriesOf(database, gone);
-	});
 
 export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
 	write(database, () => putSettings(database, { currentProtocolId: id }));

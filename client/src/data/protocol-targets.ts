@@ -82,3 +82,31 @@ export function moveTarget(
 	moved[to] = a;
 	return moved;
 }
+
+// Whether a list of names, compared as the records store them (trimmed), repeats one
+const hasRepeat = (names: string[]) => new Set(names.map((n) => n.trim())).size < names.length;
+
+/**
+ * The first thing wrong with a target that the sync or the spec would refuse, or null. Checked at Save, not per
+ * keystroke, so a name can grow through a prefix that another target uses. `otherNames` are the protocol's other
+ * targets' names: a target's name is unique among them (P-25), and labels within its levels and its metrics (P-27, P-28).
+ */
+export function validateTarget(
+	{ name, description = "", levels, metrics }: Omit<Target, "id" | "icon" | "hidden">,
+	otherNames: string[] = []
+): string | null {
+	const tooLong = (text: string) =>
+		text.trim().length < 1 || text.trim().length > DATA_LIMITS.label;
+	if (!name.trim() || name.trim().length > DATA_LIMITS.targetName)
+		return `The target name must be 1 to ${DATA_LIMITS.targetName} characters.`;
+	if (otherNames.some((other) => other.trim() === name.trim()))
+		return "Another target in this protocol has that name.";
+	if (description.length > DATA_LIMITS.targetDescription)
+		return `The description can be up to ${DATA_LIMITS.targetDescription} characters.`;
+	if ([...levels, ...metrics].some((item) => tooLong(item.label)))
+		return `Every level and metric needs a label of 1 to ${DATA_LIMITS.label} characters.`;
+	if (hasRepeat(levels.map((l) => l.label)) || hasRepeat(metrics.map((m) => m.label)))
+		return "Labels must be unique among the levels, and among the metrics.";
+	if (!levels.length && !metrics.length) return "A target needs at least one level or one metric.";
+	return null;
+}

@@ -1,4 +1,5 @@
 // The "Edit Target" modal (opened from the tracker or the protocol editor; container: containers/protocol-target-menu).
+import { useCommit } from "@/contexts/alert";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -17,15 +18,9 @@ const renderMenu = async (menuTarget = arms) => {
 		name: "My protocol",
 		targets: [menuTarget, back],
 	});
-	const closeModal = () => {};
-	await renderAt(
-		() => (
-			<ProtocolTargetMenu data={{ protocolId: "p1", target: menuTarget }} closeModal={closeModal} />
-		),
-		{
-			url: "/protocols/p1/edit",
-		}
-	);
+	const data = { protocolId: "p1", target: menuTarget };
+	const Menu = () => <ProtocolTargetMenu data={data} closeModal={() => {}} {...useCommit()} />;
+	await renderAt(Menu, { url: "/protocols/p1/edit" });
 	await screen.findByRole("heading", { name: "Edit Target" });
 };
 
