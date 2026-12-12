@@ -7,7 +7,7 @@ const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
 	return (
 		<Column
 			isSide
-			head={[<MiniSpinner />]}
+			head={[<MiniSpinner key="spinner" />]}
 			body={
 				protocol
 					? visibleTargets(protocol).map((target) => (

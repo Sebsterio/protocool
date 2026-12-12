@@ -59,6 +59,7 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		options?: [string, string][]
 	) => (
 		<Input
+			key={name}
 			type={type}
 			name={name}
 			value={value}
@@ -74,7 +75,7 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		const { label, type, default: defaultValue } = metric;
 
 		return [
-			<Button text="-" handler={removeMetric} data={["index", i]} />,
+			<Button key="remove" text="-" handler={removeMetric} data={["index", i]} />,
 			MetricInput("label", "text", label, i),
 			MetricInput("type", "select", type, i, [
 				["number", "Number"],

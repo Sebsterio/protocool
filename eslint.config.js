@@ -1,6 +1,8 @@
 import js from "@eslint/js";
+import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import reactHooks from "eslint-plugin-react-hooks";
+import reactX from "eslint-plugin-react-x";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -149,6 +151,33 @@ export default defineConfig([
 	{
 		files: ["client/src/**", "client/test/**"],
 		rules: { "no-restricted-globals": ["error", ...confusingBrowserGlobals] },
+	},
+
+	// CRA's jsx-a11y rules, plus a missing-key rule (#136), not the plugins' recommended sets. Changes to the UI or
+	// keyboard behaviour that they may call for belong to M4b (#220, #221).
+	{
+		files: ["client/**/*.{jsx,tsx}"],
+		plugins: { "react-x": reactX, "jsx-a11y": jsxA11y },
+		rules: {
+			"react-x/no-missing-key": "error",
+			"jsx-a11y/alt-text": "error",
+			"jsx-a11y/anchor-has-content": "error",
+			"jsx-a11y/anchor-is-valid": ["error", { aspects: ["noHref", "invalidHref"] }],
+			"jsx-a11y/aria-activedescendant-has-tabindex": "error",
+			"jsx-a11y/aria-props": "error",
+			"jsx-a11y/aria-proptypes": "error",
+			"jsx-a11y/aria-role": ["error", { ignoreNonDOM: true }],
+			"jsx-a11y/aria-unsupported-elements": "error",
+			"jsx-a11y/heading-has-content": "error",
+			"jsx-a11y/iframe-has-title": "error",
+			"jsx-a11y/img-redundant-alt": "error",
+			"jsx-a11y/no-access-key": "error",
+			"jsx-a11y/no-distracting-elements": "error",
+			"jsx-a11y/no-redundant-roles": "error",
+			"jsx-a11y/role-has-required-aria-props": "error",
+			"jsx-a11y/role-supports-aria-props": "error",
+			"jsx-a11y/scope": "error",
+		},
 	},
 
 	{
