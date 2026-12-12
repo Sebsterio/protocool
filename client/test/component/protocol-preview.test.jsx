@@ -1,4 +1,5 @@
 // The protocol preview (shown in the modal over the Protocols page; container: containers/protocol-preview).
+import { useCommit } from "@/contexts/alert";
 import { getProtocol } from "@/data/protocols.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -31,7 +32,8 @@ const protocol = {
 
 const renderPreview = async () => {
 	await startGuest();
-	await renderAt((props) => <ProtocolPreview protocol={protocol} {...props} />, {
+	const Preview = () => <ProtocolPreview protocol={protocol} {...useCommit()} />;
+	await renderAt(Preview, {
 		url: "/protocols/public",
 	});
 };

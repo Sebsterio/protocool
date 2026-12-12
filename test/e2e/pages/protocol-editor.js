@@ -96,6 +96,14 @@ export class ProtocolEditor {
 		return this.page.locator(".modal").getByLabel("description", { exact: true });
 	}
 
+	targetName() {
+		return this.page.locator(".modal").getByLabel("name", { exact: true });
+	}
+
+	targetDialog() {
+		return this.page.getByRole("dialog", { name: "Target" });
+	}
+
 	async cancelTarget() {
 		await this.page.locator(".modal").getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toHaveCount(0);

@@ -8,6 +8,7 @@
 //     setCurrentProtocol(id, database = db): Promise<void>      writes the settings record { currentProtocolId: id }
 //     duplicateProtocol(id, database = db): Promise<string>     the new protocol's id (a UUID)
 //     saveLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>
+//     activateLibraryProtocol(pub: PublicProtocol, database = db): Promise<void>   saves it if needed and makes it current
 //     ensureStarter(database = db): Promise<void>
 //     listSavedProtocols(database = db): Promise<SavedProtocol[]> SavedProtocol = ProtocolData & { id }; live protocols only;
 //                                                              the current protocol first, the rest by name (localeCompare)
@@ -21,6 +22,7 @@ import { db } from "@/data/db.ts";
 import { getEntry, saveEntry } from "@/data/entries.ts";
 import { importedTargetId, uuidV5 } from "@/data/ids.ts";
 import {
+	activateLibraryProtocol,
 	deleteProtocol,
 	duplicateProtocol,
 	ensureStarter,
@@ -328,6 +330,30 @@ describe("saving a library protocol", () => {
 			name: "Shared, edited",
 			targets: [{ hidden: true }],
 		});
+		expect(await db.outbox.count()).toBe(0);
+	});
+
+	it("P-12: Activate saves it if needed and makes it current, keeping the edits of one already saved", async () => {
+		await activateLibraryProtocol(published);
+		expect(await getCurrentProtocol()).toMatchObject({ id: ID_C, name: "Shared" });
+
+		await saveProtocol(ID_C, protocolData("Shared, edited", [target(TARGET_X, "Arms")]));
+		await setCurrentProtocol(ID_A);
+		await activateLibraryProtocol(published);
+		expect(await getCurrentProtocol()).toMatchObject({ id: ID_C, name: "Shared, edited" });
+	});
+
+	it("P-12: #212: when Activate can't make it current, it isn't saved either", async () => {
+		const fail = () => {
+			throw new Error("disk full");
+		};
+		db.settings.hook("creating", fail);
+		try {
+			await expect(activateLibraryProtocol(published)).rejects.toThrow("disk full");
+		} finally {
+			db.settings.hook("creating").unsubscribe(fail);
+		}
+		expect(await getProtocol(ID_C)).toBeUndefined();
 		expect(await db.outbox.count()).toBe(0);
 	});
 

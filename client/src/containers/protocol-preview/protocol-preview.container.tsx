@@ -1,8 +1,8 @@
-import { useReport } from "@/contexts/alert";
+import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import {
+	activateLibraryProtocol,
 	saveLibraryProtocol,
-	setCurrentProtocol,
 	useCurrentProtocol,
 	useProtocol,
 } from "@/data/protocols";
@@ -13,21 +13,34 @@ import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 
 import ProtocolPreview from "./protocol-preview";
 
+interface ProtocolPreviewContainerProps extends Commit {
+	protocol: PublicProtocol;
+}
+
 // A library protocol in the modal. "Saved" means a protocol with the library copy's id exists; saving makes it the
-// user's own, and from then on it is edited in place.
-const ProtocolPreviewContainer = ({ protocol }: { protocol: PublicProtocol }) => {
+// user's own, and from then on it is edited in place. The preview closes once the write has committed, so it stays when
+// the write fails.
+const ProtocolPreviewContainer = ({
+	protocol,
+	isPending,
+	commit,
+}: ProtocolPreviewContainerProps) => {
 	const { closeModal } = useModal();
-	const report = useReport();
 	const navigate = useNavigate();
 	const current = useCurrentProtocol();
 	const saved = useProtocol(protocol.id);
 
-	const save = () => report(() => saveLibraryProtocol(protocol));
+	const save = () =>
+		commit(async () => {
+			await saveLibraryProtocol(protocol);
+			closeModal();
+		});
 
 	const activate = () =>
-		report(async () => {
-			if (!saved) await saveLibraryProtocol(protocol);
-			await setCurrentProtocol(protocol.id);
+		commit(async () => {
+			await activateLibraryProtocol(protocol);
+			closeModal();
+			navigate(PRIVATE_PROTOCOLS_PATH, { replace: true });
 		});
 
 	return (
@@ -35,10 +48,10 @@ const ProtocolPreviewContainer = ({ protocol }: { protocol: PublicProtocol }) =>
 			protocol={protocol}
 			isSaved={!!saved}
 			isActivated={current?.id === protocol.id}
+			isPending={isPending}
 			save={save}
 			activate={activate}
 			closeModal={closeModal}
-			goToProtocols={() => navigate(PRIVATE_PROTOCOLS_PATH, { replace: true })}
 		/>
 	);
 };
