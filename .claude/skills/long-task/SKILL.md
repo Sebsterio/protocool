@@ -11,8 +11,7 @@ plans in `~/.claude`.
 ## Start
 - Find or create the task issue. For milestone work it is the milestone's epic. Its body holds the plan as a
   checklist, one item per step (normally one PR each).
-- The branch shape (one PR per step into `main`, or a task branch with a final PR) is still open as D6 in
-  `docs/workflow-audit/REQUIREMENTS.md`. Use the shape the plan names; if it names none, pick one as a provisional choice.
+- Open one PR per step into `main`, unless the plan names another shape (D6 in `docs/workflow-audit/REQUIREMENTS.md`).
 
 ## Resume ("continue #N")
 1. Read the issue body and its latest handoff comment. `git fetch`, then check the state it names: `gh pr view` and
