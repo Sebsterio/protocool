@@ -6,6 +6,8 @@ import "./button.scss";
 
 interface ButtonProps {
 	text?: string;
+	/** The accessible name, when the text alone doesn't say what the button acts on ("Show Squats" for "Show"). */
+	label?: string;
 	children?: ReactNode;
 	handler?: MouseEventHandler<HTMLButtonElement>;
 	/** A data attribute: [name, value] renders `data-name="value"`. */
@@ -23,6 +25,7 @@ export const Button = (props: ButtonProps) => {
 		...getAttributesFromProps(props, ["disabled"]),
 	};
 
+	if (props.label) attributes["aria-label"] = props.label;
 	if (data) attributes[`data-${data[0]}`] = data[1];
 
 	return (
