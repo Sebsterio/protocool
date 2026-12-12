@@ -8,13 +8,13 @@
 //   meta.clock, and still queues both in the outbox. A record that already exists (a real stamp, a tombstone) keeps
 //   getting real stamps. Any real write is newer than a floor stamp.
 import { db } from "@/data/db.ts";
-import { clearLocalData } from "@/data/local-data.ts";
 import {
 	deleteProtocol,
 	ensureStarter,
 	getCurrentProtocol,
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
+import { clearLocalData } from "@/sync/sync-service.ts";
 import { formatHlc, isNewer } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 

@@ -5,6 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
+import { readdirSync } from "node:fs";
 import tseslint from "typescript-eslint";
 
 const unusedVarsOptions = {
@@ -93,6 +94,71 @@ const confusingBrowserGlobals = [
 	"top",
 ];
 
+// ADR 0034, section 1: what each folder of client/src may import besides itself. Packages (except Dexie) and stylesheets
+// aren't covered.
+const clientLayers = {
+	utils: [],
+	assets: [],
+	api: ["utils"],
+	data: ["utils"],
+	sync: ["api", "data", "utils"],
+	contexts: ["api", "data", "sync", "utils"],
+	components: ["utils", "assets"],
+	containers: ["api", "assets", "components", "contexts", "data", "routes/paths", "sync", "utils"],
+	routes: ["containers", "components", "assets", "utils"],
+};
+
+// Every folder on disk, so that a folder the table doesn't list is refused as well
+const clientFolders = readdirSync(new URL("./client/src/", import.meta.url), {
+	withFileTypes: true,
+})
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => entry.name)
+	.join("|");
+const extension = "(?:\\.[jt]sx?)?";
+
+const onlyDataImportsDexie = {
+	regex: "^dexie(?:[-/]|$)",
+	message: "Only data/ imports Dexie: call its read hooks and write functions instead (ADR 0034).",
+};
+const onlyDataUsesTheTables = {
+	regex: `(?:^|/)data/(?:.*/)?(?:db|write)${extension}$`,
+	message:
+		"Only data/ uses its db.ts and write.ts: call its read hooks and write functions instead (ADR 0034).",
+};
+const onlySyncEmptiesTheTables = {
+	regex: `(?:^|/)empty-tables${extension}$`,
+	message:
+		"Only sync/ empties the tables: call clearLocalData from sync/sync-service, which pauses sync first (ADR 0034).",
+};
+const onlySyncUsesItsStore = {
+	regex: `(?:^|/)sync-store${extension}$`,
+	message:
+		"Only sync/ uses data/sync-store: a second setAfterWrite would stop the sync after a write (ADR 0034).",
+};
+const clientOnlyRules = [
+	onlyDataImportsDexie,
+	onlyDataUsesTheTables,
+	onlySyncEmptiesTheTables,
+	onlySyncUsesItsStore,
+];
+
+/**
+ * The import rule of the files in one folder. It matches the path as written: `@/<folder>`, or a relative path that
+ * climbs (`../`) and then enters a folder of client/src.
+ */
+function importsOf(folder, mayImport, onlyRules = clientOnlyRules) {
+	const allowed = [folder, ...mayImport].join("|");
+	const layer = {
+		regex:
+			"^(?!.*\\.s?css$)" +
+			`(?:@/|(?:.*/)?\\.\\./(?:src/)?(?=(?:${clientFolders})(?:/|$)))` +
+			`(?!(?:${allowed})${extension}(?:/|$))`,
+		message: `${folder}/ may import only from itself${mayImport.length > 0 ? ` and ${mayImport.join(", ")}` : ""} (ADR 0034).`,
+	};
+	return { "no-restricted-imports": ["error", { patterns: [layer, ...onlyRules] }] };
+}
+
 export default defineConfig([
 	globalIgnores([
 		"**/node_modules/**",
@@ -151,6 +217,61 @@ export default defineConfig([
 	{
 		files: ["client/src/**", "client/test/**"],
 		rules: { "no-restricted-globals": ["error", ...confusingBrowserGlobals] },
+	},
+
+	// The client's layers (ADR 0034). A later block replaces the rule's options, so every block lists all its patterns.
+	// The first one is for files outside the table's folders, the second for index.tsx, which may import from every folder.
+	{
+		files: ["client/src/**"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							regex: `^(?!.*\\.s?css$)(?:@/|(?:.*/)?\\.\\.?/(?:src/)?(?:${clientFolders})(?:/|$))`,
+							message:
+								"This folder has no layer yet: add it to ADR 0034's table and to clientLayers in eslint.config.js.",
+						},
+						...clientOnlyRules,
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ["client/src/index.tsx"],
+		rules: { "no-restricted-imports": ["error", { patterns: clientOnlyRules }] },
+	},
+	...Object.entries(clientLayers).map(([folder, mayImport]) => ({
+		files: [`client/src/${folder}/**`],
+		rules: importsOf(folder, mayImport),
+	})),
+	{
+		files: ["client/src/data/**"],
+		rules: importsOf("data", clientLayers.data, [onlySyncEmptiesTheTables, onlySyncUsesItsStore]),
+	},
+	{
+		files: ["client/src/sync/**"],
+		rules: importsOf("sync", clientLayers.sync, [onlyDataImportsDexie, onlyDataUsesTheTables]),
+	},
+	{
+		files: ["client/src/containers/app/**"],
+		rules: importsOf("containers", [...clientLayers.containers, "routes"]),
+	},
+	{
+		files: ["client/src/routes/paths.ts"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{ regex: "^(?:@/|\\.)", message: "routes/paths imports nothing (ADR 0034)." },
+						onlyDataImportsDexie,
+					],
+				},
+			],
+		},
 	},
 
 	// CRA's jsx-a11y rules, plus a missing-key rule (#136), not the plugins' recommended sets. Changes to the UI or

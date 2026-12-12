@@ -2,8 +2,8 @@
 // status the UI shows, and the sign-in merge. See push.test.ts for the API these tests fix; the extra rules fixed here:
 //   - It never runs in guest mode (meta.mode "guest") or while userId() is null. userId is asked at every
 //     trigger, so a later sign-in needs no restart.
-//   - Triggers: on start, on the window's `online` event, `debounceMs` after the last write (scheduleSync, called by the
-//     data layer after every write), and every `intervalMs`. stop() removes all of them.
+//   - Triggers: on start, on the window's `online` event, `debounceMs` after the last write (the data layer's
+//     `setAfterWrite` callback, called after every write), and every `intervalMs`. stop() removes all of them.
 //   - A request made while a sync runs queues exactly one more run, however many requests there were.
 //   - A network error or a 5xx answer ends the run with status "error" and keeps what is unsent; the next trigger
 //     tries again. A 401 calls onUnauthorized once and stops the AUTOMATIC triggers (they would only fail again); an
