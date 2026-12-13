@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cleanEnv, codexArgs, outOfScope, parseArgs, readEvents } from "./run.mjs";
+import { cleanEnv, codexArgs, formatReport, outOfScope, parseArgs, readEvents } from "./run.mjs";
 
 const ID = "01a270ec-c398-72b1-a1ff-43bf677539f4";
 const edit = (...extra) =>
@@ -53,6 +53,11 @@ test("tokens are dropped from the environment and the folder is marked safe", ()
 			GH_TOKEN: "x",
 			MONGO_URI: "x",
 			BETTER_AUTH_SECRET: "x",
+			NPM_CONFIG__AUTH: "x",
+			SMTP_PASS: "x",
+			GIT_ASKPASS: "x",
+			SSH_AUTH_SOCK: "x",
+			DATABASE_URL: "x",
 		},
 		"C:\\repo\\wo-x"
 	);
@@ -72,8 +77,25 @@ test("changes outside the allowed paths, or to protected files, are out of scope
 		"shared/AGENTS.md",
 		"shared/.claude/x.md",
 		"shared/.codex/config.toml",
+		"shared/.prettierrc.js",
+		"shared/.stylelintrc.js",
+		"shared/.gitattributes",
+		"shared/.gitignore",
+		"scripts/vitest.mjs",
+		".nvmrc",
 	];
 	assert.deepEqual(outOfScope(bad, allow), bad);
+});
+
+test("a long answer can't push the wrapper's findings out of the report", () => {
+	const text = formatReport({ outOfScope: ["x"], result: { summary: "y".repeat(9000) } }, 100);
+	assert.ok(text.indexOf("outOfScope") < text.indexOf("yyy"));
+	assert.ok(text.endsWith("(answer cut)"));
+});
+
+test("an untested Codex version needs an explicit flag", () => {
+	assert.equal(edit().untested, undefined);
+	assert.equal(edit("--untested-version", "--effort", "high").effort, "high");
 });
 
 test("the report takes the last message, usage and errors from the event stream", () => {

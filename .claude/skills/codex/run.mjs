@@ -8,7 +8,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // The version whose sandbox behaviour was checked: writes, network, git commit and resume.
@@ -37,6 +37,11 @@ export function parseArgs(argv) {
 	const options = { mode, allow: [], ...MODES[mode] };
 	for (let i = 0; i < rest.length; i += 2) {
 		const [flag, value] = [rest[i], rest[i + 1]];
+		if (flag === "--untested-version") {
+			options.untested = true;
+			i--;
+			continue;
+		}
 		if (value === undefined) throw new Error(`${flag} needs a value`);
 		if (flag === "--allow") options.allow.push(value.replace(/\\/g, "/"));
 		else if (["--model", "--effort", "--dir", "--resume", "--minutes"].includes(flag))
@@ -58,6 +63,11 @@ export function codexArgs({ mode, sandbox, model, effort, resume }, schema) {
 		'web_search="disabled"',
 		'windows.sandbox="elevated"',
 		`model_reasoning_effort="${effort}"`,
+		// The defaults, pinned so no other config layer can widen a run.
+		"sandbox_workspace_write.network_access=false",
+		"sandbox_workspace_write.writable_roots=[]",
+		"mcp_servers={}",
+		"notify=[]",
 		// `exec resume` has no --sandbox flag.
 		...(resume ? [`sandbox_mode="${sandbox}"`] : []),
 	];
@@ -74,30 +84,51 @@ export function codexArgs({ mode, sandbox, model, effort, resume }, schema) {
 	return ["exec", ...common, "-s", sandbox, ...(mode === "lookup" ? ["--ephemeral"] : []), "-"];
 }
 
-// Codex's shell inherits this process's environment, so tokens are dropped. git refuses a folder owned by another
-// user (the sandbox account), so the run's folder is marked safe for this run only.
+// Codex's shell inherits this process's environment, and what it prints goes to OpenAI, so only what Windows, Node and
+// git need is passed on. git refuses a folder owned by another user (the sandbox account), so the run's folder is
+// marked safe for this run only.
+const KEPT_ENV =
+	/^(path|pathext|systemroot|systemdrive|windir|comspec|temp|tmp|userprofile|username|homedrive|homepath|home|appdata|localappdata|allusersprofile|programdata|programfiles(\(x86\))?|programw6432|commonprogramfiles(\(x86\))?|commonprogramw6432|number_of_processors|processor_[a-z0-9_]+|os|codex_home)$/i;
+
 export function cleanEnv(env, dir) {
-	const secret = /token|secret|passw|credential|api_?key|mongo|^(claude|anthropic|gh_|github_)/i;
-	const kept = Object.fromEntries(Object.entries(env).filter(([name]) => !secret.test(name)));
+	const kept = Object.fromEntries(Object.entries(env).filter(([name]) => KEPT_ENV.test(name)));
 	kept.GIT_CONFIG_PARAMETERS = `'safe.directory=${dir.replace(/\\/g, "/")}'`;
 	return kept;
 }
 
-const PROTECTED =
-	/(^|\/)(\.claude|\.github|\.codex|\.agents)\/|(^|\/)(claude|agents|agents\.override)\.md$|^docs\/(spec|decisions)\/|(^|\/)(package(-lock)?\.json|\.env[^/]*|\.npmrc|[^/]*\.config\.[^/]+|tsconfig[^/]*\.json)$/i;
+// Instructions, the spec, secrets and anything that configures a tool or CI: never in an edit run's scope.
+const PROTECTED = [
+	/(^|\/)(\.claude|\.github|\.codex|\.agents|\.vscode)\//,
+	/(^|\/)(claude|agents|agents\.override)\.md$/,
+	/^docs\/(spec|decisions)\//,
+	/^scripts\/vitest\.mjs$/,
+	/(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|[^/]*\.config\.[^/]+)$/,
+	/(^|\/)\.(env[^/]*|npmrc|nvmrc|mcp\.json|gitignore|gitattributes|gitleaksignore|gitleaks\.toml|[a-z]+rc(\.[a-z]+)?)$/,
+];
 
 export function outOfScope(files, allow) {
 	return files.filter(
 		(file) =>
-			PROTECTED.test(file) ||
+			PROTECTED.some((re) => re.test(file.toLowerCase())) ||
 			!allow.some((a) => file === a || file.startsWith(a.endsWith("/") ? a : `${a}/`))
 	);
 }
 
+// The wrapper's own findings come first and only Codex's answer is shortened, so it can't push them out of view.
+export function formatReport({ result, ...findings }, limit = 6000) {
+	const answer = typeof result === "string" ? result : JSON.stringify(result, null, 1);
+	const cut = answer.length > limit ? `${answer.slice(0, limit)}\n… (answer cut)` : answer;
+	return `${JSON.stringify(findings, null, 1)}\n--- Codex's answer ---\n${cut}`;
+}
+
 // ---- Running ----
 
+// These run outside the sandbox, on a folder Codex has written to.
 const git = (dir, ...args) =>
-	execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 2 ** 26 }).trimEnd();
+	execFileSync("git", ["-c", "core.fsmonitor=false", "-C", dir, ...args], {
+		encoding: "utf8",
+		maxBuffer: 2 ** 26,
+	}).trimEnd();
 
 // `-z` entries are "XY path"; a rename adds the old path as an entry of its own.
 function statusFiles(dir, ...flags) {
@@ -108,7 +139,7 @@ function statusFiles(dir, ...flags) {
 }
 
 function findCodex() {
-	for (const folder of (process.env.PATH || "").split(delimiter)) {
+	for (const folder of (process.env.PATH || "").split(delimiter).filter((f) => isAbsolute(f))) {
 		for (const root of [folder, join(folder, "..", "lib")]) {
 			const entry = join(root, "node_modules", "@openai", "codex", "bin", "codex.js");
 			if (existsSync(entry)) return entry;
@@ -185,15 +216,23 @@ async function main() {
 	const entry = findCodex();
 	const warnings = [];
 	const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" }).trim();
-	if (!version.endsWith(TESTED_VERSION))
-		warnings.push(`${version} is not the tested ${TESTED_VERSION}: re-check the sandbox`);
+	if (!version.endsWith(TESTED_VERSION)) {
+		const note = `${version} is not the tested ${TESTED_VERSION}: re-check the sandbox`;
+		if (options.mode === "edit" && !options.untested)
+			throw new Error(`${note} (the codex skill says how)`);
+		warnings.push(note);
+	}
 
 	let before;
 	if (options.mode === "edit") {
 		checkWorktree(dir);
 		if (!options.resume && statusFiles(dir, "-uall").length)
 			throw new Error("the worktree isn't clean");
-		before = { head: git(dir, "rev-parse", "HEAD"), ignored: statusFiles(dir, "--ignored") };
+		before = {
+			gitFile: readFileSync(join(dir, ".git"), "utf8"),
+			head: git(dir, "rev-parse", "HEAD"),
+			ignored: statusFiles(dir, "--ignored"),
+		};
 	}
 
 	const preamble = readFileSync(join(here, "worker.md"), "utf8");
@@ -214,23 +253,17 @@ async function main() {
 	}
 
 	const report = {
-		result,
+		failed: undefined,
+		log: undefined,
+		outOfScope: undefined,
+		warnings,
+		changed: undefined,
 		thread: options.mode === "edit" ? events.thread : undefined,
 		model: `${options.model} ${options.effort}`,
 		seconds: Math.round((Date.now() - started) / 1000),
 		usage: events.usage,
-		warnings,
+		result,
 	};
-	if (before) {
-		report.changed = statusFiles(dir, "-uall");
-		report.outOfScope = outOfScope(report.changed, options.allow);
-		const fresh = statusFiles(dir, "--ignored").filter(
-			(f) => !before.ignored.includes(f) && !report.changed.includes(f)
-		);
-		if (fresh.length) warnings.push(`new ignored files: ${fresh.slice(0, 10).join(", ")}`);
-		if (git(dir, "rev-parse", "HEAD") !== before.head) warnings.push("HEAD moved: Codex committed");
-	}
-
 	const failed = run.timedOut || run.code !== 0 || !events.message;
 	if (failed) {
 		const log = join(tmpdir(), `codex-run-${started}.log`);
@@ -238,8 +271,23 @@ async function main() {
 		report.failed = run.timedOut ? "timed out" : events.errors[0] || `exit ${run.code}`;
 		report.log = log;
 	}
-	console.log(JSON.stringify(report, null, 1).slice(0, 8000));
-	process.exitCode = failed ? 1 : report.outOfScope?.length ? 2 : 0;
+	let moved = false;
+	if (before) {
+		// Before any git call: a rewritten .git file would point git somewhere else.
+		if (readFileSync(join(dir, ".git"), "utf8") !== before.gitFile)
+			throw new Error(`the run rewrote ${join(dir, ".git")}: run no git or code there`);
+		report.changed = statusFiles(dir, "-uall");
+		report.outOfScope = outOfScope(report.changed, options.allow);
+		const fresh = statusFiles(dir, "--ignored").filter(
+			(f) => !before.ignored.includes(f) && !report.changed.includes(f)
+		);
+		if (fresh.length) warnings.push(`new ignored files: ${fresh.slice(0, 10).join(", ")}`);
+		moved = git(dir, "rev-parse", "HEAD") !== before.head;
+		if (moved) warnings.push("HEAD moved: Codex committed");
+	}
+
+	console.log(formatReport(report));
+	process.exitCode = failed ? 1 : moved || report.outOfScope?.length ? 2 : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {

@@ -513,19 +513,50 @@ function checkOther(tokens) {
 
 // ---- codex ----
 
-// Only the command position counts, so a branch or folder named codex is fine. Message text is dropped first.
-function checkCodex(command) {
+// Programs that run the command named after their own flags.
+const RUNNERS = new Set(["npx", "bunx", "npm-exec", "env", "nohup", "timeout", "xargs"]);
+
+// The command's words without what only launches it: `X=1 timeout 60 npx -y @openai/codex@1` → `@openai/codex@1`.
+function launched(tokens) {
+	const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, ""));
+	for (;;) {
+		while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+		const exe = exeName(words[0] || "");
+		const viaPackageManager =
+			["npm", "pnpm", "yarn"].includes(exe) && ["exec", "x", "dlx"].includes(words[1]);
+		if (!viaPackageManager && !RUNNERS.has(exe)) return words;
+		words.splice(0, viaPackageManager ? 2 : 1);
+		while (words[0]?.startsWith("-") || (exe === "timeout" && /^\d/.test(words[0] || "")))
+			words.shift();
+	}
+}
+
+// Only the command position counts, so a branch or folder named codex is fine. Quoted text is data, unless it is
+// handed to another shell. Message text is dropped first.
+function checkCodex(command, depth = 0) {
+	const reason = "call Codex through .claude/skills/codex/run.mjs (the codex skill)";
 	for (const part of splitOutsideQuotes(withoutHeredocs(command))) {
-		for (const tokens of segments(withoutMessages(part.text))) {
-			const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, ""));
-			while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
-			if (exeName(words[0] || "").replace(/\.ps1$/, "") !== "codex") continue;
-			const args = words.slice(1).filter((a) => !/^\d*[<>]/.test(a));
-			const harmless =
-				args.some((a) => a === "--help" || a === "-h") ||
-				["--version", "-V", "features list", "login status"].includes(args.join(" "));
-			if (!harmless) return "call Codex through .claude/skills/codex/run.mjs (the codex skill)";
+		const words = launched(tokenize(withoutMessages(part.text).trim()));
+		const exe = exeName(words[0] || "")
+			.replace(/\.ps1$/, "")
+			.replace(/(?<=.)@.*$/, "");
+		const args = words.slice(1).filter((a) => !/^\d*[<>]/.test(a));
+		if (exe === "node") {
+			const script = args.find((a) => !a.startsWith("-")) || "";
+			if (/@openai\/codex\/bin\/codex\.js$/i.test(script.replace(/\\/g, "/"))) return reason;
 		}
+		if (SHELLS.has(exe) && depth < 3) {
+			const inner = args.filter((t) => !SHELL_FLAGS.has(t.toLowerCase())).join(" ");
+			const found = checkCodex(inner, depth + 1);
+			if (found) return found;
+		}
+		if (exe !== "codex") continue;
+		// After `--`, `--help` is the prompt.
+		const flags = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+		const harmless =
+			flags.some((a) => a === "--help" || a === "-h") ||
+			["--version", "-V", "features list", "login status"].includes(args.join(" "));
+		if (!harmless) return reason;
 	}
 	return "";
 }
@@ -722,7 +753,7 @@ async function main() {
 				const branch = currentBranch(cwd);
 				for (const tokens of segs) {
 					const reason = checkPush(tokens, branch);
-					if (reason) block(`${reason}. All work goes through PRs (CLAUDE.md).`);
+					if (reason) block(`${reason}. All work goes through PRs (AGENTS.md).`);
 				}
 			}
 			for (const tokens of segs) {

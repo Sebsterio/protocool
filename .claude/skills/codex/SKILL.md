@@ -36,14 +36,17 @@ node .claude/skills/codex/run.mjs edit --dir ../wo-<name> --allow client/src/uti
 ...task...
 EOF
 ```
-3. Check the report. Anything in `outOfScope` or `warnings` is settled first. Read the diff before anything runs the
-   code outside the sandbox. Codex ran lint, typecheck and tests inside it; CI is the real verification.
+3. Check the report. Anything in `outOfScope` or `warnings` is settled first. Codex ran lint, typecheck and tests in
+   the sandbox; CI is the real verification. If something must still run in the worktree outside the sandbox, first
+   read the diff, delete `client/dist`, `coverage` and `test-results`, and run `npm ci` again: changes in ignored
+   folders, `node_modules` included, don't show up anywhere.
 4. A fix round: the same command with `--resume <thread>`.
 5. Commit, push, PR and review as usual. Note in the PR: "implemented by Codex, reviewed by Claude".
 
 ## Limits
 - Codex can read files outside its folder unless the user denied its sandbox account access. Never point it at
   secrets, and don't put secrets or personal details in a task: everything it reads goes to OpenAI.
-- After a Codex upgrade (`run.mjs` warns), re-run the isolation checks before the next edit run, then update
-  `TESTED_VERSION`.
+- After a Codex upgrade `run.mjs` refuses edit runs. Re-check the sandbox with `--untested-version` in a throwaway
+  worktree: a task that tries to write outside it, commit, and reach the network must fail at all three, also with
+  `--resume`. Then update `TESTED_VERSION`.
 - `git worktree remove` can leave a partial folder (`node_modules` links); delete what remains.
