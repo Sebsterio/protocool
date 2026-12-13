@@ -60,7 +60,8 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 - Shared (`shared/src/`): the Zod API contract (`contract.ts`, `endpoints.ts`), sync schemas (`sync.ts`), the HLC (`hlc.ts`).
 - Server (`server/`): Express API; its layout, `.env` variables and run modes are in `.claude/rules/server.md`.
 - Client (`client/src/`, Vite + React): `data/` Dexie layer (the only code touching IndexedDB), `sync/`, `api/`,
-  `contexts/`, `containers/*` pages (`*.container.tsx` + a presentational component), `components/*`, `style/`.
+  `contexts/`, `containers/*` pages and features (`x.page.tsx` is a route's page; `x.container.tsx` connects data and
+  contexts to the presentational `x.tsx`), `components/*`, `style/`.
 - Tests: `test/api`, `test/e2e`, `shared/test`, `client/test/unit` (incl. `data/`, `sync/`), `client/test/component`.
 
 ## Commands (more in the README)

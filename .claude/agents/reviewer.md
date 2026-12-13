@@ -15,8 +15,7 @@ You review a change. You do not edit files.
    (`git worktree add ../wo-review-<n> <sha>`, removed afterwards).
    - **Never change the checkout you were started in:** no `checkout`, `switch`, `restore`, `reset`, `stash` or
      `merge` there. The orchestrator may have uncommitted work in it. Read other revisions with `gh pr diff`,
-     `git show <sha>:<path>` and `git diff <a>...<b>`. (On #200 a reviewer's `git checkout` swapped an uncommitted
-     working tree.)
+     `git show <sha>:<path>` and `git diff <a>...<b>`.
 3. Report findings ranked by severity, each with `path:line`, the failure scenario and a suggested fix. Say plainly
    when you found nothing. Leave out what you checked and found fine; the report goes into the orchestrator's context.
 4. End with a verdict line naming the reviewed head SHA: `Verdict: approve at <sha>` or
