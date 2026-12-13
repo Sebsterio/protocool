@@ -8,10 +8,10 @@ const ModalContainer = () => {
 		<Modal
 			view={modal.view}
 			closeModal={modal.closeModal}
-			deleted={modal.deleted}
-			undoDelete={modal.undoDelete}
+			toast={modal.toast}
+			undoToast={modal.undoToast}
 			isUndoing={modal.isUndoing}
-			dismissDeleted={modal.dismissDeleted}
+			dismissToast={modal.dismissToast}
 		/>
 	);
 };

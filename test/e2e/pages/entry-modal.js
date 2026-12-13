@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-// The Entry modal (spec: tracker.md "Entry modal", M-1 to M-22) and the Duplicate pick mode (D-1 to D-5). Accessible
+// The Entry modal (spec: tracker.md "Entry modal", M-1 to M-22) and the Duplicate pick mode (D-1 to D-6). Accessible
 // names follow the M4a brief (#160); #162 builds the modal to them.
 export class EntryModal {
 	constructor(page) {
@@ -20,7 +20,7 @@ export class EntryModal {
 		this.cancelButton = this.dialog.getByRole("button", { name: "Cancel", exact: true });
 		this.saveButton = this.dialog.getByRole("button", { name: "Save", exact: true });
 
-		// The Delete toast (M-17): the status region that holds an Undo button
+		// The toast after a Delete (M-17) or a copy that skipped values (D-6): the status region that holds an Undo button
 		this.toast = page
 			.getByRole("status")
 			.filter({ has: page.getByRole("button", { name: "Undo", exact: true }) });

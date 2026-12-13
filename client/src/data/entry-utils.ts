@@ -72,3 +72,70 @@ function valueText(value: Line["values"][string] | undefined): string {
 	if (typeof value === "boolean") return value ? "Y" : "N";
 	return String(value);
 }
+
+/** Values that a copy left out, because the destination has no such metric: the source's metric, and how many (D-6). */
+export interface SkippedValues {
+	label: string;
+	count: number;
+}
+
+/** What Duplicate brings to its destination, and the values it skipped (D-2, D-6). */
+export interface EntryCopy extends Pick<EntryData, "details" | "level" | "notes"> {
+	skipped: SkippedValues[];
+}
+
+type Metric = Target["metrics"][number];
+
+/**
+ * The metric of `to` that takes each metric's values, by the id of the metric in `from`: the one with the same label and
+ * type (D-2). Labels are compared without case, but nothing stops a target from having two that differ only in case
+ * (or not at all), so each metric takes one other's values at most, and the same spelling goes first.
+ */
+function matchMetrics(from: Metric[], to: Metric[]): Map<string, string> {
+	const matches = new Map<string, string>();
+	const taken = new Set<string>();
+	for (const spelling of [(label: string) => label, (label: string) => label.toLowerCase()])
+		for (const { id, label, type } of from) {
+			if (matches.has(id)) continue;
+			const match = to.find(
+				(m) => m.type === type && spelling(m.label) === spelling(label) && !taken.has(m.id)
+			);
+			if (!match) continue;
+			matches.set(id, match.id);
+			taken.add(match.id);
+		}
+	return matches;
+}
+
+/**
+ * The copy of a saved entry for a cell of `target` (D-2). In the source's own row it is the entry as it is. In another
+ * row, each value goes to the metric with the same label and type, or is skipped; the lines, the level and the notes
+ * stay. A target without metrics shows no lines (M-4), so it gets none.
+ */
+export function copyEntry(
+	source: { target: Target; entry: EntryData },
+	target: Pick<Target, "id" | "metrics">
+): EntryCopy {
+	const { entry } = source;
+	const { metrics } = source.target;
+	if (source.target.id === target.id) return { ...entry, skipped: [] };
+	const matches = matchMetrics(metrics, target.metrics);
+
+	const details = entry.details.map((line) => {
+		const values: Line["values"] = {};
+		for (const { id } of metrics) {
+			const match = matches.get(id);
+			const value = line.values[id];
+			if (match !== undefined && value !== undefined) values[match] = value;
+		}
+		return { ...line, values };
+	});
+	const skipped = metrics
+		.filter(({ id }) => !matches.has(id))
+		.map(({ id, label }) => ({
+			label,
+			count: entry.details.filter((line) => line.values[id] !== undefined).length,
+		}))
+		.filter(({ count }) => count > 0);
+	return { ...entry, details: target.metrics.length ? details : [], skipped };
+}

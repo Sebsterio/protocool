@@ -245,6 +245,44 @@ test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, an
 	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
 });
 
+test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and its toast's Undo empties the cell again", async ({
+	page,
+}) => {
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	// The source: arms (sets, reps, kg) yesterday, with the level Hard
+	await days.open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await addLogWith(modal, 0, [5, 10, 20]);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+
+	// chest has the same metrics under ids of its own, so nothing is skipped and no toast shows
+	await days.duplicate(modal, TARGET, -1, "chest", -2);
+	await expect(modal.metric(0, "kg")).toHaveValue("20");
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectLines("chest", -2, [["log", "5-10-20"]]);
+	await days.expectLevel("chest", -2, "done");
+	await expect(modal.toast).toHaveCount(0);
+
+	// cardio (mins, km) has none of them
+	await days.duplicate(modal, TARGET, -1, "cardio", -2);
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectLines("cardio", -2, [["log", "?-?"]]);
+	await days.expectLevel("cardio", -2, "done");
+	await expect(modal.toast).toContainText(
+		"skipped sets (1 value), reps (1 value) and kg (1 value)"
+	);
+	await modal.undo();
+	await expect(modal.toast).toHaveCount(0);
+	await days.expectEmpty("cardio", -2);
+	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+});
+
 test("M-17: Delete removes the entry at once, and Undo restores it", async ({ page }) => {
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);

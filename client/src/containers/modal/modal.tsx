@@ -1,5 +1,5 @@
 import { useCommit } from "@/contexts/alert";
-import type { DeletedEntry, Menu, ModalView } from "@/contexts/modal";
+import type { Menu, ModalView, Toast } from "@/contexts/modal";
 import { useId, useState } from "react";
 
 import { ErrorBoundary } from "@/components";
@@ -8,7 +8,7 @@ import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
-import { BrokenMenu, DeletedToast } from "./components";
+import { BrokenMenu, UndoToast } from "./components";
 
 import "./modal.scss";
 
@@ -17,7 +17,7 @@ import "./modal.scss";
  * Fills page (pos. fixed)
  * Content wrapper: centered, not scrollable
  * Content: no assumptions
- * Also shows the Delete toast, outside the dialog
+ * Also shows the toast, outside the dialog
  *************************************************/
 
 // The dialog's name where the menu has no heading of its own to point at
@@ -38,20 +38,13 @@ const menuKey = (menu: Menu) => {
 export interface ModalProps {
 	view: ModalView;
 	closeModal: () => void;
-	deleted: DeletedEntry | null;
-	undoDelete: (deleted: DeletedEntry) => void;
+	toast: Toast | null;
+	undoToast: (toast: Toast) => void;
 	isUndoing: boolean;
-	dismissDeleted: (deleted: DeletedEntry) => void;
+	dismissToast: (toast: Toast) => void;
 }
 
-const Modal = ({
-	view,
-	closeModal,
-	deleted,
-	undoDelete,
-	isUndoing,
-	dismissDeleted,
-}: ModalProps) => {
+const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: ModalProps) => {
 	const titleId = useId();
 	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
 	const { isPending: isSaving, commit } = useCommit();
@@ -117,12 +110,12 @@ const Modal = ({
 				</div>
 			)}
 
-			{deleted && (
-				<DeletedToast
-					key={`${deleted.entry.date}:${deleted.entry.targetId}`}
-					deleted={deleted}
-					onUndo={() => undoDelete(deleted)}
-					onDismiss={dismissDeleted}
+			{toast && (
+				<UndoToast
+					key={`${toast.date}:${toast.targetId}`}
+					toast={toast}
+					onUndo={() => undoToast(toast)}
+					onDismiss={dismissToast}
 					isPending={isPending}
 					isUndoing={isUndoing}
 				/>

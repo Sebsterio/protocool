@@ -34,6 +34,15 @@ export class TrackerDays {
 		await (await this.cell(target, offset)).click();
 	}
 
+	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1)
+	async duplicate(modal, target, offset, toTarget, toOffset) {
+		await this.open(target, offset);
+		await modal.duplicate();
+		await modal.expectPicking(true);
+		await this.open(toTarget, toOffset);
+		await modal.expectPicking(false);
+	}
+
 	// The cell's text lines in order, e.g. ["3-10-20", "1-10-20"]
 	async lineTexts(target, offset) {
 		return (await this.cell(target, offset)).locator("[data-line]").allTextContents();

@@ -13,6 +13,7 @@ import {
 	MEDIUM_LEVEL,
 	NOW,
 	PAST,
+	PLAIN,
 	ROW,
 	SQUATS,
 	SQUATS_LINE,
@@ -516,6 +517,30 @@ describe("Duplicate's cells", () => {
 			await expectStored(THEIRS, PAST);
 		}
 	);
+});
+
+describe("The Undo of a copy that skipped values (D-6)", () => {
+	it("D-6, M-24: after an Overwrite, Undo restores the version that it replaced, not the one picked", async () => {
+		const { container, dialog, user } = await open();
+		const picked = { notes: "as picked" };
+		await seedEntry(PAST, PLAIN.id, picked);
+		await user.click(button(dialog, "Duplicate"));
+		await picking();
+		await user.click(cellButton(container, PAST, ROW.plain));
+		await user.click(button(await warning(), "Continue"));
+		const copy = await screen.findByRole("dialog");
+		const newer = await seedEntry(PAST, PLAIN.id, { notes: "theirs" });
+		await user.click(button(copy, "Save"));
+		const ask = await warning();
+		expect(screen.queryByRole("status")).toBeNull();
+		await overwrite(user, ask);
+		await closed();
+		expect((await stored(PAST, PLAIN.id)).notes).toBe("before");
+
+		await user.click(button(screen.getByRole("status"), "Undo"));
+		await gone("status");
+		expect(await stored(PAST, PLAIN.id)).toEqual(newer);
+	});
 });
 
 describe("Delete and its Undo (M-17)", () => {

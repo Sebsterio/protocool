@@ -4,18 +4,19 @@ import type { OpenedCell } from "@/contexts/modal";
 import { deleteEntry, saveEntry } from "@/data/entries";
 import type { EntryStamp } from "@/data/entries";
 import { isEmptyEntry } from "@/data/entry-utils";
+import type { EntryCopy } from "@/data/entry-utils";
 import type { EntryData } from "@workout-optimizer/shared";
 import { useLayoutEffect, useState } from "react";
 
 import { ChangedWarning } from "./components";
 import EntryModal from "./entry-modal";
-import { deletedSummary } from "./entry-modal.utils";
+import { deletedSummary, skippedSummary } from "./entry-modal.utils";
 
 interface EntryModalContainerProps extends Commit {
 	/** The cell as its click found it: the version and the target the modal keeps working from. */
 	cell: OpenedCell;
-	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
-	draft?: EntryData;
+	/** Duplicate: the copy of the source's saved entry, which the modal opens on instead (D-2). */
+	draft?: EntryCopy;
 	titleId?: string;
 	closeModal: () => void;
 	/** Told whether a dialog of this menu is open above it. */
@@ -36,7 +37,7 @@ interface Conflict extends Save {
 }
 
 // The modal saves through the data layer, one entry per target and date. Each action writes first and moves on once that
-// has committed: it closes the modal, shows Delete's toast (M-17) or starts Duplicate's pick from what was saved (D-5).
+// has committed: it closes the modal, shows the toast (M-17, D-6) or starts Duplicate's pick from what was saved (D-5).
 // A failed write rejects before that, so the modal and its draft stay. Everything that saves goes through `save`, which
 // asks first when the cell no longer holds the version the modal opened on (M-24); Delete never asks (M-17).
 const EntryModalContainer = ({
@@ -48,7 +49,7 @@ const EntryModalContainer = ({
 	commit,
 	setIsCovered,
 }: EntryModalContainerProps) => {
-	const { startPicking, showDeleted } = useModal();
+	const { startPicking, showToast } = useModal();
 	const { date, target, stamp: openedStamp } = cell;
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 
@@ -72,6 +73,17 @@ const EntryModalContainer = ({
 				setConflict({ data, next, stamp: result.stamp, isAgain: !!warned, opener });
 			else {
 				closeModal();
+				// Whichever button saved the copy. What Undo puts back is what this write really replaced (D-6)
+				if (draft?.skipped.length)
+					showToast({
+						date,
+						targetId: target.id,
+						text: skippedSummary(target, date, draft.skipped),
+						undo:
+							result.status === "written"
+								? { entry: result.replaced ?? null, stamp: result.stamp }
+								: undefined,
+					});
 				// This render's `startPicking` is the one of the Tracker that showed the click. If the user left that page
 				// meanwhile, it does nothing (D-1)
 				if (next === "pick" && result.status === "written" && !result.stamp.deleted)
@@ -84,7 +96,13 @@ const EntryModalContainer = ({
 		commit(async () => {
 			const deletion = await deleteEntry(date, target.id);
 			closeModal();
-			if (deletion) showDeleted({ ...deletion, summary: deletedSummary(target, deletion.entry) });
+			if (deletion)
+				showToast({
+					date,
+					targetId: target.id,
+					text: deletedSummary(target, deletion.entry),
+					undo: deletion,
+				});
 		});
 
 	return (
