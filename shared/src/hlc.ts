@@ -25,7 +25,7 @@ export function formatHlc({ wall, counter, node }: HlcParts): Hlc {
 /** Splits a stamp into its parts. Throws on a string that isn't a stamp. */
 export function parseHlc(hlc: string): HlcParts {
 	if (!Hlc.safeParse(hlc).success) throw new TypeError("Not a valid HLC stamp");
-	const [wall, counter, node] = hlc.split(":") as [string, string, string];
+	const [wall = "", counter = "", node = ""] = hlc.split(":");
 	return { wall: Number(wall), counter: Number(counter), node };
 }
 

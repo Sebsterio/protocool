@@ -12,10 +12,13 @@
  *
  *****************************************************/
 
+/** Turns a prop's value into the attribute value; it receives the (defined) value of one of P's props. */
+type AttributeModifier<P> = (value: NonNullable<P[keyof P & string]> | null) => unknown;
+
 /** An attribute to copy from props: its name, or [name, condition = true, modifier]. */
 export type AttributeItem<P> =
 	| (keyof P & string)
-	| [name: keyof P & string, condition?: boolean, modifier?: (value: never) => unknown];
+	| [name: keyof P & string, condition?: boolean, modifier?: AttributeModifier<P>];
 
 export const getAttributesFromProps = <P extends object>(
 	props: P,
@@ -26,7 +29,7 @@ export const getAttributesFromProps = <P extends object>(
 	items.forEach((item) => {
 		let attrName: keyof P & string;
 		let condition: boolean | undefined;
-		let modifier: ((value: never) => unknown) | undefined;
+		let modifier: AttributeModifier<P> | undefined;
 
 		if (Array.isArray(item)) {
 			[attrName, condition = true, modifier] = item;
@@ -38,8 +41,7 @@ export const getAttributesFromProps = <P extends object>(
 		const attrVal = props[attrName];
 		if (attrVal === undefined || !condition) return;
 
-		// The modifier is declared per call for the prop it reads; the value here is that prop's.
-		attributes[attrName] = modifier ? modifier(attrVal as never) : attrVal;
+		attributes[attrName] = modifier ? modifier(attrVal) : attrVal;
 	});
 
 	return attributes;

@@ -22,17 +22,17 @@ import SyncCounter from "../models/sync-counter.ts";
 // The three models share one schema shape; this types them as one.
 const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
 	protocol: ProtocolRecord,
-	entry: EntryRecord as unknown as typeof ProtocolRecord,
-	settings: SettingsRecord as unknown as typeof ProtocolRecord,
+	entry: EntryRecord,
+	settings: SettingsRecord,
 };
 
-const TYPES = Object.keys(MODELS) as Change["type"][];
+const TYPES = ["protocol", "entry", "settings"] as const satisfies Change["type"][];
 
 /** A new user's first pushes can race on the counter's upsert (E11000): the whole transaction is retried. */
 const MAX_ATTEMPTS = 3;
 
 const isDuplicateKey = (err: unknown): boolean =>
-	typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
+	typeof err === "object" && err !== null && "code" in err && err.code === 11000;
 
 /** A live entry's id is its natural key, `<date>:<targetId>`. */
 function checkEntryIds(changes: Change[]): void {
@@ -118,11 +118,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			if (!before.has(key)) {
 				before.set(
 					key,
-					(await Record.findOne(
-						filter,
-						{ hlc: 1, clamped: 1 },
-						{ session, lean: true }
-					)) as Stored | null
+					await Record.findOne(filter, { hlc: 1, clamped: 1 }, { session }).lean<Stored | null>()
 				);
 			}
 			const stored = before.get(key);
@@ -170,7 +166,11 @@ const PULL_BATCH = 25;
 
 async function pull(user: mongoose.Types.ObjectId, cursor: number) {
 	const { pullMaxChanges, pullMaxBytes } = SYNC_LIMITS;
-	let page = { changes: [] as PulledChange[], cursor, more: false };
+	let page: { changes: PulledChange[]; cursor: number; more: boolean } = {
+		changes: [],
+		cursor,
+		more: false,
+	};
 	await mongoose.connection.transaction(
 		async (session: ClientSession) => {
 			// A cursor beyond the counter (another account's, or from before a restore) would skip everything up to it:
@@ -184,14 +184,12 @@ async function pull(user: mongoose.Types.ObjectId, cursor: number) {
 
 			// A merge by revision of the three collections, each read in batches. One query at a time: a session runs
 			// one operation at a time.
-			const after = Object.fromEntries(TYPES.map((t) => [t, from])) as Record<
-				Change["type"],
-				number
-			>;
-			const buffers = Object.fromEntries(TYPES.map((t) => [t, []])) as unknown as Record<
-				Change["type"],
-				PulledChange[]
-			>;
+			const after: Record<Change["type"], number> = { protocol: from, entry: from, settings: from };
+			const buffers: Record<Change["type"], PulledChange[]> = {
+				protocol: [],
+				entry: [],
+				settings: [],
+			};
 			const done = new Set<Change["type"]>();
 			const refill = async (type: Change["type"]) => {
 				const records = await MODELS[type]
@@ -205,6 +203,7 @@ async function pull(user: mongoose.Types.ObjectId, cursor: number) {
 					.lean();
 				buffers[type] = records.map(({ id, hlc, rev, deleted, data }) => {
 					const base = { type, id, hlc, deleted, rev };
+					// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a discriminated union that TypeScript cannot build from a runtime type
 					return (deleted ? base : { ...base, data }) as PulledChange;
 				});
 				if (records.length < PULL_BATCH) done.add(type);

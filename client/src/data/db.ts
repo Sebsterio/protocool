@@ -119,6 +119,7 @@ export class AppDatabase extends Dexie {
 	 * differing `data` and row types; callers only read `id`, `hlc` and `deleted` or write rows they built per type.
 	 */
 	get recordTables(): Record<RecordType, Table<AnyRecord, string>> {
+		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the three tables differ in row and `data` types; no common table type exists
 		return {
 			protocol: this.protocols,
 			entry: this.entries,

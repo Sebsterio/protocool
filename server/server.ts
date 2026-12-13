@@ -16,7 +16,7 @@ const logger = createLogger();
 const app = createApp({ logger });
 
 mongoose
-	.connect(process.env.MONGO_URI as string)
+	.connect(process.env.MONGO_URI ?? "")
 	.then(() => logger.info("MongoDB connected"))
 	.catch((err: unknown) => logger.error({ err }, "MongoDB connection failed"));
 

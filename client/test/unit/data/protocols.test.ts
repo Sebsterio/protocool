@@ -416,7 +416,7 @@ describe("saving a library protocol", () => {
 	});
 
 	it("P-22: the saved copy has no hidden targets", async () => {
-		const stray = { ...target(TARGET_Y, "Legs"), hidden: true } as never;
+		const stray = { ...target(TARGET_Y, "Legs"), hidden: true };
 		await saveLibraryProtocol({ ...published, targets: [target(TARGET_X, "Arms"), stray] });
 		const targets = (await getProtocol(ID_C))!.targets;
 		expect(targets.map((t) => t.name)).toEqual(["Arms", "Legs"]);
