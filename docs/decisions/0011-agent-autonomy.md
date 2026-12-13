@@ -40,3 +40,5 @@ docs-and-tests merge rule above and retires the milestone runs of [0030](0030-mi
   user's review are. It also leaves the agent and secret-scan config (`.mcp.json`, the gitleaks
   files) and `.env` files to the user.
 - The guard can't see the reviewer's verdict: that condition rests on Claude's procedure, not on the hook.
+- Claude adds the `manual merge` label to an open PR when it determines it cannot merge the PR, decides to leave the
+  merge to the user, or attempts the merge and fails. The handoff includes the PR link and the reason.
