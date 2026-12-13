@@ -186,6 +186,9 @@ export default defineConfig([
 		extends: [tseslint.configs.recommended],
 		rules: {
 			"no-unused-vars": "off",
+			// Casts hide a wrong type. Use a real type, a guard, a generic or a Zod parse; `as const` stays. A cast that a library or
+			// browser API forces carries an inline eslint-disable with its reason: those disables are the allowlist.
+			"@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
 			"@typescript-eslint/no-unused-vars": ["warn", unusedVarsOptions],
 		},
 	},

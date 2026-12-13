@@ -269,7 +269,7 @@ describe("persistent storage", () => {
 	const setStorage = (value: unknown) =>
 		Object.defineProperty(navigator, "storage", { value, configurable: true, writable: true });
 	afterEach(() => {
-		delete (navigator as unknown as { storage?: unknown }).storage;
+		Reflect.deleteProperty(navigator, "storage");
 	});
 
 	it("ADR 0022: is asked for once, after the first write, and never again", async () => {

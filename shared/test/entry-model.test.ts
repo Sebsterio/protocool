@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 const TARGET = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-const line = (values: Record<string, number | boolean> = { "m-sets": 3 }, done = true) => ({
+const line = (values: Record<string, unknown> = { "m-sets": 3 }, done = true) => ({
 	values,
 	done,
 });
@@ -34,7 +34,7 @@ describe("M-4: the lines of an entry", () => {
 	});
 
 	it("M-4: a number value is a whole number from 0 to 999", () => {
-		const withValue = (value: unknown) => entry([line({ "m-sets": value as number })]);
+		const withValue = (value: unknown) => entry([line({ "m-sets": value })]);
 		expect(accepted(withValue(0))).toBe(true);
 		expect(accepted(withValue(7))).toBe(true);
 		expect(accepted(withValue(999))).toBe(true);
@@ -48,7 +48,7 @@ describe("M-4: the lines of an entry", () => {
 		expect(
 			accepted(entry([line({ "m-done": true }, true), line({ "m-done": false }, false)]))
 		).toBe(true);
-		expect(accepted(entry([line({ "m-done": "yes" as unknown as boolean })]))).toBe(false);
+		expect(accepted(entry([line({ "m-done": "yes" })]))).toBe(false);
 		expect(accepted(entry([{ values: { "m-sets": 3 } }]))).toBe(false);
 	});
 

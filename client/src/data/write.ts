@@ -44,17 +44,18 @@ async function stampFor(database: AppDatabase, isDefault: boolean, exists: boole
  */
 function valid<T>(
 	schema: {
-		safeParse: (data: unknown) => {
-			success: boolean;
-			data?: T;
-			error?: { issues: { path: PropertyKey[]; message: string }[] };
-		};
+		safeParse: (data: unknown) =>
+			| { success: true; data: T }
+			| {
+					success: false;
+					error: { issues: { path: PropertyKey[]; message: string }[] };
+			  };
 	},
 	data: unknown
 ): T {
 	const result = schema.safeParse(data);
-	if (result.success) return result.data as T;
-	const issue = result.error?.issues[0];
+	if (result.success) return result.data;
+	const issue = result.error.issues[0];
 	throw new Error(
 		`That can't be saved: ${issue ? `${issue.path.join(".")} ${issue.message}`.trim() : "invalid data"}`
 	);

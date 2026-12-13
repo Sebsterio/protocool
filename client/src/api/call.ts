@@ -32,9 +32,9 @@ interface CallInput<E extends Endpoint> {
 	signal?: AbortSignal;
 }
 
-const buildPath = (path: string, params: Record<string, unknown> = {}): string =>
+const buildPath = (path: string, params: object = {}): string =>
 	path.replace(/:(\w+)/g, (_, name: string) => {
-		const value = params[name];
+		const value: unknown = Reflect.get(params, name);
 		if (value === undefined || value === null)
 			throw new Error(`Missing path parameter "${name}" for ${path}`);
 		// "", "." and ".." would collapse the URL to another endpoint (e.g. a "." id would turn /api/things/:id into /api/things).
@@ -48,9 +48,11 @@ export async function call<E extends Endpoint>(
 	endpoint: E,
 	input: CallInput<E> = {}
 ): Promise<ResponseOf<E>> {
-	let url = buildPath(endpoint.path, input.params as Record<string, unknown> | undefined);
+	let url = buildPath(endpoint.path, input.params);
 	if (input.query) {
-		const search = new URLSearchParams(input.query as Record<string, string>).toString();
+		const search = new URLSearchParams(
+			Object.entries(input.query).map(([k, v]) => [k, String(v)])
+		).toString();
 		if (search) url += "?" + search;
 	}
 
@@ -71,7 +73,7 @@ export async function call<E extends Endpoint>(
 	if (!res.ok) {
 		let body: ErrorBody | undefined;
 		try {
-			body = JSON.parse(text) as ErrorBody;
+			body = JSON.parse(text);
 		} catch {
 			body = undefined;
 		}
@@ -79,6 +81,7 @@ export async function call<E extends Endpoint>(
 		throw new ApiError(res.status, body);
 	}
 
+	// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a body-less answer is `undefined`, which ResponseOf<E> (generic) cannot be proven to allow
 	if (res.status === 204 || text === "") return undefined as ResponseOf<E>;
-	return JSON.parse(text) as ResponseOf<E>;
+	return JSON.parse(text);
 }

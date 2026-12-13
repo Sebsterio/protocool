@@ -28,6 +28,7 @@ export async function pendingChanges(): Promise<Change[]> {
 		}
 		const { id, hlc, deleted, data } = record;
 		// The ids and data were validated when written; the server validates again. The union is too wide for TypeScript.
+		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a discriminated union that TypeScript cannot build from a runtime type
 		changes.push({ type: entry.type, id, hlc, deleted, ...(deleted ? {} : { data }) } as Change);
 	}
 	return changes;

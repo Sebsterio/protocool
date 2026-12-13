@@ -13,7 +13,6 @@ import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
 import { putEntry, putProtocol, putSettings, write } from "./write.ts";
 
 export type SavedProtocol = ProtocolData & { id: string };
-type Source = ProtocolData["sources"][number];
 
 /** A source list holds at most this many sources (P-14). */
 const MAX_SOURCES = DATA_LIMITS.sources;
@@ -110,7 +109,8 @@ function sourcesOfImport(copy: PublicProtocol): ProtocolData["sources"] {
 	const sources = [...copy.sources, { id, name, author, allowRepublish }];
 	if (sources.length <= MAX_SOURCES) return sources;
 	const [original, ...rest] = sources;
-	return [original as Source, ...rest.slice(-(MAX_SOURCES - 1))];
+	if (!original) return sources; // not reached: over the limit means at least one
+	return [original, ...rest.slice(-(MAX_SOURCES - 1))];
 }
 
 /** Saves the library protocol unless it is saved already; `ids` are its targets' new ids. Only inside `write`. */
@@ -122,7 +122,9 @@ async function importIn(database: AppDatabase, protocol: PublicProtocol, ids: st
 		description: protocol.description,
 		// A published copy has no hidden targets (P-31); the saved protocol starts with none hidden
 		targets: protocol.targets.map((target, i) => {
-			const copy: Target = { ...target, id: ids[i] as string };
+			const id = ids[i];
+			if (id === undefined) throw new Error("An imported target has no new id");
+			const copy: Target = { ...target, id };
 			delete copy.hidden;
 			return copy;
 		}),

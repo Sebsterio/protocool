@@ -108,7 +108,8 @@ export function createApp({
 		if (!authPaths.includes(req.path)) return next();
 		// A wrong method (e.g. GET /api/auth/sign-in/email) never reaches Better Auth: it would write a rate-limit row.
 		if (
-			req.method !== AUTH_METHODS[req.path.slice("/api/auth".length) as keyof typeof AUTH_METHODS]
+			req.method !==
+			Object.entries(AUTH_METHODS).find(([p]) => p === req.path.slice("/api/auth".length))?.[1]
 		)
 			return next();
 		const hasBody =

@@ -26,10 +26,10 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 	};
 
 	// Remove levels item with corresponding index
-	const removeLevel = (e: MouseEvent) => {
+	const removeLevel = (e: MouseEvent<HTMLButtonElement>) => {
 		e.preventDefault();
-		// The click lands on the "-" button, which carries the data-index
-		const index = (e.target as HTMLElement).dataset.index;
+		// currentTarget is the "-" button itself, which carries the data-index (target could be a child element)
+		const index = e.currentTarget.dataset.index;
 		setLevels(getSplicedArray(levels, index));
 	};
 

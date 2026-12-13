@@ -85,7 +85,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 	const { status, code, message, fields } = describe(err);
 	// pino-http logs the response once it ends: a 5xx at error level with this error (and the request id), so the
 	// handler doesn't log it again.
-	if (status >= 500) (res as Response & { err?: Error }).err = err as Error;
+	if (status >= 500) Object.assign(res, { err });
 	if (res.headersSent) return void req.socket.destroy();
 	res.status(status).json({ error: fields ? { code, message, fields } : { code, message } });
 }

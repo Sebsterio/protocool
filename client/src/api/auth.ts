@@ -46,9 +46,9 @@ const toApiError = (failure: AuthFailure): ApiError =>
 	});
 
 // A network failure throws out of fetch itself; Better Auth's fetch returns an error for HTTP failures.
-const unwrap = <T>(result: { data: T | null; error: AuthFailure | null }): T => {
+const unwrap = <T>(result: { data: T; error: null } | { data: null; error: AuthFailure }): T => {
 	if (result.error) throw toApiError(result.error);
-	return result.data as T;
+	return result.data;
 };
 
 const toUser = (data: { user?: { id: string; name: string } } | null): SessionUser => {

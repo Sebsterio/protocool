@@ -80,6 +80,7 @@ export function createRoute(
 			if (issues.length) throw badRequest(issues);
 
 			// 4. The handler.
+			// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the parsed parts are `unknown` per endpoint; the schemas just validated them as this endpoint's input
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
 				typeof endpoint
 			>);
@@ -97,6 +98,7 @@ export function createRoute(
 		};
 
 		// Express 5 forwards a rejected promise to the error handler.
+		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- toLowerCase() returns string; Express's app has one function per lowercase method
 		const lower = method.toLowerCase() as Lowercase<typeof method>;
 		app[lower](path, (req: Request, res: Response, _next: NextFunction) => run(req, res));
 	};

@@ -27,10 +27,10 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 	};
 
 	// Remove metrics item with corresponding index
-	const removeMetric = (e: MouseEvent) => {
+	const removeMetric = (e: MouseEvent<HTMLButtonElement>) => {
 		e.preventDefault();
-		// The click lands on the "-" button, which carries the data-index
-		const index = (e.target as HTMLElement).dataset.index;
+		// currentTarget is the "-" button itself, which carries the data-index (target could be a child element)
+		const index = e.currentTarget.dataset.index;
 		setMetrics(getSplicedArray(metrics, index));
 	};
 
@@ -43,7 +43,9 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		const newValue = name === "default" ? clampMetricDefault(read) : read;
 		if (name === "type")
 			return setMetrics(
-				metrics.map((p, i) => (i === Number(index) ? withType(p, newValue as Metric["type"]) : p))
+				metrics.map((p, i) =>
+					i === Number(index) ? withType(p, newValue === "checkbox" ? "checkbox" : "number") : p
+				)
 			);
 		// Labels are checked for repeats at Save (validateTarget), so a label can grow through another's prefix
 		setMetrics(getUpdatedArray(metrics, index, name, newValue));

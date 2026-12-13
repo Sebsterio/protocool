@@ -43,7 +43,11 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 									narrow
 									checked={!!row.inputs[metric.id]}
 									handler={(_, element) =>
-										setInput(row.key, metric.id, (element as HTMLInputElement).checked)
+										setInput(
+											row.key,
+											metric.id,
+											element instanceof HTMLInputElement && element.checked
+										)
 									}
 								/>
 							) : (
@@ -55,7 +59,7 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 									narrow
 									min={0}
 									max={MAX_VALUE}
-									value={(row.inputs[metric.id] as number | undefined) ?? ""}
+									value={row.inputs[metric.id] ?? ""}
 									handler={(text) => setInput(row.key, metric.id, toNumber(text, MAX_VALUE))}
 								/>
 							)
@@ -69,7 +73,10 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 							checked={row.done}
 							disabled={day === "future" && !row.done}
 							handler={(_, element) =>
-								update(row.key, (r) => ({ ...r, done: (element as HTMLInputElement).checked }))
+								update(row.key, (r) => ({
+									...r,
+									done: element instanceof HTMLInputElement && element.checked,
+								}))
 							}
 						/>
 						<Button
