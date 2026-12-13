@@ -13,4 +13,4 @@ The one source for the dependency rule ([ADR 0011](../../docs/decisions/0011-age
 - One lockfile, at the root, for every workspace. Never add a workspace lockfile, and never hand-merge
   `package-lock.json`: on a conflict, take either side and regenerate it with `npm install`.
 - `npm install -w <workspace> <pkg>@<old version>` nests the package in the workspace's `node_modules` and breaks
-  hoisting (a hoisted `sass-loader` then can't find `sass`). Bump to a version that hoists, or ask.
+  hoisting: packages hoisted to the root can't find it. Bump to a version that hoists, or ask.
