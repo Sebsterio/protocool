@@ -1,0 +1,6 @@
+{
+	"name": "codex-runs",
+	"version": "0.1.0",
+	"description": "A live list of Codex runs above the prompt",
+	"types": "./types/index.d.ts"
+}
