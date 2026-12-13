@@ -13,6 +13,10 @@ const LOST_AFTER = 30_000;
 // How long a finished or lost run stays listed.
 const SHOWN_FOR = 60_000;
 
+// run.mjs writes files far smaller than this, with fields of at most 80 characters.
+const MAX_BYTES = 16_384;
+const MAX_FIELD = 200;
+
 const MARKS = {
 	running: { mark: "●", color: "cyan" },
 	done: { mark: "✓", color: "green" },
@@ -21,10 +25,22 @@ const MARKS = {
 	lost: { mark: "?", color: "yellow" },
 } as const;
 
-const clean = (text: unknown) => String(text ?? "").replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ");
+const clean = (text: unknown) =>
+	String(text ?? "")
+		.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ")
+		.slice(0, MAX_FIELD);
 
 const elapsed = (seconds: number) =>
 	seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+function isJson(text: string) {
+	try {
+		JSON.parse(text);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 // The run a status file describes, or null if it isn't one to list now.
 function toRun(id: string, text: string, now: number): CodexRun | null {
@@ -43,7 +59,7 @@ function toRun(id: string, text: string, now: number): CodexRun | null {
 		? age > LOST_AFTER
 			? "lost"
 			: "running"
-		: file.state in MARKS
+		: Object.hasOwn(MARKS, file.state)
 			? (file.state as CodexRun["state"])
 			: "failed";
 	if (state !== "running" && age > (isRunning ? LOST_AFTER : 0) + SHOWN_FOR) return null;
@@ -62,8 +78,13 @@ function toRun(id: string, text: string, now: number): CodexRun | null {
 
 export const register: Register = (on) => {
 	on("session.start", async ($, e, next) => {
+		// Nothing to draw in a session nobody watches.
+		if (!e.isInteractive) return next(e);
+
 		const home = (await $.env.get("USERPROFILE")) ?? (await $.env.get("HOME")) ?? "";
 		const folder = `${home}/.claude/codex-runs`;
+		// The last whole text of each file: one read while it is being rewritten is empty or cut short.
+		const whole = new Map<string, string>();
 		let shown = "[]";
 
 		const poll = async () => {
@@ -74,20 +95,23 @@ export const register: Register = (on) => {
 
 			for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
 				const isRecent = now - entry.mtimeMs <= LOST_AFTER + SHOWN_FOR;
-				if (!entry.name.endsWith(".json") || !isRecent) continue;
+				const isRunFile = entry.name.endsWith(".json") && entry.size <= MAX_BYTES;
+				if (!isRunFile || !isRecent) continue;
 				const text = await $.fs.read(`${folder}/${entry.name}`).catch(() => "");
-				const run = toRun(entry.name, text, now);
+				if (isJson(text)) whole.set(entry.name, text);
+				const run = toRun(entry.name, whole.get(entry.name) ?? "", now);
 				if (run) found.push(run);
 			}
 
 			// Written only when something changed, so an idle session isn't redrawn.
 			const snapshot = JSON.stringify(found);
 			if (snapshot === shown) return;
-			shown = snapshot;
 			await update($, runs, () => found);
+			shown = snapshot;
 		};
 
-		$.clock.every(1000, poll);
+		// A poll that fails is tried again a second later.
+		$.clock.every(1000, () => poll().catch(() => {}));
 
 		return next(e);
 	});

@@ -51,6 +51,13 @@ test("it lists live runs, ends them and drops them", async ($, on) => {
 	expect(await shown(/codex edit/)).toBe(true);
 	expect(await shown(/running npm test/)).toBe(true);
 
+	// Read while being rewritten: the run stays listed.
+	const whole = text;
+	text = "";
+	await clock.advance(1000);
+	expect(await shown(/running npm test/)).toBe(true);
+	text = whole;
+
 	// No heartbeat: the run is shown as lost, without its activity.
 	await clock.advance(40_000);
 	expect(await shown(/\?/)).toBe(true);
