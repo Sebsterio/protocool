@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 import Alert from "@/containers/alert";
+import App from "@/containers/app/app";
 import Modal from "@/containers/modal";
 import { AppRoutes } from "@/routes";
 
@@ -33,7 +34,7 @@ const AuthLoaded = ({ loaded }) => {
 	return null;
 };
 
-const wrap = (url, children, loaded) => {
+const wrap = (url, children, loaded, { bare = false } = {}) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return (
 		<QueryClientProvider client={queryClient}>
@@ -42,9 +43,9 @@ const wrap = (url, children, loaded) => {
 					<AuthLoaded loaded={loaded} />
 					<ModalProvider>
 						<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
-							<Alert />
+							{!bare && <Alert />}
 							{children}
-							<Modal />
+							{!bare && <Modal />}
 							<LocationProbe />
 						</MemoryRouter>
 					</ModalProvider>
@@ -82,6 +83,15 @@ export const renderApp = async (url = "/", { user = null } = {}) => {
 	const answered = answerSession(user);
 	const { promise: loaded, resolve } = Promise.withResolvers();
 	const utils = render(wrap(url, <AppRoutes />, resolve));
+	await settle(answered, loaded);
+	return utils;
+};
+
+// Renders the whole app shell: the header, the alert, the routes and the modal, without the app's startup work.
+export const renderShell = async (url = "/", { user = null } = {}) => {
+	const answered = answerSession(user);
+	const { promise: loaded, resolve } = Promise.withResolvers();
+	const utils = render(wrap(url, <App />, resolve, { bare: true }));
 	await settle(answered, loaded);
 	return utils;
 };

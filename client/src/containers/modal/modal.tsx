@@ -1,16 +1,14 @@
 import { useCommit } from "@/contexts/alert";
-import type { DeletedEntry, ModalData, ModalMode } from "@/contexts/modal";
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import type { DeletedEntry, Menu, ModalView } from "@/contexts/modal";
 import { useEffect, useId, useState } from "react";
 
+import { ErrorBoundary } from "@/components";
 import { ALERT_ID } from "@/containers/alert/alert";
 import EntryModal from "@/containers/entry-modal";
-import type { EntryCell } from "@/containers/entry-modal/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
-import type { ProtocolTargetMenuData } from "@/containers/protocol-target-menu/protocol-target-menu.container";
 
-import { DeletedToast, PickBanner, ReplaceConfirm } from "./components";
+import { BrokenMenu, DeletedToast, PickBanner, ReplaceConfirm } from "./components";
 
 import "./modal.scss";
 
@@ -23,18 +21,23 @@ import "./modal.scss";
  *************************************************/
 
 // The dialog's name where the menu has no heading of its own to point at
-const LABELS: Record<Exclude<ModalMode, "entry">, string> = {
-	"protocol-target": "Target",
-	protocol: "Protocol",
+const LABELS = { "protocol-target": "Target", protocol: "Protocol" };
+
+// What a menu edits or shows. It is the menu's React key, so a draft can't move to another record (ADR 0034, section 3)
+const menuKey = (menu: Menu) => {
+	switch (menu.mode) {
+		case "entry":
+			return `entry:${menu.cell.date}:${menu.cell.targetId}`;
+		case "protocol-target":
+			return `target:${menu.protocolId}:${menu.targetId}`;
+		case "protocol":
+			return `protocol:${menu.protocol.id}`;
+	}
 };
 
 export interface ModalProps {
-	mode: ModalMode | null;
-	data: ModalData;
-	isOpen: boolean;
+	view: ModalView;
 	closeModal: () => void;
-	picking: ModalData | null;
-	confirming: ModalData | null;
 	cancelPicking: () => void;
 	confirmReplace: () => void;
 	cancelReplace: () => void;
@@ -45,12 +48,8 @@ export interface ModalProps {
 }
 
 const Modal = ({
-	mode,
-	data,
-	isOpen,
+	view,
 	closeModal,
-	picking,
-	confirming,
 	cancelPicking,
 	confirmReplace,
 	cancelReplace,
@@ -68,26 +67,26 @@ const Modal = ({
 	// The menu has a dialog of its own open. The alert then belongs to that one: an element can have only one owner
 	const [isCovered, setIsCovered] = useState(false);
 
+	const isPicking = view.mode === "picking";
+
 	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
 	useEffect(() => {
-		if (!picking || confirming) return;
+		if (!isPicking) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") cancelPicking();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [picking, confirming, cancelPicking]);
+	}, [isPicking, cancelPicking]);
 
-	// The data differs by mode (ModalData is loose); each menu's data type is documented where it is declared, and the
-	// code that opens the modal in that mode builds it, so the casts below only name what the mode guarantees.
-	const name =
-		mode === "entry"
-			? { "aria-labelledby": titleId }
-			: { "aria-label": mode ? LABELS[mode] : undefined };
+	const menu =
+		view.mode === "entry" || view.mode === "protocol-target" || view.mode === "protocol"
+			? view
+			: null;
 
 	return (
 		<>
-			{isOpen && (
+			{menu && (
 				<div className="modal">
 					<div className="modal__bg" onClick={isPending ? undefined : closeModal}></div>
 					<div
@@ -96,41 +95,53 @@ const Modal = ({
 						aria-modal="true"
 						aria-owns={isCovered ? undefined : ALERT_ID}
 						tabIndex={-1}
-						{...name}
+						{...(menu.mode === "entry"
+							? { "aria-labelledby": titleId }
+							: { "aria-label": LABELS[menu.mode] })}
 					>
-						{mode === "entry" && (
-							<EntryModal
-								cellData={data as EntryCell}
-								titleId={titleId}
-								closeModal={closeModal}
-								isPending={isPending}
-								commit={commit}
-								setIsCovered={setIsCovered}
-							/>
-						)}
-						{mode === "protocol-target" && (
-							<ProtocolTargetMenu
-								data={data as ProtocolTargetMenuData}
-								closeModal={closeModal}
-								isPending={isPending}
-								commit={commit}
-							/>
-						)}
-						{mode === "protocol" && (
-							<ProtocolPreview
-								protocol={data as PublicProtocol}
-								isPending={isPending}
-								commit={commit}
-							/>
-						)}
+						<ErrorBoundary
+							key={menuKey(menu)}
+							fallback={(retry) => (
+								<BrokenMenu
+									titleId={titleId}
+									onRetry={retry}
+									onClose={closeModal}
+									isPending={isPending}
+								/>
+							)}
+						>
+							{menu.mode === "entry" && (
+								<EntryModal
+									cell={menu.cell}
+									draft={menu.draft}
+									titleId={titleId}
+									closeModal={closeModal}
+									isPending={isPending}
+									commit={commit}
+									setIsCovered={setIsCovered}
+								/>
+							)}
+							{menu.mode === "protocol-target" && (
+								<ProtocolTargetMenu
+									protocolId={menu.protocolId}
+									targetId={menu.targetId}
+									closeModal={closeModal}
+									isPending={isPending}
+									commit={commit}
+								/>
+							)}
+							{menu.mode === "protocol" && (
+								<ProtocolPreview protocol={menu.protocol} isPending={isPending} commit={commit} />
+							)}
+						</ErrorBoundary>
 					</div>
 				</div>
 			)}
 
-			{picking && !confirming && <PickBanner onCancel={cancelPicking} />}
-			{confirming && (
+			{isPicking && <PickBanner onCancel={cancelPicking} />}
+			{view.mode === "confirming" && (
 				<ReplaceConfirm
-					cell={confirming as EntryCell}
+					cell={view.destination}
 					onContinue={confirmReplace}
 					onCancel={cancelReplace}
 					isPending={isPending}

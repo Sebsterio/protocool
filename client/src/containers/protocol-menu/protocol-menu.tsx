@@ -1,7 +1,8 @@
 import { useAlert, useCommit } from "@/contexts/alert";
-import type { ModalData, ModalMode } from "@/contexts/modal";
+import { NEW_TARGET } from "@/contexts/modal";
+import type { PageMenu } from "@/contexts/modal";
 import type { ProtocolChanges } from "@/data/protocol-edits";
-import { MAX_TARGETS, newTarget } from "@/data/protocol-targets";
+import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
 import { useState } from "react";
@@ -23,8 +24,6 @@ import { AskDialog } from "@/containers/modal/components";
 import NotFound from "@/containers/not-found";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
-
-import { DEFAULT_ICON_KEY } from "@/assets/icons/target-icons";
 
 import { HiddenTargetSnippet, ProtocolTargetSnippet } from "./components";
 
@@ -50,7 +49,7 @@ interface ProtocolMenuProps {
 	duplicateTarget: (targetId: string) => void;
 	moveTarget: (targetId: string, direction: "up" | "down") => void;
 	showTarget: (targetId: string) => void;
-	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
 	publish: () => void;
 	isPublishing: boolean;
@@ -102,8 +101,8 @@ const ProtocolMenu = ({
 	// Hidden targets count toward the limit (P-19)
 	const full = targets.length >= MAX_TARGETS;
 
-	const editTarget = (target: Target, isNew = false) =>
-		openModal({ mode: "protocol-target", data: { protocolId: protocol.id, target, isNew } });
+	const editTarget = (targetId: string) =>
+		openModal({ mode: "protocol-target", protocolId: protocol.id, targetId });
 
 	// A target hidden meanwhile (by another tab) has no Hide either
 	const canHide = !(deleting && (targets.find((t) => t.id === deleting.id) ?? deleting).hidden);
@@ -201,17 +200,13 @@ const ProtocolMenu = ({
 								onDelete={() => setDeleting(target)}
 								onDuplicate={() => duplicateTarget(target.id)}
 								onMove={(direction) => moveTarget(target.id, direction)}
-								onEdit={() => editTarget(target)}
+								onEdit={() => editTarget(target.id)}
 							/>
 						))}
 
 						{/* A blank target at the end, saved only by its editor's Save (P-17); none past 30 (P-19) */}
 						<Row center>
-							<Button
-								text="Add target"
-								handler={() => editTarget(newTarget(DEFAULT_ICON_KEY), true)}
-								disabled={full}
-							/>
+							<Button text="Add target" handler={() => editTarget(NEW_TARGET)} disabled={full} />
 						</Row>
 
 						{/* Hidden targets: a collapsed section, each with Show, Edit and Delete (P-20, P-22) */}
@@ -231,7 +226,7 @@ const ProtocolMenu = ({
 											key={target.id}
 											target={target}
 											onShow={() => showTarget(target.id)}
-											onEdit={() => editTarget(target)}
+											onEdit={() => editTarget(target.id)}
 											onDelete={() => setDeleting(target)}
 										/>
 									))}

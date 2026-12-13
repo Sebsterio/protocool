@@ -4,6 +4,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { isEmptyEntry } from "./entry-utils.ts";
+import type { Target } from "./protocol-targets.ts";
+import { listSavedProtocols } from "./protocols.ts";
 import { putEntry, write } from "./write.ts";
 
 /**
@@ -34,6 +36,11 @@ export interface EntryRead {
 	stamp: EntryStamp;
 }
 
+/** What one click on a cell found: its entry, and the target as its protocol held it then. */
+export interface CellRead extends EntryRead {
+	target: Target;
+}
+
 /** What a save did. `changed`: it wrote nothing, because the cell holds another version than expected: `stamp`. */
 export type SaveResult =
 	| { status: "written"; stamp: NonNullable<EntryStamp> }
@@ -56,6 +63,25 @@ export async function readEntry(
 	if (!row) return { stamp: null };
 	const stamp = { hlc: row.hlc, deleted: row.deleted };
 	return row.deleted ? { stamp } : { entry: row.data, stamp };
+}
+
+/**
+ * Reads a cell that is about to be opened: its entry, and the target, whose metrics and levels the Entry modal needs.
+ * Throws when no saved protocol holds the target any more.
+ */
+export async function readCell(
+	date: string,
+	targetId: string,
+	database: AppDatabase = db
+): Promise<CellRead> {
+	const [protocols, entry] = await Promise.all([
+		listSavedProtocols(database),
+		readEntry(date, targetId, database),
+	]);
+	// A target belongs to one protocol (ADR 0033)
+	const target = protocols.flatMap((p) => p.targets).find((t) => t.id === targetId);
+	if (!target) throw new Error("This target was removed in another tab or on another device.");
+	return { ...entry, target };
 }
 
 const holdsEntry = (stamp: EntryStamp) => !!stamp && !stamp.deleted;

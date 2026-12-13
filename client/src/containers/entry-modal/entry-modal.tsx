@@ -1,5 +1,4 @@
-import type { CellRef } from "@/contexts/modal";
-import type { EntryStamp } from "@/data/entries";
+import type { OpenedCell } from "@/contexts/modal";
 import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 
@@ -11,18 +10,11 @@ import type { CustomInputs } from "./components";
 import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
 import type { Row as LineRow } from "./entry-modal.utils";
 
-/** What the modal opens on: a tracker cell, what one read found in it at that moment, and a copy to start from. */
-export interface EntryCell extends CellRef {
-	/** The cell's stored entry; none means the cell is empty. */
-	entry?: EntryData;
-	/** The version of the cell that `entry` is from, also when it was empty: a save compares it (M-24). */
-	stamp: EntryStamp;
-	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
-	template?: EntryData;
-}
-
 interface EntryModalProps {
-	cellData: EntryCell;
+	/** No `entry` means the cell is empty. */
+	cell: OpenedCell;
+	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
+	draft?: EntryData;
 	/** The heading's id, which names the dialog. */
 	titleId?: string;
 	/** A write is under way: the modal is blocked until it has committed or failed. */
@@ -42,7 +34,8 @@ interface EntryModalProps {
 // and Clear level write it, and Cancel drops it. A failed write leaves the draft as it is. "Today" is the device's
 // local date (ADR 0032).
 const EntryModal = ({
-	cellData: { date, dateOffset, target, entry, template },
+	cell: { date, target, entry },
+	draft,
 	titleId,
 	isPending,
 	isCovered,
@@ -51,8 +44,8 @@ const EntryModal = ({
 	duplicateEntry,
 	closeModal,
 }: EntryModalProps) => {
-	const day = dayOf(dateOffset);
-	const [opening] = useState(() => openingEntry(entry, template, day));
+	const day = dayOf(date);
+	const [opening] = useState(() => openingEntry(entry, draft, day));
 
 	const [rows, setRows] = useState<LineRow[]>(() => opening.details.map((l) => rowOf(target, l)));
 	const [notes, setNotes] = useState(opening.notes ?? "");

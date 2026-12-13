@@ -1,6 +1,7 @@
 import type { CellRef } from "@/contexts/modal";
 import { formatLine } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
+import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@workout-optimizer/shared";
 import type { CSSProperties } from "react";
 
@@ -13,7 +14,10 @@ import "./entry.scss";
 /** A cell shows at most this many lines of text, then "…" (T-8). */
 const MAX_SHOWN_LINES = 3;
 
-export interface EntryProps extends CellRef {
+export interface EntryProps {
+	/** Local date, `YYYY-MM-DD`. */
+	date: string;
+	target: Target;
 	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
 	entry?: EntryData;
 	recoveryLevel: RecoveryLevel | null;
@@ -25,15 +29,7 @@ export interface EntryProps extends CellRef {
 // One cell of the tracker (T-6 to T-9). Its markers: `data-level` (planned or done) and `data-intensity` (the level
 // snapshot's) on a cell with a level, `data-tail` (planned or done) on a cell a recovery tail shades, and `data-line`
 // (log or plan) on each line of text. Everything is drawn from the entry's own snapshot, never from the protocol (M-21).
-const Entry = ({
-	date,
-	dateOffset,
-	target,
-	entry,
-	recoveryLevel,
-	openCell,
-	isPickingDate,
-}: EntryProps) => {
+const Entry = ({ date, target, entry, recoveryLevel, openCell, isPickingDate }: EntryProps) => {
 	const level = entry?.level ?? null;
 	const state = levelState(level);
 	// A cell with its own level shows no tail (T-9)
@@ -57,7 +53,7 @@ const Entry = ({
 		<div
 			className={entryClass}
 			style={entryStyles}
-			onClick={() => openCell({ date, dateOffset, target })}
+			onClick={() => openCell({ date, targetId: target.id })}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}

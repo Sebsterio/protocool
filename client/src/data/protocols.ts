@@ -192,6 +192,12 @@ export const useProtocols = () => useLiveQuery(() => listSavedProtocols());
 /** `undefined` while loading, `null` when there is no such protocol. */
 export const useProtocol = (id: string) =>
 	useLiveQuery(async () => (await getProtocol(id)) ?? null, [id]);
+/** `undefined` while loading, `null` when the protocol or the target in it is gone. Hidden targets count. */
+export const useTarget = (protocolId: string, targetId: string) =>
+	useLiveQuery(async () => {
+		const protocol = await getProtocol(protocolId);
+		return protocol?.targets.find((t) => t.id === targetId) ?? null;
+	}, [protocolId, targetId]);
 /** `undefined` while loading, `null` when nothing is saved. */
 export const useCurrentProtocol = () =>
 	useLiveQuery(async () => (await getCurrentProtocol()) ?? null);

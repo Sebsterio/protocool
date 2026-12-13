@@ -109,7 +109,7 @@ describe("Protocol editor", () => {
 		const arm = screen.getByText("arms").closest(".snippet");
 		await userEvent.click(within(arm).getByRole("button", { name: "Edit" }));
 		const menu = within(await screen.findByRole("dialog"));
-		await userEvent.click(menu.getByRole("button", { name: "Cancel" }));
+		await userEvent.click(await menu.findByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
 		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol draft");
