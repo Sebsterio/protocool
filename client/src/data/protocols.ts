@@ -30,8 +30,11 @@ async function currentIdIn(database: AppDatabase): Promise<string> {
 	return (await database.settings.get("settings"))?.data?.currentProtocolId ?? STARTER_PROTOCOL_ID;
 }
 
-/** Writes the starter protocol and points the settings at it, unless a protocol is saved. Only inside `write`. */
-async function ensureStarterIn(database: AppDatabase) {
+/**
+ * Writes the starter protocol and points the settings at it, unless a protocol is saved. Only inside a transaction over
+ * all tables (`write`, or the reset in `empty-tables.ts`).
+ */
+export async function ensureStarterIn(database: AppDatabase) {
 	if ((await loadSaved(database)).length > 0) return;
 	// Defaults, not choices: stamped with the floor stamp so they never win over an account's own records
 	await putProtocol(database, STARTER_PROTOCOL_ID, starterProtocol, { isDefault: true });

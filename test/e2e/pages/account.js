@@ -10,10 +10,23 @@ export class AccountPage {
 			exact: true,
 		});
 		this.logOutButton = page.getByRole("button", { name: "Log out", exact: true });
+		// Leave guest mode (A-9) and its confirmation
+		this.leaveGuestButton = page.getByRole("button", { name: "Leave guest mode", exact: true });
+		this.leaveDialog = page.getByRole("alertdialog", { name: "Leave guest mode?" });
+		this.cancelLeaveButton = this.leaveDialog.getByRole("button", { name: "Cancel", exact: true });
+		this.confirmLeaveButton = this.leaveDialog.getByRole("button", {
+			name: "Delete data and leave",
+			exact: true,
+		});
 	}
 
 	async goto() {
 		await this.page.goto("/");
+	}
+
+	// Through the header's navigation, without a page load
+	async open(name) {
+		await this.page.getByRole("link", { name }).click();
 	}
 
 	async expectChoices() {

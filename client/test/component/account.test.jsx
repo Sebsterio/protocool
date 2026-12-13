@@ -1,7 +1,7 @@
 // The Account page (route "/", shown instead of every page until the user signs in or continues as a guest, and at
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
 import { db } from "@/data/db.ts";
-import { getMode } from "@/data/meta.ts";
+import { getMode, setMeta } from "@/data/meta.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -34,6 +34,47 @@ describe("Account page", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		expect(await screen.findByText(/disk full/)).toBeVisible();
 		expect(await getMode()).toBeUndefined();
+	});
+
+	const askToLeave = async () => {
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+		return screen.findByRole("alertdialog", { name: "Leave guest mode?" });
+	};
+
+	it("A-9: a guest confirms leaving; Cancel keeps everything, the other choice deletes it", async () => {
+		await startGuest();
+		const dialog = await askToLeave();
+		expect(dialog).toHaveTextContent("create an account or log in first");
+		expect(dialog).not.toHaveTextContent("Unsent changes");
+
+		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		expect(await getMode()).toBe("guest");
+
+		await userEvent.click(screen.getByRole("button", { name: "Leave guest mode" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+		expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeEnabled();
+		expect(await getMode()).toBeUndefined();
+	});
+
+	it("A-9: warns about an account's data on the device and counts its unsent changes", async () => {
+		await startGuest();
+		await setMeta("accountId", "u1");
+		const unsent = await db.outbox.count();
+		const dialog = await askToLeave();
+		expect(dialog).toHaveTextContent(`Unsent changes: ${unsent}.`);
+		expect(dialog).toHaveTextContent("log in to that account first");
+	});
+
+	it("A-9: shows the reason when deleting fails, and keeps the dialog and the data", async () => {
+		await startGuest();
+		await askToLeave();
+		failWrites(db.meta);
+		await userEvent.click(screen.getByRole("button", { name: "Delete data and leave" }));
+		expect(await screen.findByText(/disk full/)).toBeVisible();
+		expect(screen.getByRole("alertdialog")).toBeVisible();
+		expect(await getMode()).toBe("guest");
 	});
 
 	it("shows the welcome heading and account actions when signed in", async () => {

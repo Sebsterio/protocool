@@ -7,7 +7,7 @@
 // must never push or pull into another account's data). It never runs twice at once: a request made during a sync
 // queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
-import { emptyTables } from "@/data/empty-tables.ts";
+import { emptyTables, resetGuestDevice } from "@/data/empty-tables.ts";
 import { getCursor, getMeta, getMode, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/protocols.ts";
 import {
@@ -127,7 +127,7 @@ export function syncNow(): Promise<void> {
 
 /**
  * Stops new runs and waits for the running one (and the one queued behind it) to finish; `resumeSync` lets runs start
- * again. To clear the device's data, call `clearLocalData`, which does both.
+ * again. To clear the device's data, call `clearLocalData` or `leaveGuestMode`, which do both.
  */
 export async function pauseSync(): Promise<void> {
 	paused = true;
@@ -140,15 +140,28 @@ export function resumeSync() {
 }
 
 /**
- * Logout, account deletion and another user's sign-in: empties the device, then writes the starter protocol again. The
- * only way to clear the device (ADR 0034): a sync in flight would write the old account's data back, so it stops the
- * triggers and waits for that sync first.
+ * Logout, account deletion and another user's sign-in: empties the device, then writes the starter protocol again. Only
+ * `sync/` clears the device (ADR 0034): a sync in flight would write the old account's data back, so it stops the
+ * triggers and waits for that sync first. Leaving guest mode has its own function below.
  */
 export async function clearLocalData(): Promise<void> {
 	await pauseSync();
 	try {
 		await emptyTables();
 		await ensureStarter();
+	} finally {
+		resumeSync();
+	}
+}
+
+/**
+ * Leave guest mode (A-9): as `clearLocalData`, but atomic, and only while the device is still in guest mode with the
+ * owner the user was told about.
+ */
+export async function leaveGuestMode(owner: string | undefined): Promise<void> {
+	await pauseSync();
+	try {
+		await resetGuestDevice(owner);
 	} finally {
 		resumeSync();
 	}
