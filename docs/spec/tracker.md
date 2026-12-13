@@ -10,8 +10,8 @@
   nothing (user, 2026-12-12).
 
 ## Cells
-- **T-6** The cell's style (colour, elevation…) shows its level's intensity. A planned level and a done level look
-  clearly different, for example outlined versus filled.
+- **T-6** Every cell with a level has a background colour, and its style (colour, elevation…) shows the level's
+  intensity. The colour of a planned level differs slightly from a done level's (user, 2026-12-13; details in M4b).
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell and fades with distance. A planned level's tail differs from a done level's tail in the same way their
   cells differ.

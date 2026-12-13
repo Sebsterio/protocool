@@ -5,7 +5,7 @@
 $active: rgb(110 221 175);
 $neutral: rgb(212 220 250);
 $neutral-1: color.adjust($neutral, $lightness: 1.5);
-$active-light: color.mix($active, $neutral, 45%);
+$active-planned: rgb(110 212 221);
 
 // exercise text
 $done: rgb(36 36 36);
@@ -38,7 +38,7 @@ $planned: rgb(102 102 102);
 		box-shadow: 2px 2px 6px 0 rgb(0 0 0 / 40%);
 	}
 
-	// A planned level and its tail look outlined, a done one filled (T-6, T-7). Minimal until M4b's tokens.
+	// A planned level and its tail differ in colour from a done one (T-6, T-7). Minimal until M4b's tokens.
 	&--recovery {
 		background: linear-gradient(to right, $active, $neutral);
 		background-size: calc(var(--background-width-multiplier) * var(--cell-size)) 100%;
@@ -46,9 +46,7 @@ $planned: rgb(102 102 102);
 	}
 
 	&--recovery-planned {
-		background-image: linear-gradient(to right, $active-light, $neutral);
-		outline: 1px dashed $active;
-		outline-offset: -1px;
+		background-image: linear-gradient(to right, $active-planned, $neutral);
 	}
 
 	&--activity {
@@ -56,9 +54,7 @@ $planned: rgb(102 102 102);
 	}
 
 	&--planned {
-		background: $neutral;
-		outline: 2px solid $active;
-		outline-offset: -2px;
+		background: $active-planned;
 	}
 
 	&--selecting {

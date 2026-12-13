@@ -6,12 +6,6 @@
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	background-color: inherit;
-	visibility: hidden;
-
-	& > * {
-		visibility: visible;
-	}
 
 	&__bg {
 		@include position-absolute-stretch;
@@ -25,7 +19,7 @@
 		max-height: 96vh;
 		padding: $spacing-m $spacing-xs;
 
-		background-color: inherit;
+		background-color: $color-background;
 		box-shadow: $box-shadow-container;
 		border-radius: $radius-1;
 
