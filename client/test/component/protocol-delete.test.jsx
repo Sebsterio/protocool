@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { NOW, SECRET, SQUATS, STRETCH, seedEntry, sleep, stored } from "./entry-support.js";
+import { NOW, SECRET, SQUATS, STRETCH, seedEntry, stored } from "./entry-support.js";
 import { renderApp } from "./render.jsx";
 import { startGuest, withProtocol } from "./seed.js";
 
@@ -52,7 +52,6 @@ describe("Deleting a protocol (P-6)", () => {
 
 		await pressIn(ask, "Cancel");
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		await sleep(50);
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]);
 		for (const t of [SQUATS, SECRET, STRETCH]) expect(await stored(NOW, t.id)).toBeTruthy();
 		expect(screen.getByText("Own protocol")).toBeVisible();
@@ -115,7 +114,6 @@ describe("Protocol editor: Add target (P-17)", () => {
 		await userEvent.click(modal().getByRole("button", { name: "Cancel" }));
 
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
-		await sleep(50);
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]);
 		expect(globalThis.document.querySelectorAll(".snippet")).toHaveLength(before);
 	});
@@ -149,12 +147,10 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		const ask = await openAsk("squats");
 		for (const name of ["Cancel", "Hide", "Archive", "Delete"])
 			expect(within(ask).getByRole("button", { name })).toBeVisible();
-		await sleep(50);
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]); // nothing happens before the choice
 
 		await pressIn(ask, "Cancel");
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		await sleep(50);
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]);
 		expect(await stored(NOW, SQUATS.id)).toBeTruthy();
 	});
@@ -174,7 +170,7 @@ describe("Protocol editor: deleting a target (P-21)", () => {
 		await pressIn(ask, "Archive");
 
 		await waitFor(async () => expect(await names(OWN)).toEqual(["secret", "stretch"]));
-		await sleep(50);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull()); // closes once the archive has committed
 		expect(await stored(NOW, SQUATS.id)).toBeTruthy();
 	});
 

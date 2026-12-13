@@ -17,6 +17,7 @@ import { deleteProtocol } from "@/data/protocols.ts";
 import { Hlc, parseHlc } from "@workout-optimizer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushIo } from "../support/async.ts";
 import {
 	ID_A,
 	ID_B,
@@ -271,14 +272,14 @@ describe("persistent storage", () => {
 		delete (navigator as unknown as { storage?: unknown }).storage;
 	});
 
-	it("is asked for once, after the first write, and never again", async () => {
+	it("ADR 0022: is asked for once, after the first write, and never again", async () => {
 		const persist = vi.fn().mockResolvedValue(true);
 		setStorage({ persist });
 		await saveProtocol(ID_A, protocolData());
 		await vi.waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
 		await vi.waitFor(async () => expect((await db.meta.get("persistAsked"))?.value).toBe(true));
 		await saveProtocol(ID_B, protocolData("Other"));
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await flushIo();
 		expect(persist).toHaveBeenCalledTimes(1);
 	});
 

@@ -79,7 +79,7 @@ describe("The app shell's error boundaries", () => {
 		failModeRead(2);
 		await renderShell("/protocols/private");
 		expect(await screen.findByRole("heading", { name: "Something went wrong" })).toBeVisible();
-		expect(screen.getByRole("link", { name: /Statistics/ })).toBeVisible();
+		expect(await screen.findByRole("link", { name: /Statistics/ })).toBeVisible();
 
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(await pageHeading()).toBeVisible();

@@ -2,11 +2,12 @@
 // database (fake-indexeddb, see setup.js), inside a MemoryRouter, with the Alert and the Modal next to the routes. The
 // session lookup goes to MSW: `user` is who the session belongs to (null: nobody is signed in).
 import { AlertProvider } from "@/contexts/alert";
-import { AuthProvider } from "@/contexts/auth";
+import { AuthProvider, useAuth } from "@/contexts/auth";
 import { ModalProvider } from "@/contexts/modal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
+import { useEffect } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 import Alert from "@/containers/alert";
@@ -24,12 +25,22 @@ const LocationProbe = () => {
 };
 export const getPath = () => probe.path;
 
-const wrap = (url, children, { bare = false } = {}) => {
+// Calls `loaded` once the auth provider has finished its first session lookup (and the joining it starts)
+const AuthLoaded = ({ loaded }) => {
+	const { isLoading } = useAuth();
+	useEffect(() => {
+		if (!isLoading) loaded();
+	}, [isLoading, loaded]);
+	return null;
+};
+
+const wrap = (url, children, loaded, { bare = false } = {}) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return (
 		<QueryClientProvider client={queryClient}>
 			<AlertProvider>
 				<AuthProvider>
+					<AuthLoaded loaded={loaded} />
 					<ModalProvider>
 						<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
 							{!bare && <Alert />}
@@ -57,12 +68,12 @@ const answerSession = (user) => {
 	return answered;
 };
 
-// Lets the session lookup and the first database reads settle, so a test starts from a rendered app.
-const settle = async (answered) => {
+// Waits for the session lookup, and for the auth provider to finish what it starts from it, so a test starts from a
+// rendered app. The first database reads of the page are the test's own to wait for (findBy...).
+const settle = async (answered, loaded) => {
 	await answered;
-	await act(async () => {
-		await new Promise((resolve) => setTimeout(resolve, 20));
-	});
+	await loaded;
+	await act(async () => {});
 };
 
 // Renders the real route table at `url`. Without a mode in the database the start guard would show the account page, so
@@ -70,16 +81,18 @@ const settle = async (answered) => {
 // the guard itself.
 export const renderApp = async (url = "/", { user = null } = {}) => {
 	const answered = answerSession(user);
-	const utils = render(wrap(url, <AppRoutes />));
-	await settle(answered);
+	const { promise: loaded, resolve } = Promise.withResolvers();
+	const utils = render(wrap(url, <AppRoutes />, resolve));
+	await settle(answered, loaded);
 	return utils;
 };
 
 // Renders the whole app shell: the header, the alert, the routes and the modal, without the app's startup work.
 export const renderShell = async (url = "/", { user = null } = {}) => {
 	const answered = answerSession(user);
-	const utils = render(wrap(url, <App />, { bare: true }));
-	await settle(answered);
+	const { promise: loaded, resolve } = Promise.withResolvers();
+	const utils = render(wrap(url, <App />, resolve, { bare: true }));
+	await settle(answered, loaded);
 	return utils;
 };
 
@@ -88,14 +101,16 @@ export const renderShell = async (url = "/", { user = null } = {}) => {
 export const renderAt = async (ui, { url = "/", path = url, user = null } = {}) => {
 	const Ui = ui;
 	const answered = answerSession(user);
+	const { promise: loaded, resolve } = Promise.withResolvers();
 	const utils = render(
 		wrap(
 			url,
 			<Routes>
 				<Route path={path} element={<Ui />} />
-			</Routes>
+			</Routes>,
+			resolve
 		)
 	);
-	await settle(answered);
+	await settle(answered, loaded);
 	return utils;
 };
