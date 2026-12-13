@@ -1,5 +1,9 @@
 // Tests for run.mjs: `node --test .claude/skills/codex/run.test.mjs` (also run by the CI `hooks` job). No Codex needed.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -7,6 +11,7 @@ import {
 	codexArgs,
 	formatReport,
 	hiddenFiles,
+	ignoredFiles,
 	isTested,
 	outOfScope,
 	parseArgs,
@@ -95,6 +100,7 @@ test("changes outside the allowed paths, or to protected files, are out of scope
 		"shared/.eslintignore",
 		"shared/.editorconfig",
 		"scripts/vitest.mjs",
+		"shared/nested-repo/",
 		".nvmrc",
 	];
 	assert.deepEqual(outOfScope(bad, allow), bad);
@@ -119,6 +125,18 @@ test("new ignored files are reported, apart from the caches a normal run writes"
 		"t/evil.test.js",
 	];
 	assert.deepEqual(hiddenFiles(["node_modules/"], after), ["t/evil.test.js"]);
+});
+
+test("a new folder isn't hidden, a folder that ignores itself is", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "codex-run-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	execFileSync("git", ["init", "-q", dir]);
+	for (const folder of ["plain", "hidden"]) {
+		mkdirSync(join(dir, folder));
+		writeFileSync(join(dir, folder, "a.test.js"), "");
+	}
+	writeFileSync(join(dir, "hidden", ".gitignore"), "*");
+	assert.deepEqual(ignoredFiles(dir), ["hidden/"]);
 });
 
 test("only the exact tested version counts", () => {

@@ -109,6 +109,8 @@ const PROTECTED = [
 export function outOfScope(files, allow) {
 	return files.filter(
 		(file) =>
+			// A folder here is a nested repository, whose files git doesn't list.
+			file.endsWith("/") ||
 			PROTECTED.some((re) => re.test(file.toLowerCase())) ||
 			!allow.some((a) => file === a || file.startsWith(a.endsWith("/") ? a : `${a}/`))
 	);
@@ -139,12 +141,17 @@ const git = (dir, ...args) =>
 	}).trimEnd();
 
 // `-z` entries are "XY path"; a rename adds the old path as an entry of its own.
-function statusFiles(dir, ...flags) {
-	const entries = git(dir, "status", "--porcelain", "-z", ...flags)
+const statusEntries = (dir, ...flags) =>
+	git(dir, "status", "--porcelain", "-z", ...flags)
 		.split("\0")
 		.filter(Boolean);
-	return entries.map((e) => (e[2] === " " ? e.slice(3) : e));
-}
+const entryPath = (e) => (e[2] === " " ? e.slice(3) : e);
+const statusFiles = (dir, ...flags) => statusEntries(dir, ...flags).map(entryPath);
+// `--ignored` lists new and changed files too, so only the ignored entries are kept.
+export const ignoredFiles = (dir) =>
+	statusEntries(dir, "--ignored")
+		.filter((e) => e.startsWith("!! "))
+		.map(entryPath);
 
 function findCodex() {
 	for (const folder of (process.env.PATH || "").split(delimiter).filter((f) => isAbsolute(f))) {
@@ -241,7 +248,7 @@ async function main() {
 		before = {
 			gitFile: readFileSync(join(dir, ".git"), "utf8"),
 			head: git(dir, "rev-parse", "HEAD"),
-			ignored: statusFiles(dir, "--ignored"),
+			ignored: ignoredFiles(dir),
 		};
 	}
 
@@ -295,10 +302,7 @@ async function main() {
 			throw new Error(`the run rewrote ${join(dir, ".git")}: run no git or code there`);
 		report.changed = statusFiles(dir, "-uall");
 		report.outOfScope = outOfScope(report.changed, options.allow);
-		const fresh = hiddenFiles(
-			[...before.ignored, ...report.changed],
-			statusFiles(dir, "--ignored")
-		);
+		const fresh = hiddenFiles(before.ignored, ignoredFiles(dir));
 		if (fresh.length) {
 			report.hidden = fresh.slice(0, 20);
 			warnings.push(`${fresh.length} new ignored files (see hidden)`);
