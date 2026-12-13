@@ -34,7 +34,7 @@ import {
 	target,
 } from "./entry-support.js";
 import { getPath, renderShell } from "./render.jsx";
-import { countEntryWrites, holdWrites } from "./writes.js";
+import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
 
 fixToday();
 afterEach(() => vi.restoreAllMocks());
@@ -414,6 +414,39 @@ describe("Duplicate to another row", () => {
 			expect((await stored(PAST, PRESS.id)) ?? null).toEqual(now);
 		}
 	);
+
+	it("D-1, D-6: a copy saved through Duplicate: the pick can't be cancelled during the toast's Undo, so a failure keeps it", async () => {
+		const old = { notes: "old" };
+		const { dialog, user } = await copyTo(PRESS, PAST, { entries: [[PAST, PRESS.id, old]] });
+		await user.click(button(dialog, "Duplicate"));
+		await closed();
+		// Two bars now: the pick mode's banner and the toast
+		const bar = (text) => screen.getAllByRole("status").find((el) => el.textContent.includes(text));
+		const banner = () => bar("Pick a day to copy to");
+		const undo = () => button(bar(SKIPPED), "Undo");
+		expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+
+		const release = await holdWrites();
+		const recover = failWrites();
+		await user.click(undo());
+		expect(button(banner(), "Cancel")).toBeDisabled();
+		await user.keyboard("{Escape}");
+		await user.click(button(banner(), "Cancel"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(banner()).toBeVisible();
+
+		await release();
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		await waitFor(() => expect(undo()).toBeEnabled());
+		expect(button(banner(), "Cancel")).toBeEnabled();
+
+		recover();
+		await user.click(undo());
+		await waitFor(() => expect(bar(SKIPPED)).toBeUndefined());
+		expect(await stored(PAST, PRESS.id)).toEqual(entryOf(PAST, PRESS.id, old));
+		await user.keyboard("{Escape}");
+		expect(await screen.findByRole("dialog")).toBeVisible();
+	});
 
 	it("#216, M-22: a copy left with nothing writes nothing, and the toast has no Undo", async () => {
 		const from = [NOW, SQUATS.id, { details: [log] }];
