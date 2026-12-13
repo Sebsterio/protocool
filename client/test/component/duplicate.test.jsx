@@ -28,8 +28,8 @@ import {
 	openCell,
 	seedEntry,
 	seedTracker,
+	settleIo,
 	setupTracker,
-	sleep,
 	stored,
 	target,
 } from "./entry-support.js";
@@ -141,11 +141,11 @@ describe("Duplicate", () => {
 		await pick(user, container, PAST);
 
 		const dialog = await screen.findByRole("dialog");
-		await sleep(50);
+		await settleIo();
 		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
 		await user.click(button(dialog, "Cancel"));
 		await closed();
-		await sleep(50);
+		await settleIo();
 		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
 		expect(await entryRecords()).toHaveLength(1);
 	});
@@ -177,14 +177,14 @@ describe("Duplicate", () => {
 
 		const ask = await screen.findByRole("alertdialog");
 		expect(screen.queryByRole("dialog")).toBeNull();
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).notes).toBe("old entry"); // nothing written yet
 		await user.click(button(ask, "Continue"));
 
 		const dialog = await screen.findByRole("dialog");
 		expect(notesOf(dialog)).toHaveValue("Heavy day");
 		expect(lineItems(dialog)).toHaveLength(2);
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).notes).toBe("old entry"); // still not written
 		await user.click(button(dialog, "Save"));
 		await closed();
@@ -212,7 +212,7 @@ describe("Duplicate", () => {
 		const ask = await screen.findByRole("alertdialog");
 		await user.click(button(ask, "Cancel"));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		await sleep(50);
+		await settleIo();
 		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[1]);
 	});
 

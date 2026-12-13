@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Tracker from "@/containers/tracker";
 
+import { flushIo } from "../unit/support/async.ts";
+
 import {
 	AHEAD,
 	NOW,
@@ -65,8 +67,8 @@ const clickBeforeRender = async (read, cell) => {
 		await read.releaseUnrendered();
 		nothingOpen();
 		cell.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true, cancelable: true }));
-		// Time for a second read, which must not happen, and its render
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		// Turns of the event loop for a second read, which must not happen, and its render
+		await flushIo();
 	} finally {
 		globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
 	}

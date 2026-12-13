@@ -24,8 +24,8 @@ import {
 	line,
 	lineItems,
 	openCell,
+	settleIo,
 	setupTracker,
-	sleep,
 	stored,
 } from "./entry-support.js";
 
@@ -120,7 +120,7 @@ describe("Entry modal: header and notes", () => {
 		await user.paste("x".repeat(1005));
 		// The box may cut the text, or Save may refuse it; either way no entry holds more than 1000 characters
 		await user.click(button(dialog, "Save"));
-		await sleep(200);
+		await settleIo();
 		const notesStored = (await stored(NOW, YOGA.id))?.notes ?? "";
 		expect(notesStored.length).toBeLessThanOrEqual(1000);
 	});
@@ -188,7 +188,7 @@ describe("Entry modal: details", () => {
 		// The box may clamp the value, or Save may be refused; either way no entry holds a value outside 0-999
 		const saveButton = button(dialog, "Save");
 		if (!saveButton.disabled) await user.click(saveButton);
-		await sleep(200);
+		await settleIo();
 		const entry = await stored(NOW, SQUATS.id);
 		for (const { values } of entry.details) {
 			for (const value of Object.values(values)) {
@@ -240,7 +240,7 @@ describe("Entry modal: details", () => {
 		expect(pressed(dialog, "Medium")).toBe("true");
 		await save(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[0]);
 	});
 
@@ -317,7 +317,7 @@ describe("Entry modal: details", () => {
 		expect(done(lineItems(dialog)[0])).toBeEnabled();
 		expect(done(lineItems(dialog)[0])).not.toBeChecked();
 		await save(user, dialog); // untouched: still a plan
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).details[0].done).toBe(false);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
@@ -429,7 +429,7 @@ describe("Entry modal: level", () => {
 		let dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("mixed");
 		await save(user, dialog);
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).level).toEqual(planned);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
@@ -681,7 +681,7 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		expect(within(dialog).queryByRole("button", { name: /^Medium/ })).toBeNull();
 		await save(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).level).toEqual(gone);
 	});
 
@@ -715,7 +715,7 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		expect(field(item, "kg")).toHaveValue(null);
 		await save(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect((await stored(NOW, SQUATS.id)).details[0].values).toEqual({ "m-sets": 3 });
 	});
 
@@ -743,7 +743,7 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		await user.click(within(item).getByRole("checkbox", { name: "warm" }));
 		await user.click(within(item).getByRole("checkbox", { name: "warm" }));
 		await save(user, dialog);
-		await sleep(50);
+		await settleIo();
 		expect((await stored(PAST, STRETCH.id)).details[0].values).toEqual({ "m-mins": 5 });
 	});
 });
@@ -793,7 +793,7 @@ describe("Entry modal: buttons", () => {
 		const toast = await screen.findByRole("status");
 		await user.click(within(toast).getByRole("button", { name: "Dismiss" }));
 		expect(screen.queryByRole("status")).toBeNull();
-		await sleep(50);
+		await settleIo();
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
@@ -831,7 +831,7 @@ describe("Entry modal: buttons", () => {
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), " after");
 		await cancel(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
 
@@ -854,7 +854,7 @@ describe("Entry modal: buttons", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await save(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect(await entryRecords()).toEqual([]);
 		expect(await entryChanges()).toEqual([]);
 	});
@@ -865,7 +865,7 @@ describe("Entry modal: buttons", () => {
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "   ");
 		await save(user, dialog);
 
-		await sleep(50);
+		await settleIo();
 		expect(await entryRecords()).toEqual([]);
 	});
 

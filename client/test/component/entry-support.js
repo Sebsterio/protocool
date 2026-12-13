@@ -11,6 +11,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
+import { flushIo } from "../unit/support/async.ts";
 import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
 import { renderAt } from "./render.jsx";
@@ -41,7 +42,8 @@ export const PAST = -1;
 export const NOW = 0;
 export const FUTURE = 1;
 
-export const sleep = (ms) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+/** Lets queued IndexedDB work run (event-loop turns, not time), for checks that something did NOT happen. */
+export const settleIo = () => act(() => flushIo());
 
 // Builders (ADR 0032)
 export const lvl = (id, label, intensity, recovery) => ({ id, label, intensity, recovery });
@@ -150,7 +152,7 @@ export const setupTracker = async (entries = [], targets = TARGETS) => {
 		seeded.push(await seedEntry(offset, targetId, extra));
 	const { container } = await renderAt(Tracker, { url: "/" });
 	await screen.findByText(targets.find((t) => !t.hidden).name);
-	await sleep(100);
+	await settleIo();
 	return { container, user: userEvent.setup({ delay: null }), seeded };
 };
 
@@ -183,7 +185,7 @@ export const holdCellRead = () => {
 			// The database may still be reading. Once the held read is over, the app handles its result in microtasks, so
 			// before the next task
 			await Promise.allSettled([held]);
-			await new Promise((resolve) => setTimeout(resolve, 0));
+			await flushIo(1);
 		});
 	// Without `act`: the app's updates from the result are queued, but not rendered yet. Rendering takes a task, so
 	// these microtasks only let the result reach the app
