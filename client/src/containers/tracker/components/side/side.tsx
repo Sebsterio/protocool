@@ -3,7 +3,12 @@ import type { SavedProtocol } from "@/data/protocols";
 import { visibleTargets } from "../../tracker.utils";
 import { Column, MiniSpinner, TrackerTarget } from "../index";
 
-const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
+interface SideProps {
+	protocol: SavedProtocol | null | undefined;
+	isPickingDate: boolean;
+}
+
+const Side = ({ protocol, isPickingDate }: SideProps) => {
 	return (
 		<Column
 			isSide
@@ -11,7 +16,12 @@ const Side = ({ protocol }: { protocol: SavedProtocol | null | undefined }) => {
 			body={
 				protocol
 					? visibleTargets(protocol).map((target) => (
-							<TrackerTarget key={target.id} protocolId={protocol.id} target={target} />
+							<TrackerTarget
+								key={target.id}
+								protocolId={protocol.id}
+								target={target}
+								isPickingDate={isPickingDate}
+							/>
 						))
 					: []
 			}

@@ -48,7 +48,7 @@ const EntryModalContainer = ({
 	commit,
 	setIsCovered,
 }: EntryModalContainerProps) => {
-	const { startDuplicate, showDeleted } = useModal();
+	const { startPicking, showDeleted } = useModal();
 	const { date, target, stamp: openedStamp } = cell;
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 
@@ -70,9 +70,13 @@ const EntryModalContainer = ({
 			const result = await saveEntry(date, target.id, data, expected);
 			if (result.status === "changed")
 				setConflict({ data, next, stamp: result.stamp, isAgain: !!warned, opener });
-			else if (next === "pick" && result.status === "written" && !result.stamp.deleted)
-				startDuplicate({ entry: data, stamp: result.stamp });
-			else closeModal();
+			else {
+				closeModal();
+				// This render's `startPicking` is the one of the Tracker that showed the click. If the user left that page
+				// meanwhile, it does nothing (D-1)
+				if (next === "pick" && result.status === "written" && !result.stamp.deleted)
+					startPicking?.({ ...cell, entry: data, stamp: result.stamp });
+			}
 		});
 	};
 

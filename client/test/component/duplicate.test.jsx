@@ -1,7 +1,8 @@
 // Duplicate (spec: tracker.md, D-1 to D-5): the pick mode, the confirmation and the copy. Written before the code (#160);
 // #162 built it.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	FUTURE,
@@ -14,15 +15,21 @@ import {
 	entryOf,
 	entryRecords,
 	fixToday,
+	holdCellRead,
 	line,
 	lineItems,
 	openCell,
+	seedEntry,
+	seedTracker,
 	setupTracker,
 	sleep,
 	stored,
 } from "./entry-support.js";
+import { getPath, renderShell } from "./render.jsx";
+import { holdWrites } from "./writes.js";
 
 fixToday();
+afterEach(() => vi.restoreAllMocks());
 
 const log = line({ "m-sets": 3, "m-reps": 10, "m-kg": 20 });
 const plan = line({ "m-sets": 4, "m-reps": 8, "m-kg": 25 }, false);
@@ -65,6 +72,27 @@ describe("Duplicate", () => {
 		const dialog = await screen.findByRole("dialog");
 		expect(notesOf(dialog)).toHaveValue("Heavy day");
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
+	});
+
+	it("T-5, D-1: row headers do nothing in pick mode, nor while the confirmation is open", async () => {
+		const { container, user } = await setupTracker([source, [PAST, SQUATS.id, { notes: "old" }]]);
+		await startDuplicate(user, container);
+		await screen.findByText("Pick a day to copy to");
+		await user.click(screen.getByText("stretch"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.getByText("Pick a day to copy to")).toBeVisible();
+
+		await pick(user, container, PAST);
+		const ask = await screen.findByRole("alertdialog");
+		await user.click(screen.getByText("stretch"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		// The Duplicate is still under way, and afterwards the headers work again
+		await user.click(button(ask, "Cancel"));
+		await user.click(button(await screen.findByRole("status"), "Cancel"));
+		await user.click(button(await screen.findByRole("dialog"), "Cancel"));
+		await user.click(screen.getByText("stretch"));
+		expect(await screen.findByRole("heading", { name: "Edit Target" })).toBeVisible();
 	});
 
 	it("D-1: the next cell clicked is the destination", async () => {
@@ -231,5 +259,101 @@ describe("Duplicate", () => {
 		await pick(user, container, PAST);
 		const copyDialog = await screen.findByRole("dialog");
 		expect(notesOf(copyDialog)).toHaveValue("Edited, not saved");
+	});
+});
+
+describe("Leaving the Tracker during Duplicate", () => {
+	// The whole app, with its navigation
+	const setupApp = async () => {
+		await seedTracker();
+		await seedEntry(...source);
+		await seedEntry(PAST, SQUATS.id, { notes: "old" });
+		const { container } = await renderShell("/");
+		await screen.findByText("squats");
+		return { container, user: userEvent.setup({ delay: null }) };
+	};
+	// The header's links also stand in for the browser's Back, which works while a dialog covers the page
+	const goTo = async (user, name, path) => {
+		await user.click(screen.getByRole("link", { name: (text) => text.includes(name) }));
+		expect(getPath()).toBe(path);
+	};
+	const leave = (user) => goTo(user, "Statistics", "/statistics");
+	const comeBack = async (user) => {
+		await goTo(user, "Tracker", "/");
+		await screen.findByText("squats");
+	};
+	const expectNoDuplicate = () => {
+		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
+	};
+
+	it("D-1: ends the pick mode, and the source's modal doesn't return", async () => {
+		const { container, user } = await setupApp();
+		await startDuplicate(user, container);
+		await screen.findByText("Pick a day to copy to");
+		await leave(user);
+		expectNoDuplicate();
+
+		// Nor on the way back, where a cell opens as usual
+		await comeBack(user);
+		expectNoDuplicate();
+		await user.keyboard("{Escape}");
+		expectNoDuplicate();
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		expect(notesOf(dialog)).toHaveValue("old");
+	});
+
+	it("D-1, D-3: ends the pick mode while the confirmation is open", async () => {
+		const { container, user } = await setupApp();
+		await startDuplicate(user, container);
+		await screen.findByText("Pick a day to copy to");
+		await pick(user, container, PAST);
+		await screen.findByRole("alertdialog");
+		await leave(user);
+		expectNoDuplicate();
+		await comeBack(user);
+		expectNoDuplicate();
+	});
+
+	it("D-1: ends the pick mode while the destination is read", async () => {
+		const { container, user } = await setupApp();
+		await startDuplicate(user, container);
+		await screen.findByText("Pick a day to copy to");
+		const read = holdCellRead();
+		await pick(user, container, FUTURE);
+		await leave(user);
+		await read.release();
+		expectNoDuplicate();
+	});
+
+	it.each([
+		["stays away", async () => {}],
+		["comes back", comeBack],
+	])(
+		"D-1, D-5: #217: the pick mode doesn't start when the user leaves during the source's write and %s",
+		async (_name, then) => {
+			const { container, user } = await setupApp();
+			const dialog = await openCell(user, container, NOW, ROW.squats);
+			await user.type(notesOf(dialog), ", edited");
+			const release = await holdWrites();
+			await user.click(button(dialog, "Duplicate"));
+			await leave(user);
+			await then(user);
+			await release();
+
+			await closed();
+			expectNoDuplicate();
+			expect((await stored(NOW, SQUATS.id)).notes).toBe("Heavy day, edited");
+		}
+	);
+
+	it("D-1: Duplicate works in an Entry modal that stayed open while the user left and came back", async () => {
+		const { container, user } = await setupApp();
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await leave(user);
+		await comeBack(user);
+		await user.click(button(dialog, "Duplicate"));
+		expect(await screen.findByText("Pick a day to copy to")).toBeVisible();
 	});
 });

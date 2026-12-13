@@ -8,9 +8,6 @@ const ModalContainer = () => {
 		<Modal
 			view={modal.view}
 			closeModal={modal.closeModal}
-			cancelPicking={modal.cancelPicking}
-			confirmReplace={modal.confirmReplace}
-			cancelReplace={modal.cancelReplace}
 			deleted={modal.deleted}
 			undoDelete={modal.undoDelete}
 			isUndoing={modal.isUndoing}
