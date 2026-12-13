@@ -39,7 +39,8 @@
 	}
 
 	&__buttons,
-	&__inputs {
+	&__inputs,
+	&__status {
 		display: flex;
 		flex-flow: row wrap;
 		justify-content: center;
