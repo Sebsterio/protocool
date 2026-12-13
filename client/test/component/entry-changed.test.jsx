@@ -118,6 +118,27 @@ describe("The warning before an overwrite (M-24)", () => {
 		}
 	);
 
+	it("M-24, M-23: #215: Mark done warns and writes nothing; Overwrite carries it out", async () => {
+		const planned = { intensity: 7, recovery: 5, done: false };
+		const { dialog, user } = await open({ ...SEED, level: planned });
+		await user.type(notes(), ", edited");
+		await changeElsewhere();
+		const writes = countEntryWrites();
+		await user.click(button(dialog, "Mark done"));
+
+		const first = await warning();
+		expect(writes).toHaveLength(0);
+		await user.click(button(first, "Cancel"));
+		await gone("alertdialog");
+		expect(notes()).toHaveValue(EDITED.notes);
+		await expectStored(THEIRS);
+
+		await user.click(button(dialog, "Mark done"));
+		await overwrite(user, await warning());
+		await closed();
+		await expectStored({ ...EDITED, level: { ...planned, done: true } });
+	});
+
 	it.each([
 		["Save", closed],
 		["Duplicate", picking],

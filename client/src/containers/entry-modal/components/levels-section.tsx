@@ -2,7 +2,7 @@ import { LevelButton } from ".";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@workout-optimizer/shared";
 
-import { Input } from "@/components";
+import { Button, Input } from "@/components";
 
 import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-modal.utils";
 import type { Day } from "../entry-modal.utils";
@@ -27,7 +27,7 @@ interface LevelsSectionProps {
 	setLogging: (logging: boolean) => void;
 	custom: CustomInputs;
 	setCustom: (custom: CustomInputs) => void;
-	/** Sets a level from its button, saves and closes (M-12). */
+	/** Sets a level from its button, or the planned one marked done, saves and closes (M-12, M-23). */
 	onTap: (level: EntryLevel) => void;
 	/** The state a level set now takes (M-12, M-15). */
 	done: boolean;
@@ -119,8 +119,16 @@ export const LevelsSection = ({
 				</div>
 			)}
 
-			{/* No button marks a custom level, or one the target no longer has: its state shows here (M-11, M-16) */}
-			{state && !known && <p className="entry-level__state">Custom level, {state}</p>}
+			{/* No button marks a custom level, or one the target no longer has: its state shows here (M-11, M-16),
+			    with the only way to log it as it was planned (M-23) */}
+			{level && !known && (
+				<div className="entry-level__status">
+					<p className="entry-level__state">Custom level, {state}</p>
+					{!level.done && day !== "future" && (
+						<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
+					)}
+				</div>
+			)}
 		</div>
 	);
 };
