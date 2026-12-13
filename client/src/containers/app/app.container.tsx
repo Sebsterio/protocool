@@ -1,3 +1,4 @@
+import { useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { removeLegacyStorage } from "@/data/local-data";
 import { ensureStarter } from "@/data/protocols";
@@ -10,11 +11,12 @@ import App from "./app";
 // service, which stays idle until the user is signed in.
 const AppContainer = () => {
 	const { userId, refresh } = useAuth();
+	const report = useReport();
 
 	useEffect(() => {
 		removeLegacyStorage();
-		ensureStarter();
-	}, []);
+		report(() => ensureStarter());
+	}, [report]);
 
 	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
 

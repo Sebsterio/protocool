@@ -31,7 +31,7 @@ interface EntryModalProps {
 	closeModal: () => void;
 }
 
-// The Entry modal (spec: tracker.md, M-1 to M-22). It edits a copy of the entry in its own state; Save, a level button
+// The Entry modal (spec: tracker.md, M-1 to M-24). It edits a copy of the entry in its own state; Save, a level button
 // and Clear level write it, and Cancel drops it. A failed write leaves the draft as it is. "Today" is the device's
 // local date (ADR 0032).
 const EntryModal = ({

@@ -1,5 +1,6 @@
 // The Account page (route "/", shown instead of every page until the user signs in or continues as a guest, and at
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
+import { db } from "@/data/db.ts";
 import { getMode } from "@/data/meta.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +12,7 @@ import Account from "@/containers/account";
 import { renderAt } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
+import { failWrites } from "./writes.js";
 
 describe("Account page", () => {
 	it("offers log in, create account and continue as guest to a visitor", async () => {
@@ -24,6 +26,14 @@ describe("Account page", () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		await waitFor(async () => expect(await getMode()).toBe("guest"));
+	});
+
+	it("#213: shows the reason when saving the guest choice fails, and stays on the page", async () => {
+		await renderAt(Account, { url: "/account" });
+		failWrites(db.meta);
+		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+		expect(await screen.findByText(/disk full/)).toBeVisible();
+		expect(await getMode()).toBeUndefined();
 	});
 
 	it("shows the welcome heading and account actions when signed in", async () => {

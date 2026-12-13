@@ -10,7 +10,7 @@ import {
 	showTargetIn,
 	updateProtocol,
 } from "@/data/protocol-edits";
-import { useProtocol } from "@/data/protocols";
+import { getProtocol, useProtocol } from "@/data/protocols";
 import type { SavedProtocol } from "@/data/protocols";
 import { useMutation } from "@tanstack/react-query";
 import { endpoints } from "@workout-optimizer/shared";
@@ -35,8 +35,15 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
 	// hidden targets (P-31); until M6 adds the checkbox, the publisher allows republishing (ADR 0032).
 	const publication = useMutation({
-		mutationFn: ({ id: _id, ...data }: SavedProtocol) =>
-			call(endpoints.publishToLibrary, { body: { protocol: data, allowRepublish: true } }),
+		// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
+		networkMode: "always",
+		// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31)
+		mutationFn: async (id: string) => {
+			const current = await getProtocol(id);
+			if (!current) throw new Error("This protocol no longer exists, so it can't be published.");
+			const { id: _id, ...data } = current;
+			return call(endpoints.publishToLibrary, { body: { protocol: data, allowRepublish: true } });
+		},
 		onError: (error) => showAlert(errorMessage(error)),
 	});
 
@@ -57,7 +64,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			showTarget={(id) => report(() => showTargetIn(protocolId, id))}
 			openModal={openModal}
 			canPublish={!!user && protocol !== null}
-			publish={() => publication.mutate(shown)}
+			publish={() => publication.mutate(protocolId)}
 			isPublishing={publication.isPending}
 			isPublished={publication.isSuccess}
 		/>

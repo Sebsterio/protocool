@@ -1,4 +1,4 @@
-// The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-22; ADR 0032, "The entry"): the day rules,
+// The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-24; ADR 0032, "The entry"): the day rules,
 // the lines' inputs and what Save writes from them, the notes' text, and the toast's text.
 import type { EntryCopy, SkippedValues } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
