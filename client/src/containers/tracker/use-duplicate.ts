@@ -1,5 +1,6 @@
 import { useModal } from "@/contexts/modal";
 import type { CellRef, OpenedCell, SourceCell } from "@/contexts/modal";
+import { copyEntry } from "@/data/entry-utils";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /** The user picks a destination (D-1). */
@@ -50,7 +51,7 @@ export function useDuplicate() {
 				const { source } = latest.current;
 				if (destination.entry) return moveTo({ mode: "confirming", source, destination });
 				moveTo(null);
-				openEntry(destination, source.entry);
+				openEntry(destination, copyEntry(source, destination.target));
 			});
 		},
 		[openCell, openEntry, moveTo]
@@ -69,7 +70,7 @@ export function useDuplicate() {
 		if (latest.current?.mode !== "confirming") return;
 		const { source, destination } = latest.current;
 		moveTo(null);
-		openEntry(destination, source.entry);
+		openEntry(destination, copyEntry(source, destination.target));
 	}, [openEntry, moveTo]);
 
 	// Leaves the destination as it was, and the pick mode goes on (D-3)

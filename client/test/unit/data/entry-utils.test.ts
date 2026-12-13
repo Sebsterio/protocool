@@ -9,10 +9,10 @@
 //       then the most recent entry; `initial` is that level's recovery. Null when the entry on `date` has a level, or when
 //       no day leaves any recovery. An entry with level null casts nothing.
 //   recoveryTailDays(target, entries: EntryData[]): number     max(the levels' recovery, largest level.recovery among entries); 0 for none
-import { formatLine, getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils.ts";
+import { copyEntry, formatLine, getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils.ts";
 import { describe, expect, it } from "vitest";
 
-import { TARGET_X, entryData, entryLevel, line, target } from "../support/builders.ts";
+import { TARGET_X, TARGET_Y, entryData, entryLevel, line, target } from "../support/builders.ts";
 
 /** An entry of TARGET_X with a done level of the given recovery. */
 const entry = (date: string, recovery: number, done = true) =>
@@ -200,5 +200,95 @@ describe("formatLine", () => {
 		expect(
 			formatLine(line(false, { "m-sets": 4, "m-reps": 8 }), { metrics: metrics.slice(0, 2) })
 		).toBe("4-8");
+	});
+});
+
+describe("copyEntry", () => {
+	const num = (id: string, label: string) => ({ id, label, type: "number" as const, default: 1 });
+	const box = (id: string, label: string) => ({
+		id,
+		label,
+		type: "checkbox" as const,
+		default: false,
+	});
+	type Metrics = (ReturnType<typeof num> | ReturnType<typeof box>)[];
+	/** The copy of lines with `values` from a target with the metrics `from` to another one with `to`. */
+	const copy = (from: Metrics, to: Metrics, ...values: Parameters<typeof line>[1][]) =>
+		copyEntry(
+			{
+				target: target(TARGET_X, "Source", { metrics: from }),
+				entry: entryData("2026-12-01", TARGET_X, { details: values.map((v) => line(true, v)) }),
+			},
+			target(TARGET_Y, "Destination", { metrics: to })
+		);
+	const valuesOf = ({ details }: ReturnType<typeof copy>) => details.map((l) => l.values);
+
+	it("D-2: a value goes to the metric with the same label, whatever its case, id and place", () => {
+		const copied = copy(
+			[num("a", "Reps"), box("b", "warm-up")],
+			[box("x", "Warm-Up"), num("a", "kg"), num("y", "REPS")],
+			{ a: 8, b: true },
+			{ a: 0, b: false }
+		);
+		expect(valuesOf(copied)).toEqual([
+			{ y: 8, x: true },
+			{ y: 0, x: false },
+		]);
+		expect(copied.skipped).toEqual([]);
+	});
+
+	it.each([
+		["the same label with another type", [box("a", "reps")]],
+		["no such label, though the same id", [num("a", "repetitions")]],
+	])("D-2, D-6: a value is skipped and counted: %s", (_, to) => {
+		const copied = copy([num("a", "reps")], to, { a: 8 }, {}, { a: 6 });
+		expect(valuesOf(copied)).toEqual([{}, {}, {}]);
+		expect(copied.skipped).toEqual([{ label: "reps", count: 2 }]);
+	});
+
+	it("D-2, D-6: an unticked checkbox's value counts, and a metric that no line has a value for doesn't", () => {
+		const from = [box("a", "warm-up"), num("b", "kg")];
+		expect(copy(from, [num("c", "sets")], { a: false }).skipped).toEqual([
+			{ label: "warm-up", count: 1 },
+		]);
+	});
+
+	it("#216: labels that differ only in case keep their own values, and none is overwritten", () => {
+		const from = [num("a", "reps"), num("b", "Reps")];
+		expect(valuesOf(copy(from, [num("x", "Reps"), num("y", "reps")], { a: 1, b: 2 }))).toEqual([
+			{ x: 2, y: 1 },
+		]);
+		const one = copy(from, [num("x", "REPS")], { a: 1, b: 2 });
+		expect(valuesOf(one)).toEqual([{ x: 1 }]);
+		expect(one.skipped).toEqual([{ label: "Reps", count: 1 }]);
+	});
+
+	it("#216: a destination without metrics gets no lines, which it couldn't show", () => {
+		const copied = copy([num("a", "reps")], [], { a: 8 });
+		expect(copied.details).toEqual([]);
+		expect(copied.skipped).toEqual([{ label: "reps", count: 1 }]);
+	});
+
+	it("D-2: the lines' states, the level as recorded and the notes stay", () => {
+		const entry = entryData("2026-12-01", TARGET_X, {
+			details: [line(true), line(false)],
+			level: entryLevel(4, 3, false, "l-hard"),
+			notes: "Heavy day",
+		});
+		const copied = copyEntry({ target: target(TARGET_X), entry }, target(TARGET_Y, "Legs"));
+		expect(copied).toMatchObject({
+			details: entry.details,
+			level: entry.level,
+			notes: "Heavy day",
+			skipped: [],
+		});
+	});
+
+	it("D-2: in the source's own row, nothing is matched or skipped", () => {
+		const entry = entryData("2026-12-01", TARGET_X, { details: [line(true, { a: 1 })] });
+		const source = { target: target(TARGET_X, "Source", { metrics: [num("a", "reps")] }), entry };
+		// Renamed in another tab since
+		const renamed = target(TARGET_X, "Source", { metrics: [num("a", "repetitions")] });
+		expect(copyEntry(source, renamed)).toMatchObject({ details: entry.details, skipped: [] });
 	});
 });

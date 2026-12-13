@@ -41,9 +41,13 @@ export interface CellRead extends EntryRead {
 	target: Target;
 }
 
-/** What a save did. `changed`: it wrote nothing, because the cell holds another version than expected: `stamp`. */
+/**
+ * What a save did. `written`: `stamp` is the new version's, and `replaced` the entry that the cell held until then, read in
+ * the same transaction (none: it was empty). `changed`: it wrote nothing, because the cell holds another version than
+ * expected: `stamp`.
+ */
 export type SaveResult =
-	| { status: "written"; stamp: NonNullable<EntryStamp> }
+	| { status: "written"; stamp: NonNullable<EntryStamp>; replaced?: EntryData }
 	| { status: "nothing-to-write" }
 	| { status: "changed"; stamp: EntryStamp };
 
@@ -87,15 +91,16 @@ export async function readCell(
 const holdsEntry = (stamp: EntryStamp) => !!stamp && !stamp.deleted;
 const isSameVersion = (a: EntryStamp, b: EntryStamp) => a?.hlc === b?.hlc;
 
-/** Writes the cell, with null as a tombstone. Only inside `write`. */
+/** Writes the cell, with null as a tombstone, over `replaced`. Only inside `write`. */
 async function replaceEntry(
 	database: AppDatabase,
 	date: string,
 	targetId: string,
-	entry: EntryData | null
+	entry: EntryData | null,
+	replaced: EntryData | undefined
 ): Promise<SaveResult> {
 	const hlc = await putEntry(database, date, targetId, entry);
-	return { status: "written", stamp: { hlc, deleted: !entry } };
+	return { status: "written", stamp: { hlc, deleted: !entry }, replaced };
 }
 
 /**
@@ -118,18 +123,18 @@ export const saveEntry = (
 ): Promise<SaveResult> =>
 	write(database, async () => {
 		const entry = storedForm(date, targetId, data);
-		const { stamp } = await readEntry(date, targetId, database);
+		const { entry: replaced, stamp } = await readEntry(date, targetId, database);
 		const wasEmpty = !holdsEntry(expected);
 		const isEmpty = !holdsEntry(stamp);
 		if (!entry && (wasEmpty || isEmpty)) return { status: "nothing-to-write" };
 		if (!(wasEmpty && isEmpty) && !isSameVersion(stamp, expected))
 			return { status: "changed", stamp };
-		return replaceEntry(database, date, targetId, entry);
+		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 
 /**
  * Undo: puts back what a cell held before the write that left the stamp `expected`; `null` empties it. Stricter than
- * `saveEntry`: anything newer than that write stops it, also another deletion (M-17).
+ * `saveEntry`: anything newer than that write stops it, also another deletion (M-17, D-6).
  */
 export const restoreEntry = (
 	date: string,
@@ -140,10 +145,10 @@ export const restoreEntry = (
 ): Promise<SaveResult> =>
 	write(database, async () => {
 		const entry = storedForm(date, targetId, data);
-		const { stamp } = await readEntry(date, targetId, database);
+		const { entry: replaced, stamp } = await readEntry(date, targetId, database);
 		if (!isSameVersion(stamp, expected)) return { status: "changed", stamp };
 		if (!entry && !holdsEntry(stamp)) return { status: "nothing-to-write" };
-		return replaceEntry(database, date, targetId, entry);
+		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 
 /** Deletes the cell's entry as it is now (M-17). Returns null, and writes nothing, when it is already gone. */

@@ -1,5 +1,6 @@
 // The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-22; ADR 0032, "The entry"): the day rules,
-// the lines' inputs and what Save writes from them, the notes' text, and the Delete toast's summary.
+// the lines' inputs and what Save writes from them, the notes' text, and the toast's text.
+import type { EntryCopy, SkippedValues } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
@@ -39,7 +40,7 @@ export const levelState = (level: EntryLevel | null | undefined) =>
  */
 export function openingEntry(
 	entry: EntryData | undefined,
-	draft: EntryData | undefined,
+	draft: EntryCopy | undefined,
 	day: Day
 ): Pick<EntryData, "details" | "level" | "notes"> {
 	const source = draft ?? entry;
@@ -130,7 +131,7 @@ export const cleanNotes = (text: string): string =>
 	truncate(cleanInput(text, { multiline: true }), MAX_NOTES);
 
 // ------------------------------------------------------------------------------------------------------------------
-// Delete
+// The toast
 
 const listOf = (parts: string[]) =>
 	parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
@@ -144,4 +145,17 @@ export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): 
 	if (entry.notes) parts.push("notes");
 	const day = fromLocalDate(entry.date).toDateString();
 	return `Deleted ${target.name}, ${day}: ${listOf(parts)}.`;
+}
+
+/** The toast's text after a copy that skipped values: which cell, and how many values of which metrics (D-6). */
+export function skippedSummary(
+	target: Pick<Target, "name">,
+	date: string,
+	skipped: SkippedValues[]
+): string {
+	const parts = skipped.map(
+		({ label, count }) => `${label} (${count} ${count === 1 ? "value" : "values"})`
+	);
+	const day = fromLocalDate(date).toDateString();
+	return `Copy to ${target.name}, ${day}: skipped ${listOf(parts)}, because ${target.name} has no matching metric.`;
 }

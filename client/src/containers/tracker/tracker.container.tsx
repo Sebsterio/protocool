@@ -17,7 +17,7 @@ const TrackerPageContainer = () => {
 	return (
 		<>
 			<Page cellSize={90} openCell={handleCell} isPickingDate={!!pick} />
-			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} />}
+			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} isPending={isUndoing} />}
 			{pick?.mode === "confirming" && (
 				<ReplaceConfirm
 					cell={pick.destination}

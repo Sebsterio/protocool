@@ -1,4 +1,5 @@
 import type { OpenedCell } from "@/contexts/modal";
+import type { EntryCopy } from "@/data/entry-utils";
 import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
 import { useState } from "react";
 
@@ -13,8 +14,8 @@ import type { Row as LineRow } from "./entry-modal.utils";
 interface EntryModalProps {
 	/** No `entry` means the cell is empty. */
 	cell: OpenedCell;
-	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
-	draft?: EntryData;
+	/** Duplicate: the copy of the source's saved entry, which the modal opens on instead (D-2). */
+	draft?: EntryCopy;
 	/** The heading's id, which names the dialog. */
 	titleId?: string;
 	/** A write is under way: the modal is blocked until it has committed or failed. */

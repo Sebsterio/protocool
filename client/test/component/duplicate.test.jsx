@@ -1,16 +1,21 @@
-// Duplicate (spec: tracker.md, D-1 to D-5): the pick mode, the confirmation and the copy. Written before the code (#160);
+// Duplicate (spec: tracker.md, D-1 to D-6): the pick mode, the confirmation and the copy. Written before the code (#160);
 // #162 built it.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { saveEntry } from "../unit/support/entries.ts";
 
 import {
 	FUTURE,
 	MEDIUM_LEVEL,
 	NOW,
 	PAST,
+	PLAIN,
 	ROW,
 	SQUATS,
+	YOGA,
+	box,
 	cellButton,
 	entryOf,
 	entryRecords,
@@ -18,15 +23,18 @@ import {
 	holdCellRead,
 	line,
 	lineItems,
+	lvl,
+	num,
 	openCell,
 	seedEntry,
 	seedTracker,
 	setupTracker,
 	sleep,
 	stored,
+	target,
 } from "./entry-support.js";
 import { getPath, renderShell } from "./render.jsx";
-import { holdWrites } from "./writes.js";
+import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
 
 fixToday();
 afterEach(() => vi.restoreAllMocks());
@@ -259,6 +267,199 @@ describe("Duplicate", () => {
 		await pick(user, container, PAST);
 		const copyDialog = await screen.findByRole("dialog");
 		expect(notesOf(copyDialog)).toHaveValue("Edited, not saved");
+	});
+});
+
+// Another row: "sets" is missing there, "reps" is spelled in capitals, "kg" is a checkbox, and "Medium" is another level
+const PRESS = target("00000000-0000-4000-8000-000000000007", "press", {
+	levels: [lvl("p-med", "Medium", 2, 1)],
+	metrics: [box("p-kg", "kg"), num("p-reps", "REPS", 5)],
+});
+const ROWS = [SQUATS, PRESS, PLAIN, YOGA];
+const PRESS_LINES = [line({ "p-reps": 10 }), line({ "p-reps": 8 }, false)];
+const SKIPPED = "skipped sets (2 values) and kg (2 values), because press has no matching metric.";
+
+describe("Duplicate to another row", () => {
+	const toast = () => screen.queryByRole("status");
+	const noToast = () => waitFor(() => expect(toast()).toBeNull());
+	/** Duplicates today's entry of `from` and picks the cell of `to`; `entries` are seeded besides the source. */
+	const copyTo = async (to, offset, { entries = [], from = source } = {}) => {
+		const setup = await setupTracker([from, ...entries], ROWS);
+		const { container, user } = setup;
+		const rowOf = (id) => ROWS.findIndex((t) => t.id === id);
+		const dialog = await openCell(user, container, NOW, rowOf(from[1]));
+		await user.click(button(dialog, "Duplicate"));
+		await screen.findByText("Pick a day to copy to");
+		await user.click(cellButton(container, offset, rowOf(to.id)));
+		if (entries.length)
+			await user.click(button(await screen.findByRole("alertdialog"), "Continue"));
+		return { ...setup, dialog: await screen.findByRole("dialog") };
+	};
+	const save = async (user, dialog) => {
+		await user.click(button(dialog, "Save"));
+		await closed();
+	};
+
+	it("D-1, D-2: each value goes to the metric with the same label and type, and the rest is skipped", async () => {
+		const { dialog, user, seeded } = await copyTo(PRESS, PAST);
+		expect(within(dialog).getByText("press")).toBeVisible();
+		expect(notesOf(dialog)).toHaveValue("Heavy day");
+		const lines = lineItems(dialog).map((item) => within(item));
+		expect(lines.map((l) => l.getByRole("spinbutton", { name: "REPS" }).value)).toEqual([
+			"10",
+			"8",
+		]);
+		expect(lines.map((l) => l.getByRole("checkbox", { name: "kg" }).checked)).toEqual([
+			false,
+			false,
+		]);
+		expect(lines.map((l) => l.getByRole("checkbox", { name: "Done" }).checked)).toEqual([
+			true,
+			false,
+		]);
+
+		await save(user, dialog);
+		expect(await stored(PAST, PRESS.id)).toEqual(
+			entryOf(PAST, PRESS.id, { details: PRESS_LINES, level: MEDIUM_LEVEL, notes: "Heavy day" })
+		);
+		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
+	});
+
+	it("D-2, M-21: the level opens as Custom there, and Save keeps it as recorded", async () => {
+		const { dialog, user } = await copyTo(PRESS, PAST);
+		expect(within(dialog).getByRole("spinbutton", { name: "Intensity" })).toHaveValue(2);
+		expect(within(dialog).getByRole("spinbutton", { name: "Recovery" })).toHaveValue(1);
+		await save(user, dialog);
+		expect((await stored(PAST, PRESS.id)).level).toEqual(MEDIUM_LEVEL);
+	});
+
+	it("D-2, D-4: on a future day, the copied log and level become planned", async () => {
+		const { dialog, user } = await copyTo(PRESS, FUTURE);
+		await save(user, dialog);
+		expect(await stored(FUTURE, PRESS.id)).toMatchObject({
+			details: PRESS_LINES.map((l) => ({ ...l, done: false })),
+			level: { ...MEDIUM_LEVEL, done: false },
+		});
+	});
+
+	it("D-2, D-6: Cancel writes nothing and shows no toast", async () => {
+		const old = { notes: "old" };
+		const { dialog, user } = await copyTo(PRESS, PAST, { entries: [[PAST, PRESS.id, old]] });
+		const writes = countEntryWrites();
+		await user.click(button(dialog, "Cancel"));
+		await closed();
+		expect(toast()).toBeNull();
+		expect(writes).toHaveLength(0);
+		expect(await stored(PAST, PRESS.id)).toEqual(entryOf(PAST, PRESS.id, old));
+	});
+
+	it("D-6: a copy that skipped nothing shows no toast", async () => {
+		const from = [NOW, PLAIN.id, { details: [line({ "m-reps": 12 })] }];
+		const { dialog, user } = await copyTo(SQUATS, PAST, { from });
+		await save(user, dialog);
+		expect((await stored(PAST, SQUATS.id)).details).toEqual([line({ "m-reps": 12 })]);
+		expect(toast()).toBeNull();
+	});
+
+	it("D-6: Save shows what was skipped, and Undo empties a cell that was empty", async () => {
+		const { dialog, user } = await copyTo(PRESS, PAST);
+		expect(toast()).toBeNull();
+		await save(user, dialog);
+		expect(toast()).toHaveTextContent(`Copy to press, Wed Dec 09 2026: ${SKIPPED}`);
+		await user.click(button(toast(), "Undo"));
+		await noToast();
+		expect(await stored(PAST, PRESS.id)).toBeUndefined();
+	});
+
+	it("D-6: Undo puts back the entry that the copy replaced", async () => {
+		const old = { details: [line({ "p-reps": 3, "p-kg": true })], notes: "old" };
+		const { dialog, user } = await copyTo(PRESS, PAST, { entries: [[PAST, PRESS.id, old]] });
+		await save(user, dialog);
+		expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+		await user.click(button(toast(), "Undo"));
+		await noToast();
+		expect(await stored(PAST, PRESS.id)).toEqual(entryOf(PAST, PRESS.id, old));
+	});
+
+	it("D-6: Dismiss closes the toast, and the copy stays", async () => {
+		const { dialog, user } = await copyTo(PRESS, PAST);
+		await save(user, dialog);
+		await user.click(button(toast(), "Dismiss"));
+		expect(toast()).toBeNull();
+		expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+	});
+
+	it("D-6, M-14: Clear level saves the copy, so it shows the toast too", async () => {
+		const { dialog, user } = await copyTo(PRESS, PAST);
+		await user.click(button(dialog, "Clear level"));
+		await closed();
+		expect(toast()).toHaveTextContent(SKIPPED);
+	});
+
+	it.each([
+		["changed", { notes: "theirs" }],
+		["deleted", null],
+	])(
+		"D-6: Undo writes nothing when the destination was %s since, and says so",
+		async (_, theirs) => {
+			const { dialog, user } = await copyTo(PRESS, PAST);
+			await save(user, dialog);
+			const now = theirs && entryOf(PAST, PRESS.id, theirs);
+			await saveEntry(entryOf(PAST, PRESS.id).date, PRESS.id, now);
+			const writes = countEntryWrites();
+			await user.click(button(toast(), "Undo"));
+			await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
+			expect(within(toast()).queryByRole("button", { name: "Undo" })).toBeNull();
+			expect(writes).toHaveLength(0);
+			expect((await stored(PAST, PRESS.id)) ?? null).toEqual(now);
+		}
+	);
+
+	it("D-1, D-6: a copy saved through Duplicate: the pick can't be cancelled during the toast's Undo, so a failure keeps it", async () => {
+		const old = { notes: "old" };
+		const { dialog, user } = await copyTo(PRESS, PAST, { entries: [[PAST, PRESS.id, old]] });
+		await user.click(button(dialog, "Duplicate"));
+		await closed();
+		// Two bars now: the pick mode's banner and the toast
+		const bar = (text) => screen.getAllByRole("status").find((el) => el.textContent.includes(text));
+		const banner = () => bar("Pick a day to copy to");
+		const undo = () => button(bar(SKIPPED), "Undo");
+		expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+
+		const release = await holdWrites();
+		const recover = failWrites();
+		await user.click(undo());
+		expect(button(banner(), "Cancel")).toBeDisabled();
+		await user.keyboard("{Escape}");
+		await user.click(button(banner(), "Cancel"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(banner()).toBeVisible();
+
+		await release();
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		await waitFor(() => expect(undo()).toBeEnabled());
+		expect(button(banner(), "Cancel")).toBeEnabled();
+
+		recover();
+		await user.click(undo());
+		await waitFor(() => expect(bar(SKIPPED)).toBeUndefined());
+		expect(await stored(PAST, PRESS.id)).toEqual(entryOf(PAST, PRESS.id, old));
+		await user.keyboard("{Escape}");
+		expect(await screen.findByRole("dialog")).toBeVisible();
+	});
+
+	it("#216, M-22: a copy left with nothing writes nothing, and the toast has no Undo", async () => {
+		const from = [NOW, SQUATS.id, { details: [log] }];
+		const { dialog, user } = await copyTo(YOGA, PAST, { from });
+		const writes = countEntryWrites();
+		await save(user, dialog);
+		expect(writes).toHaveLength(0);
+		expect(toast()).toHaveTextContent(
+			"skipped sets (1 value), reps (1 value) and kg (1 value), because yoga has no matching metric."
+		);
+		expect(within(toast()).queryByRole("button", { name: "Undo" })).toBeNull();
+		await user.click(button(toast(), "Dismiss"));
+		expect(toast()).toBeNull();
 	});
 });
 

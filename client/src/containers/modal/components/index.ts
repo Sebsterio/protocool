@@ -1,3 +1,3 @@
 export * from "./ask-dialog";
 export * from "./broken-menu";
-export * from "./deleted-toast";
+export * from "./undo-toast";

@@ -54,7 +54,8 @@ describe("saveEntry", () => {
 			for (const data of before) await write(DAY, TARGET_X, data);
 			const result = await saveEntry(DAY, TARGET_X, withNotes("mine"), await opened());
 			expect(await cell()).toEqual({ entry: withNotes("mine"), stamp: await opened() });
-			expect(result).toEqual({ status: "written", stamp: await opened() });
+			const replaced = before.at(-1) ?? undefined;
+			expect(result).toEqual({ status: "written", stamp: await opened(), replaced });
 
 			// The returned stamp is good for the next save: the app's own write is no change
 			const own = result.status === "written" ? result.stamp : null;
@@ -149,14 +150,30 @@ describe("saveEntry", () => {
 		}
 	);
 
-	it("M-24: of two saves at once over the same version, one writes and the other is told", async () => {
+	it("D-6: returns the entry that it really replaced, not the one that was opened", async () => {
+		await write(DAY, TARGET_X, withNotes("a"));
+		const read = await opened();
+		await elsewhere(withNotes("b"));
+		const first = await saveEntry(DAY, TARGET_X, withNotes("mine"), read);
+		if (first.status !== "changed") throw new Error("expected a change");
+		expect(await saveEntry(DAY, TARGET_X, withNotes("mine"), first.stamp)).toMatchObject({
+			replaced: withNotes("b"),
+		});
+	});
+});
+
+describe("Two tabs at once", () => {
+	it.each([
+		["M-24: of two saves", saveEntry],
+		["M-17, D-6: of two Undos", restoreEntry],
+	])("%s over the same version, one writes and the other is told", async (_, save) => {
 		await write(DAY, TARGET_X, withNotes("a"));
 		// Open before the race: a tab opens at its first use, and would otherwise come too late to overlap
 		const tab = openTab();
 		const read = (await readEntry(DAY, TARGET_X, tab)).stamp;
 		const results = await Promise.all([
-			saveEntry(DAY, TARGET_X, withNotes("here"), read, db),
-			saveEntry(DAY, TARGET_X, withNotes("there"), read, tab),
+			save(DAY, TARGET_X, withNotes("here"), read, db),
+			save(DAY, TARGET_X, withNotes("there"), read, tab),
 		]);
 		expect(results.map((r) => r.status).sort()).toEqual(["changed", "written"]);
 		const winner = results[0]?.status === "written" ? "here" : "there";
