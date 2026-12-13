@@ -51,6 +51,13 @@ describe("The modal's error boundary", () => {
 		await userEvent.click(button(screen.getByText("arms").closest(".snippet"), "Edit"));
 		expect(await within(screen.getByRole("dialog")).findByLabelText("name")).toHaveValue("arms");
 	});
+
+	it("A-4: #214: going to another page closes a broken menu", async () => {
+		await openBroken();
+		await userEvent.click(screen.getByRole("link", { name: /Statistics/ }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.queryByRole("heading", { name: "Something went wrong" })).toBeNull();
+	});
 });
 
 describe("The app shell's error boundaries", () => {
