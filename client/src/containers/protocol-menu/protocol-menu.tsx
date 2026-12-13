@@ -5,6 +5,7 @@ import type { ProtocolChanges } from "@/data/protocol-edits";
 import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
+import { DATA_LIMITS } from "@workout-optimizer/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -26,10 +27,6 @@ import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
 
 import { HiddenTargetSnippet, ProtocolTargetSnippet } from "./components";
-
-// What the sync accepts (shared/src/sync.ts); a protocol over these would be rejected for good.
-const MAX_NAME = 100;
-const MAX_DESCRIPTION = 2000;
 
 type Field = "name" | "description";
 /** An edited field: its text, and the saved value the edit started from. */
@@ -116,10 +113,12 @@ const ProtocolMenu = ({
 		});
 
 	const handleSubmit = () => {
-		if (!name.trim() || name.trim().length > MAX_NAME)
-			return showAlert(`The protocol name must be 1 to ${MAX_NAME} characters.`);
-		if (description.length > MAX_DESCRIPTION)
-			return showAlert(`The description can be up to ${MAX_DESCRIPTION} characters.`);
+		if (!name.trim() || name.trim().length > DATA_LIMITS.protocolName)
+			return showAlert(`The protocol name must be 1 to ${DATA_LIMITS.protocolName} characters.`);
+		if (description.length > DATA_LIMITS.protocolDescription)
+			return showAlert(
+				`The description can be up to ${DATA_LIMITS.protocolDescription} characters.`
+			);
 		// Against the value the edit started from, not the live one: a field whose text is back at that value (or has only
 		// spaces added to the name) wasn't edited, so a change made elsewhere stays
 		const changes: ProtocolChanges = {};

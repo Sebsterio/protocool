@@ -5,7 +5,13 @@
 import { db } from "@/data/db.ts";
 import { readEntry, saveEntry } from "@/data/entries.ts";
 import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
-import { getCurrentProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
+import { deleteTargetFrom } from "@/data/protocol-edits.ts";
+import {
+	deleteProtocol,
+	getCurrentProtocol,
+	getProtocol,
+	listSavedProtocols,
+} from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { clampHlc, parseHlc } from "@workout-optimizer/shared";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
@@ -21,6 +27,7 @@ import {
 	protocolData,
 	remoteStamp,
 	shiftStamp,
+	target,
 } from "../support/builders.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
@@ -373,4 +380,76 @@ describe("merging pulled stamps into the clock", () => {
 		expect(mine > ahead).toBe(true);
 		expect(parseHlc(mine).node).not.toBe(parseHlc(ahead).node);
 	});
+});
+
+describe("P-35: entries deleted with their protocol or target, when another device sends changes", () => {
+	const KNOWN = "2026-12-04";
+	const UNSEEN = "2026-12-05";
+	const knownId = `${KNOWN}:${TARGET_X}`;
+	const deletions = {
+		"a protocol": () => deleteProtocol(ID_A, db, { deleteData: true }),
+		"a target": () => deleteTargetFrom(ID_A, TARGET_X, db, { deleteData: true }),
+	};
+
+	/** Deletes the data with its protocol or target and syncs that; returns the entry's tombstone stamp and the cursor. */
+	async function deleteAndSync(remove: () => Promise<void>) {
+		await saveProtocol(ID_A, protocolData("A", [target(TARGET_X), target(TARGET_Y, "Back")]));
+		await saveEntry(KNOWN, TARGET_X, entryData(KNOWN, TARGET_X), null);
+		await remove();
+		const tombstone = (await db.entries.get(knownId))!;
+		expect(tombstone.deleted).toBe(true);
+		const cursor = await db.outbox.count();
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(cursor);
+		harness.start();
+		await syncNow();
+		expect(await getCursor()).toBe(cursor);
+		return { stamp: tombstone.hlc, cursor };
+	}
+
+	const pulledEntry = (rev: number, date: string, hlc: Hlc, notes: string): PulledChange => ({
+		type: "entry",
+		id: `${date}:${TARGET_X}`,
+		hlc,
+		deleted: false,
+		data: entryData(date, TARGET_X, { notes }),
+		rev,
+	});
+
+	it.each(Object.entries(deletions))(
+		"keeps an entry this device never saw, and lets a newer change win for one it knew, after deleting %s",
+		async (_name, remove) => {
+			const { stamp, cursor } = await deleteAndSync(remove);
+			fake.pull(
+				cursor,
+				page(
+					[
+						pulledEntry(cursor + 1, UNSEEN, remoteStamp(), "unseen"),
+						pulledEntry(cursor + 2, KNOWN, shiftStamp(stamp, 1000), "newer"),
+					],
+					cursor + 2
+				)
+			);
+			fake.nothingNewAfter(cursor + 2);
+			await syncNow();
+			expect((await readEntry(UNSEEN, TARGET_X)).entry?.notes).toBe("unseen");
+			expect((await readEntry(KNOWN, TARGET_X)).entry?.notes).toBe("newer");
+		}
+	);
+
+	it.each(Object.entries(deletions))(
+		"lets the deletion win over an older change to an entry it knew, after deleting %s",
+		async (_name, remove) => {
+			const { stamp, cursor } = await deleteAndSync(remove);
+			fake.pull(
+				cursor,
+				page([pulledEntry(cursor + 1, KNOWN, shiftStamp(stamp, -1000), "older")], cursor + 1)
+			);
+			fake.nothingNewAfter(cursor + 1);
+			await syncNow();
+			expect(await getCursor()).toBe(cursor + 1);
+			expect(await db.entries.get(knownId)).toMatchObject({ hlc: stamp, deleted: true });
+			expect((await readEntry(KNOWN, TARGET_X)).entry).toBeUndefined();
+		}
+	);
 });

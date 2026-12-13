@@ -26,16 +26,21 @@ export const holdWrites = async (change = async () => {}) => {
 	return release;
 };
 
-/** Every write fails with "disk full" until the returned function is called. */
-export const failWrites = () => {
+/** Every write to these tables (the outbox, which every synced write goes through, by default) fails with "disk full" until the returned function is called. */
+export const failWrites = (...tables) => {
+	const failing = tables.length > 0 ? tables : [db.outbox];
 	const fail = () => {
 		throw new Error("disk full");
 	};
-	db.outbox.hook("creating", fail);
-	db.outbox.hook("updating", fail);
+	for (const table of failing) {
+		table.hook("creating", fail);
+		table.hook("updating", fail);
+	}
 	const recover = () => {
-		db.outbox.hook("creating").unsubscribe(fail);
-		db.outbox.hook("updating").unsubscribe(fail);
+		for (const table of failing) {
+			table.hook("creating").unsubscribe(fail);
+			table.hook("updating").unsubscribe(fail);
+		}
 	};
 	onTestFinished(recover);
 	return recover;

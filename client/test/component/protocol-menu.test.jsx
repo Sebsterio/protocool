@@ -1,5 +1,6 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
-import { getProtocol } from "@/data/protocols.ts";
+import { updateProtocol } from "@/data/protocol-edits.ts";
+import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { renderApp } from "./render.jsx";
 import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
 import { server } from "./server.js";
+import { holdWrites } from "./writes.js";
 
 const arms = target("standard-arms", "arms");
 const back = target("standard-back", "back");
@@ -140,6 +142,42 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(received.allowRepublish).toBe(true);
 		expect(received.id).toBeUndefined();
 		expect(received.protocol.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
+	});
+
+	it("P-31: publishes the protocol as it is when Publish is pressed, not as the page last showed it", async () => {
+		let received;
+		server.use(
+			http.post("*/api/library", async ({ request }) => {
+				received = await request.json();
+				return HttpResponse.json({ id: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" }, { status: 201 });
+			})
+		);
+		await renderEditor();
+		const release = await holdWrites(() =>
+			updateProtocol("p1", { description: "Changed elsewhere" })
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await release();
+
+		expect(await screen.findByRole("button", { name: "Published" })).toBeDisabled();
+		expect(received.protocol.description).toBe("Changed elsewhere");
+	});
+
+	it("P-31: shows an alert and sends nothing when the protocol is gone by the time Publish is pressed", async () => {
+		let sent = false;
+		server.use(
+			http.post("*/api/library", () => {
+				sent = true;
+				return HttpResponse.json({ id: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" }, { status: 201 });
+			})
+		);
+		await renderEditor();
+		const release = await holdWrites(() => deleteProtocol("p1"));
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await release();
+
+		expect(await screen.findByText(/no longer exists/)).toBeVisible();
+		expect(sent).toBe(false);
 	});
 
 	it("P-31: shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
