@@ -16,7 +16,13 @@ import { db } from "@/data/db.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
-import { clearLocalData, getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
+import {
+	clearLocalData,
+	getSyncStatus,
+	leaveGuestMode,
+	syncNow,
+	useSyncStatus,
+} from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -243,6 +249,28 @@ describe("clearing the local data during a sync", () => {
 		expect(getSyncStatus()).toBe("idle");
 		expect((await listSavedProtocols()).map((p) => p.id)).toEqual(["standard"]);
 		expect(await db.entries.count()).toBe(0);
+	});
+
+	it("ADR 0034: leaving guest mode waits for the running sync too", async () => {
+		await saveProtocol(ID_A, protocolData("Old"));
+		const gate = Promise.withResolvers<void>();
+		fake.push(0, async (request) => {
+			await gate.promise;
+			return storedFrom(1)(request);
+		});
+		fake.pull(1, page([live(2, ID_B, "Remote", remoteStamp(0, 1))], 2));
+		harness.start();
+		await until(() => fake.requests.length === 1);
+		await setMode("guest"); // chosen while the request is out
+
+		let left = false;
+		const leaving = leaveGuestMode(USER).then(() => (left = true));
+		await flushIo();
+		expect(left).toBe(false);
+		gate.resolve();
+		await leaving;
+
+		expect((await listSavedProtocols()).map((p) => p.id)).toEqual(["standard"]);
 	});
 
 	it("ADR 0034: no sync starts until the device is cleared, not even one already queued; then sync works again", async () => {

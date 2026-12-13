@@ -1,6 +1,6 @@
 import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
-import { countPending, getMeta, setMode, useMode } from "@/data/meta";
+import { getMeta, setMode, useMode, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
 import { useState } from "react";
 
@@ -9,12 +9,10 @@ import { AskDialog } from "@/containers/modal/components";
 
 import AccountPage from "./account.page";
 
-/** What the confirmation warns about, read when it opened. */
+/** What the user is asked to agree to, read when the confirmation opened. */
 interface Leaving {
 	/** The account whose data the device holds too (its session expired), if any. */
 	owner: string | undefined;
-	/** That account's changes that were never sent. */
-	unsent: number;
 }
 
 const AccountPageContainer = () => {
@@ -31,14 +29,15 @@ const AccountPageContainer = () => {
 
 	const [leaving, setLeaving] = useState<Leaving | null>(null);
 	const { isPending, commit } = useCommit();
+	// Live: another tab may write while the confirmation is open
+	const unsent = usePendingCount() ?? 0;
+	// The confirmation no longer applies once the device has left guest mode in another tab
+	const isAsking = leaving !== null && mode === "guest";
 
 	// Leaving guest mode deletes everything on the device (A-9), so it asks first
 	const askToLeave = () => {
 		clearAlert();
-		report(async () => {
-			const owner = await getMeta("accountId");
-			setLeaving({ owner, unsent: owner ? await countPending() : 0 });
-		});
+		report(async () => setLeaving({ owner: await getMeta("accountId") }));
 	};
 
 	const leave = ({ owner }: Leaving) =>
@@ -59,7 +58,7 @@ const AccountPageContainer = () => {
 
 	return (
 		<>
-			<Fieldset disabled={false} inert={leaving !== null}>
+			<Fieldset disabled={false} inert={isAsking}>
 				<AccountPage
 					user={user}
 					isGuest={mode === "guest"}
@@ -69,7 +68,7 @@ const AccountPageContainer = () => {
 					clearError={clearAlert}
 				/>
 			</Fieldset>
-			{leaving && (
+			{isAsking && (
 				<AskDialog
 					title="Leave guest mode?"
 					onCancel={() => setLeaving(null)}
@@ -77,12 +76,16 @@ const AccountPageContainer = () => {
 					choices={[{ label: "Delete data and leave", onChoose: () => leave(leaving) }]}
 				>
 					<p>
-						All logs, protocols and settings on this device will be deleted. This can't be undone.
+						All entries, protocols and settings on this device will be deleted. This can't be
+						undone.
 					</p>
 					{leaving.owner ? (
 						<p>
-							This includes an account's data. Unsent changes: {leaving.unsent}. They can't be
-							recovered. To keep them, cancel and log in to that account first.
+							This includes an account's data.{" "}
+							{unsent > 0
+								? `Unsent changes: ${unsent}. They can't be recovered.`
+								: "All its changes have been sent."}{" "}
+							To keep it on this device, cancel and log in to that account first.
 						</p>
 					) : (
 						<p>To keep them, cancel and create an account or log in first.</p>

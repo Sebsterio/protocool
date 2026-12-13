@@ -129,7 +129,7 @@ const onlyDataUsesTheTables = {
 const onlySyncEmptiesTheTables = {
 	regex: `(?:^|/)empty-tables${extension}$`,
 	message:
-		"Only sync/ empties the tables: call clearLocalData from sync/sync-service, which pauses sync first (ADR 0034).",
+		"Only sync/ empties the tables: call clearLocalData or leaveGuestMode from sync/sync-service, which pause sync first (ADR 0034).",
 };
 const onlySyncUsesItsStore = {
 	regex: `(?:^|/)sync-store${extension}$`,

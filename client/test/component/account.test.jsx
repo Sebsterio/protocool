@@ -1,7 +1,7 @@
 // The Account page (route "/", shown instead of every page until the user signs in or continues as a guest, and at
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
 import { db } from "@/data/db.ts";
-import { getMode, setMeta } from "@/data/meta.ts";
+import { getMode, setMeta, setMode } from "@/data/meta.ts";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -46,6 +46,10 @@ describe("Account page", () => {
 		await startGuest();
 		const dialog = await askToLeave();
 		expect(dialog).toHaveTextContent("create an account or log in first");
+		// A-8: the page behind the dialog is inert
+		expect(
+			screen.getByRole("button", { name: "Leave guest mode" }).closest("fieldset")
+		).toHaveAttribute("inert");
 		expect(dialog).not.toHaveTextContent("Unsent changes");
 
 		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -65,6 +69,20 @@ describe("Account page", () => {
 		const dialog = await askToLeave();
 		expect(dialog).toHaveTextContent(`Unsent changes: ${unsent}.`);
 		expect(dialog).toHaveTextContent("log in to that account first");
+	});
+
+	it("A-9: says so when the account's changes were all sent", async () => {
+		await startGuest();
+		await setMeta("accountId", "u1");
+		await db.outbox.clear();
+		expect(await askToLeave()).toHaveTextContent("All its changes have been sent.");
+	});
+
+	it("A-9: the confirmation closes when the device leaves guest mode meanwhile", async () => {
+		await startGuest();
+		await askToLeave();
+		await setMode("account");
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 	});
 
 	it("A-9: shows the reason when deleting fails, and keeps the dialog and the data", async () => {

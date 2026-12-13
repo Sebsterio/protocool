@@ -1,7 +1,7 @@
 # 0034. Client code conventions
 
 - Date: 2026-12-12
-- Status: Accepted
+- Status: Accepted, amended 2026-12-13: more than one function in `sync/` may clear the device (A-9).
 - Builds on: [0022](0022-state-dexie.md) (Dexie behind a data layer, UI state in React)
 
 ## Context

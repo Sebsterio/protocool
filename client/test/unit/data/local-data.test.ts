@@ -4,6 +4,9 @@
 // Contract these tests fix:
 //   @/sync/sync-service.ts  clearLocalData(): Promise<void>             empties every table, then writes the starter
 //                                                                        protocol and settings again (ensureStarter)
+//                                  leaveGuestMode(owner): Promise<void>   the same in one transaction, only in guest
+//                                                                        mode with that owner; otherwise it throws and
+//                                                                        writes nothing
 //   @/data/local-data.ts  enqueueAll(database = db): Promise<void>       one outbox entry per protocol, entry and
 //                                                                        settings record (tombstones too), each with the
 //                                                                        record's own stamp (no new stamps), and the cursor
