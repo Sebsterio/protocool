@@ -36,10 +36,10 @@ node .claude/skills/codex/run.mjs edit --dir ../wo-<name> --allow client/src/uti
 ...task...
 EOF
 ```
-3. Check the report. Anything in `outOfScope` or `warnings` is settled first. Codex ran lint, typecheck and tests in
+3. Check the report. Anything in `outOfScope`, `hidden` or `warnings` is settled first. Codex ran lint, typecheck and tests in
    the sandbox; CI is the real verification. If something must still run in the worktree outside the sandbox, first
-   read the diff, delete `client/dist`, `coverage` and `test-results`, and run `npm ci` again: changes in ignored
-   folders, `node_modules` included, don't show up anywhere.
+   read the diff, then run `git -C ../wo-<name> clean -fdX` and `npm ci`: ignored files, `node_modules` included,
+   show in no diff.
 4. A fix round: the same command with `--resume <thread>`.
 5. Commit, push, PR and review as usual. Note in the PR: "implemented by Codex, reviewed by Claude".
 

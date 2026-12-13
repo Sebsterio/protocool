@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cleanEnv, codexArgs, formatReport, outOfScope, parseArgs, readEvents } from "./run.mjs";
+import {
+	cleanEnv,
+	codexArgs,
+	formatReport,
+	hiddenFiles,
+	isTested,
+	outOfScope,
+	parseArgs,
+	readEvents,
+} from "./run.mjs";
 
 const ID = "01a270ec-c398-72b1-a1ff-43bf677539f4";
 const edit = (...extra) =>
@@ -81,6 +90,10 @@ test("changes outside the allowed paths, or to protected files, are out of scope
 		"shared/.stylelintrc.js",
 		"shared/.gitattributes",
 		"shared/.gitignore",
+		"shared/.stylelintignore",
+		"shared/.prettierignore",
+		"shared/.eslintignore",
+		"shared/.editorconfig",
 		"scripts/vitest.mjs",
 		".nvmrc",
 	];
@@ -96,6 +109,21 @@ test("a long answer can't push the wrapper's findings out of the report", () => 
 test("an untested Codex version needs an explicit flag", () => {
 	assert.equal(edit().untested, undefined);
 	assert.equal(edit("--untested-version", "--effort", "high").effort, "high");
+});
+
+test("new ignored files are reported, apart from the caches a normal run writes", () => {
+	const after = [
+		"node_modules/",
+		"client/.stylelintcache",
+		"a/tsconfig.tsbuildinfo",
+		"t/evil.test.js",
+	];
+	assert.deepEqual(hiddenFiles(["node_modules/"], after), ["t/evil.test.js"]);
+});
+
+test("only the exact tested version counts", () => {
+	assert.ok(isTested("codex-cli 0.177.4"));
+	assert.ok(!isTested("codex-cli 10.177.4"));
 });
 
 test("the report takes the last message, usage and errors from the event stream", () => {

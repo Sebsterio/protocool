@@ -103,7 +103,7 @@ const PROTECTED = [
 	/^docs\/(spec|decisions)\//,
 	/^scripts\/vitest\.mjs$/,
 	/(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|[^/]*\.config\.[^/]+)$/,
-	/(^|\/)\.(env[^/]*|npmrc|nvmrc|mcp\.json|gitignore|gitattributes|gitleaksignore|gitleaks\.toml|[a-z]+rc(\.[a-z]+)?)$/,
+	/(^|\/)\.(env[^/]*|npmrc|nvmrc|mcp\.json|gitattributes|editorconfig|[a-z]+ignore|gitleaks\.toml|[a-z]+rc(\.[a-z]+)?)$/,
 ];
 
 export function outOfScope(files, allow) {
@@ -113,6 +113,14 @@ export function outOfScope(files, allow) {
 			!allow.some((a) => file === a || file.startsWith(a.endsWith("/") ? a : `${a}/`))
 	);
 }
+
+// Ignored files show in no diff, and a file can ignore itself, yet the test runner would still run it. Only the lint
+// and compiler caches that a normal run writes are expected.
+const CACHES = /(^|\/)(\.eslintcache|\.stylelintcache|[^/]*\.tsbuildinfo)$/;
+export const hiddenFiles = (before, after) =>
+	after.filter((file) => !before.includes(file) && !CACHES.test(file));
+
+export const isTested = (version) => version.split(/\s+/).at(-1) === TESTED_VERSION;
 
 // The wrapper's own findings come first and only Codex's answer is shortened, so it can't push them out of view.
 export function formatReport({ result, ...findings }, limit = 6000) {
@@ -213,10 +221,12 @@ async function main() {
 	const dir = resolve(options.dir || process.cwd());
 	const task = readFileSync(0, "utf8").trim();
 	if (!task) throw new Error("no task on stdin");
+	// Project config could add tools to a run, so none may be there.
+	if (existsSync(join(dir, ".codex"))) throw new Error(`remove ${join(dir, ".codex")} first`);
 	const entry = findCodex();
 	const warnings = [];
 	const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" }).trim();
-	if (!version.endsWith(TESTED_VERSION)) {
+	if (!isTested(version)) {
 		const note = `${version} is not the tested ${TESTED_VERSION}: re-check the sandbox`;
 		if (options.mode === "edit" && !options.untested)
 			throw new Error(`${note} (the codex skill says how)`);
@@ -256,6 +266,7 @@ async function main() {
 		failed: undefined,
 		log: undefined,
 		outOfScope: undefined,
+		hidden: undefined,
 		warnings,
 		changed: undefined,
 		thread: options.mode === "edit" ? events.thread : undefined,
@@ -274,20 +285,31 @@ async function main() {
 	let moved = false;
 	if (before) {
 		// Before any git call: a rewritten .git file would point git somewhere else.
-		if (readFileSync(join(dir, ".git"), "utf8") !== before.gitFile)
+		let gitFile = "";
+		try {
+			gitFile = readFileSync(join(dir, ".git"), "utf8");
+		} catch {
+			// Removed, or replaced by a folder.
+		}
+		if (gitFile !== before.gitFile)
 			throw new Error(`the run rewrote ${join(dir, ".git")}: run no git or code there`);
 		report.changed = statusFiles(dir, "-uall");
 		report.outOfScope = outOfScope(report.changed, options.allow);
-		const fresh = statusFiles(dir, "--ignored").filter(
-			(f) => !before.ignored.includes(f) && !report.changed.includes(f)
+		const fresh = hiddenFiles(
+			[...before.ignored, ...report.changed],
+			statusFiles(dir, "--ignored")
 		);
-		if (fresh.length) warnings.push(`new ignored files: ${fresh.slice(0, 10).join(", ")}`);
+		if (fresh.length) {
+			report.hidden = fresh.slice(0, 20);
+			warnings.push(`${fresh.length} new ignored files (see hidden)`);
+		}
 		moved = git(dir, "rev-parse", "HEAD") !== before.head;
 		if (moved) warnings.push("HEAD moved: Codex committed");
 	}
 
 	console.log(formatReport(report));
-	process.exitCode = failed ? 1 : moved || report.outOfScope?.length ? 2 : 0;
+	const suspect = moved || report.outOfScope?.length || report.hidden;
+	process.exitCode = suspect ? 2 : failed ? 1 : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {

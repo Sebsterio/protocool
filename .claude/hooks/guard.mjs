@@ -513,21 +513,35 @@ function checkOther(tokens) {
 
 // ---- codex ----
 
-// Programs that run the command named after their own flags.
-const RUNNERS = new Set(["npx", "bunx", "npm-exec", "env", "nohup", "timeout", "xargs"]);
+// Programs that run the command named after their own flags, with the flags of theirs that take a value.
+const RUNNERS = new Map([
+	["npx", ["-p", "--package"]],
+	["bunx", []],
+	["npm-exec", ["-p", "--package"]],
+	["env", ["-u", "--unset", "-C", "--chdir"]],
+	["nohup", []],
+	["timeout", ["-s", "--signal", "-k", "--kill-after"]],
+	["xargs", ["-n", "-I", "-P", "-L", "-a", "-d", "-s", "-E"]],
+]);
+// Shell words that can stand before a command.
+const PREFIXES = new Set(
+	"if then do else elif while until time exec command builtin ! start".split(" ")
+);
 
 // The command's words without what only launches it: `X=1 timeout 60 npx -y @openai/codex@1` → `@openai/codex@1`.
 function launched(tokens) {
-	const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, ""));
+	const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, "")).filter(Boolean);
 	for (;;) {
-		while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+		while (words.length && (/^[A-Za-z_]\w*=/.test(words[0]) || PREFIXES.has(words[0])))
+			words.shift();
 		const exe = exeName(words[0] || "");
 		const viaPackageManager =
 			["npm", "pnpm", "yarn"].includes(exe) && ["exec", "x", "dlx"].includes(words[1]);
 		if (!viaPackageManager && !RUNNERS.has(exe)) return words;
 		words.splice(0, viaPackageManager ? 2 : 1);
+		const valued = RUNNERS.get(exe) || ["-p", "--package"];
 		while (words[0]?.startsWith("-") || (exe === "timeout" && /^\d/.test(words[0] || "")))
-			words.shift();
+			words.splice(0, valued.includes(words[0]) ? 2 : 1);
 	}
 }
 
@@ -542,8 +556,8 @@ function checkCodex(command, depth = 0) {
 			.replace(/(?<=.)@.*$/, "");
 		const args = words.slice(1).filter((a) => !/^\d*[<>]/.test(a));
 		if (exe === "node") {
-			const script = args.find((a) => !a.startsWith("-")) || "";
-			if (/@openai\/codex\/bin\/codex\.js$/i.test(script.replace(/\\/g, "/"))) return reason;
+			const runsCodex = (a) => /@openai\/codex\/bin\/codex\.js$/i.test(a.replace(/\\/g, "/"));
+			if (args.some(runsCodex)) return reason;
 		}
 		if (SHELLS.has(exe) && depth < 3) {
 			const inner = args.filter((t) => !SHELL_FLAGS.has(t.toLowerCase())).join(" ");
