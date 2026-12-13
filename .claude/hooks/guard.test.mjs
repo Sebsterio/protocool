@@ -101,13 +101,17 @@ test("merge: allows a green squash into main that touches no file the user merge
 	assert.equal(run(bash("gh pr merge 7 --disable-auto"), fixture()), 0, "--disable-auto alone");
 });
 
-test("merge: blocks PRs touching .claude, .github, CLAUDE.md, the spec, the ADRs or config", () => {
+test("merge: blocks PRs touching .claude, .github, CLAUDE.md, AGENTS.md, the spec, the ADRs or config", () => {
 	for (const file of [
 		".claude/settings.json",
 		".claude/hooks/guard.mjs",
 		".github/workflows/ci.yml",
 		"CLAUDE.md",
 		"test/e2e/CLAUDE.md",
+		"AGENTS.md",
+		"client/AGENTS.override.md",
+		".codex/config.toml",
+		".agents/skills/x/SKILL.md",
 		"docs/spec/general.md",
 		"docs/decisions/0011-agent-autonomy.md",
 		".mcp.json",
@@ -368,5 +372,34 @@ test("env: commands that only name a .env file are allowed", () => {
 		"npm test",
 		"node --test .claude/hooks/guard.test.mjs",
 		"echo x > .claude/settings.json",
+	]);
+});
+
+test("codex: blocks direct calls, allows the wrapper and harmless ones", () => {
+	blocks([
+		'codex exec "do it"',
+		"codex",
+		"codex exec -s danger-full-access x",
+		"codex resume --last",
+		"cd ../wo-x && codex exec x",
+		"echo x | codex exec -",
+		"(codex exec x)",
+		"FOO=1 codex exec x",
+		"npx @openai/codex exec x",
+		"bash -c 'codex exec x'",
+		"/c/nvm4w/nodejs/codex exec x",
+		"codex.cmd exec x",
+		"out=$(codex exec x)",
+	]);
+	allows([
+		"codex --version",
+		"codex exec --help",
+		"codex features list",
+		"codex login status 2>&1",
+		"which codex",
+		"ls .claude/skills/codex",
+		"git switch -c chore/codex",
+		"git commit -m 'feat: wrapper\ncodex exec is wrapped'",
+		"node .claude/skills/codex/run.mjs lookup <<'EOF'\ncodex exec | codex\nEOF",
 	]);
 });

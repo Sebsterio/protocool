@@ -1,0 +1,33 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": [
+		"status",
+		"summary",
+		"files",
+		"evidence",
+		"checks",
+		"blockers",
+		"provisional_choices"
+	],
+	"properties": {
+		"status": { "type": "string", "enum": ["done", "partial", "blocked"] },
+		"summary": {
+			"type": "string",
+			"description": "The answer or what was done, at most 300 words"
+		},
+		"files": { "type": "array", "items": { "type": "string" }, "description": "Files changed" },
+		"evidence": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "path:line references"
+		},
+		"checks": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "Commands run and their results"
+		},
+		"blockers": { "type": "array", "items": { "type": "string" } },
+		"provisional_choices": { "type": "array", "items": { "type": "string" } }
+	}
+}

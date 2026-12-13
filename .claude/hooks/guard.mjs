@@ -8,8 +8,8 @@
 //   - it is the whole command (nothing chained before or after it);
 //   - squash, with --match-head-commit <sha> equal to the PR's head, and no --admin or --auto;
 //   - the PR goes into main (or master), is open and not a draft, and its `ci-pass` check succeeded;
-//   - no changed file is one the user merges (userMerges: .claude/**, .github/**, any CLAUDE.md, docs/spec/**,
-//     docs/decisions/**, and the agent and secret-scan config).
+//   - no changed file is one the user merges (userMerges: .claude/**, .github/**, .codex/**, .agents/**, any CLAUDE.md
+//     or AGENTS.md, docs/spec/**, docs/decisions/**, and the agent and secret-scan config).
 //   When the PR can't be read, the merge is blocked.
 // - Also blocked: gh api writes (except creating or editing a milestone) and GraphQL mutations, retargeting a PR to
 //   main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, printing the token, git
@@ -18,6 +18,8 @@
 //   a redirect). A command that only names one is allowed: a search pattern (`grep -rn "\.env" server`), a commit
 //   message or PR text, ls, Test-Path, git status. Edit, Write, MultiEdit and NotebookEdit on a .env file are blocked;
 //   the Read tool is covered by the deny rules in settings.json.
+// - codex: a direct call is blocked, apart from --version, --help, `features list` and `login status`. Delegation goes
+//   through .claude/skills/codex/run.mjs, which sets the sandbox and keeps the user's Codex config out.
 // If the hook itself fails, the call is blocked (fail closed).
 //
 // Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
@@ -209,6 +211,8 @@ function isEnvFile(p) {
 // secret-scan config and .env files. A predicate on a repo-relative path.
 const USER_FILES = new Set([
 	"claude.md",
+	"agents.md",
+	"agents.override.md",
 	".mcp.json",
 	".gitleaksignore",
 	".gitleaks.toml",
@@ -224,6 +228,8 @@ function userMerges(p) {
 	return (
 		parts.includes(".claude") ||
 		parts.includes(".github") ||
+		parts.includes(".codex") ||
+		parts.includes(".agents") ||
 		USER_FILES.has(parts.at(-1)) ||
 		path.startsWith("docs/spec/") ||
 		path.startsWith("docs/decisions/") ||
@@ -505,6 +511,25 @@ function checkOther(tokens) {
 	return "";
 }
 
+// ---- codex ----
+
+// Only the command position counts, so a branch or folder named codex is fine. Message text is dropped first.
+function checkCodex(command) {
+	for (const part of splitOutsideQuotes(withoutHeredocs(command))) {
+		for (const tokens of segments(withoutMessages(part.text))) {
+			const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, ""));
+			while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+			if (exeName(words[0] || "").replace(/\.ps1$/, "") !== "codex") continue;
+			const args = words.slice(1).filter((a) => !/^\d*[<>]/.test(a));
+			const harmless =
+				args.some((a) => a === "--help" || a === "-h") ||
+				["--version", "-V", "features list", "login status"].includes(args.join(" "));
+			if (!harmless) return "call Codex through .claude/skills/codex/run.mjs (the codex skill)";
+		}
+	}
+	return "";
+}
+
 // ---- .env files ----
 
 const ENV_RE = /(?<![\w$.])\.env(?:\.[\w.-]+)?(?![\w-])/gi;
@@ -704,6 +729,8 @@ async function main() {
 				const reason = checkGh(tokens, cwd, segs.length === 1) || checkOther(tokens);
 				if (reason) block(`${reason}. ${TAIL}`);
 			}
+			const codex = checkCodex(command);
+			if (codex) block(`${codex}.`);
 			const env = checkEnv(command);
 			if (env) block(`${env}.`);
 			process.exit(0);
