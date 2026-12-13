@@ -4,6 +4,9 @@
 // Contract these tests fix:
 //   @/sync/sync-service.ts  clearLocalData(): Promise<void>             empties every table, then writes the starter
 //                                                                        protocol and settings again (ensureStarter)
+//                                  leaveGuestMode(owner): Promise<void>   the same in one transaction, only in guest
+//                                                                        mode with that owner; otherwise it throws and
+//                                                                        writes nothing
 //   @/data/local-data.ts  enqueueAll(database = db): Promise<void>       one outbox entry per protocol, entry and
 //                                                                        settings record (tombstones too), each with the
 //                                                                        record's own stamp (no new stamps), and the cursor
@@ -14,11 +17,20 @@
 //                         countPending(database = db): Promise<number> (the outbox size)
 import { db } from "@/data/db.ts";
 import { enqueueAll, removeLegacyStorage } from "@/data/local-data.ts";
-import { countPending, getCursor, getMode, getNode, setCursor, setMode } from "@/data/meta.ts";
+import {
+	countPending,
+	getCursor,
+	getMeta,
+	getMode,
+	getNode,
+	setCursor,
+	setMeta,
+	setMode,
+} from "@/data/meta.ts";
 import { deleteProtocol, ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
 import { starterProtocol } from "@/data/starter-protocol.ts";
-import { clearLocalData } from "@/sync/sync-service.ts";
-import { describe, expect, it } from "vitest";
+import { clearLocalData, leaveGuestMode } from "@/sync/sync-service.ts";
+import { describe, expect, it, vi } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, entryData, protocolData } from "../support/builders.ts";
 import { saveEntry } from "../support/entries.ts";
@@ -74,6 +86,53 @@ describe("clearLocalData", () => {
 		await saveProtocol(ID_A, protocolData("New"));
 		expect(await db.outbox.get(`protocol:${ID_A}`)).toBeDefined();
 		expect(await getNode()).toMatch(/^[0-9a-f]{16}$/);
+	});
+});
+
+describe("leaveGuestMode", () => {
+	const asGuest = async (owner?: string) => {
+		await populate();
+		await setMode("guest");
+		if (owner) await setMeta("accountId", owner);
+	};
+	const expectKept = async () => {
+		expect(await db.entries.count()).toBe(1);
+		expect(await db.protocols.get(ID_A)).toBeDefined();
+	};
+
+	it.each([undefined, "u1"])(
+		"A-9: deletes everything and writes the starter again (owner: %s)",
+		async (owner) => {
+			await asGuest(owner);
+			await leaveGuestMode(owner);
+			expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
+			expect(await db.entries.count()).toBe(0);
+			expect(await getMode()).toBeUndefined();
+			expect(await getMeta("accountId")).toBeUndefined();
+		}
+	);
+
+	it("A-9: deletes nothing when the device has left guest mode meanwhile", async () => {
+		await asGuest();
+		await setMode("account");
+		await expect(leaveGuestMode(undefined)).rejects.toThrow("Nothing was deleted");
+		await expectKept();
+	});
+
+	it("A-9: deletes nothing when the device holds an account the user wasn't told about", async () => {
+		await asGuest("u1");
+		await expect(leaveGuestMode(undefined)).rejects.toThrow("Nothing was deleted");
+		await expect(leaveGuestMode("u2")).rejects.toThrow("Nothing was deleted");
+		await expectKept();
+	});
+
+	it("A-9: a failure while the starter is written keeps everything", async () => {
+		await asGuest();
+		const failed = vi.spyOn(db.protocols, "put").mockRejectedValueOnce(new Error("disk"));
+		await expect(leaveGuestMode(undefined)).rejects.toThrow("disk");
+		failed.mockRestore();
+		await expectKept();
+		expect(await getMode()).toBe("guest");
 	});
 });
 

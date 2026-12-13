@@ -1,7 +1,7 @@
 # 0034. Client code conventions
 
 - Date: 2026-12-12
-- Status: Accepted
+- Status: Accepted, amended 2026-12-13: more than one function in `sync/` may clear the device (A-9).
 - Builds on: [0022](0022-state-dexie.md) (Dexie behind a data layer, UI state in React)
 
 ## Context
@@ -38,8 +38,8 @@ imports between these folders, type imports included. It doesn't cover styleshee
 - `data/` doesn't import `sync/`. It offers one callback, which the sync service sets. `write()` calls it after its
   transaction commits. Applying pulled records and updating the outbox don't go through `write()`, so sync can't
   trigger itself.
-- Clearing the device has to pause sync first (ADR 0022's addendum). One function in `sync/` does both, and it is the
-  only way to clear the device: only `sync/` may import the `data/` function that empties the tables.
+- Clearing the device has to pause sync first (ADR 0022's addendum). Only functions in `sync/` clear it, and each
+  does both: only `sync/` may import the `data/` functions that empty the tables.
 - `components/` are generic: they get everything through props.
 
 The audit advised against a new notification layer. This is a single callback that replaces an import: without it the

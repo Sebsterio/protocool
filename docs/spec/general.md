@@ -91,3 +91,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
   dialog, as its Cancel does. (user, 2026-12-12)
+- **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
+  and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
+  account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13)

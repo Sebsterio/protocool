@@ -11,10 +11,18 @@ interface AccountPageProps {
 	isGuest: boolean;
 	logout: () => void;
 	skipAuth: () => void;
+	leaveGuest: () => void;
 	clearError: () => void;
 }
 
-const AccountPage = ({ user, isGuest, logout, skipAuth, clearError }: AccountPageProps) => {
+const AccountPage = ({
+	user,
+	isGuest,
+	logout,
+	skipAuth,
+	leaveGuest,
+	clearError,
+}: AccountPageProps) => {
 	const [form, setForm] = useState<AuthFormMode | null>(null);
 
 	const openForm = (mode: AuthFormMode) => {
@@ -43,7 +51,11 @@ const AccountPage = ({ user, isGuest, logout, skipAuth, clearError }: AccountPag
 				<Stack compact>
 					<Button text="Log in" handler={() => openForm("login")} />
 					<Button text="Create account" handler={() => openForm("register")} />
-					<Button text="Continue as guest" handler={skipAuth} disabled={isGuest} />
+					{isGuest ? (
+						<Button text="Leave guest mode" handler={leaveGuest} />
+					) : (
+						<Button text="Continue as guest" handler={skipAuth} />
+					)}
 				</Stack>
 			)}
 		</Page>
