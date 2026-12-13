@@ -4,16 +4,17 @@
 //   node .claude/skills/codex/run.mjs lookup [--model m] [--effort e] [--dir d] <<'EOF' …
 //   node .claude/skills/codex/run.mjs edit --dir ../wo-x --allow src/ [--allow …] [--resume <thread>] <<'EOF' …
 //
-// While it runs, what Codex is doing is kept in a status file in ~/.claude/codex-runs, for a UI to show.
+// While it runs, what Codex is doing is kept in a status file in ~/.claude/codex-runs, for a UI to show. It is rewritten
+// every 5 seconds, so one that says `running` but is older than 30 seconds belongs to a run that was killed.
 // Prints one JSON report. Exit 0: fine. 1: the run failed. 2: bad arguments, or changes that need a look.
 import { execFileSync, spawn } from "node:child_process";
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	readFileSync,
 	readdirSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -145,12 +146,15 @@ export function formatReport({ result, ...findings }, limit = 6000) {
 // Outside what a run can write. One file per run, kept for a day after it ends.
 const RUNS = join(homedir(), ".claude", "codex-runs");
 
-// One line of plain text: the task and Codex's commands are shown in a terminal.
+// One line of plain text, without control or invisible characters: the task and Codex's commands are shown in a terminal.
 export const oneLine = (text, limit = 80) => {
-	const line = String(text)
-		.replace(/[\x00-\x1f\x7f-\x9f]+/g, " ")
-		.trim();
-	return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
+	const line = Array.from(
+		String(text)
+			.slice(0, 1000)
+			.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ")
+			.trim()
+	);
+	return line.length > limit ? `${line.slice(0, limit - 1).join("")}…` : line.join("");
 };
 
 export const titleOf = (task) => oneLine(task.split("\n")[0].replace(/^#+\s*/, ""));
@@ -163,17 +167,36 @@ export function activityOf({ type, item }) {
 		if (type === "item.completed") return "thinking";
 		// Without the shell that launches it.
 		const command = String(item.command)
+			.slice(0, 1000)
 			.replace(/^.*?\b(powershell|pwsh|cmd|bash)(\.exe)?"?\s+.*?(-Command|-lc|\/c)\s+/i, "")
 			.replace(/^(["'])(.*)\1$/s, "$2");
 		return oneLine(`running ${command}`);
 	}
 	if (item.type === "file_change")
-		return oneLine(`editing ${(item.changes || []).map((c) => basename(c.path)).join(", ")}`);
+		return oneLine(
+			`editing ${[item.changes]
+				.flat()
+				.flatMap((c) => (typeof c?.path === "string" ? [basename(c.path)] : []))
+				.join(", ")}`
+		);
 	if (item.type === "reasoning") return "thinking";
 	return undefined;
 }
 
-// Writing the status never fails a run.
+// Old status files go; anything else in the folder is left alone.
+function prune(folder) {
+	for (const name of readdirSync(folder).filter((n) => /^\d+-\d+\.json$/.test(n))) {
+		try {
+			const file = join(folder, name);
+			const info = lstatSync(file);
+			if (info.isFile() && Date.now() - info.mtimeMs > 24 * 60 * 60_000) rmSync(file);
+		} catch {
+			// Gone already, or in use.
+		}
+	}
+}
+
+// The status only feeds a display, so nothing here may fail or delay a run.
 export function trackRun(fields, folder = RUNS) {
 	const file = join(folder, `${fields.startedAt}-${process.pid}.json`);
 	const status = { ...fields, state: "running", activity: "starting" };
@@ -186,38 +209,47 @@ export function trackRun(fields, folder = RUNS) {
 	};
 	try {
 		mkdirSync(folder, { recursive: true });
-		for (const name of readdirSync(folder)) {
-			const old = join(folder, name);
-			if (Date.now() - statSync(old).mtimeMs > 24 * 60 * 60_000) rmSync(old);
-		}
+		prune(folder);
 	} catch {
 		// As above.
 	}
 	save();
-	// A command can be silent for minutes; the heartbeat tells a live run from a killed one.
-	const beat = setInterval(save, 5000);
+	// A command can be silent for minutes; the heartbeat tells a live run from a killed one. It mustn't keep the process
+	// alive: after an error, nothing else would end it.
+	const beat = setInterval(save, 5000).unref();
+	const end = (state) => {
+		if (status.state !== "running") return;
+		clearInterval(beat);
+		process.removeListener("exit", onExit);
+		Object.assign(status, { state, activity: "" });
+		save();
+	};
+	// An early exit, so the run isn't left showing as running. Exit code 2 means it needs a look.
+	const onExit = (code) => end(code === 2 ? "check" : "failed");
+	process.on("exit", onExit);
 	return {
 		event(event) {
-			const activity = activityOf(event);
-			if (!activity) return;
-			status.activity = activity;
-			save();
+			try {
+				const activity = activityOf(event);
+				if (!activity) return;
+				status.activity = activity;
+				save();
+			} catch {
+				// An event of an unexpected shape.
+			}
 		},
-		end(state) {
-			if (status.state !== "running") return;
-			clearInterval(beat);
-			Object.assign(status, { state, activity: "" });
-			save();
-		},
+		end,
 	};
 }
 
 // Calls back with each whole line of a stream that arrives in chunks.
 export function lineReader(onLine) {
-	let rest = "";
+	// Kept in parts, so a long line isn't copied and split again for every chunk of it.
+	let parts = [];
 	return (chunk) => {
-		const lines = (rest + chunk).split("\n");
-		rest = lines.pop();
+		if (!chunk.includes("\n")) return void parts.push(chunk);
+		const lines = (parts.join("") + chunk).split("\n");
+		parts = [lines.pop()];
 		lines.forEach(onLine);
 	};
 }
@@ -297,9 +329,11 @@ function exec(entry, args, { dir, env, input, minutes, onEvent }) {
 			const event = parseEvent(line);
 			if (event) onEvent(event);
 		});
+		// A character split between two chunks stays whole.
+		child.stdout.setEncoding("utf8");
 		child.stdout.on("data", (c) => {
 			stdout += c;
-			readLines(String(c));
+			readLines(c);
 		});
 		child.stderr.on("data", (c) => (stderr += c));
 		child.on("close", (code) => {
@@ -365,8 +399,6 @@ async function main() {
 		folder: basename(dir),
 		startedAt: started,
 	});
-	// Whatever ends the process early, the run isn't left showing as running.
-	process.on("exit", () => tracked.end("failed"));
 	const run = await exec(entry, codexArgs(options, join(here, "schema.json")), {
 		dir,
 		env: cleanEnv(process.env, dir),

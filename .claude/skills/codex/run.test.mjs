@@ -1,6 +1,6 @@
 // Tests for run.mjs: `node --test .claude/skills/codex/run.test.mjs` (also run by the CI `hooks` job). No Codex needed.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -177,6 +177,8 @@ test("the title is the task's first line, as plain short text", () => {
 	assert.equal(titleOf("## List callers\nof x"), "List callers");
 	assert.equal(titleOf("a\u001b[31mb"), "a [31mb");
 	assert.equal(titleOf("y".repeat(200)).length, 80);
+	assert.equal(titleOf("rg \u202eevil\u202c x\u2028y"), "rg  evil  x y");
+	assert.equal(titleOf("😀".repeat(200)), `${"😀".repeat(79)}…`);
 });
 
 test("events say what Codex is doing", () => {
@@ -191,6 +193,8 @@ test("events say what Codex is doing", () => {
 	assert.equal(item("item.completed", change), "editing b.ts, c.ts");
 	assert.equal(item("item.completed", { type: "agent_message", text: "x" }), undefined);
 	assert.equal(activityOf({ type: "thread.started" }), undefined);
+	for (const changes of [[{ kind: "add" }], [null], "a.ts", undefined])
+		assert.equal(item("item.started", { type: "file_change", changes }), "editing");
 });
 
 test("lines split across chunks are read whole", () => {
@@ -200,11 +204,9 @@ test("lines split across chunks are read whole", () => {
 	assert.deepEqual(lines, ["abc", "d", ""]);
 });
 
-test("the status file follows a run to its end, and old ones are removed", (t) => {
+test("the status file follows a run to its end", (t) => {
 	const folder = mkdtempSync(join(tmpdir(), "codex-runs-"));
 	t.after(() => rmSync(folder, { recursive: true, force: true }));
-	writeFileSync(join(folder, "old.json"), "{}");
-	utimesSync(join(folder, "old.json"), new Date(0), new Date(0));
 	const tracked = trackRun({ title: "x", startedAt: 1 }, folder);
 	const [name, ...others] = readdirSync(folder);
 	assert.deepEqual(others, []);
@@ -223,4 +225,31 @@ test("a status folder that can't be written doesn't stop a run", (t) => {
 	writeFileSync(join(folder, "file"), "");
 	const tracked = trackRun({ startedAt: 1 }, join(folder, "file"));
 	tracked.end("done");
+});
+
+test("an error during a run ends the process and marks the status", (t) => {
+	const folder = mkdtempSync(join(tmpdir(), "codex-runs-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	const script = `
+		import { trackRun } from ${JSON.stringify(new URL("./run.mjs", import.meta.url).href)};
+		trackRun({ startedAt: 1 }, ${JSON.stringify(folder)});
+		Promise.reject(new Error("x")).catch(() => (process.exitCode = 2));
+	`;
+	const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+		timeout: 10_000,
+	});
+	assert.equal(run.status, 2);
+	const [name] = readdirSync(folder);
+	assert.equal(JSON.parse(readFileSync(join(folder, name), "utf8")).state, "check");
+});
+
+test("only old status files are removed", (t) => {
+	const folder = mkdtempSync(join(tmpdir(), "codex-runs-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	mkdirSync(join(folder, "1-1.json"));
+	for (const name of ["2-2.json", "notes.txt"]) writeFileSync(join(folder, name), "");
+	for (const name of ["1-1.json", "2-2.json", "notes.txt"])
+		utimesSync(join(folder, name), new Date(0), new Date(0));
+	trackRun({ startedAt: 3 }, folder).end("done");
+	assert.deepEqual(readdirSync(folder).sort(), ["1-1.json", `3-${process.pid}.json`, "notes.txt"]);
 });
