@@ -43,3 +43,10 @@ The workflow overhaul (#185, D10 in `docs/workflow-audit/REQUIREMENTS.md`) repla
 - Every milestone's done condition includes the pruning step (until the 2026-12-11 amendment).
 - Instructions are reviewed like code: they change only through PRs, and an agent never merges its own changes to
   `.claude/**` or `CLAUDE.md`.
+
+## Amendment, 2026-12-13: AGENTS.md and a shared line budget
+With Codex delegation ([0035](0035-codex-delegation.md)):
+- Facts and rules that every agent needs are in the root `AGENTS.md`; the root `CLAUDE.md` imports it and holds only
+  Claude's process.
+- The two together stay under 120 lines. This replaces the 100-line limit on `CLAUDE.md`.
+- An agent never merges its own changes to `AGENTS.md`, as with `CLAUDE.md`.

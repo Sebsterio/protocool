@@ -42,3 +42,7 @@ docs-and-tests merge rule above and retires the milestone runs of [0030](0030-mi
 - The guard can't see the reviewer's verdict: that condition rests on Claude's procedure, not on the hook.
 - Claude adds the `manual merge` label to an open PR when it determines it cannot merge the PR, decides to leave the
   merge to the user, or attempts the merge and fails. The handoff includes the PR link and the reason.
+
+## Amendment (2026-12-13): the files Codex and other agents read
+With Codex delegation ([0035](0035-codex-delegation.md)), the user also merges any PR that touches `.codex/**`,
+`.agents/**` or any `AGENTS.md`, and the agent and secret-scan config.
