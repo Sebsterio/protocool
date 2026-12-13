@@ -1,6 +1,6 @@
 import { useCommit } from "@/contexts/alert";
 import type { DeletedEntry, Menu, ModalView } from "@/contexts/modal";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { ErrorBoundary } from "@/components";
 import { ALERT_ID } from "@/containers/alert/alert";
@@ -8,7 +8,7 @@ import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
-import { BrokenMenu, DeletedToast, PickBanner, ReplaceConfirm } from "./components";
+import { BrokenMenu, DeletedToast } from "./components";
 
 import "./modal.scss";
 
@@ -17,7 +17,7 @@ import "./modal.scss";
  * Fills page (pos. fixed)
  * Content wrapper: centered, not scrollable
  * Content: no assumptions
- * Also shows, outside the dialog, Duplicate's pick banner and confirmation, and the Delete toast
+ * Also shows the Delete toast, outside the dialog
  *************************************************/
 
 // The dialog's name where the menu has no heading of its own to point at
@@ -38,9 +38,6 @@ const menuKey = (menu: Menu) => {
 export interface ModalProps {
 	view: ModalView;
 	closeModal: () => void;
-	cancelPicking: () => void;
-	confirmReplace: () => void;
-	cancelReplace: () => void;
 	deleted: DeletedEntry | null;
 	undoDelete: (deleted: DeletedEntry) => void;
 	isUndoing: boolean;
@@ -50,9 +47,6 @@ export interface ModalProps {
 const Modal = ({
 	view,
 	closeModal,
-	cancelPicking,
-	confirmReplace,
-	cancelReplace,
 	deleted,
 	undoDelete,
 	isUndoing,
@@ -67,22 +61,7 @@ const Modal = ({
 	// The menu has a dialog of its own open. The alert then belongs to that one: an element can have only one owner
 	const [isCovered, setIsCovered] = useState(false);
 
-	const isPicking = view.mode === "picking";
-
-	// Escape cancels the pick mode (D-1); while the confirmation shows, it cancels that instead (AskDialog, D-3)
-	useEffect(() => {
-		if (!isPicking) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") cancelPicking();
-		};
-		document.addEventListener("keydown", onKey);
-		return () => document.removeEventListener("keydown", onKey);
-	}, [isPicking, cancelPicking]);
-
-	const menu =
-		view.mode === "entry" || view.mode === "protocol-target" || view.mode === "protocol"
-			? view
-			: null;
+	const menu = view.mode === "closed" ? null : view;
 
 	return (
 		<>
@@ -138,15 +117,6 @@ const Modal = ({
 				</div>
 			)}
 
-			{isPicking && <PickBanner onCancel={cancelPicking} />}
-			{view.mode === "confirming" && (
-				<ReplaceConfirm
-					cell={view.destination}
-					onContinue={confirmReplace}
-					onCancel={cancelReplace}
-					isPending={isPending}
-				/>
-			)}
 			{deleted && (
 				<DeletedToast
 					key={`${deleted.entry.date}:${deleted.entry.targetId}`}

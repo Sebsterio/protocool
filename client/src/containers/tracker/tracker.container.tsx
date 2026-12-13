@@ -1,17 +1,33 @@
 import { useModal } from "@/contexts/modal";
 import { memo, useLayoutEffect } from "react";
 
+import { PickBanner, ReplaceConfirm } from "./components";
 import TrackerPage from "./tracker.page";
+import { useDuplicate } from "./use-duplicate";
 
 // The container renders on every change of the modal and the toast; the grid needn't
 const Page = memo(TrackerPage);
 
 const TrackerPageContainer = () => {
-	const { cancelOpening } = useModal();
+	const { cancelOpening, isUndoing } = useModal();
+	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } = useDuplicate();
 	// A cell whose entry is still being read must not open over another page. A layout effect, so that its cleanup runs
 	// as the Tracker leaves and not some time after
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
-	return <Page cellSize={90} />;
+	return (
+		<>
+			<Page cellSize={90} openCell={handleCell} isPickingDate={!!pick} />
+			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} />}
+			{pick?.mode === "confirming" && (
+				<ReplaceConfirm
+					cell={pick.destination}
+					onContinue={confirmReplace}
+					onCancel={cancelReplace}
+					isPending={isUndoing}
+				/>
+			)}
+		</>
+	);
 };
 
 export default TrackerPageContainer;

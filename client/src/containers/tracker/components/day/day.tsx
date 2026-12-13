@@ -1,3 +1,4 @@
+import type { CellRef } from "@/contexts/modal";
 import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@workout-optimizer/shared";
@@ -13,9 +14,11 @@ interface DayProps {
 	day: number;
 	byCell: Map<string, EntryData>;
 	byTarget: Map<string, EntryData[]>;
+	openCell: (cell: CellRef) => void;
+	isPickingDate: boolean;
 }
 
-const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
+const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate }: DayProps) => {
 	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
 
 	return (
@@ -31,6 +34,8 @@ const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
 						date={date}
 						target={target}
 						entry={entry}
+						openCell={openCell}
+						isPickingDate={isPickingDate}
 						recoveryLevel={getRecoveryLevel(
 							date,
 							targetEntries,

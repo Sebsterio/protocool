@@ -1,3 +1,4 @@
+import type { CellRef } from "@/contexts/modal";
 import { useEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import { DATA_LIMITS } from "@workout-optimizer/shared";
@@ -13,7 +14,15 @@ import { visibleTargets } from "./tracker.utils";
 // every recovery that reaches into the table.
 const MAX_RECOVERY_DAYS = DATA_LIMITS.recovery;
 
-const TrackerPage = ({ cellSize }: { cellSize: number }) => {
+interface TrackerPageProps {
+	cellSize: number;
+	/** A click on a cell: opens it, or picks it as Duplicate's destination. */
+	openCell: (cell: CellRef) => void;
+	/** Duplicate's pick mode is on (D-1). */
+	isPickingDate: boolean;
+}
+
+const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) => {
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
 
@@ -79,7 +88,7 @@ const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 			tableRef={tableRef}
 			setFirstDayRendered={setFirstDayRendered}
 			cellSize={cellSize}
-			sideColumn={<Side protocol={protocol} />}
+			sideColumn={<Side protocol={protocol} isPickingDate={isPickingDate} />}
 		>
 			{Array.from({ length: cols }, (_, i) => firstDayRendered + i).map((dateOffset) => (
 				<Day
@@ -88,6 +97,8 @@ const TrackerPage = ({ cellSize }: { cellSize: number }) => {
 					targets={targets}
 					byCell={byCell}
 					byTarget={byTarget}
+					openCell={openCell}
+					isPickingDate={isPickingDate}
 				/>
 			))}
 		</TrackerTable>

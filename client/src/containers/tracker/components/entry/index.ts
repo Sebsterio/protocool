@@ -1,1 +1,1 @@
-export { default as Entry } from "./entry.container";
+export { default as Entry } from "./entry";

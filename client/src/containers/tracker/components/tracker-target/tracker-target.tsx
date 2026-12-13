@@ -11,9 +11,16 @@ export interface TrackerTargetProps {
 	protocolId: string;
 	target: Target;
 	openModal: (menu: PageMenu) => void;
+	/** Duplicate's pick mode is on: the header does nothing (T-5). */
+	isPickingDate: boolean;
 }
 
-export const TrackerTarget = ({ protocolId, target, openModal }: TrackerTargetProps) => {
+export const TrackerTarget = ({
+	protocolId,
+	target,
+	openModal,
+	isPickingDate,
+}: TrackerTargetProps) => {
 	const { id, icon, name } = target;
 
 	let nameClass = "tracker-target__name";
@@ -22,7 +29,11 @@ export const TrackerTarget = ({ protocolId, target, openModal }: TrackerTargetPr
 	return (
 		<div
 			className="tracker-target"
-			onClick={() => openModal({ mode: "protocol-target", protocolId, targetId: id })}
+			onClick={
+				isPickingDate
+					? undefined
+					: () => openModal({ mode: "protocol-target", protocolId, targetId: id })
+			}
 		>
 			{icon && (
 				<div className="tracker-target__icon">
