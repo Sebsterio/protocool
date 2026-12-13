@@ -8,6 +8,11 @@ description: Delegate a bounded task to the OpenAI Codex CLI (broad lookups, mec
 Always go through `run.mjs`; the guard blocks direct `codex` calls. It isolates the run from the user's Codex config,
 strips tokens from the environment and checks what changed. Say in one line which mode, model and why.
 
+The user follows runs from the terminal, so for every run:
+- give the Bash call the description `Codex <mode> · <model>: <what it does>`;
+- set `run_in_background`, which lists it with the background tasks;
+- make the task's first line a short summary: it is the run's title in `~/.claude/codex-runs/`.
+
 ## What to send
 | Task | Mode | `--model` / `--effort` |
 |---|---|---|
@@ -29,7 +34,7 @@ EOF
 
 ## Edit
 1. `git worktree add ../wo-<name> -b <branch> origin/main`, then `npm ci` there (Codex has no network).
-2. Run with `run_in_background`. Give the goal, the spec ID or issue, the check that proves it, and each allowed path
+2. Run it. Give the goal, the spec ID or issue, the check that proves it, and each allowed path
    prefix as `--allow`:
 ```bash
 node .claude/skills/codex/run.mjs edit --dir ../wo-<name> --allow client/src/utils/ --allow client/test/unit/ <<'EOF'

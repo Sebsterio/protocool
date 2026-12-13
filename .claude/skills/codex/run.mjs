@@ -4,10 +4,19 @@
 //   node .claude/skills/codex/run.mjs lookup [--model m] [--effort e] [--dir d] <<'EOF' …
 //   node .claude/skills/codex/run.mjs edit --dir ../wo-x --allow src/ [--allow …] [--resume <thread>] <<'EOF' …
 //
+// While it runs, what Codex is doing is kept in a status file in ~/.claude/codex-runs, for a UI to show.
 // Prints one JSON report. Exit 0: fine. 1: the run failed. 2: bad arguments, or changes that need a look.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -131,6 +140,96 @@ export function formatReport({ result, ...findings }, limit = 6000) {
 	return `${JSON.stringify(findings, null, 1)}\n--- Codex's answer ---\n${cut}`;
 }
 
+// ---- Status ----
+
+// Outside what a run can write. One file per run, kept for a day after it ends.
+const RUNS = join(homedir(), ".claude", "codex-runs");
+
+// One line of plain text: the task and Codex's commands are shown in a terminal.
+export const oneLine = (text, limit = 80) => {
+	const line = String(text)
+		.replace(/[\x00-\x1f\x7f-\x9f]+/g, " ")
+		.trim();
+	return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
+};
+
+export const titleOf = (task) => oneLine(task.split("\n")[0].replace(/^#+\s*/, ""));
+
+// What an event of `codex exec --json` says Codex is doing, or undefined if it says nothing new.
+export function activityOf({ type, item }) {
+	if (type === "turn.started") return "thinking";
+	if (!item || (type !== "item.started" && type !== "item.completed")) return undefined;
+	if (item.type === "command_execution") {
+		if (type === "item.completed") return "thinking";
+		// Without the shell that launches it.
+		const command = String(item.command)
+			.replace(/^.*?\b(powershell|pwsh|cmd|bash)(\.exe)?"?\s+.*?(-Command|-lc|\/c)\s+/i, "")
+			.replace(/^(["'])(.*)\1$/s, "$2");
+		return oneLine(`running ${command}`);
+	}
+	if (item.type === "file_change")
+		return oneLine(`editing ${(item.changes || []).map((c) => basename(c.path)).join(", ")}`);
+	if (item.type === "reasoning") return "thinking";
+	return undefined;
+}
+
+// Writing the status never fails a run.
+export function trackRun(fields, folder = RUNS) {
+	const file = join(folder, `${fields.startedAt}-${process.pid}.json`);
+	const status = { ...fields, state: "running", activity: "starting" };
+	const save = () => {
+		try {
+			writeFileSync(file, JSON.stringify({ ...status, updatedAt: Date.now() }));
+		} catch {
+			// Only the display misses it.
+		}
+	};
+	try {
+		mkdirSync(folder, { recursive: true });
+		for (const name of readdirSync(folder)) {
+			const old = join(folder, name);
+			if (Date.now() - statSync(old).mtimeMs > 24 * 60 * 60_000) rmSync(old);
+		}
+	} catch {
+		// As above.
+	}
+	save();
+	// A command can be silent for minutes; the heartbeat tells a live run from a killed one.
+	const beat = setInterval(save, 5000);
+	return {
+		event(event) {
+			const activity = activityOf(event);
+			if (!activity) return;
+			status.activity = activity;
+			save();
+		},
+		end(state) {
+			if (status.state !== "running") return;
+			clearInterval(beat);
+			Object.assign(status, { state, activity: "" });
+			save();
+		},
+	};
+}
+
+// Calls back with each whole line of a stream that arrives in chunks.
+export function lineReader(onLine) {
+	let rest = "";
+	return (chunk) => {
+		const lines = (rest + chunk).split("\n");
+		rest = lines.pop();
+		lines.forEach(onLine);
+	};
+}
+
+const parseEvent = (line) => {
+	try {
+		return JSON.parse(line);
+	} catch {
+		return undefined;
+	}
+};
+
 // ---- Running ----
 
 // These run outside the sandbox, on a folder Codex has written to.
@@ -184,7 +283,7 @@ function killTree(child) {
 	}
 }
 
-function exec(entry, args, { dir, env, input, minutes }) {
+function exec(entry, args, { dir, env, input, minutes, onEvent }) {
 	return new Promise((done) => {
 		const child = spawn(process.execPath, [entry, ...args], { cwd: dir, env });
 		let stdout = "";
@@ -194,7 +293,14 @@ function exec(entry, args, { dir, env, input, minutes }) {
 			timedOut = true;
 			killTree(child);
 		}, minutes * 60_000);
-		child.stdout.on("data", (c) => (stdout += c));
+		const readLines = lineReader((line) => {
+			const event = parseEvent(line);
+			if (event) onEvent(event);
+		});
+		child.stdout.on("data", (c) => {
+			stdout += c;
+			readLines(String(c));
+		});
 		child.stderr.on("data", (c) => (stderr += c));
 		child.on("close", (code) => {
 			clearTimeout(timer);
@@ -207,12 +313,8 @@ function exec(entry, args, { dir, env, input, minutes }) {
 export function readEvents(jsonl) {
 	const report = { thread: "", message: "", usage: null, errors: [] };
 	for (const line of jsonl.split("\n")) {
-		let event;
-		try {
-			event = JSON.parse(line);
-		} catch {
-			continue;
-		}
+		const event = parseEvent(line);
+		if (!event) continue;
 		if (event.type === "thread.started") report.thread = event.thread_id;
 		if (event.type === "item.completed" && event.item.type === "agent_message")
 			report.message = event.item.text;
@@ -255,11 +357,22 @@ async function main() {
 	const preamble = readFileSync(join(here, "worker.md"), "utf8");
 	const allowed = options.allow.length ? `\nAllowed paths: ${options.allow.join(", ")}\n` : "";
 	const started = Date.now();
+	const tracked = trackRun({
+		mode: options.mode,
+		model: options.model,
+		effort: options.effort,
+		title: titleOf(task),
+		folder: basename(dir),
+		startedAt: started,
+	});
+	// Whatever ends the process early, the run isn't left showing as running.
+	process.on("exit", () => tracked.end("failed"));
 	const run = await exec(entry, codexArgs(options, join(here, "schema.json")), {
 		dir,
 		env: cleanEnv(process.env, dir),
 		input: `${preamble}${allowed}\n## Task\n${task}\n`,
 		minutes: Number(options.minutes),
+		onEvent: tracked.event,
 	});
 	const events = readEvents(run.stdout);
 	let result = events.message;
@@ -313,6 +426,7 @@ async function main() {
 
 	console.log(formatReport(report));
 	const suspect = moved || report.outOfScope?.length || report.hidden;
+	tracked.end(suspect ? "check" : failed ? "failed" : "done");
 	process.exitCode = suspect ? 2 : failed ? 1 : 0;
 }
 

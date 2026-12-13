@@ -1,21 +1,33 @@
 // Tests for run.mjs: `node --test .claude/skills/codex/run.test.mjs` (also run by the CI `hooks` job). No Codex needed.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import {
+	activityOf,
 	cleanEnv,
 	codexArgs,
 	formatReport,
 	hiddenFiles,
 	ignoredFiles,
 	isTested,
+	lineReader,
 	outOfScope,
 	parseArgs,
 	readEvents,
+	titleOf,
+	trackRun,
 } from "./run.mjs";
 
 const ID = "01a270ec-c398-72b1-a1ff-43bf677539f4";
@@ -159,4 +171,56 @@ test("the report takes the last message, usage and errors from the event stream"
 		usage: { input_tokens: 1 },
 		errors: ["quota"],
 	});
+});
+
+test("the title is the task's first line, as plain short text", () => {
+	assert.equal(titleOf("## List callers\nof x"), "List callers");
+	assert.equal(titleOf("a\u001b[31mb"), "a [31mb");
+	assert.equal(titleOf("y".repeat(200)).length, 80);
+});
+
+test("events say what Codex is doing", () => {
+	const item = (type, fields) => activityOf({ type, item: fields });
+	const command = {
+		type: "command_execution",
+		command: '"C:\\Windows\\powershell.exe" -NoProfile -Command "npm test"',
+	};
+	assert.equal(item("item.started", command), "running npm test");
+	assert.equal(item("item.completed", command), "thinking");
+	const change = { type: "file_change", changes: [{ path: "a/b.ts" }, { path: "c.ts" }] };
+	assert.equal(item("item.completed", change), "editing b.ts, c.ts");
+	assert.equal(item("item.completed", { type: "agent_message", text: "x" }), undefined);
+	assert.equal(activityOf({ type: "thread.started" }), undefined);
+});
+
+test("lines split across chunks are read whole", () => {
+	const lines = [];
+	const read = lineReader((line) => lines.push(line));
+	for (const chunk of ["ab", "c\nd", "\n\ne"]) read(chunk);
+	assert.deepEqual(lines, ["abc", "d", ""]);
+});
+
+test("the status file follows a run to its end, and old ones are removed", (t) => {
+	const folder = mkdtempSync(join(tmpdir(), "codex-runs-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	writeFileSync(join(folder, "old.json"), "{}");
+	utimesSync(join(folder, "old.json"), new Date(0), new Date(0));
+	const tracked = trackRun({ title: "x", startedAt: 1 }, folder);
+	const [name, ...others] = readdirSync(folder);
+	assert.deepEqual(others, []);
+	const status = () => JSON.parse(readFileSync(join(folder, name), "utf8"));
+	assert.equal(status().state, "running");
+	tracked.event({ type: "turn.started" });
+	assert.equal(status().activity, "thinking");
+	tracked.end("done");
+	tracked.end("failed");
+	assert.equal(status().state, "done");
+});
+
+test("a status folder that can't be written doesn't stop a run", (t) => {
+	const folder = mkdtempSync(join(tmpdir(), "codex-runs-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	writeFileSync(join(folder, "file"), "");
+	const tracked = trackRun({ startedAt: 1 }, join(folder, "file"));
+	tracked.end("done");
 });
