@@ -33,6 +33,9 @@ The user is the source of intent, recorded in docs/spec/. When code, tests or do
 - You may squash-merge a PR into `main` yourself (`gh pr merge <n> --squash --match-head-commit <sha>`) once `ci-pass`
   is green and the reviewer approves, unless it touches `.claude/**`, `.github/**`, any `CLAUDE.md`, `docs/spec/**` or
   `docs/decisions/**` (or the agent and secret-scan config): the user merges those. The guard checks.
+- Add the `manual merge` label to an open PR (`gh pr edit <n> --add-label "manual merge"`) as soon as you determine
+  you cannot merge it, decide to leave the merge to the user, or attempt to merge it and fail. In the handoff, link
+  the PR and explain why the user needs to merge it.
 
 ## Subagents
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
