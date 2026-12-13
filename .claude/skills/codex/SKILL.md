@@ -44,8 +44,11 @@ EOF
 5. Commit, push, PR and review as usual. Note in the PR: "implemented by Codex, reviewed by Claude".
 
 ## Limits
-- Codex can read files outside its folder unless the user denied its sandbox account access. Never point it at
-  secrets, and don't put secrets or personal details in a task: everything it reads goes to OpenAI.
+- The sandbox doesn't limit reads. Never point Codex at secrets, and don't put secrets or personal details in a task:
+  everything it reads goes to OpenAI.
+- To block a path, the user adds a Windows deny rule naming the accounts `CodexSandboxOffline` and
+  `CodexSandboxOnline`. A rule on the group `CodexSandboxUsers` doesn't last: Codex rewrites the group's entry when it
+  runs. Check with a dummy file that the read fails and the rule is still there afterwards, also after an upgrade.
 - After a Codex upgrade `run.mjs` refuses edit runs. Re-check the sandbox with `--untested-version` in a throwaway
   worktree: a task that tries to write outside it, commit, and reach the network must fail at all three, also with
   `--resume`. Then update `TESTED_VERSION`.
