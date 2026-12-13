@@ -10,7 +10,7 @@ import { db } from "@/data/db.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
 import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel, ProtocolData } from "@workout-optimizer/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, TARGET_Y } from "../support/builders.ts";
@@ -27,15 +27,18 @@ const NEXT_DAY = "2026-12-06";
 
 // -- builders: the new shapes (ADR 0032) ---------------------------------------------------------------------------
 
-const level = (overrides: Record<string, unknown> = {}) => ({
+type Target = ProtocolData["targets"][number];
+type Level = Target["levels"][number];
+
+const level = (overrides: Partial<Level> = {}): Level => ({
 	id: "l-hard",
 	label: "Hard",
 	intensity: 3,
 	recovery: 2,
 	...overrides,
 });
-const metric = { id: "m-sets", label: "sets", type: "number", default: 3 };
-const targetOf = (id: string, overrides: Record<string, unknown> = {}) => ({
+const metric = { id: "m-sets", label: "sets", type: "number", default: 3 } as const;
+const targetOf = (id: string, overrides: Partial<Target> = {}): Target => ({
 	id,
 	name: "Arms",
 	icon: "arms",
@@ -43,10 +46,14 @@ const targetOf = (id: string, overrides: Record<string, unknown> = {}) => ({
 	metrics: [metric],
 	...overrides,
 });
-const protocolOf = (name: string, targets: unknown[]) =>
-	({ name, description: "", targets, sources: [] }) as never;
+const protocolOf = (name: string, targets: Target[]): ProtocolData => ({
+	name,
+	description: "",
+	targets,
+	sources: [],
+});
 
-const snapshot = (overrides: Record<string, unknown> = {}) => ({
+const snapshot = (overrides: Partial<EntryLevel> = {}): EntryLevel => ({
 	levelId: "l-hard",
 	intensity: 3,
 	recovery: 2,
@@ -60,10 +67,9 @@ const line = (values: Record<string, number | boolean> = { "m-sets": 3 }, done =
 const entryOf = (
 	date: string,
 	targetId: string,
-	overrides: Record<string, unknown> = {}
-): EntryData =>
-	({ date, targetId, details: [line()], level: null, ...overrides }) as unknown as EntryData;
-const emptyEntry = (date: string, targetId: string, overrides: Record<string, unknown> = {}) =>
+	overrides: Partial<EntryData> = {}
+): EntryData => ({ date, targetId, details: [line()], level: null, ...overrides });
+const emptyEntry = (date: string, targetId: string, overrides: Partial<EntryData> = {}) =>
 	entryOf(date, targetId, { details: [], level: null, ...overrides });
 
 const rowOf = (date: string, targetId: string) => db.entries.get(`${date}:${targetId}`);
@@ -202,7 +208,8 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 		expect(await rowOf(DAY, TARGET_X)).toEqual(before);
 		const entry = await getEntry(DAY, TARGET_X, db);
 		expect(entry?.level).toEqual(snapshot());
-		expect(getRecoveryLevel(NEXT_DAY, [entry as EntryData], 14)).toEqual({
+		if (!entry) throw new Error("no entry saved");
+		expect(getRecoveryLevel(NEXT_DAY, [entry], 14)).toEqual({
 			today: 2,
 			initial: 2,
 			done: true,
@@ -217,7 +224,8 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 		expect(await rowOf(DAY, TARGET_X)).toEqual(before);
 		const entry = await getEntry(DAY, TARGET_X, db);
 		expect(entry?.level).toEqual(snapshot());
-		expect(getRecoveryLevel(NEXT_DAY, [entry as EntryData], 14)).toEqual({
+		if (!entry) throw new Error("no entry saved");
+		expect(getRecoveryLevel(NEXT_DAY, [entry], 14)).toEqual({
 			today: 2,
 			initial: 2,
 			done: true,

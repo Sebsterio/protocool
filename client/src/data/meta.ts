@@ -8,6 +8,7 @@ export async function getMeta<K extends MetaKey>(
 	database: AppDatabase = db
 ): Promise<MetaValues[K] | undefined> {
 	// `meta` stores each key with its own value type (MetaValues); the table type can only say "some value".
+	// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the table type cannot tie a key to its value type
 	return (await database.meta.get(key))?.value as MetaValues[K] | undefined;
 }
 

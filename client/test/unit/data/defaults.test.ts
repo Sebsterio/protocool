@@ -24,7 +24,11 @@ import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
 
-const node = async () => (await db.meta.get("node"))!.value as string;
+const node = async () => {
+	const value = (await db.meta.get("node"))?.value;
+	if (typeof value !== "string") throw new Error("no node id stored");
+	return value;
+};
 
 describe("the default records' floor stamp", () => {
 	it("the first start stamps the starter and the settings with the floor stamp, queues them and leaves the clock alone", async () => {

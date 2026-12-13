@@ -62,7 +62,7 @@ export const getUpdatedArray = <T extends object>(
 	val: InputValue
 ): T[] =>
 	// The name is one of the item's own props (an input's name), so the item keeps its shape.
-	arr.map((item, i) => (i === Number(index) ? ({ ...item, [name]: val } as T) : item));
+	arr.map((item, i) => (i === Number(index) ? { ...item, [name]: val } : item));
 
 export const getSplicedArray = <T>(arr: T[], index: Index, count = 1): T[] => {
 	const newArr = [...arr];
