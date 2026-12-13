@@ -3,6 +3,7 @@
 // finders for the tracker's cells. Written before the code (#161, #162, #163), to the shapes and accessible names of
 // #160's brief.
 import { db } from "@/data/db.ts";
+import { listSavedProtocols } from "@/data/protocols.ts";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -154,7 +155,8 @@ export const setupTracker = async (entries = [], targets = TARGETS) => {
 };
 
 /**
- * Holds the next read of a single entry (a clicked cell's), which keeps the value it had when it was asked for.
+ * Holds the next read of a single entry (a clicked cell's), which keeps the value it had when it was asked for. The
+ * cell's target, which the app reads beside it, isn't held.
  * `release()` delivers it and `fail(message)` rejects it; both resolve once the app has handled the result.
  * `releaseUnrendered()` delivers it and resolves before React has rendered it.
  */
@@ -172,8 +174,11 @@ export const holdCellRead = () => {
 		return row;
 	};
 	vi.spyOn(db.entries, "get").mockImplementationOnce((id) => (held = readAndWait(id)));
+	// The app asked for the target before this, so it has it by then
+	const targetRead = () => listSavedProtocols();
 	const deliver = (error) =>
 		act(async () => {
+			await targetRead();
 			settle(error);
 			// The database may still be reading. Once the held read is over, the app handles its result in microtasks, so
 			// before the next task
@@ -183,9 +188,9 @@ export const holdCellRead = () => {
 	// Without `act`: the app's updates from the result are queued, but not rendered yet. Rendering takes a task, so
 	// these microtasks only let the result reach the app
 	const releaseUnrendered = async () => {
-		await row;
+		await Promise.all([row, targetRead()]);
 		settle();
-		for (let i = 0; i < 10; i++) await Promise.resolve();
+		for (let i = 0; i < 30; i++) await Promise.resolve();
 	};
 	return {
 		release: () => deliver(),

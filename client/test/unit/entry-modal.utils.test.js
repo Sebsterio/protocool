@@ -1,11 +1,12 @@
 // The Entry modal's pure rules (#162): the notes' text (M-3, with ADR 0032's string rule) and what Save writes from a
 // line's inputs (M-21).
 import { isCleanString } from "@workout-optimizer/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	MAX_NOTES,
 	cleanNotes,
+	dayOf,
 	lineOf,
 	newRow,
 	rowOf,
@@ -77,5 +78,21 @@ describe("lineOf", () => {
 			values: { "m-sets": 3, "m-warm": false },
 			done: false,
 		});
+	});
+});
+
+describe("dayOf", () => {
+	afterEach(() => vi.useRealTimers());
+
+	it("#214: M-12: is the date's place against the device's local date now, also across a year", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+		expect(["2026-12-30", "2026-12-31", "2027-01-01"].map(dayOf)).toEqual([
+			"past",
+			"today",
+			"future",
+		]);
+		vi.setSystemTime(new Date(2027, 0, 1, 0, 0));
+		expect(dayOf("2026-12-31")).toBe("past");
 	});
 });

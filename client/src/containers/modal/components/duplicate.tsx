@@ -1,4 +1,5 @@
-import type { EntryCell } from "@/containers/entry-modal/entry-modal";
+import type { OpenedCell } from "@/contexts/modal";
+
 import { fromLocalDate } from "@/utils/date";
 
 import { AskDialog } from "./ask-dialog";
@@ -14,7 +15,7 @@ export const PickBanner = ({ onCancel }: { onCancel: () => void }) => (
 );
 
 interface ReplaceConfirmProps {
-	cell: EntryCell;
+	cell: OpenedCell;
 	onContinue: () => void;
 	onCancel: () => void;
 	/** The toast's Undo is being written. */

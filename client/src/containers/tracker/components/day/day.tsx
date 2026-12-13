@@ -28,7 +28,6 @@ const Day = ({ targets, day, byCell, byTarget }: DayProps) => {
 				return (
 					<Entry
 						key={target.id}
-						dateOffset={day}
 						date={date}
 						target={target}
 						entry={entry}

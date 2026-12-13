@@ -195,7 +195,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const openCell = useCallback(
 		({ date, targetId }: CellRef) =>
 			setState((s) =>
-				isUndoing && isCellOf(s.deleted, { date, targetId }) ? s : withOpening(s, { date, targetId })
+				isUndoing && isCellOf(s.deleted, { date, targetId })
+					? s
+					: withOpening(s, { date, targetId })
 			),
 		[isUndoing]
 	);
@@ -228,9 +230,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const confirmReplace = useCallback(
 		() =>
 			setState((s) =>
-				s.view.mode === "confirming"
-					? openEntry(s, s.view.destination, s.view.source.entry)
-					: s
+				s.view.mode === "confirming" ? openEntry(s, s.view.destination, s.view.source.entry) : s
 			),
 		[]
 	);

@@ -1,4 +1,4 @@
-import type { ModalData, ModalMode } from "@/contexts/modal";
+import type { PageMenu } from "@/contexts/modal";
 import type { PublicProtocol } from "@workout-optimizer/shared";
 
 import { Button, Snippet, Spinner, Stack } from "@/components";
@@ -9,7 +9,7 @@ interface ProtocolsListFetchedProps {
 	protocols: PublicProtocol[];
 	downloading: boolean;
 	getProtocols: () => void;
-	openModal: (modal: { mode: ModalMode; data: ModalData }) => void;
+	openModal: (menu: PageMenu) => void;
 }
 
 const ProtocolsList = ({
@@ -18,8 +18,7 @@ const ProtocolsList = ({
 	getProtocols,
 	openModal,
 }: ProtocolsListFetchedProps) => {
-	const viewProtocol = (protocol: PublicProtocol) =>
-		openModal({ mode: "protocol", data: protocol });
+	const viewProtocol = (protocol: PublicProtocol) => openModal({ mode: "protocol", protocol });
 
 	return (
 		<Stack compact>

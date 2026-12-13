@@ -1,5 +1,6 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
+import type { OpenedCell } from "@/contexts/modal";
 import { deleteEntry, saveEntry } from "@/data/entries";
 import type { EntryStamp } from "@/data/entries";
 import { isEmptyEntry } from "@/data/entry-utils";
@@ -8,11 +9,13 @@ import { useLayoutEffect, useState } from "react";
 
 import { ChangedWarning } from "./components";
 import EntryModal from "./entry-modal";
-import type { EntryCell } from "./entry-modal";
 import { deletedSummary } from "./entry-modal.utils";
 
 interface EntryModalContainerProps extends Commit {
-	cellData: EntryCell;
+	/** The cell as its click found it: the version and the target the modal keeps working from. */
+	cell: OpenedCell;
+	/** Duplicate: the source's saved entry, which the modal opens on instead (D-2). */
+	draft?: EntryData;
 	titleId?: string;
 	closeModal: () => void;
 	/** Told whether a dialog of this menu is open above it. */
@@ -37,7 +40,8 @@ interface Conflict extends Save {
 // A failed write rejects before that, so the modal and its draft stay. Everything that saves goes through `save`, which
 // asks first when the cell no longer holds the version the modal opened on (M-24); Delete never asks (M-17).
 const EntryModalContainer = ({
-	cellData,
+	cell,
+	draft,
 	titleId,
 	closeModal,
 	isPending,
@@ -45,7 +49,7 @@ const EntryModalContainer = ({
 	setIsCovered,
 }: EntryModalContainerProps) => {
 	const { startDuplicate, showDeleted } = useModal();
-	const { date, dateOffset, target, stamp: openedStamp } = cellData;
+	const { date, target, stamp: openedStamp } = cell;
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 
 	const isWarning = !!conflict;
@@ -67,7 +71,7 @@ const EntryModalContainer = ({
 			if (result.status === "changed")
 				setConflict({ data, next, stamp: result.stamp, isAgain: !!warned, opener });
 			else if (next === "pick" && result.status === "written" && !result.stamp.deleted)
-				startDuplicate({ date, dateOffset, target, entry: data, stamp: result.stamp });
+				startDuplicate({ entry: data, stamp: result.stamp });
 			else closeModal();
 		});
 	};
@@ -82,7 +86,8 @@ const EntryModalContainer = ({
 	return (
 		<>
 			<EntryModal
-				cellData={cellData}
+				cell={cell}
+				draft={draft}
 				titleId={titleId}
 				isPending={isPending}
 				isCovered={isWarning}

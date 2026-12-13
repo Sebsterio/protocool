@@ -4,7 +4,7 @@ import type { Target } from "@/data/protocol-targets";
 import { DATA_LIMITS } from "@workout-optimizer/shared";
 import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
 
-import { fromLocalDate } from "@/utils/date";
+import { fromLocalDate, toLocalDate } from "@/utils/date";
 import { cleanInput, truncate } from "@/utils/text";
 
 /** An entry holds at most this many lines (M-4). */
@@ -17,10 +17,13 @@ export const MAX_VALUE = DATA_LIMITS.value;
 export const MAX_INTENSITY = DATA_LIMITS.intensity;
 export const MAX_RECOVERY = DATA_LIMITS.recovery;
 
-/** The cell's day, from the device's local date: the day rules depend on it (M-6, M-8, M-12, M-13, D-4). */
+/** The day of a local date, by the device's calendar now: the day rules depend on it (M-6, M-8, M-12, M-13, D-4). */
 export type Day = "past" | "today" | "future";
-export const dayOf = (dateOffset: number): Day =>
-	dateOffset < 0 ? "past" : dateOffset > 0 ? "future" : "today";
+export const dayOf = (date: string): Day => {
+	const today = toLocalDate(new Date());
+	// ISO dates sort by time
+	return date < today ? "past" : date > today ? "future" : "today";
+};
 
 /** A level set now is done on a past day, planned on a future one, and as the switch says today (M-12, M-15). */
 export const doneOn = (day: Day, logging: boolean): boolean =>
@@ -36,12 +39,12 @@ export const levelState = (level: EntryLevel | null | undefined) =>
  */
 export function openingEntry(
 	entry: EntryData | undefined,
-	template: EntryData | undefined,
+	draft: EntryData | undefined,
 	day: Day
 ): Pick<EntryData, "details" | "level" | "notes"> {
-	const source = template ?? entry;
+	const source = draft ?? entry;
 	if (!source) return { details: [], level: null };
-	if (!template || day !== "future") return source;
+	if (!draft || day !== "future") return source;
 	return {
 		...source,
 		details: source.details.map((line) => ({ ...line, done: false })),

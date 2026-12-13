@@ -6,12 +6,8 @@ const ModalContainer = () => {
 	const modal = useModal();
 	return (
 		<Modal
-			mode={modal.mode}
-			data={modal.data}
-			isOpen={modal.isOpen}
+			view={modal.view}
 			closeModal={modal.closeModal}
-			picking={modal.picking}
-			confirming={modal.confirming}
 			cancelPicking={modal.cancelPicking}
 			confirmReplace={modal.confirmReplace}
 			cancelReplace={modal.cancelReplace}

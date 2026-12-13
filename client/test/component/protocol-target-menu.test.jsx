@@ -18,8 +18,15 @@ const renderMenu = async (menuTarget = arms) => {
 		name: "My protocol",
 		targets: [menuTarget, back],
 	});
-	const data = { protocolId: "p1", target: menuTarget };
-	const Menu = () => <ProtocolTargetMenu data={data} closeModal={() => {}} {...useCommit()} />;
+	const closeModal = () => {};
+	const Menu = () => (
+		<ProtocolTargetMenu
+			protocolId="p1"
+			targetId={menuTarget.id}
+			closeModal={closeModal}
+			{...useCommit()}
+		/>
+	);
 	await renderAt(Menu, { url: "/protocols/p1/edit" });
 	await screen.findByRole("heading", { name: "Edit Target" });
 };
