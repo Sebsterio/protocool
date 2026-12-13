@@ -21,7 +21,7 @@ import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { until } from "../support/async.ts";
+import { flushIo, until } from "../support/async.ts";
 import {
 	ID_A,
 	ID_B,
@@ -221,7 +221,7 @@ describe("the account is checked before every request", () => {
 });
 
 describe("clearing the local data during a sync", () => {
-	it("waits for the running sync, and nothing of the old account is left", async () => {
+	it("ADR 0034: waits for the running sync, and nothing of the old account is left", async () => {
 		await saveProtocol(ID_A, protocolData("Old"));
 		const gate = Promise.withResolvers<void>();
 		fake.push(0, async (request) => {
@@ -234,7 +234,7 @@ describe("clearing the local data during a sync", () => {
 
 		let cleared = false;
 		const clearing = clearLocalData().then(() => (cleared = true));
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await flushIo(); // nothing to wait for: the clear is held behind the open request
 		expect(cleared).toBe(false); // waits for the sync in flight
 		gate.resolve();
 		await clearing;

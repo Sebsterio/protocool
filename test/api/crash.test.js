@@ -7,6 +7,13 @@ import { cookieHeader } from "./cookies.js";
 
 useChildServer();
 
+/**
+ * Resolves "running" when the process has not exited within 200 ms. A crash can follow an answer, and nothing in the
+ * process shows that it didn't happen: only time does, so this waits a bounded time for an exit.
+ */
+const stillRunning = (exited) =>
+	Promise.race([exited, new Promise((resolve) => setTimeout(() => resolve("running"), 200))]);
+
 /** Signs up through Better Auth and sends the request that used to crash the server: an empty body (it used to be a protocol with no name or targets). */
 async function sendBadSync(base) {
 	const email = `crash-${Date.now()}@example.test`;
@@ -43,9 +50,7 @@ describe("POST /api/sync with an empty body", () => {
 		const after = await fetch(`${base}/api/library`, { signal: AbortSignal.timeout(5_000) });
 		expect(after.status).toBe(200);
 		expect(await after.json()).toEqual([]);
-		expect(
-			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
-		).toBe("running");
+		expect(await stillRunning(exited)).toBe("running");
 	}, 60_000);
 });
 
@@ -79,8 +84,6 @@ describe("before MongoDB has connected", () => {
 			signal: AbortSignal.timeout(10_000),
 		});
 		expect(session.status).toBe(503);
-		expect(
-			await Promise.race([exited, new Promise((r) => setTimeout(() => r("running"), 200))])
-		).toBe("running");
+		expect(await stillRunning(exited)).toBe("running");
 	}, 60_000);
 });
