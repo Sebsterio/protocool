@@ -35,6 +35,8 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
 	// hidden targets (P-31); until M6 adds the checkbox, the publisher allows republishing (ADR 0032).
 	const publication = useMutation({
+		// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
+		networkMode: "always",
 		// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31)
 		mutationFn: async (id: string) => {
 			const current = await getProtocol(id);

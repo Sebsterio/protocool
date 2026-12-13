@@ -11,7 +11,10 @@ const AccountPageContainer = () => {
 	const report = useReport();
 
 	// "Continue as guest": the same database, no sync (ADR 0022)
-	const continueAsGuest = () => report(() => setMode("guest"));
+	const continueAsGuest = () => {
+		clearAlert();
+		report(() => setMode("guest"));
+	};
 
 	// Syncs, asks before dropping unsent changes, ends the session, clears the device. A failure stays signed in.
 	const logout = async () => {

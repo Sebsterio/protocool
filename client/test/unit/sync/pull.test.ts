@@ -424,7 +424,7 @@ describe("P-35: entries deleted with their protocol or target, when another devi
 				cursor,
 				page(
 					[
-						pulledEntry(cursor + 1, UNSEEN, remoteStamp(), "unseen"),
+						pulledEntry(cursor + 1, UNSEEN, shiftStamp(stamp, -1000), "unseen"),
 						pulledEntry(cursor + 2, KNOWN, shiftStamp(stamp, 1000), "newer"),
 					],
 					cursor + 2

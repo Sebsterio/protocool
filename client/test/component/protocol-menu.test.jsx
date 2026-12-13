@@ -1,10 +1,13 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
 import { updateProtocol } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { flushIo } from "../unit/support/async.ts";
 
 import { renderApp } from "./render.jsx";
 import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
@@ -178,6 +181,27 @@ describe("Protocol editor, publishing (#121)", () => {
 
 		expect(await screen.findByText(/no longer exists/)).toBeVisible();
 		expect(sent).toBe(false);
+	});
+
+	it("P-31: offline, Publish fails at once and sends nothing later", async () => {
+		let requests = 0;
+		server.use(
+			http.post("*/api/library", () => {
+				requests++;
+				return HttpResponse.error();
+			})
+		);
+		await renderEditor();
+		onlineManager.setOnline(false);
+		onTestFinished(() => onlineManager.setOnline(true));
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+		expect(requests).toBe(1);
+		onlineManager.setOnline(true);
+		await flushIo();
+		expect(requests).toBe(1);
 	});
 
 	it("P-31: shows the server's message as an alert when publishing fails, and offers Publish again", async () => {
