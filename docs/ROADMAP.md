@@ -33,33 +33,11 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   #139.
 - **M4a: Spec alignment**, closed 2026-12-10 ([plan](ROADMAP-ARCHIVE.md#m4a-spec-alignment)). Epic #165, merged as
   #182.
-
-## M4c: Architecture and code quality (outline)
-**Runs before M4b**, so that M4b restyles components that are already sound (user, 2026-12-12, #200). Epic: #211.
-Targeted: it fixes observed problems and enforces conventions, with no folder reorganization or general frameworks.
-The 2026-12-11 engineering audit ([final synthesis](audits/2026-12-11/final-synthesis.md)) found no payoff for those.
-- Conventions written as an ADR, then the code brought into line:
-  - layering (data layer, contexts, containers, components);
-  - actions carry stable entity ids;
-  - the editing feature owns its draft;
-  - transitions that depend on success await the local commit;
-  - naming and errors.
-- The audit's correctness items: cell activation by target and date, with awaited local commits (#212); protocol edits
-  against the current record (#213); a typed modal payload and draft identity (#214).
-- Decided behaviours that reshape components: Mark done (#215), Duplicate to any row (#216), pick mode (#217), and
-  the Hidden section's actions (#218).
-- Known debt: #197, #198, #133, #137, #136 (needs approval for `eslint-plugin-react` and `eslint-plugin-jsx-a11y`),
-  #207.
-- Test quality (audit A6): event-order tests, fewer fixed sleeps, and no fakes that mirror the algorithm.
-
-**Done when:**
-- Each convention is enforced where a tool can do it: import boundaries in ESLint, type-checked tests, and no `as`
-  casts outside a short allowlist.
-- The audit items' acceptance tests pass.
-- A whole-branch review at `xhigh` finds no convention breaks.
+- **M4c: Architecture and code quality**, closed 2026-12-13, before M4b. Epic #211 has its plan, decisions and PRs.
+  The conventions are [ADR 0034](decisions/0034-client-conventions.md).
 
 ## M4b: UI and design tokens (outline)
-After M4c. Planned when M4 closes ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
+Next. To be planned with the user ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
 - The token contract as plain CSS custom properties: names, roles, and pairs such as a background with its
   on-background colour ([ADR 0003](decisions/0003-theming-tokens-first.md)).
 - 2–3 preset themes, switchable at runtime, with the choice saved.

@@ -45,9 +45,6 @@ imports between these folders, type imports included. It doesn't cover styleshee
 The audit advised against a new notification layer. This is a single callback that replaces an import: without it the
 two folders keep importing each other, and no import rule can hold between them.
 
-Four imports break the table today, and step 12 fixes them: `data/` to `sync/` (twice), `sync/` to `db.ts`, and
-`components/header` to the `NavRoute` type in `routes/`.
-
 **Enforced by** ESLint's built-in `no-restricted-imports`, per folder (M4c step 12).
 
 ### 2. Actions carry ids
@@ -58,9 +55,11 @@ Four imports break the table today, and step 12 fixes them: `data/` to `sync/` (
   current one, inside one transaction.
 - A target that isn't saved yet (Add target, P-17) has no id to name. Its payload is the protocol id and "new", and
   the editor creates the blank draft.
-- Three things carry data, because no stored record is a stand-in for it:
+- Four things carry data, because no stored record is a stand-in for it:
   - Undo: the state it restores (which can be an empty cell, D-6) and the stamp it expects to find;
   - Duplicate: the draft for the destination's cell, built from the saved source (D-2, D-5);
+  - the Entry modal: the entry, its stamp and its target as read at the click, the baseline that Save compares the
+    current record with (M-24);
   - a library protocol, which can't change and may not be saved on the device.
 
 **Enforced by** the typed modal payload (step 8), the tests of #212 and #213, and review.
@@ -98,7 +97,7 @@ target.
 | Sync fails | sets the sync status and retries later | the sync indicator, not an alert; an expired session does alert |
 | Rendering or a live read (`useLiveQuery`) fails | throws | the error boundary, with Try again (A-4) |
 
-- Only the route pages have an error boundary today. Step 8 adds one for the modals and one for the rest of the app.
+- The route pages, the modals and the rest of the app each have an error boundary.
 - An error is swallowed only with a comment that says why.
 
 **Enforced by** review.
@@ -106,7 +105,8 @@ target.
 ### 6. Naming
 - Files are kebab-case. `x.page.tsx` is a route's page, `x.container.tsx` connects data and contexts to the
   presentational `x.tsx`, and a hook with its own file is `use-x.ts`.
-- Callback props are `onX`, and the functions passed to them `handleX`.
+- Callback props for events are `onX`. A prop or function that performs a named action may carry the action's name
+  instead (`openCell`, `cancelPicking`). A handler without a better name is `handleX`.
 - Write functions in `data/`: `save` creates or replaces a whole record, `update` patches part of the current one by
   id, `set` changes a setting, and `delete` and `duplicate` do what they say. `put` is for the low-level writes
   inside a `write()` transaction.
@@ -116,7 +116,6 @@ target.
 
 ## Consequences
 - `.claude/rules/client.md` summarizes these rules for whoever edits `client/src/`, and links here.
-- Code that breaks a rule today is fixed by the M4c step that owns it. The import rules turn on in step 12, together
-  with the moves they need.
+- M4c brought the existing code into line, step by step, and turned the import rules on in step 12.
 - No folders move, and there is no command framework or blanket split into containers and views: the audit found no
   payoff for either. Containers may keep importing each other.
