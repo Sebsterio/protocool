@@ -479,9 +479,12 @@ describe("Leaving the Tracker during Duplicate", () => {
 		expect(getPath()).toBe(path);
 	};
 	const leave = (user) => goTo(user, "Statistics", "/statistics");
+	const goBack = (user) => goTo(user, "Tracker", "/");
+	// The row's name, since a dialog that stayed open shows "squats" too
+	const trackerRow = () => screen.findByText("squats", { selector: ".tracker-target__name" });
 	const comeBack = async (user) => {
-		await goTo(user, "Tracker", "/");
-		await screen.findByText("squats");
+		await goBack(user);
+		await trackerRow();
 	};
 	const expectNoDuplicate = () => {
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
@@ -529,11 +532,12 @@ describe("Leaving the Tracker during Duplicate", () => {
 	});
 
 	it.each([
-		["stays away", async () => {}],
-		["comes back", comeBack],
+		["stays away", async () => {}, async () => {}],
+		// The held write also holds the Tracker's reads, so its rows show only after it
+		["comes back", goBack, trackerRow],
 	])(
 		"D-1, D-5: #217: the pick mode doesn't start when the user leaves during the source's write and %s",
-		async (_name, then) => {
+		async (_name, then, afterWrite) => {
 			const { container, user } = await setupApp();
 			const dialog = await openCell(user, container, NOW, ROW.squats);
 			await user.type(notesOf(dialog), ", edited");
@@ -544,6 +548,7 @@ describe("Leaving the Tracker during Duplicate", () => {
 			await release();
 
 			await closed();
+			await afterWrite();
 			expectNoDuplicate();
 			expect((await stored(NOW, SQUATS.id)).notes).toBe("Heavy day, edited");
 		}
