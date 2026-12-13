@@ -1,6 +1,7 @@
 // A failed live read or any other render error shows a message with Try again, in its own part of the app only (A-4;
 // #214; ADR 0034, section 5). The boundary of the route pages: routing.test.jsx.
 import { db } from "@/data/db.ts";
+import { setMode } from "@/data/meta.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,16 +21,6 @@ afterEach(() => vi.restoreAllMocks());
 
 const button = (scope, name) => within(scope).getByRole("button", { name });
 const broken = new Error("The database is gone");
-const pageHeading = () => screen.findByRole("heading", { name: "Protocols Page" });
-
-// The reads of the mode, in the order the app asks: the header's, then the start guard's
-const failModeRead = (nth) => {
-	const read = db.meta.get.bind(db.meta);
-	let count = 0;
-	vi.spyOn(db.meta, "get").mockImplementation((key) =>
-		key === "mode" && ++count === nth ? Promise.reject(broken) : read(key)
-	);
-};
 
 describe("The modal's error boundary", () => {
 	const openBroken = async () => {
@@ -63,25 +54,42 @@ describe("The modal's error boundary", () => {
 });
 
 describe("The app shell's error boundaries", () => {
-	it("A-4: #214: the header's failed live read shows Try again in its place; the page stays", async () => {
-		failModeRead(1);
-		await renderShell("/protocols/private");
-		const header = await screen.findByRole("banner");
-		expect(within(header).getByText("The navigation failed to load.")).toBeVisible();
-		expect(await pageHeading()).toBeVisible();
+	const header = {
+		isBroken: () => screen.findByText("The navigation failed to load."),
+		retry: () => userEvent.click(button(screen.getByRole("banner"), "Try again")),
+		isBack: () => screen.findByRole("link", { name: /Statistics/ }),
+	};
+	const page = {
+		isBroken: () => screen.findByRole("heading", { name: "Something went wrong" }),
+		retry: () => userEvent.click(button(screen.getByRole("main"), "Try again")),
+		isBack: () => screen.findByRole("heading", { name: "Protocols Page" }),
+	};
 
-		await userEvent.click(button(header, "Try again"));
-		expect(await screen.findByRole("link", { name: /Statistics/ })).toBeVisible();
-		expect(await pageHeading()).toBeVisible();
-	});
+	// Both read the mode (the page through the start guard), so one failure breaks both
+	it.each([
+		["header", "page", header, page],
+		["page", "header", page, header],
+	])(
+		"A-4: #214: after a failed live read, the %s comes back with Try again while the %s is still broken",
+		async (_first, _second, first, second) => {
+			await renderShell("/protocols/private");
+			await first.isBack();
+			await second.isBack();
+			const read = db.meta.get.bind(db.meta);
+			const failing = vi
+				.spyOn(db.meta, "get")
+				.mockImplementation((key) => (key === "mode" ? Promise.reject(broken) : read(key)));
+			await setMode("guest"); // a write makes the live reads run again
+			expect(await first.isBroken()).toBeVisible();
+			expect(await second.isBroken()).toBeVisible();
 
-	it("A-4: #214: the start guard's failed live read shows Try again; the header stays", async () => {
-		failModeRead(2);
-		await renderShell("/protocols/private");
-		expect(await screen.findByRole("heading", { name: "Something went wrong" })).toBeVisible();
-		expect(await screen.findByRole("link", { name: /Statistics/ })).toBeVisible();
-
-		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-		expect(await pageHeading()).toBeVisible();
-	});
+			failing.mockRestore();
+			await first.retry();
+			expect(await first.isBack()).toBeVisible();
+			expect(await second.isBroken()).toBeVisible();
+			await second.retry();
+			expect(await second.isBack()).toBeVisible();
+			expect(await first.isBack()).toBeVisible();
+		}
+	);
 });
