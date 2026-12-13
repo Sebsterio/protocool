@@ -8,8 +8,8 @@
 //   - it is the whole command (nothing chained before or after it);
 //   - squash, with --match-head-commit <sha> equal to the PR's head, and no --admin or --auto;
 //   - the PR goes into main (or master), is open and not a draft, and its `ci-pass` check succeeded;
-//   - no changed file is one the user merges (userMerges: .claude/**, .github/**, any CLAUDE.md, docs/spec/**,
-//     docs/decisions/**, and the agent and secret-scan config).
+//   - no changed file is one the user merges (userMerges: .claude/**, .github/**, .codex/**, .agents/**, any CLAUDE.md
+//     or AGENTS.md, docs/spec/**, docs/decisions/**, and the agent and secret-scan config).
 //   When the PR can't be read, the merge is blocked.
 // - Also blocked: gh api writes (except creating or editing a milestone) and GraphQL mutations, retargeting a PR to
 //   main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, printing the token, git
@@ -18,6 +18,8 @@
 //   a redirect). A command that only names one is allowed: a search pattern (`grep -rn "\.env" server`), a commit
 //   message or PR text, ls, Test-Path, git status. Edit, Write, MultiEdit and NotebookEdit on a .env file are blocked;
 //   the Read tool is covered by the deny rules in settings.json.
+// - codex: a direct call is blocked, apart from --version, --help, `features list` and `login status`. Delegation goes
+//   through .claude/skills/codex/run.mjs, which sets the sandbox and keeps the user's Codex config out.
 // If the hook itself fails, the call is blocked (fail closed).
 //
 // Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
@@ -209,6 +211,8 @@ function isEnvFile(p) {
 // secret-scan config and .env files. A predicate on a repo-relative path.
 const USER_FILES = new Set([
 	"claude.md",
+	"agents.md",
+	"agents.override.md",
 	".mcp.json",
 	".gitleaksignore",
 	".gitleaks.toml",
@@ -224,6 +228,8 @@ function userMerges(p) {
 	return (
 		parts.includes(".claude") ||
 		parts.includes(".github") ||
+		parts.includes(".codex") ||
+		parts.includes(".agents") ||
 		USER_FILES.has(parts.at(-1)) ||
 		path.startsWith("docs/spec/") ||
 		path.startsWith("docs/decisions/") ||
@@ -505,6 +511,70 @@ function checkOther(tokens) {
 	return "";
 }
 
+// ---- codex ----
+
+// Programs that run the command named after their own flags, with the flags of theirs that take a value.
+const RUNNERS = new Map([
+	["npx", ["-p", "--package"]],
+	["bunx", []],
+	["npm-exec", ["-p", "--package"]],
+	["env", ["-u", "--unset", "-C", "--chdir"]],
+	["nohup", []],
+	["timeout", ["-s", "--signal", "-k", "--kill-after"]],
+	["xargs", ["-n", "-I", "-P", "-L", "-a", "-d", "-s", "-E"]],
+]);
+// Shell words that can stand before a command.
+const PREFIXES = new Set(
+	"if then do else elif while until time exec command builtin ! start".split(" ")
+);
+
+// The command's words without what only launches it: `X=1 timeout 60 npx -y @openai/codex@1` → `@openai/codex@1`.
+function launched(tokens) {
+	const words = tokens.map((t) => t.replace(/^[({]+|[)}]+$/g, "")).filter(Boolean);
+	for (;;) {
+		while (words.length && (/^[A-Za-z_]\w*=/.test(words[0]) || PREFIXES.has(words[0])))
+			words.shift();
+		const exe = exeName(words[0] || "");
+		const viaPackageManager =
+			["npm", "pnpm", "yarn"].includes(exe) && ["exec", "x", "dlx"].includes(words[1]);
+		if (!viaPackageManager && !RUNNERS.has(exe)) return words;
+		words.splice(0, viaPackageManager ? 2 : 1);
+		const valued = RUNNERS.get(exe) || ["-p", "--package"];
+		while (words[0]?.startsWith("-") || (exe === "timeout" && /^\d/.test(words[0] || "")))
+			words.splice(0, valued.includes(words[0]) ? 2 : 1);
+	}
+}
+
+// Only the command position counts, so a branch or folder named codex is fine. Quoted text is data, unless it is
+// handed to another shell. Message text is dropped first.
+function checkCodex(command, depth = 0) {
+	const reason = "call Codex through .claude/skills/codex/run.mjs (the codex skill)";
+	for (const part of splitOutsideQuotes(withoutHeredocs(command))) {
+		const words = launched(tokenize(withoutMessages(part.text).trim()));
+		const exe = exeName(words[0] || "")
+			.replace(/\.ps1$/, "")
+			.replace(/(?<=.)@.*$/, "");
+		const args = words.slice(1).filter((a) => !/^\d*[<>]/.test(a));
+		if (exe === "node") {
+			const runsCodex = (a) => /@openai\/codex\/bin\/codex\.js$/i.test(a.replace(/\\/g, "/"));
+			if (args.some(runsCodex)) return reason;
+		}
+		if (SHELLS.has(exe) && depth < 3) {
+			const inner = args.filter((t) => !SHELL_FLAGS.has(t.toLowerCase())).join(" ");
+			const found = checkCodex(inner, depth + 1);
+			if (found) return found;
+		}
+		if (exe !== "codex") continue;
+		// After `--`, `--help` is the prompt.
+		const flags = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+		const harmless =
+			flags.some((a) => a === "--help" || a === "-h") ||
+			["--version", "-V", "features list", "login status"].includes(args.join(" "));
+		if (!harmless) return reason;
+	}
+	return "";
+}
+
 // ---- .env files ----
 
 const ENV_RE = /(?<![\w$.])\.env(?:\.[\w.-]+)?(?![\w-])/gi;
@@ -697,13 +767,15 @@ async function main() {
 				const branch = currentBranch(cwd);
 				for (const tokens of segs) {
 					const reason = checkPush(tokens, branch);
-					if (reason) block(`${reason}. All work goes through PRs (CLAUDE.md).`);
+					if (reason) block(`${reason}. All work goes through PRs (AGENTS.md).`);
 				}
 			}
 			for (const tokens of segs) {
 				const reason = checkGh(tokens, cwd, segs.length === 1) || checkOther(tokens);
 				if (reason) block(`${reason}. ${TAIL}`);
 			}
+			const codex = checkCodex(command);
+			if (codex) block(`${codex}.`);
 			const env = checkEnv(command);
 			if (env) block(`${env}.`);
 			process.exit(0);

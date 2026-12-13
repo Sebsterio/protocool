@@ -283,6 +283,7 @@ jobs:
         run: |
           test -f .claude/hooks/guard.test.mjs || { echo "::error::.claude/hooks/guard.test.mjs is missing"; exit 1; }
           node --test .claude/hooks/guard.test.mjs
+          node --test .claude/skills/codex/run.test.mjs
 
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. A job counts as passed
   # when it succeeded, or when it was skipped because the changes job found a docs-only pull request. Any failure,

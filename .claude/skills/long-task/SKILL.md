@@ -24,7 +24,7 @@ plans in `~/.claude`.
 ## While working
 - Tick an item and link its PR once the PR is open and `ci-pass` is green. Merging follows CLAUDE.md's Autonomy section.
 - Flag provisional choices as CLAUDE.md's Standing rules say.
-- When a step hits CLAUDE.md's stop list, ask on the issue, then go on with unticked items that don't depend on it.
+- When a step hits AGENTS.md's stop-and-ask list, ask on the issue, then go on with unticked items that don't depend on it.
   Stop only when none remain.
 
 ## Handoff comment
