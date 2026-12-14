@@ -208,12 +208,12 @@ export default defineConfig([
 	// Node globals everywhere except the browser code, where `process`, `require` or `__dirname` would throw at run time.
 	{
 		files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
-		ignores: ["client/src/**"],
+		ignores: ["client/src/**", "client/public/**"],
 		languageOptions: { globals: globals.node },
 	},
 
 	{
-		files: ["client/src/**"],
+		files: ["client/src/**", "client/public/**"],
 		languageOptions: { globals: globals.browser },
 	},
 

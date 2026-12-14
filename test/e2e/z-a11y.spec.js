@@ -6,24 +6,47 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { Appearance, COMBINATIONS } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-// Known violations, by rule id. A page's test asserts its exact sorted list, so a new violation or a fixed one fails it.
-// - color-contrast: https://github.com/Sebsterio/workout-optimizer/issues/114 (M4b, #85)
-const COLOR_CONTRAST = "color-contrast"; // #114
-
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-// Scans the page as it is and returns the violated rule ids (sorted, one entry per rule).
+// What axe leaves unmeasured for a known reason that isn't the colours:
+// - Text over a gradient. The tracker's cells are the only gradients, and the unit test of the tokens
+//   (client/test/unit/contrast.test.js) covers the text on them.
+// - Text partly scrolled out of sight, as at the end of a long list. The unit test has its colours too.
+// - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
+const isCoveredElsewhere = (node) =>
+	node.any.some(
+		({ data }) =>
+			data?.messageKey === "elmPartiallyObscured" ||
+			(data?.messageKey === "bgGradient" && node.html.includes('class="entry__line')) ||
+			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
+	);
+
+// Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
+// entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
 async function violatedRules(page, label) {
+	const appearance = new Appearance(page);
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+	for (const combination of COMBINATIONS) {
+		await appearance.changeFromAnotherTab(combination);
+		const id = `color-contrast (${combination.theme}, ${combination.colorMode})`;
+		const result = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+		violations.push(...result.violations.map((v) => ({ ...v, id })));
+		for (const v of result.incomplete) {
+			const nodes = v.nodes.filter((node) => !isCoveredElsewhere(node));
+			if (nodes.length) violations.push({ ...v, id: `incomplete ${id}`, nodes });
+		}
+	}
+	await appearance.changeFromAnotherTab(COMBINATIONS[0]);
 	for (const v of violations) {
 		console.log(
-			`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.help}`
+			`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.nodes[0].any[0]?.message ?? v.help}`
 		);
 	}
 	if (!violations.length) console.log(`AXE ${label} | none`);
@@ -41,7 +64,7 @@ test("Account page, register form", async ({ page }) => {
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.openRegisterForm();
-	expect(await violatedRules(page, "account-register")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "account-register")).toEqual([]);
 });
 
 test("Account page, login form", async ({ page }) => {
@@ -49,7 +72,7 @@ test("Account page, login form", async ({ page }) => {
 	await account.goto();
 	await account.logIn.click();
 	await expect(account.loginSubmit).toBeVisible();
-	expect(await violatedRules(page, "account-login")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "account-login")).toEqual([]);
 });
 
 test("Account page, signed-in view", async ({ page }) => {
@@ -72,7 +95,7 @@ test("Edit Target modal", async ({ page }) => {
 	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
 	await editor.editTarget("arms");
-	expect(await violatedRules(page, "edit-target")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "edit-target")).toEqual([]);
 });
 
 test("Tracker page", async ({ page }) => {
@@ -82,6 +105,46 @@ test("Tracker page", async ({ page }) => {
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 	expect(await violatedRules(page, "tracker")).toEqual([]);
+});
+
+test("A-14: Tracker page with entries", async ({ page }) => {
+	const account = new AccountPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+
+	// Logs and plans on a done cell, a planned cell, both tails and an empty cell
+	await days.open("chest", -1);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.open("arms", 1);
+	await modal.tapLevel("Medium");
+	await modal.expectClosed();
+	for (const [target, offset, level] of [
+		["chest", 0, null],
+		["back", 0, null],
+		["core", 0, "Medium"],
+	]) {
+		await days.open(target, offset);
+		await modal.addLog();
+		await modal.addPlan();
+		if (level) await modal.tapLevel(level);
+		else await modal.save();
+		await modal.expectClosed();
+	}
+	for (const offset of [1, 2]) {
+		await days.open("arms", offset);
+		await modal.addPlan();
+		await modal.save();
+		await modal.expectClosed();
+	}
+	await days.expectTail("chest", 0, "done");
+	await days.expectTail("arms", 2, "planned");
+	await days.expectLevel("core", 0, "done");
+	await days.expectLevel("arms", 1, "planned");
+	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {
@@ -99,11 +162,11 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.expectOpen("Edit entry");
 	await modal.addLog();
 	await modal.addPlan();
-	expect(await violatedRules(page, "entry-modal")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "entry-modal")).toEqual([]);
 
 	await modal.duplicate();
 	await modal.expectPicking(true);
-	expect(await violatedRules(page, "pick-banner")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "pick-banner")).toEqual([]);
 
 	await days.open("back", 0);
 	await expect(modal.confirm).toBeVisible();
@@ -141,7 +204,7 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	await protocols.duplicate("Standard protocol");
 	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
-	expect(await violatedRules(page, "protocol-editor")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "protocol-editor")).toEqual([]);
 
 	// Publish it so that the public list has a row
 	await editor.rename(protocolName);
@@ -152,9 +215,9 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	await protocols.expectOpen();
 	await protocols.openPublic();
 	await protocols.expectPublicRow(protocolName, "A11y");
-	expect(await violatedRules(page, "protocols-public")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "protocols-public")).toEqual([]);
 
 	await protocols.view(protocolName);
 	await protocols.preview().saveButton.waitFor();
-	expect(await violatedRules(page, "protocol-preview")).toEqual([COLOR_CONTRAST]);
+	expect(await violatedRules(page, "protocol-preview")).toEqual([]);
 });

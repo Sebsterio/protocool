@@ -1,46 +1,103 @@
+/*
+ * Every colour of the app (ADR 0036). Each has a value for light and one for dark: light-dark() follows `color-scheme`,
+ * which the mode sets below. The pairs that text and controls rely on are checked in test/unit/contrast.test.js.
+ */
+
+/* ---------------- Mode (A-11) ----------------
+ * `data-mode` and `data-theme` are on <html>, from data/appearance.ts. System is the mode without a block of its own. */
+
 :root {
-	/* Theme colours */
-	--color-background: #ffffff;
-	--color-accent: #0000ff;
-	--color-done: #6eddaf;
-	--color-planned: #6ed4dd;
+	color-scheme: light dark;
 
-	/* Shared colours and shadows */
-	--color-text: #242424;
-	--color-text-strong: #000000;
-	--color-text-weak: #808080;
-	--color-border: #808080;
-	--color-border-strong: #000000;
-	--color-border-weak: #c0c0c0;
-	--color-surface-disabled: #c0c0c0;
-	--color-surface-selected: #e6e6e6;
-	--color-focus: buttontext;
-	--color-nav-underline: #000000;
-	--color-picker-check: #ffffff;
-	--color-spinner-track: #c3c3c399;
-	--color-spinner-indicator: #636767;
-	--color-error-text: #af0303;
-	--color-error-border: #ff0000;
-	--color-error-surface: #ffbdbd;
-	--color-toggle-thumb: #242424;
-	--color-level-border: #ff0000;
-	--color-level-selected: #fae2e2;
-	--color-tracker-header: #ffffff80;
-	--color-tracker-today: #ffffff33;
-	--color-cell-empty: #d4dcfa;
-	--color-cell-empty-end: #dbe2fb;
-	--color-cell-log: #242424;
-	--color-cell-plan: #666666;
+	/* The icons are black images. A filter can't use light-dark(), so dark is written twice */
+	--filter-icon: none;
+}
 
-	--shadow-container: 0 0.1rem 0.6rem 0 #00000099;
-	--color-picker-hover-shadow: #cdcdcde6;
-	--color-cell-shadow: #00000033;
-	--color-cell-hover-shadow: #00000066;
-	--color-intensity-0: #00000033;
-	--color-intensity-1: #0000004d;
-	--color-intensity-2: #00000066;
-	--color-intensity-3: #00000080;
-	--color-intensity-highlight: #ffffffcc;
-	--color-log-shadow: #00000033;
-	--color-log-highlight: #ffffff66;
+@media (prefers-color-scheme: dark) {
+	:root {
+		--filter-icon: invert(1);
+	}
+}
+
+:root[data-mode="light"] {
+	color-scheme: light;
+	--filter-icon: none;
+}
+
+:root[data-mode="dark"] {
+	color-scheme: dark;
+	--filter-icon: invert(1);
+}
+
+/* ---------------- Themes (A-10) ----------------
+ * All blocks set the same tokens. Sky is also the default. Any element can carry `data-theme`, not only <html>. A token
+ * computed from one of these belongs here too, not in the shared block. */
+
+:root,
+[data-theme="sky"] {
+	--color-background: light-dark(#f5f9fe, #0f141a);
+	--color-accent: light-dark(#1a66c2, #82b9f5);
+	--color-on-accent: light-dark(#ffffff, #0b1a2a);
+	--color-done: light-dark(#82bdf7, #1d5a94);
+	--color-planned: light-dark(#b3b8fa, #4a4a96);
+}
+
+[data-theme="mint"] {
+	--color-background: light-dark(#f6fcf9, #0e1513);
+	--color-accent: light-dark(#0b7457, #6eddaf);
+	--color-on-accent: light-dark(#ffffff, #06241a);
+	--color-done: light-dark(#6eddaf, #17654a);
+	--color-planned: light-dark(#7fdbe3, #195d6b);
+}
+
+[data-theme="ember"] {
+	--color-background: light-dark(#fef8f3, #18120f);
+	--color-accent: light-dark(#ab4410, #f7a872);
+	--color-on-accent: light-dark(#ffffff, #2e1405);
+	--color-done: light-dark(#f9ab73, #8a4216);
+	--color-planned: light-dark(#f7cf78, #6f5412);
+}
+
+/* ---------------- Shared by all themes ---------------- */
+
+:root {
+	--color-text: light-dark(#242424, #e8eaed);
+	--color-text-strong: light-dark(#000000, #ffffff);
+	--color-text-weak: light-dark(#5a5f66, #a9afb8);
+	--color-border: light-dark(#7b8087, #7d848e);
+	--color-border-strong: light-dark(#33373d, #b9bfc8);
+	--color-border-weak: light-dark(#c9ccd1, #3a4048);
+	--color-surface-input: light-dark(#ffffff, #1d2024);
+	--color-surface-button: light-dark(#e9ebef, #2d3036);
+	--color-surface-disabled: light-dark(#dfe1e5, #282b30);
+	--color-surface-selected: light-dark(#e2e5ea, #393d44);
+	--color-focus: light-dark(#000000, #ffffff);
+	--color-nav-underline: light-dark(#000000, #ffffff);
+	--color-picker-check: light-dark(#ffffff, #000000);
+	--color-spinner-track: light-dark(#c3c3c399, #5a5f6699);
+	--color-spinner-indicator: light-dark(#636767, #b9bfc8);
+	--color-error-text: light-dark(#9c0303, #ffc9c9);
+	--color-error-border: light-dark(#d60000, #f06a6a);
+	--color-error-surface: light-dark(#ffd6d6, #471717);
+	--color-toggle-thumb: light-dark(#242424, #e8eaed);
+	--color-level-border: light-dark(#d92626, #e86f6f);
+	--color-level-selected: light-dark(#fae2e2, #4d2626);
+
+	/* A cell's text can be on any cell: done, planned, a recovery tail or empty (T-7, T-8) */
+	--color-cell-empty: light-dark(#e1e3e9, #25282d);
+	--color-cell-empty-end: light-dark(#e7e9ee, #2a2d33);
+	--color-cell-log: light-dark(#1c1c1c, #ffffff);
+	--color-cell-plan: light-dark(#3f4248, #d5d9df);
+
+	--shadow-container: 0 0.1rem 0.6rem 0 light-dark(#00000099, #000000e6);
+	--color-picker-hover-shadow: light-dark(#cdcdcde6, #5a5f66e6);
+	--color-cell-shadow: light-dark(#00000033, #00000080);
+	--color-cell-hover-shadow: light-dark(#00000066, #000000b3);
+	--color-intensity-0: light-dark(#00000033, #00000059);
+	--color-intensity-1: light-dark(#0000004d, #00000073);
+	--color-intensity-2: light-dark(#00000066, #0000008c);
+	--color-intensity-3: light-dark(#00000080, #000000a6);
+	--color-intensity-highlight: light-dark(#ffffffcc, #ffffff59);
+	--color-log-shadow: light-dark(#00000033, #00000066);
+	--color-log-highlight: light-dark(#ffffff66, #00000066);
 }

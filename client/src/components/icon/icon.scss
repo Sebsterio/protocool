@@ -3,6 +3,7 @@
 	position: relative;
 
 	&__img {
+		filter: var(--filter-icon);
 		width: 100%;
 		height: auto;
 		display: block;
