@@ -227,12 +227,14 @@ test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
 	}
 
 	await days.open("chest", 0);
-	await modal.fillMetric(0, "sets", 10000);
-	await modal.fillMetric(0, "reps", 10000);
-	await modal.fillMetric(0, "kg", 10000);
+	for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
 	await modal.save();
 	await modal.expectClosed();
-	await days.expectCutAtEnd("chest", 0);
+	await settings.open();
+	await settings.cellSize.press("Home");
+	await new App(page).goTo("Tracker");
+	await new TrackerPage(page).expectCenteredToday(60);
+	await days.expectCutAtEnd("chest", 0, "999-999-999");
 });
 
 test("A-12: on a phone the days reach both edges while scrolling, at the largest cell size", async ({
