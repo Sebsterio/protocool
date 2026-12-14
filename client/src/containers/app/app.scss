@@ -9,20 +9,6 @@
 	display: flex;
 	flex-flow: column nowrap;
 
-	&__background {
-		$angle: 135deg; // temp-unused: vars unsupported by gradient-preview tool
-		$duration: 6s;
-
-		background-color: var(--color-background);
-		background-attachment: fixed;
-
-		&--animated {
-			background-size: 200% 200%;
-			// background-size: 1000% 1000%;
-			@include animation(slide, $duration);
-		}
-	}
-
 	main {
 		flex: 1 1 0;
 		position: relative;

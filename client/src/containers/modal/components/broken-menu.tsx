@@ -9,7 +9,8 @@ interface BrokenMenuProps {
 	isPending: boolean;
 }
 
-// The open menu failed to render, for example because its live read failed (A-4). The page behind it still works
+// The open menu failed to render, for example because its live read failed (A-4). Closing it leads back to
+// the page, which still works
 export const BrokenMenu = ({ titleId, onRetry, onClose, isPending }: BrokenMenuProps) => {
 	return (
 		<Fieldset disabled={isPending}>

@@ -50,6 +50,27 @@ export class TrackerPage {
 		await expect.poll(() => this.todayOffset()).toBeCloseTo(width, -1);
 	}
 
+	// Scrolls sideways in small steps; returns the steps after which the days didn't reach both edges of the table
+	async scrollToGaps(steps, pixels) {
+		return this.table.evaluate(
+			async (table, [steps, pixels]) => {
+				const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+				const gaps = [];
+				for (let step = 1; step <= steps; step++) {
+					table.scrollBy(pixels, 0);
+					// The scroll event, then the render that it causes
+					for (let i = 0; i < 3; i++) await frame();
+					const days = table.querySelector(".tracker-table__content").getBoundingClientRect();
+					const left = table.querySelector(".tracker-table__side").getBoundingClientRect().right;
+					const right = table.getBoundingClientRect().left + table.clientWidth;
+					if (days.left > left + 1 || days.right < right - 1) gaps.push(step);
+				}
+				return gaps;
+			},
+			[steps, pixels]
+		);
+	}
+
 	scrollPosition() {
 		return this.table.evaluate((table) => table.scrollLeft);
 	}

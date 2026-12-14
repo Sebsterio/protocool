@@ -44,7 +44,7 @@ describe("Tracker rows", () => {
 			await screen.findByRole("heading", { name: "Edit Target" });
 			await user.keyboard("{Escape}");
 			expect(header).toHaveFocus();
-			const cell = screen.getByRole("button", { name: "squats, Wed Dec 09 2026, empty" });
+			const cell = screen.getByRole("button", { name: "squats, Tue Dec 08 2026, empty" });
 			for (let i = 0; i < 5; i++) await user.tab();
 			expect(cell).toHaveFocus();
 			await user.keyboard(key);

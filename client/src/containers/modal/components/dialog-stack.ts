@@ -1,9 +1,11 @@
 import { ALERT_ID } from "@/containers/alert/alert";
 
+import { TOAST_ID } from "./undo-toast";
+
 /**
  * The open dialogs, the last one on top (A-8). Only the top one can be used: the parts of the page marked `data-page`
- * and the dialogs below it are inert. It also owns the alert, which stays reachable above every dialog, and it alone
- * gets Escape. This sets the attributes itself, because the dialogs open in different parts of the tree.
+ * and the dialogs below it are inert. It also owns the alert and the toast, which stay reachable above every
+ * dialog, and it alone gets Escape. This sets the attributes itself, because the dialogs open in different parts of the tree.
  */
 interface OpenDialog {
 	overlay: HTMLElement;
@@ -19,7 +21,7 @@ const update = () => {
 		.forEach((part) => part.toggleAttribute("inert", top !== undefined));
 	for (const dialog of stack) {
 		dialog.overlay.toggleAttribute("inert", dialog !== top);
-		if (dialog === top) dialog.card.setAttribute("aria-owns", ALERT_ID);
+		if (dialog === top) dialog.card.setAttribute("aria-owns", `${ALERT_ID} ${TOAST_ID}`);
 		else dialog.card.removeAttribute("aria-owns");
 	}
 };

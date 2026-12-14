@@ -3,7 +3,9 @@ import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
 import { Appearance } from "./pages/appearance.js";
+import { EntryModal } from "./pages/entry-modal.js";
 import { SettingsPage } from "./pages/settings.js";
+import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 // --color-background of each theme, in light and in dark
@@ -190,4 +192,54 @@ test("A-12, A-13, T-2: resizing in another tab centers today after sideways scro
 	const settings = new SettingsPage(second);
 	await settings.cellSize.press("End");
 	await tracker.expectCenteredToday(120);
+});
+
+test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await days.open("chest", 0);
+	for (let i = 0; i < 4; i++) {
+		await modal.addLog();
+		for (const [label, value] of [
+			["sets", 12],
+			["reps", 10],
+			["kg", 100],
+		])
+			await modal.fillMetric(i, label, value);
+	}
+	await modal.save();
+	await modal.expectClosed();
+	await settings.open();
+	await settings.cellSize.press("Home");
+	for (let size = 60; size <= 120; size += 10) {
+		await settings.open();
+		if (size > 60) await settings.cellSize.press("ArrowRight");
+		await expect(settings.cellSize).toHaveValue(String(size));
+		await new App(page).goTo("Tracker");
+		await new TrackerPage(page).expectCenteredToday(size);
+		await days.expectLines("chest", 0, Array(3).fill(["log", "12-10-100"]));
+		await days.expectTextFits("chest", 0);
+	}
+});
+
+test("A-12: on a phone the days reach both edges while scrolling, at the largest cell size", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await account.goto();
+	await account.continueAsGuest();
+	await settings.open();
+	await settings.cellSize.press("End");
+	await new App(page).goTo("Tracker");
+	await tracker.expectCenteredToday(120);
+	expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
+	expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
 });
