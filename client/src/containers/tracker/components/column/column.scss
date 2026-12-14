@@ -1,10 +1,5 @@
 @use "@/style/library" as *;
 
-$bg-color-side: rgb(255 255 255 / 50%);
-$bg-color-side-head: $bg-color-side;
-$bg-color-content-head: $bg-color-side;
-$bg-color-content-head-today: rgb(255 255 255 / 20%);
-
 $gap: 4px; // $spacing-xxs;
 
 .tracker-column {
@@ -24,7 +19,7 @@ $gap: 4px; // $spacing-xxs;
 		padding-bottom: calc($gap / 2);
 		margin-bottom: calc(-1 * $gap / 2);
 		background: inherit;
-		color: $color-text-weak;
+		color: var(--color-text-weak);
 		user-select: none;
 
 		&::before {
@@ -34,7 +29,7 @@ $gap: 4px; // $spacing-xxs;
 			left: 0;
 			width: 100%;
 			z-index: -1;
-			background: $bg-color-content-head;
+			background: var(--color-tracker-header);
 		}
 
 		&:not(.tracker-column--side > &)::before {
@@ -76,19 +71,13 @@ $gap: 4px; // $spacing-xxs;
 
 	// --- Today Col ---
 
-	// &--today {
-	// 	margin-inline: $spacing-xxs;
-	// 	background: $color-today;
-	// 	background: $column-today-background;
-	// }
-
 	&--today &__head {
-		color: $color-text-strong;
+		color: var(--color-text-strong);
 	}
 
 	/* stylelint-disable-next-line no-descending-specificity */
 	&--today &__head::before {
-		background: $bg-color-content-head-today !important;
+		background: var(--color-tracker-today) !important;
 	}
 
 	// --- Aside Col ---
@@ -115,7 +104,7 @@ $gap: 4px; // $spacing-xxs;
 				calc(100% - $gap) 100%,
 				0 100%
 			);
-			background: $bg-color-side-head;
+			background: var(--color-tracker-header);
 		}
 	}
 
@@ -125,7 +114,7 @@ $gap: 4px; // $spacing-xxs;
 
 	&--side &__cell {
 		width: 100%;
-		background: $bg-color-side;
+		background: var(--color-tracker-header);
 		cursor: pointer;
 	}
 }

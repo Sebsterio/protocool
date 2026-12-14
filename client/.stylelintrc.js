@@ -1,3 +1,5 @@
+const tokensOnly = "Use a colour token from src/style/tokens.css";
+
 /** @type {import('stylelint').Config} */
 export default {
 	root: true,
@@ -5,9 +7,27 @@ export default {
 	fix: false,
 	extends: ["stylelint-config-standard-scss", "stylelint-config-prettier-scss"],
 	plugins: ["stylelint-scss", "stylelint-prettier"],
-	overrides: [{ files: ["**/*.scss"], customSyntax: "postcss-scss" }],
+	overrides: [
+		{ files: ["**/*.scss"], customSyntax: "postcss-scss" },
+		{
+			// The one place for colours
+			files: ["src/style/tokens.css"],
+			rules: {
+				"color-no-hex": null,
+				"function-disallowed-list": null,
+				"color-hex-length": "long",
+			},
+		},
+	],
 	defaultSeverity: "warning",
 	rules: {
+		// Raw colours only in style/tokens.css (ADR 0036): hex, named and functional ones.
+		"color-no-hex": [true, { message: tokensOnly }],
+		"color-named": ["never", { message: tokensOnly }],
+		"function-disallowed-list": [
+			[/^(rgb|hsl)a?$/i, /^(hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|device-cmyk)$/i],
+			{ message: tokensOnly },
+		],
 		"selector-class-pattern": [
 			"^([a-z]+[a-z0-9]*)(-[-]?[a-z0-9]*)*$", // BEM: "^([a-zA-Z]*)(__[-a-z]+)?(--[-a-z]+)?$"
 			{ message: "Expected class selector to be kebab-case (double hyphens allowed)" },

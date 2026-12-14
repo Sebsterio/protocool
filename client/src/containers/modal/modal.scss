@@ -19,8 +19,8 @@
 		max-height: 96vh;
 		padding: $spacing-m $spacing-xs;
 
-		background-color: $color-background;
-		box-shadow: $box-shadow-container;
+		background-color: var(--color-background);
+		box-shadow: var(--shadow-container);
 		border-radius: $radius-1;
 
 		@include min-width("xs") {
@@ -58,8 +58,8 @@
 	gap: $spacing-s;
 	max-width: 96vw;
 	padding: $spacing-xs $spacing-m;
-	background-color: var(--background-color);
-	box-shadow: $box-shadow-container;
+	background-color: var(--color-background);
+	box-shadow: var(--shadow-container);
 	border-radius: $radius-1;
 }
 

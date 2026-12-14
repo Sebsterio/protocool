@@ -75,7 +75,7 @@ button,
 	padding: 0;
 }
 :-moz-focusring {
-	outline: 1px dotted ButtonText;
+	outline: 1px dotted var(--color-focus);
 }
 
 :-moz-ui-invalid {

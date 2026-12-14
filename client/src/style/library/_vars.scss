@@ -1,28 +1,3 @@
-// ------ Colors ------
-
-:root {
-	--background-color: white;
-	--background-image: "#000";
-}
-
-$color-background: var(--background-color);
-
-$color-text: rgb(36 36 36);
-$color-text-strong: black;
-$color-text-weak: rgb(128 128 128);
-
-$color-transparent: rgb(0 0 0 / 0%); // for gradients
-
-// ------ Box-shadoow ------
-
-$box-shadow-container: 0 0.1rem 0.6rem 0 rgb(0 0 0 / 60%);
-
-$box-shadow-item: 0 0 0.3rem 0 rgb(0 0 0 / 15%);
-$box-shadow-item-strong: 0 0 0.6rem 0 rgb(0 0 0 / 30%);
-// $box-shadow-item-inset: inset 0 0 0.2rem 0 rgba(0, 0, 0, 0.2);
-
-// $box-shadow-primary: 0 0 0.2rem 0 $color-primary;
-
 // ------ Spacing ------
 
 $spacing-xxs: 0.3rem;
@@ -65,7 +40,6 @@ $screen-xl: 1500px; // unused
 
 // ====================== Tracker ======================
 
-/* stylelint-disable-next-line no-duplicate-selectors */
 :root {
 	--cell-size: 100px;
 }

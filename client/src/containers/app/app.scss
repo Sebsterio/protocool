@@ -13,8 +13,7 @@
 		$angle: 135deg; // temp-unused: vars unsupported by gradient-preview tool
 		$duration: 6s;
 
-		background-color: var(--background-color);
-		background-image: var(--background-image);
+		background-color: var(--color-background);
 		background-attachment: fixed;
 
 		&--animated {
