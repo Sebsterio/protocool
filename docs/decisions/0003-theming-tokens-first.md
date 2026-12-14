@@ -24,3 +24,6 @@ the SCSS that used it, and that JS was reverted.
 Note, 2026-12-03: [ADR 0027](0027-styling-plain-css-tokens-after-m4.md) moves the token contract, the colour
 migration and the stylelint rule from M4 to a new milestone, M4b (UI and design tokens), right after M4. Tokens are
 plain CSS custom properties. The principles above stand.
+
+Note, 2026-12-14: [ADR 0036](0036-theming-tokens-and-first-paint.md) defines the token contract. A *theme* is now a set of
+values; a look that needs its own stylesheet is a *skin* ([general.md](../spec/general.md)).

@@ -47,3 +47,6 @@ Does M4 force any of this sooner? No.
 - Contrast failures that the axe scans find in M4 get expected-fail tests and issues, and M4b fixes them.
 - The quoted CSS variables stay until M4b, unless they break the Vite build.
 - PRODUCT.md's v1 scope is unchanged: 2–3 preset themes are still in v1.
+
+Note, 2026-12-14: [ADR 0036](0036-theming-tokens-and-first-paint.md) settles what this left to M4b: the token contract,
+and SCSS, which stays.

@@ -37,18 +37,16 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   The conventions are [ADR 0034](decisions/0034-client-conventions.md).
 
 ## M4b: UI and design tokens (outline)
-Next. To be planned with the user ([ADR 0027](decisions/0027-styling-plain-css-tokens-after-m4.md)). Epic: #85. Scope:
-- The token contract as plain CSS custom properties: names, roles, and pairs such as a background with its
-  on-background colour ([ADR 0003](decisions/0003-theming-tokens-first.md)).
-- 2–3 preset themes, switchable at runtime, with the choice saved.
-- A stylelint rule against raw colours outside the tokens.
-- Moving the existing hard-coded colours into tokens, and fixing the quoted CSS variables.
-- The colour-contrast failures that M4's axe scans found.
-- The accessibility the user decided on #200 (#220) and keyboard operability (#221).
-- Deciding whether SCSS stays.
+Planned with the user on 2026-12-14. The plan is in epic #85, the decisions in
+[ADR 0036](decisions/0036-theming-tokens-and-first-paint.md). Scope:
+- The token contract, with a stylelint rule against raw colours outside it.
+- Three themes, light and dark mode, and the tracker's cell size, on a new Settings page.
+- One unpolished restyle of the general UI. The Tracker grid keeps its look.
+- Accessibility: text contrast (#114), dialogs and names (#220, #252), and keyboard access to the tracker (#221).
 
-**Done when:** stylelint finds no raw colours outside the tokens, the presets switch at runtime and the choice
-survives a reload, and the axe contrast checks pass.
+**Done when:** stylelint finds no raw colours outside the tokens; theme, mode and cell size switch at runtime and survive
+a reload and signing out, with no flash of wrong colours; the contrast checks pass in all 6 combinations of theme and
+mode; a keyboard user can log and duplicate a workout; and #114, #220, #221 and #252 are closed.
 
 ## M5: CI/CD and hosting (outline)
 - A Dockerfile, deployed to Cloud Run for production ([ADR 0009](decisions/0009-hosting-cloud-run.md)).

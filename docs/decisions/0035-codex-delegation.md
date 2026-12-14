@@ -49,3 +49,8 @@ Claude orchestrates and reviews; Codex may do the following.
 - Surveys and tight implementations are where delegating pays: much reading or writing for a short prompt and check.
 - Review is unchanged, so its cost comes on top of an implementation run.
 - A new Codex version stops edit runs until the sandbox is checked again.
+
+Note, 2026-12-14 (the user's decision, for M4b only): to save Claude usage, Codex reviews M4b's PRs in place of the Claude
+`reviewer`, as a read-only `lookup` with `gpt-6.2-sol` at high effort. It counts as the reviewer's approval in
+[0011](0011-agent-autonomy.md). Claude checks each finding before acting on it, and reads the diff itself when Codex also
+wrote it. One Claude `reviewer` pass covers the whole milestone at its end. After M4b, review returns to Claude.
