@@ -43,10 +43,7 @@ test("D-3, P-6: every button of a confirmation can be reached on a very small sc
 	await new App(page).goTo("Protocols");
 	await protocols.duplicate("Standard protocol");
 	await page.setViewportSize({ width: 320, height: 200 }); // 1280 x 800 at 400%
-	await page.getByRole("button", { name: "Delete", exact: true }).last().click();
-	const buttons = page.getByRole("alertdialog").getByRole("button");
-	await expect(buttons).toHaveCount(3);
-	for (const button of await buttons.all()) await button.click({ trial: true, timeout: 5000 });
+	await protocols.expectDeleteChoicesReachable("Standard protocol (copy)");
 });
 
 test("M-17: on a phone, the Delete toast doesn't cover the next entry's buttons", async ({
