@@ -20,6 +20,8 @@
 		"test": "node scripts/vitest.mjs run",
 		"test:api": "node scripts/vitest.mjs run --project api",
 		"test:e2e": "playwright test",
+		"test:screens": "playwright test -c playwright.screens.config.mjs",
+		"test:screens:update": "playwright test -c playwright.screens.config.mjs --update-snapshots",
 		"test:e2e:ui": "playwright test --ui",
 		"test:e2e:debug": "playwright test --debug",
 		"client-test": "node scripts/vitest.mjs run --project unit --project data",

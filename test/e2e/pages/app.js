@@ -18,6 +18,16 @@ export class App {
 		await this.navLink(name).click();
 	}
 
+	async expectComingSoon() {
+		await expect(this.page.getByRole("heading", { name: "Coming soon..." })).toBeVisible();
+	}
+
+	async capture(name) {
+		await this.page.mouse.move(-10, -10);
+		await expect(this.page.locator(":hover")).toHaveCount(0);
+		await expect(this.page).toHaveScreenshot(`${name}.png`);
+	}
+
 	async expectHeaderVisible() {
 		await expect(this.navLink("Tracker")).toBeVisible();
 	}

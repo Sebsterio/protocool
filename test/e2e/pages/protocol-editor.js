@@ -91,6 +91,27 @@ export class ProtocolEditor {
 		await expect(this.targetRow(name)).toHaveCount(0);
 	}
 
+	async hideAndRevealTarget(name) {
+		await this.targetRow(name).getByRole("button", { name: "Delete" }).click();
+		await this.page.getByRole("alertdialog").getByRole("button", { name: "Hide" }).click();
+		await this.page.getByRole("button", { name: "Hidden (1)" }).click();
+		const show = this.targetRow(name).getByRole("button", { name: /Show/ });
+		await show.scrollIntoViewIfNeeded();
+		await expect(show).toBeInViewport();
+	}
+
+	async openTargetTab(name) {
+		const dialog = this.targetDialog();
+		await dialog.getByRole("button", { name, exact: true }).click();
+		const content = {
+			Description: this.targetName(),
+			Icon: dialog.getByRole("group", { name: "Icon" }),
+			Metrics: dialog.getByRole("button", { name: "New metric" }),
+			Levels: dialog.getByRole("button", { name: "New level" }),
+		};
+		await expect(content[name]).toBeVisible();
+	}
+
 	async expectAlert(message) {
 		await expect(this.page.getByText(message)).toBeVisible();
 	}

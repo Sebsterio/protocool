@@ -118,6 +118,13 @@ export class EntryModal {
 		await this.clearLevelButton.click();
 	}
 
+	async openCustom() {
+		await this.customButton.click();
+		const recovery = this.dialog.getByLabel("Recovery", { exact: true });
+		await recovery.scrollIntoViewIfNeeded();
+		await expect(recovery).toBeInViewport();
+	}
+
 	async save() {
 		await this.saveButton.click();
 	}
