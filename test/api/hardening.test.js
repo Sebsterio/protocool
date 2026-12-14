@@ -151,8 +151,9 @@ describe("helmet", () => {
 		const csp = res.headers["content-security-policy"];
 		expect(csp).toContain("default-src 'self'");
 		expect(csp).toContain("script-src 'self'");
-		expect(csp).toContain("style-src 'self' https://fonts.googleapis.com");
-		expect(csp).toContain("font-src 'self' https://fonts.gstatic.com");
+		expect(csp.split(";")).toContain("style-src 'self'");
+		expect(csp.split(";")).toContain("font-src 'self'");
+		expect(csp).not.toContain("https:");
 		expect(csp).toContain("img-src 'self' data:");
 		expect(csp).toContain("connect-src 'self'");
 		expect(csp).toContain("frame-ancestors 'none'");

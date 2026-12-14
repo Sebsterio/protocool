@@ -18,7 +18,6 @@
 	&__logo {
 		display: none;
 		font-size: $sizing-l;
-		font-family: "Trade Winds", cursive;
 		user-select: none;
 
 		@include min-width("s") {

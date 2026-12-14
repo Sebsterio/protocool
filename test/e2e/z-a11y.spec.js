@@ -18,11 +18,6 @@ const COLOR_CONTRAST = "color-contrast"; // #114
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-// axe fetches the page's stylesheets (Google Fonts included) from inside the page, which the app's CSP
-// (connect-src 'self') rightly blocks. These scans check accessibility, not the CSP, so they bypass it; every other
-// spec runs with the CSP enforced.
-test.use({ bypassCSP: true });
-
 // Scans the page as it is and returns the violated rule ids (sorted, one entry per rule).
 async function violatedRules(page, label) {
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
