@@ -325,6 +325,17 @@ describe("The warning before an overwrite (M-24)", () => {
 		await expectStored(THEIRS);
 	});
 
+	it("A-8: a held Escape closes only the warning, and the edits stay", async () => {
+		const { dialog, user } = await openEdited();
+		await changeElsewhere();
+		await user.click(button(dialog, "Save"));
+		await warning();
+		await user.keyboard("{Escape>3/}");
+		await gone("alertdialog");
+		expect(modal()).toBe(dialog);
+		expect(notes()).toHaveValue(EDITED.notes);
+	});
+
 	it("M-24: #212: Overwrite blocks both dialogs until it commits; a failure keeps them, with the alert", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere();

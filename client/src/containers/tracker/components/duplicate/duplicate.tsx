@@ -19,7 +19,8 @@ interface PickBannerProps {
 export const PickBanner = ({ onCancel, isPending }: PickBannerProps) => {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !isPending) onCancel();
+			// Not a held key, which has just cancelled the confirmation
+			if (e.key === "Escape" && !e.repeat && !isPending) onCancel();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);

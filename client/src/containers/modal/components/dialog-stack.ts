@@ -25,9 +25,9 @@ const update = () => {
 };
 
 // One listener for all of them: with one each, the Escape that closes the top dialog would also reach the next one,
-// which is on top by then
+// which is on top by then. A held key repeats, and must not close that one either
 const handleKey = (e: KeyboardEvent) => {
-	if (e.key === "Escape" && !e.isComposing) stack.at(-1)?.onEscape();
+	if (e.key === "Escape" && !e.repeat && !e.isComposing) stack.at(-1)?.onEscape();
 };
 
 /** Puts a dialog on top; returns how to take it away. */
