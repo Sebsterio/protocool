@@ -16,14 +16,14 @@ import { TrackerPage } from "./pages/tracker.js";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // What axe leaves unmeasured for a known reason that isn't the colours:
-// - Text over a gradient. The tracker's cells are the only gradients, and the unit test of the tokens
+// - Text over a gradient. The only gradients on the scanned pages are the tracker's cells, and the unit test of the tokens
 //   (client/test/unit/contrast.test.js) covers the text on them.
-// - Text partly scrolled out of sight, as at the end of a long list. The unit test has its colours too.
+// - A snippet partly scrolled out of sight at the end of the preview's list. The others are measured.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
 const isCoveredElsewhere = (node) =>
 	node.any.some(
 		({ data }) =>
-			data?.messageKey === "elmPartiallyObscured" ||
+			(data?.messageKey === "elmPartiallyObscured" && node.target.join(" ").includes(".snippet")) ||
 			(data?.messageKey === "bgGradient" && node.html.includes('class="entry__line')) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);

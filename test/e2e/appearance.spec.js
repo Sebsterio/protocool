@@ -48,15 +48,20 @@ for (const { name, saved, device, background } of [
 		await page.emulateMedia({ colorScheme: device });
 		if (saved) await appearance.saveBeforeLoad(saved);
 		const script = await hold(page, "**/appearance.js");
+		const styles = await hold(page, "**/assets/*.css");
 		const app = await hold(page, "**/assets/*.js");
 
 		const loaded = page.goto("/");
 		await script.requested;
-		// Nothing shows before the script that sets the colours has run
+		// Nothing shows before the script that sets the colours has run, nor before the colours themselves are there
+		await page.waitForTimeout(300);
+		expect(await appearance.hasPainted()).toBe(false);
+		script.release();
+		await styles.requested;
 		await page.waitForTimeout(300);
 		expect(await appearance.hasPainted()).toBe(false);
 
-		script.release();
+		styles.release();
 		await app.requested;
 		await appearance.expectBackground(background);
 		expect(await appearance.paintedColour()).toBe(background);
