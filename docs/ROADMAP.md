@@ -35,7 +35,8 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   #182.
 - **M4c: Architecture and code quality**, closed 2026-12-13, before M4b. Epic #211 has its plan, decisions and PRs.
   The conventions are [ADR 0034](decisions/0034-client-conventions.md).
-- **M4b: UI and design tokens**, closed 2026-12-14. Epic #85 has its plan, decisions and PRs. The architecture is
+- **M4b: UI and design tokens**, closed 2026-12-14. Epic
+  [#85](https://github.com/Sebsterio/workout-optimizer/issues/85) has its plan, decisions and PRs. The architecture is
   [ADR 0036](decisions/0036-theming-tokens-and-first-paint.md).
 
 ## M5: CI/CD and hosting (outline)
