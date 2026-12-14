@@ -4,6 +4,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GUARD_MS } from "@/containers/entry-modal/components";
+
 import { saveEntry } from "../unit/support/entries.ts";
 
 import {
@@ -291,15 +293,21 @@ describe("Duplicate", () => {
 		const notes = notesOf(dialog);
 		await user.clear(notes);
 		await user.type(notes, "Edited, not saved");
+		await user.click(button(dialog, "Custom"));
+		await user.type(within(dialog).getByRole("spinbutton", { name: "Intensity" }), "{Backspace}7");
 		await user.click(button(dialog, "Duplicate"));
 		await closed();
 
 		await waitFor(async () =>
-			expect((await stored(NOW, SQUATS.id)).notes).toBe("Edited, not saved")
+			expect(await stored(NOW, SQUATS.id)).toMatchObject({
+				notes: "Edited, not saved",
+				level: { intensity: 7 },
+			})
 		);
 		await pick(user, container, PAST);
 		const copyDialog = await screen.findByRole("dialog");
 		expect(notesOf(copyDialog)).toHaveValue("Edited, not saved");
+		expect(within(copyDialog).getByRole("spinbutton", { name: "Intensity" })).toHaveValue(7);
 	});
 });
 
@@ -424,6 +432,8 @@ describe("Duplicate to another row", () => {
 
 	it("D-6, M-14: Clear level saves the copy, so it shows the toast too", async () => {
 		const { dialog, user } = await copyTo(PRESS, PAST);
+		await user.click(button(dialog, "Discard custom level"));
+		vi.spyOn(performance, "now").mockReturnValue(performance.now() + GUARD_MS);
 		await user.click(button(dialog, "Clear level"));
 		await closed();
 		expect(toast()).toHaveTextContent(SKIPPED);

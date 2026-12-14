@@ -1,7 +1,7 @@
 @use "@/style/library" as *;
 
-// Minimal until M4b
 .entry-level {
+	min-width: 0;
 	display: flex;
 	flex-flow: column nowrap;
 	align-items: center;
@@ -38,18 +38,45 @@
 		transition: left $duration-short;
 	}
 
-	&__buttons,
-	&__inputs,
-	&__status {
+	&__row {
 		display: flex;
-		flex-flow: row wrap;
-		justify-content: center;
 		align-items: center;
-		gap: $spacing-xxs;
+		align-self: stretch;
+		overflow-x: auto;
+		contain: inline-size;
+		padding: 2px;
+		white-space: nowrap;
 	}
 
-	&__state {
-		margin: 0;
-		font-size: 0.8em;
+	// M-15: clip the slide beside Custom. Only the active panel sizes the row.
+	&__panels {
+		position: relative;
+		flex: none;
+		overflow: clip;
+	}
+
+	&__panel {
+		display: flex;
+		align-items: center;
+		gap: $spacing-xxs;
+		width: max-content;
+		padding: 2px;
+		@media (prefers-reduced-motion: no-preference) {
+			transition:
+				transform $duration-short,
+				visibility $duration-short;
+		}
+
+		&[inert] {
+			position: absolute;
+			top: 0;
+			left: 0;
+			visibility: hidden;
+			transform: translateX(100%);
+		}
+
+		&--inputs[inert] {
+			transform: translateX(-100%);
+		}
 	}
 }

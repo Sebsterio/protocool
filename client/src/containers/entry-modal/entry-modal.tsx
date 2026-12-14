@@ -29,7 +29,7 @@ interface EntryModalProps {
 	closeModal: () => void;
 }
 
-// The Entry modal (spec: tracker.md, M-1 to M-24). It edits a copy of the entry in its own state; Save, a level button
+// The Entry modal (spec: tracker.md, M-1 to M-25). It edits a copy of the entry in its own state; Save, a level button
 // and Clear level write it, and Cancel drops it. A failed write leaves the draft as it is. "Today" is the device's
 // local date (ADR 0032).
 const EntryModal = ({
@@ -62,11 +62,11 @@ const EntryModal = ({
 	}));
 	const [custom, setCustom] = useState(customOpening);
 	// Custom writes a level only once its inputs differ from how they opened (M-15, M-21)
+	const changed =
+		custom.intensity !== customOpening.intensity || custom.recovery !== customOpening.recovery;
 	const customLevel = (): EntryLevel | undefined => {
-		if (!custom.open) return undefined;
+		if (!custom.open || !changed) return undefined;
 		const { intensity, recovery } = custom;
-		if (intensity === customOpening.intensity && recovery === customOpening.recovery)
-			return undefined;
 		if (intensity === undefined && recovery === undefined) return undefined;
 		return { intensity: intensity ?? 0, recovery: recovery ?? 0, done };
 	};
@@ -141,13 +141,13 @@ const EntryModal = ({
 					<Separator text="Level" />
 					<LevelsSection
 						{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
-						onTap={(tapped) => submit(tapped)}
+						onTap={submit}
+						onCustom={() => {
+							if (custom.open && changed) submit();
+							else setCustom({ ...custom, open: !custom.open });
+						}}
+						onDiscard={() => setCustom({ ...customOpening, open: false })}
 					/>
-					{level && (
-						<Row center>
-							<Button text="Clear level" handler={() => submit(null)} />
-						</Row>
-					)}
 				</Stack>
 			</Menu>
 		</Fieldset>
