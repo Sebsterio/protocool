@@ -14,6 +14,8 @@ interface ButtonProps {
 	/** A data attribute: [name, value] renders `data-name="value"`. */
 	data?: [string, string | number];
 	active?: boolean;
+	primary?: boolean;
+	compact?: boolean;
 	disabled?: boolean;
 }
 
@@ -22,7 +24,7 @@ export const Button = (props: ButtonProps) => {
 
 	const attributes: Record<string, unknown> = {
 		onClick: handler,
-		className: getClassNamesFromProps("button", props, ["active"]),
+		className: getClassNamesFromProps("button", props, ["active", "primary", "compact"]),
 		...getAttributesFromProps(props, ["disabled", "aria-label"]),
 	};
 

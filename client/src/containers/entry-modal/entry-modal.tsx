@@ -105,7 +105,7 @@ const EntryModal = ({
 			<Button text="Delete" handler={deleteEntry} disabled={!entry} />
 			<Button text="Duplicate" handler={() => duplicateEntry(build())} disabled={!entry} />
 			<Button text="Cancel" handler={closeModal} />
-			<Button text="Save" handler={() => submit()} />
+			<Button primary text="Save" handler={() => submit()} />
 		</Row>
 	);
 

@@ -10,7 +10,7 @@ const pageFallback: Fallback = (retry) => (
 		<Stack>
 			<Heading text="Something went wrong" />
 			<Text>This page failed to load.</Text>
-			<Button text="Try again" handler={retry} />
+			<Button primary text="Try again" handler={retry} />
 			<Link to="/">Go to the tracker</Link>
 		</Stack>
 	</Page>

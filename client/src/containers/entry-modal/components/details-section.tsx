@@ -80,6 +80,7 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 							}
 						/>
 						<Button
+							compact
 							text="×"
 							aria-label={`Remove line ${index + 1}`}
 							handler={() => setRows((all) => all.filter((r) => r.key !== row.key))}

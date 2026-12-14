@@ -15,17 +15,17 @@
 
 	&__card {
 		z-index: 1;
+		overflow-wrap: anywhere;
 		width: 96vw;
 		max-height: 96vh;
 		padding: $spacing-m $spacing-xs;
 
 		background-color: var(--color-background);
 		box-shadow: var(--shadow-container);
-		border-radius: $radius-1;
+		border-radius: $radius-card;
 
 		@include min-width("xs") {
-			width: 100vw;
-			max-width: 20rem;
+			max-width: 21.5rem;
 			padding: $spacing-l $spacing-m;
 		}
 
@@ -39,14 +39,18 @@
 
 // The confirmation's buttons (D-3)
 .modal {
+	&__card > .heading {
+		margin-bottom: $spacing-m;
+	}
+
 	&__actions {
 		display: flex;
-		justify-content: space-between;
-		gap: $spacing-s;
+		margin-top: $spacing-m;
+		flex-wrap: wrap;
 	}
 }
 
-// Duplicate's pick mode (D-1) and the toast (M-17, D-6): bars over the page, outside the dialog. Minimal until M4b.
+// Duplicate's pick mode (D-1) and the toast (M-17, D-6): bars over the page, outside the dialog.
 .pick-banner,
 .toast {
 	position: fixed;
@@ -56,11 +60,13 @@
 	display: flex;
 	align-items: center;
 	gap: $spacing-s;
+	width: max-content;
 	max-width: 96vw;
+	overflow-wrap: anywhere;
 	padding: $spacing-xs $spacing-m;
 	background-color: var(--color-background);
 	box-shadow: var(--shadow-container);
-	border-radius: $radius-1;
+	border-radius: $radius-card;
 }
 
 .pick-banner {
@@ -69,9 +75,11 @@
 
 .toast {
 	bottom: $spacing-m;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 
 	&__text {
-		margin: 0;
+		flex: 1 1 14rem;
 	}
 
 	&__actions {

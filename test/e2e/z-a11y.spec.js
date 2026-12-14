@@ -20,13 +20,17 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
 //   and the unit test of the tokens (client/test/unit/contrast.test.js) covers the text on them.
 // - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
-//   level row (M-10). The others are measured.
+//   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
+//   background found, that would be a measured contrast that's too low.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
 const isCoveredElsewhere = (node) =>
 	node.any.some(
 		({ data }) =>
 			(data?.messageKey === "elmPartiallyObscured" &&
 				/\.snippet|\.level-button__/.test(node.target.join(" "))) ||
+			(data?.messageKey === "shortTextContent" &&
+				!data.bgColor &&
+				/\.snippet|Clear level/.test(node.target.join(" "))) ||
 			(data?.messageKey === "bgGradient" &&
 				(node.html.includes('class="entry__line') ||
 					node.html.includes('class="level-button__'))) ||
