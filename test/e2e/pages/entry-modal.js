@@ -171,6 +171,11 @@ export class EntryModal {
 
 	async expectRows() {
 		await this.expectOneRow(this.line(0).locator("input, button"));
+		const [remove, card] = await Promise.all([
+			this.removeButton(0).boundingBox(),
+			this.dialog.boundingBox(),
+		]);
+		expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width);
 		await this.expectOneRow(
 			this.levelGroup.getByRole("button").filter({ hasText: /Custom|Recovery|×/ })
 		);

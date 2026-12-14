@@ -22,6 +22,11 @@
 		border-radius: $radius-pill;
 	}
 
+	// The current one of a set: the tint alone has too little contrast to tell (A-14)
+	&--active[disabled] {
+		border: 1px solid var(--color-accent);
+	}
+
 	&--compact {
 		flex: none;
 		padding: 0;
@@ -34,13 +39,16 @@
 		text-decoration: underline;
 	}
 
-	&:enabled:not(&--primary):hover {
+	&:enabled:not(&--primary, &--active):hover {
 		border-color: var(--color-border);
 		background-color: var(--color-surface-input);
 	}
 
-	&:disabled:not(&--active[disabled]) {
+	&:disabled {
 		cursor: default;
+	}
+
+	&:disabled:not(&--active[disabled]) {
 		color: var(--color-text-weak);
 		background: var(--color-surface-disabled);
 		border-color: transparent;

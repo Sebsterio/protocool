@@ -16,6 +16,8 @@
 	&__message {
 		min-height: 1em;
 		max-height: 10vh;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	&__close {

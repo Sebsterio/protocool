@@ -48,6 +48,12 @@
 	&[aria-current="page"] {
 		background: var(--color-accent-soft);
 		color: var(--color-accent);
+		// The tint alone has too little contrast to tell (A-14)
+		box-shadow: inset 0 0 0 1px var(--color-accent);
+
+		@media (forced-colors: active) {
+			border: 1px solid;
+		}
 	}
 
 	@include min-width("xs") {
