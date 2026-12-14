@@ -39,7 +39,7 @@ const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) =>
 	};
 
 	useEffect(() => {
-		// TODO: set in Options
+		// TODO: set in Settings
 		document.documentElement.style.setProperty("--cell-size", cellSize + "px");
 
 		const table = tableRef.current;

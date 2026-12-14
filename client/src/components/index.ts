@@ -14,4 +14,4 @@ export * from "./col";
 export * from "./stack";
 export * from "./fieldset";
 export * from "./error-boundary";
-export * from "./color-picker";
+export * from "./picker";

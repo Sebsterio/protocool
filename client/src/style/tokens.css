@@ -73,7 +73,6 @@
 	--color-surface-selected: light-dark(#e2e5ea, #393d44);
 	--color-focus: light-dark(#000000, #ffffff);
 	--color-nav-underline: light-dark(#000000, #ffffff);
-	--color-picker-check: light-dark(#ffffff, #000000);
 	--color-spinner-track: light-dark(#c3c3c399, #5a5f6699);
 	--color-spinner-indicator: light-dark(#636767, #b9bfc8);
 	--color-error-text: light-dark(#9c0303, #ffc9c9);
@@ -90,7 +89,6 @@
 	--color-cell-plan: light-dark(#3f4248, #d5d9df);
 
 	--shadow-container: 0 0.1rem 0.6rem 0 light-dark(#00000099, #000000e6);
-	--color-picker-hover-shadow: light-dark(#cdcdcde6, #5a5f66e6);
 	--color-cell-shadow: light-dark(#00000033, #00000080);
 	--color-cell-hover-shadow: light-dark(#00000066, #000000b3);
 	--color-intensity-0: light-dark(#00000033, #00000059);

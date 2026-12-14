@@ -1,0 +1,13 @@
+.settings-swatch {
+	margin-left: auto;
+	width: 5rem;
+	height: 1.25rem;
+	border: 1px solid var(--color-border);
+	background: linear-gradient(
+		to right,
+		var(--color-background) 0 25%,
+		var(--color-accent) 25% 50%,
+		var(--color-done) 50% 75%,
+		var(--color-planned) 75% 100%
+	);
+}

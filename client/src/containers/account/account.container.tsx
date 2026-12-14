@@ -73,8 +73,8 @@ const AccountPageContainer = () => {
 					choices={[{ label: "Delete data and leave", onChoose: () => leave(leaving) }]}
 				>
 					<p>
-						All entries, protocols and settings on this device will be deleted. This can't be
-						undone.
+						All entries and protocols on this device will be deleted. This can't be undone. Your
+						theme and mode stay.
 					</p>
 					{leaving.owner ? (
 						<p>

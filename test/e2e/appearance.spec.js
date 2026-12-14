@@ -2,6 +2,7 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { Appearance } from "./pages/appearance.js";
+import { SettingsPage } from "./pages/settings.js";
 
 // --color-background of each theme, in light and in dark
 const BACKGROUNDS = {
@@ -23,7 +24,7 @@ async function hold(page, url) {
 }
 
 for (const { name, saved, device, background } of [
-	{ name: "nothing saved", device: "dark", background: BACKGROUNDS.sky.light }, // #85: Light until slice 8
+	{ name: "nothing saved", device: "dark", background: BACKGROUNDS.sky.dark },
 	{
 		name: "Mint, Dark",
 		saved: { theme: "mint", colorMode: "dark" },
@@ -84,4 +85,59 @@ test("A-11: System follows the device while the app is open", async ({ page }) =
 	await appearance.expectBackground(BACKGROUNDS.mint.light);
 	await page.emulateMedia({ colorScheme: "dark" });
 	await appearance.expectBackground(BACKGROUNDS.mint.dark);
+});
+
+for (const guest of [true, false]) {
+	const action = guest ? "leaving guest mode" : "signing out";
+	test(`A-13: changes apply immediately and survive reload and ${action}`, async ({ page }) => {
+		const account = new AccountPage(page);
+		const settings = new SettingsPage(page);
+		const appearance = new Appearance(page);
+		await page.emulateMedia({ colorScheme: "light" });
+		if (guest) {
+			await account.goto();
+			await account.continueAsGuest();
+		} else {
+			await account.signUp("Appearance");
+		}
+		await settings.open();
+		await settings.radio("Ember").check();
+		await appearance.expectBackground(BACKGROUNDS.ember.light);
+		await settings.radio("Dark").check();
+		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+		await page.reload();
+		await expect(settings.radio("Ember")).toBeChecked();
+		await expect(settings.radio("Dark")).toBeChecked();
+		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+
+		await account.open("Account");
+		if (guest) {
+			await account.leaveGuestButton.click();
+			await expect(account.leaveDialog).toContainText("Your theme and mode stay.");
+			await account.confirmLeaveButton.click();
+		} else {
+			await account.logOut();
+		}
+		await account.expectChoices();
+		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+		await page.reload();
+		await account.expectChoices();
+		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+	});
+}
+
+test("A-10: arrow keys change the choice within each group", async ({ page }) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await settings.open();
+	await settings.radio("Sky").press("ArrowRight");
+	await expect(settings.radio("Mint")).toBeFocused();
+	await expect(settings.radio("Mint")).toBeChecked();
+	await expect(settings.radio("System")).toBeChecked();
+	await settings.radio("System").press("ArrowDown");
+	await expect(settings.radio("Light")).toBeFocused();
+	await expect(settings.radio("Light")).toBeChecked();
+	await expect(settings.radio("Mint")).toBeChecked();
 });

@@ -1,1 +1,1 @@
-export * from "./compound";
+export { Picker } from "./picker";
