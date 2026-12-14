@@ -1,4 +1,5 @@
 import { useModal } from "@/contexts/modal";
+import { useAppearance } from "@/data/appearance";
 import { memo, useLayoutEffect } from "react";
 
 import { PickBanner, ReplaceConfirm } from "./components";
@@ -9,6 +10,7 @@ import { useDuplicate } from "./use-duplicate";
 const Page = memo(TrackerPage);
 
 const TrackerPageContainer = () => {
+	const { cellSize } = useAppearance();
 	const { cancelOpening, isUndoing } = useModal();
 	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } = useDuplicate();
 	// A cell whose entry is still being read must not open over another page. A layout effect, so that its cleanup runs
@@ -16,7 +18,7 @@ const TrackerPageContainer = () => {
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
 	return (
 		<>
-			<Page cellSize={90} openCell={handleCell} isPickingDate={!!pick} />
+			<Page key={cellSize} cellSize={cellSize} openCell={handleCell} isPickingDate={!!pick} />
 			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} isPending={isUndoing} />}
 			{pick?.mode === "confirming" && (
 				<ReplaceConfirm

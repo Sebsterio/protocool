@@ -5,6 +5,7 @@ import { App } from "./app.js";
 export class SettingsPage {
 	constructor(page) {
 		this.page = page;
+		this.cellSize = page.getByRole("slider", { name: "Cell size" });
 	}
 
 	async open() {
