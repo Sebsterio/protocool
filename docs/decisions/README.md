@@ -40,4 +40,5 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033) |
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
 | [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13) |
-| [0035](0035-codex-delegation.md) | Claude delegates bounded work to Codex | Accepted |
+| [0035](0035-codex-delegation.md) | Claude delegates bounded work to Codex | Accepted (note for M4b, 2026-12-14) |
+| [0036](0036-theming-tokens-and-first-paint.md) | Design tokens, themes and modes, and how they reach the first paint | Accepted |

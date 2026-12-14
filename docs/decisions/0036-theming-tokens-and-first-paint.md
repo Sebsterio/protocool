@@ -1,0 +1,66 @@
+# 0036. Design tokens, themes and modes, and how they reach the first paint
+
+- Date: 2026-12-14
+- Status: Accepted
+- Builds on: [0003](0003-theming-tokens-first.md) (tokens first), [0027](0027-styling-plain-css-tokens-after-m4.md)
+  (plain CSS custom properties)
+
+## Context
+M4b (#85) adds three themes, a light and a dark mode and a cell size. The spec says what they do
+([A-10 to A-14](../spec/general.md), [T-6](../spec/tracker.md)). 0027 left the token contract and the future of SCSS to
+M4b. What shaped the choice:
+- The design brief asks for the minimum, and for cheap ways to keep a theme per protocol and later skins possible.
+- The server's Content-Security-Policy allows scripts only from the app's own origin, and no inline ones.
+- IndexedDB can only be read asynchronously, so after the browser may already have painted.
+- The audit's A2-08 ("Clear cache" erases saved preferences) no longer applies: that control was removed.
+
+## Decision
+### 1. One layer of semantic tokens, with `light-dark()`
+- All tokens live in one plain CSS file, `client/src/style/tokens.css`. Components use tokens only.
+- **A theme sets** the background, the accent, done and planned, each with the colour of the text on it
+  (`--color-accent`, `--color-on-accent`). It is a block for `[data-theme="sky"]`.
+- **Shared by all themes:** text, borders, surfaces, the empty cell, errors, shadows and the icon filter.
+- **Permanent tokens,** the same everywhere: spacing, type sizes, radii and durations.
+- Each colour holds both values, `light-dark(#light, #dark)`, in hex. The mode sets only `color-scheme`: `light dark`
+  for System, or one of the two. System mode then needs no script, and native controls follow.
+- A token computed from a theme's colour is declared in the themes' blocks, not on `:root`: a custom property's `var()`
+  is resolved where it is declared, so on `:root` it would keep the default theme's colour.
+- Stylelint bans raw colours everywhere except `tokens.css`, using its built-in rules.
+
+| Option | Effort | Risk | Keeps later features possible |
+|---|---|---|---|
+| **One layer, `light-dark()`** (chosen) | low | needs a browser from mid-2024 (iOS 17.5) | yes |
+| One layer, a light and a dark block | medium | dark values written twice, and they drift | yes |
+| Palette, semantic and component layers | high | too much for three themes; the 2024 attempts stalled like this | best for skins |
+
+### 2. localStorage, one module, and a small script before the first paint
+- Theme, mode and cell size are one JSON value in localStorage. They aren't workout data: they don't sync, and they stay
+  when the device's data is cleared (A-13).
+- `client/src/data/appearance.ts` is the only module that reads or writes it. It checks the stored value, falls back to
+  the defaults, applies it to `<html>`, and follows changes made in another tab.
+- `client/public/appearance.js`, a classic script in `<head>`, does the same before the first paint. It has to repeat the
+  key, the defaults and the allowed values; a unit test runs both on the same inputs and compares the results.
+- Moving the theme to the protocol later changes this module, not the components.
+
+| Option | Effort | Risk |
+|---|---|---|
+| **localStorage and a script file** (chosen) | low | one more small request |
+| localStorage and an inline script | low | needs a hash in the CSP that breaks when the script changes |
+| IndexedDB, like the other device data | medium | read too late, so the wrong colours flash |
+
+### 3. SCSS stays
+It stays for nesting and mixins. Themeable values move from SCSS variables to custom properties. Converting about 30 files
+gives the user nothing, and native CSS nesting has no `&__element`, which most of them use.
+
+### 4. Checks
+- **In CI:** axe scans in all 6 combinations of theme and mode, and a unit test that computes the contrast of the token
+  pairs. axe reports text over a gradient as "incomplete" rather than as a failure, so the unit test covers the recovery
+  tails, at both ends.
+- **Locally:** Playwright compares screenshots with Windows baselines that are committed. Fonts render differently on
+  each system, so these baselines would fail in CI, and Linux ones would need a CI run for every deliberate change.
+- **Fonts** are the device's own. The Google Fonts links go, and the CSP entries for them.
+
+## Consequences
+- Browsers from before mid-2024 show the app without its colours. Accepted for v1.
+- Screenshots protect only the slices that run them: a change made without them isn't caught by CI.
+- Skins may later need a component layer on top of these tokens.

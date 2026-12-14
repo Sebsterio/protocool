@@ -31,7 +31,7 @@ Must have:
 - A public protocol library: publishing requires sign-in; anyone can browse and download.
 - Basic statistics, such as per-target history and streaks, replacing the "Coming soon" page.
 - An installable PWA that works offline.
-- 2–3 preset themes built on design tokens (see Theming).
+- Three themes, each with a light and a dark mode, built on design tokens (see Theming).
 - Account deletion that removes all of the user's data.
 - Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M6).
 
@@ -75,7 +75,9 @@ minimal, theme-agnostic UI, and they pay only at real traffic. Weigh them agains
 Requirements:
 - The UI stays minimal and theme-agnostic. Components use semantic design tokens (CSS custom properties) only, never
   hard-coded colours.
-- v1 ships a token contract and 2–3 preset themes, switchable at runtime, with the choice saved.
+- v1 ships a token contract ([ADR 0036](decisions/0036-theming-tokens-and-first-paint.md)) and three themes with a light
+  and a dark mode, switchable at runtime, with the choice saved on the device. Skins, looks with their own stylesheet,
+  may come later.
 - After v1: an in-app theme editor, themes that users create, and possibly theme sharing (a candidate paid feature).
 
 Lessons from the 2024 experiments (git history was mined once; don't repeat it):
