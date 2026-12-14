@@ -10,7 +10,7 @@
 	}
 	const { theme, colorMode } = stored ?? {};
 	root.dataset.theme = ["sky", "mint", "ember"].includes(theme) ? theme : "sky";
-	root.dataset.mode = ["system", "light", "dark"].includes(colorMode) ? colorMode : "light";
+	root.dataset.mode = ["system", "light", "dark"].includes(colorMode) ? colorMode : "system";
 
 	// The browser bar's colour. The first frame comes after the stylesheet has loaded
 	requestAnimationFrame(() => {

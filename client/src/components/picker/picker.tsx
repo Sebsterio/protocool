@@ -1,64 +1,38 @@
-import React from "react";
-import type { ReactElement } from "react";
+import { type ReactNode, useId } from "react";
 
 import "./picker.scss";
 
-export interface PickerItemProps {
-	id: string;
-	name: string;
-	fallback?: string;
-	background?: string;
-	selected?: boolean;
-	onSelect?: () => void;
+interface PickerProps<T extends string> {
+	legend: string;
+	options: readonly T[];
+	value: T;
+	onChange: (value: T) => void;
+	label: (value: T) => ReactNode;
 }
 
-export const PickerItem = ({
-	id,
-	name,
-	fallback,
-	background,
-	selected,
-	onSelect,
-}: PickerItemProps) => {
+export function Picker<T extends string>({
+	legend,
+	options,
+	value,
+	onChange,
+	label,
+}: PickerProps<T>) {
+	const name = useId();
 	return (
-		<li title={name}>
-			<label
-				className="picker__item"
-				style={{
-					backgroundColor: fallback,
-					backgroundImage: background,
-				}}
-			>
-				<input
-					className="sr-only"
-					type="radio"
-					name="colors"
-					value={id}
-					checked={selected}
-					onChange={onSelect}
-				/>
-				<span className="sr-only">{name}</span>
-			</label>
-		</li>
+		<fieldset className="picker">
+			<legend>{legend}</legend>
+			{options.map((id) => (
+				<label key={id} className="picker__item">
+					<input
+						type="radio"
+						name={name}
+						value={id}
+						checked={value === id}
+						onChange={() => onChange(id)}
+					/>
+					{label(id)}
+				</label>
+			))}
+		</fieldset>
 	);
-};
-
-interface PickerProps {
-	children: ReactElement<PickerItemProps> | ReactElement<PickerItemProps>[];
-	selectedId: string;
-	onSelect: (id: string) => void;
 }
-
-export const Picker = ({ children, selectedId, onSelect: handleSelect }: PickerProps) => {
-	// internal state, e.g. hover effects ...
-	return (
-		<ul className="picker">
-			{React.Children.map(children, (child: ReactElement<PickerItemProps>) =>
-				React.cloneElement(child, {
-					selected: child.props.id === selectedId,
-					onSelect: () => handleSelect(child.props.id),
-				})
-			)}
-		</ul>
-	);
-};

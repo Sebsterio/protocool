@@ -10,6 +10,7 @@ import { Appearance, COMBINATIONS } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
+import { SettingsPage } from "./pages/settings.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -96,6 +97,14 @@ test("Edit Target modal", async ({ page }) => {
 	await editor.expectOpen();
 	await editor.editTarget("arms");
 	expect(await violatedRules(page, "edit-target")).toEqual([]);
+});
+
+test("A-14: Settings page", async ({ page }) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new SettingsPage(page).open();
+	expect(await violatedRules(page, "settings")).toEqual([]);
 });
 
 test("Tracker page", async ({ page }) => {

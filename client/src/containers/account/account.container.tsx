@@ -33,7 +33,7 @@ const AccountPageContainer = () => {
 	// The confirmation no longer applies once the device has left guest mode in another tab
 	const isAsking = leaving !== null && mode === "guest";
 
-	// Leaving guest mode deletes everything on the device (A-9), so it asks first
+	// Leaving guest mode deletes everything but the device settings (A-9), so it asks first
 	const askToLeave = () => {
 		clearAlert();
 		report(async () => setLeaving({ owner: await getMeta("accountId") }));
@@ -73,8 +73,8 @@ const AccountPageContainer = () => {
 					choices={[{ label: "Delete data and leave", onChoose: () => leave(leaving) }]}
 				>
 					<p>
-						All entries, protocols and settings on this device will be deleted. This can't be
-						undone.
+						All entries and protocols on this device will be deleted. This can't be undone. Your
+						theme and mode stay.
 					</p>
 					{leaving.owner ? (
 						<p>

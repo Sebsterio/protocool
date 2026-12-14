@@ -1,6 +1,6 @@
 // The device settings (A-10, A-11, A-13; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
 // runs before the app's own script: every case runs both and compares <html>.
-import { readAppearance, startAppearance } from "@/data/appearance.ts";
+import { readAppearance, saveAppearance, startAppearance } from "@/data/appearance.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +30,7 @@ function applied(run: () => void) {
 	return { theme: root.dataset.theme, colorMode: root.dataset.mode };
 }
 
-const DEFAULTS = { theme: "sky", colorMode: "light" };
+const DEFAULTS = { theme: "sky", colorMode: "system" };
 const themes = ["sky", "mint", "ember"];
 const modes = ["system", "light", "dark"];
 
@@ -58,8 +58,8 @@ const CASES: [string, string | null, typeof DEFAULTS][] = [
 describe("A-13: the saved appearance", () => {
 	it.each(CASES)("%s: the app and the first-paint script agree", (_name, stored, expected) => {
 		if (stored !== null) localStorage.setItem("appearance", stored);
-		expect(readAppearance()).toEqual(expected);
 		expect(applied(startAppearance)).toEqual(expected);
+		expect(readAppearance()).toEqual(expected);
 		expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
 	});
 
@@ -69,6 +69,29 @@ describe("A-13: the saved appearance", () => {
 		});
 		expect(applied(startAppearance)).toEqual(DEFAULTS);
 		expect(applied(() => window.eval(firstPaintScript))).toEqual(DEFAULTS);
+	});
+
+	it("A-13: saves a change without replacing the other setting", () => {
+		localStorage.setItem("appearance", '{"theme":"mint"}');
+		startAppearance();
+		saveAppearance({ colorMode: "dark" });
+		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
+			theme: "mint",
+			colorMode: "dark",
+		});
+		expect(root.dataset).toMatchObject({ theme: "mint", mode: "dark" });
+	});
+
+	it("A-13: keeps applying changes when storage refuses writes", () => {
+		startAppearance();
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		saveAppearance({ theme: "ember" });
+		expect(root.dataset.theme).toBe("ember");
+		saveAppearance({ colorMode: "light" });
+		expect(readAppearance()).toEqual({ theme: "ember", colorMode: "light" });
+		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
 	});
 
 	it("follows a change made in another tab, and no other key", () => {

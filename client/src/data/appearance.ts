@@ -1,18 +1,20 @@
 // The device settings (A-13, ADR 0036): theme and mode, as one JSON value in localStorage. Nothing else reads or writes it,
 // except public/appearance.js, which does the same as readAppearance() and applyAppearance() before the first paint: the
 // key, the allowed values and the defaults are repeated there.
+import { useSyncExternalStore } from "react";
 
 const KEY = "appearance";
-const THEMES = ["sky", "mint", "ember"] as const;
-const COLOR_MODES = ["system", "light", "dark"] as const;
+export const THEMES = ["sky", "mint", "ember"] as const;
+export const COLOR_MODES = ["system", "light", "dark"] as const;
 
 export interface Appearance {
 	theme: (typeof THEMES)[number];
 	colorMode: (typeof COLOR_MODES)[number];
 }
 
-// A-11's default is System. It is Light until the Settings page can change it (#85, slice 8)
-const DEFAULTS: Appearance = { theme: "sky", colorMode: "light" };
+const DEFAULTS: Appearance = { theme: "sky", colorMode: "system" };
+const listeners = new Set<() => void>();
+let current: Appearance | undefined;
 
 function storedValue(): Record<string, unknown> {
 	try {
@@ -23,13 +25,25 @@ function storedValue(): Record<string, unknown> {
 	}
 }
 
-/** The saved appearance, with the default for whatever is missing or not allowed. */
-export function readAppearance(): Appearance {
+function loadAppearance(): Appearance {
 	const stored = storedValue();
 	return {
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
 	};
+}
+
+export function readAppearance(): Appearance {
+	return (current ??= loadAppearance());
+}
+
+function subscribe(listener: () => void) {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+
+export function useAppearance(): Appearance {
+	return useSyncExternalStore(subscribe, readAppearance);
 }
 
 // The browser bar follows the theme's background
@@ -39,19 +53,33 @@ function updateThemeColor(): void {
 		?.setAttribute("content", getComputedStyle(document.documentElement).backgroundColor);
 }
 
-function applyAppearance({ theme, colorMode }: Appearance): void {
+function applyAppearance(appearance: Appearance): void {
+	current = appearance;
 	const { dataset } = document.documentElement;
-	dataset.theme = theme;
-	dataset.mode = colorMode;
+	dataset.theme = appearance.theme;
+	dataset.mode = appearance.colorMode;
 	updateThemeColor();
+	for (const listener of listeners) listener();
+}
+
+export function saveAppearance(change: Partial<Appearance>): void {
+	const next = { ...readAppearance(), ...change };
+	try {
+		localStorage.setItem(KEY, JSON.stringify(next));
+	} catch {
+		// Keep the choice in memory until reload even if storage is blocked.
+	}
+	applyAppearance(next);
+}
+
+function handleStorage({ key }: StorageEvent): void {
+	// A null key means the whole storage was cleared.
+	if (key === KEY || key === null) applyAppearance(loadAppearance());
 }
 
 /** Applies the saved appearance, and follows changes made in another tab and the device's own mode. */
 export function startAppearance(): void {
-	applyAppearance(readAppearance());
-	window.addEventListener("storage", ({ key }) => {
-		// A null key: the whole storage was cleared
-		if (key === KEY || key === null) applyAppearance(readAppearance());
-	});
+	applyAppearance(loadAppearance());
+	window.addEventListener("storage", handleStorage);
 	window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", updateThemeColor);
 }

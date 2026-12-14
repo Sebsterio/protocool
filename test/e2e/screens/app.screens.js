@@ -7,6 +7,7 @@ import { EntryModal } from "../pages/entry-modal.js";
 import { ApiLog } from "../pages/network.js";
 import { ProtocolEditor } from "../pages/protocol-editor.js";
 import { ProtocolsPage } from "../pages/protocols.js";
+import { SettingsPage } from "../pages/settings.js";
 import { TrackerDays } from "../pages/tracker-days.js";
 import { TrackerPage } from "../pages/tracker.js";
 
@@ -400,12 +401,15 @@ test.describe("Guest", () => {
 		await app.capture("alert");
 	});
 
-	for (const name of ["Options", "Statistics"]) {
-		test(`#85: ${name}`, async ({ page }) => {
-			const app = new App(page);
-			await app.goTo(name);
-			await app.expectComingSoon();
-			await app.capture(name.toLowerCase());
-		});
-	}
+	test("A-15: Settings", async ({ page }) => {
+		await new SettingsPage(page).open();
+		await new App(page).capture("settings");
+	});
+
+	test("#85: Statistics", async ({ page }) => {
+		const app = new App(page);
+		await app.goTo("Statistics");
+		await app.expectComingSoon();
+		await app.capture("statistics");
+	});
 });
