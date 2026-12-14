@@ -116,6 +116,12 @@ export class ProtocolEditor {
 		await expect(this.page.getByText(message)).toBeVisible();
 	}
 
+	async focusFirstIcon() {
+		const group = this.targetDialog().getByRole("group", { name: "Icon" });
+		await this.targetDialog().getByRole("button", { name: "Levels", exact: true }).press("Tab");
+		await expect(group.getByRole("button").first()).toBeFocused();
+	}
+
 	// Inside the "Edit Target" modal (Description tab)
 	targetDescription() {
 		return this.page.locator(".modal").getByLabel("description", { exact: true });

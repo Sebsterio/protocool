@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test } from "../fixtures.js";
 import { AccountPage } from "../pages/account.js";
 import { App } from "../pages/app.js";
 import { EntryModal } from "../pages/entry-modal.js";
+import { ApiLog } from "../pages/network.js";
 import { ProtocolEditor } from "../pages/protocol-editor.js";
 import { ProtocolsPage } from "../pages/protocols.js";
 import { TrackerDays } from "../pages/tracker-days.js";
@@ -28,6 +31,31 @@ test("#85: sign in", async ({ page }) => {
 test("#85: register", async ({ page }) => {
 	await new AccountPage(page).openRegisterForm();
 	await new App(page).capture("register");
+});
+
+test("#85: signed-in account and synced tracker", async ({ page }) => {
+	const account = new AccountPage(page);
+	const app = new App(page);
+	const tracker = new TrackerPage(page);
+	const api = new ApiLog(page);
+	const name = "Alex";
+	await account.register({
+		name,
+		email: `screens-${randomUUID()}@example.com`,
+		password: "secret-pass-1",
+	});
+	await tracker.expectVisible();
+	expect((await api.waitForPush((change) => change.type === "protocol")).status).toBe(200);
+	await tracker.expectSync("synced");
+	await app.goTo("Account");
+	await account.expectWelcome(name);
+	await app.capture("account-signed-in");
+
+	await app.goTo("Tracker");
+	await tracker.expectVisible();
+	await tracker.expectSync("synced");
+	await expect(tracker.todayCell("arms")).toBeInViewport();
+	await app.capture("tracker-synced");
 });
 
 test("#85: keyboard focus on a button", async ({ page }) => {
@@ -101,8 +129,8 @@ const libraryItem = {
 	],
 };
 
-async function openLibrary(page) {
-	await page.route("**/api/library", (route) => route.fulfill({ json: [libraryItem] }));
+async function openLibrary(page, items = [libraryItem]) {
+	await page.route("**/api/library", (route) => route.fulfill({ json: items }));
 	await new App(page).goTo("Protocols");
 	const protocols = new ProtocolsPage(page);
 	await protocols.openPublic();
@@ -135,6 +163,67 @@ test.describe("Guest", () => {
 		await new App(page).capture("tracker");
 	});
 
+	test("#85: text over done and planned recovery tails", async ({ page }) => {
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await days.open("arms", 0);
+		await modal.switchTo("Planning");
+		await modal.tapLevel("Medium");
+		await modal.expectClosed();
+		await days.expectLevel("arms", 0, "planned");
+		await new TrackerPage(page).addEntry({ target: "chest", level: "Hard" });
+		await days.expectLevel("chest", 0, "done");
+
+		// Only today offers both Add log and Add plan. Make the first day of both tails today.
+		await page.clock.setFixedTime(new Date("2026-03-13T12:00:00Z"));
+		await page.reload();
+		await new TrackerPage(page).expectVisible();
+		for (const [target, tail] of [
+			["arms", "planned"],
+			["chest", "done"],
+		]) {
+			await days.expectTail(target, 0, tail);
+			await days.open(target, 0);
+			await modal.addLog();
+			await modal.fillMetric(0, "sets", 3);
+			await modal.addPlan();
+			await modal.save();
+			await modal.expectClosed();
+			await days.expectLines(target, 0, [
+				["log", "3-10-20"],
+				["plan", "1-10-20"],
+			]);
+			await days.expectLevel(target, 0, null);
+			await days.expectTail(target, 0, tail);
+		}
+		await expect(days.cell("arms", 0)).toBeInViewport({ ratio: 1 });
+		await expect(days.cell("chest", 0)).toBeInViewport({ ratio: 1 });
+		await new App(page).capture("tracker-tails");
+	});
+
+	test("#85: light and zero intensity shadows with a hovered cell", async ({ page }) => {
+		const tracker = new TrackerPage(page);
+		await tracker.addEntry({ target: "arms", level: "Light" });
+		const days = new TrackerDays(page);
+		await days.expectLevel("arms", 0, "done");
+		await days.open("chest", 0);
+		const modal = new EntryModal(page);
+		await modal.openCustom();
+		await modal.fillIntensity(0);
+		await modal.save();
+		await modal.expectClosed();
+		await days.expectLevel("chest", 0, "done");
+		await new App(page).capture("tracker-hover", { hover: tracker.todayCell("core") });
+	});
+
+	test("#85: desktop navigation hover", async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		const app = new App(page);
+		await app.goTo("Account");
+		await expect(new AccountPage(page).leaveGuestButton).toBeVisible();
+		await app.capture("header-hover", { hover: app.navLink("Protocols") });
+	});
+
 	test("#85: tracker under sticky headers", async ({ page }) => {
 		await addEntries(page, true);
 		await new TrackerPage(page).scrollUnderHeaders();
@@ -156,6 +245,23 @@ test.describe("Guest", () => {
 	test("#85: edit entry", async ({ page }) => {
 		await editEntry(page);
 		await new App(page).capture("entry-edit");
+	});
+
+	test("#85: planned entry", async ({ page }) => {
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await days.open("arms", 0);
+		await modal.switchTo("Planning");
+		await modal.tapLevel("Medium");
+		await modal.expectClosed();
+		await days.expectLevel("arms", 0, "planned");
+		await days.open("arms", 0);
+		await modal.expectOpen("Edit entry");
+		await modal.switchTo("Planning");
+		await modal.expectLevelState("Medium", "mixed");
+		await expect(modal.level("Medium")).toBeInViewport({ ratio: 1 });
+		await expect(modal.loggingSwitch).toBeInViewport({ ratio: 1 });
+		await new App(page).capture("entry-planned");
 	});
 
 	test("#85: custom level", async ({ page }) => {
@@ -180,6 +286,17 @@ test.describe("Guest", () => {
 		await new App(page).capture("pick-banner");
 	});
 
+	test("#85: hovered destination while picking", async ({ page }) => {
+		const tracker = new TrackerPage(page);
+		await tracker.addEntry({ target: "arms", level: "Light" });
+		await tracker.expectEntry("arms");
+		await tracker.todayCell("arms").click();
+		const modal = new EntryModal(page);
+		await modal.duplicate();
+		await expect(modal.pickBanner).toBeVisible();
+		await new App(page).capture("pick-hover", { hover: tracker.todayCell("chest") });
+	});
+
 	test("#85: replace confirmation", async ({ page }) => {
 		const modal = await editEntry(page);
 		await modal.duplicate();
@@ -199,6 +316,43 @@ test.describe("Guest", () => {
 	test("#85: public protocols", async ({ page }) => {
 		await openLibrary(page);
 		await new App(page).capture("protocols-public");
+	});
+
+	test("#85: public library loading spinner", async ({ page }) => {
+		const app = new App(page);
+		const protocols = new ProtocolsPage(page);
+		const loading = Promise.withResolvers();
+		await page.route("**/api/library", async (route) => {
+			await loading.promise;
+			await route.fulfill({ json: [] });
+		});
+		try {
+			await app.goTo("Protocols");
+			await protocols.openPublic();
+			await expect(protocols.spinner).toBeInViewport({ ratio: 1 });
+			await app.capture("protocols-loading");
+		} finally {
+			loading.resolve();
+		}
+		await expect(protocols.moreButton()).toBeVisible();
+	});
+
+	test("#85: saved public protocol beside an unsaved one", async ({ page }) => {
+		const other = {
+			...libraryItem,
+			id: "39828213-c7c8-4ce2-a709-94fc41cf8e89",
+			name: "Evening run",
+			author: "Sam",
+		};
+		const protocols = await openLibrary(page, [libraryItem, other]);
+		await protocols.view(libraryItem.name);
+		const preview = protocols.preview();
+		await expect(preview.title).toHaveText(libraryItem.name);
+		await preview.save();
+		await expect(preview.root).toHaveCount(0);
+		await protocols.expectPublicSaved(libraryItem.name, true);
+		await protocols.expectPublicSaved(other.name, false);
+		await new App(page).capture("protocols-public-saved");
 	});
 
 	test("#85: public protocol preview", async ({ page }) => {
@@ -227,6 +381,14 @@ test.describe("Guest", () => {
 			await new App(page).capture(`target-${tab.toLowerCase()}`);
 		});
 	}
+
+	test("#85: keyboard focus in the icon picker", async ({ page }) => {
+		const editor = await openEditor(page);
+		await editor.editTarget("arms");
+		await editor.openTargetTab("Icon");
+		await editor.focusFirstIcon();
+		await new App(page).capture("target-icon-focus");
+	});
 
 	test("#85: duplicate target name alert", async ({ page }) => {
 		const editor = await openEditor(page);

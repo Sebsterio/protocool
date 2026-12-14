@@ -24,10 +24,15 @@ export class App {
 	}
 
 	// Compares the page with its committed screenshot, to the pixel
-	async capture(name) {
+	async capture(name, { hover } = {}) {
 		const { page } = this;
-		await page.mouse.move(-10, -10);
-		await expect(page.locator(":hover")).toHaveCount(0);
+		if (hover) {
+			await hover.hover();
+			await expect(hover.and(page.locator(":hover"))).toBeVisible();
+		} else {
+			await page.mouse.move(-10, -10);
+			await expect(page.locator(":hover")).toHaveCount(0);
+		}
 		await page.evaluate(() =>
 			Promise.all([...globalThis.document.images].map((image) => image.decode()))
 		);

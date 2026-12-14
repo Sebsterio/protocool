@@ -125,6 +125,10 @@ export class EntryModal {
 		await expect(recovery).toBeInViewport();
 	}
 
+	async fillIntensity(value) {
+		await this.dialog.getByLabel("Intensity", { exact: true }).fill(String(value));
+	}
+
 	async save() {
 		await this.saveButton.click();
 	}
