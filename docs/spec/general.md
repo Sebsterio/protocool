@@ -95,8 +95,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
   dialog, as its Cancel does. (user, 2026-12-12) The browser's Back and Forward navigate as usual: an open dialog
-  closes and its unsaved edits are discarded, as with Cancel (user, 2026-12-14; to be refined later). A save that is
-  already running still finishes, and a failure shows the alert. *(the last sentence is derived)*
+  closes and its unsaved edits are discarded, as with Cancel (user, 2026-12-14; to be refined later). What happens to
+  a save that is still running is *(open)*: [#272](https://github.com/Sebsterio/workout-optimizer/issues/272).
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
   and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
   account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings
