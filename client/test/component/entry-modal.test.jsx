@@ -153,7 +153,7 @@ describe("Entry modal: details", () => {
 		expect(field(plan, "sets")).toHaveValue(4);
 		expect(field(plan, "kg")).toHaveValue(25);
 		expect(done(plan)).not.toBeChecked();
-		expect(within(plan).getByRole("button", { name: "Remove" })).toBeVisible();
+		expect(within(plan).getByRole("button", { name: "Remove line 2" })).toBeVisible();
 	});
 
 	it("M-4: a checkbox metric shows as a checkbox", async () => {
@@ -283,13 +283,26 @@ describe("Entry modal: details", () => {
 		);
 	});
 
+	it("M-7: each line's Remove button is named by the line's position", async () => {
+		const second = line({ "m-sets": 4, "m-reps": 8, "m-kg": 25 }, false);
+		const { container, user } = await setupTracker([
+			withLine(NOW, { details: [SQUATS_LINE, second] }),
+		]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const [first, next] = lineItems(dialog);
+		expect(within(first).getByRole("button", { name: "Remove line 1" })).toHaveTextContent(
+			"Remove"
+		);
+		expect(within(next).getByRole("button", { name: "Remove line 2" })).toHaveTextContent("Remove");
+	});
+
 	it("M-7: each line can be removed", async () => {
 		const second = line({ "m-sets": 4, "m-reps": 8, "m-kg": 25 }, false);
 		const { container, user } = await setupTracker([
 			withLine(NOW, { details: [SQUATS_LINE, second] }),
 		]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove" }));
+		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
 		expect(lineItems(dialog)).toHaveLength(1);
 		expect(field(lineItems(dialog)[0], "sets")).toHaveValue(4);
 		await save(user, dialog);
@@ -872,7 +885,7 @@ describe("Entry modal: buttons", () => {
 	it("M-22: saving an entry that has become empty deletes it", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove" }));
+		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
 		await save(user, dialog);
 
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
@@ -927,7 +940,7 @@ describe("Entry modal: review follow-ups (#162)", () => {
 	it("M-22: Duplicate on an entry emptied on screen deletes it and starts no pick", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove" }));
+		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
 		await user.click(button(dialog, "Duplicate"));
 		await closed();
 

@@ -4,6 +4,10 @@ import type { PublicProtocol } from "@workout-optimizer/shared";
 import { Col, Snippet, Text } from "@/components";
 import { Button } from "@/components";
 
+/** Delete of the only saved protocol brings the starter back, so it reads Reset, unless it is the starter (P-7). */
+export const isReset = (id: string, protocolsLength?: number) =>
+	id !== "standard" && protocolsLength === 1;
+
 /** What the list passes to a snippet. */
 export interface ProtocolSnippetParentProps {
 	protocol: SavedProtocol | PublicProtocol;
@@ -36,7 +40,7 @@ export const ProtocolSnippet = ({
 	const { id, name } = protocol;
 	const author = "author" in protocol ? protocol.author : undefined;
 
-	const isLastSavedProtocol = id !== "standard" && protocolsLength === 1;
+	const reset = isReset(id, protocolsLength);
 	const noSavedProtocols = id === "standard" && protocolsLength === 1;
 
 	// Is in fetched array
@@ -58,11 +62,7 @@ export const ProtocolSnippet = ({
 			<Text>{name}</Text>
 
 			<Col>
-				<Button
-					text={isLastSavedProtocol ? "Reset" : "Delete"}
-					handler={remove}
-					disabled={noSavedProtocols}
-				/>
+				<Button text={reset ? "Reset" : "Delete"} handler={remove} disabled={noSavedProtocols} />
 				<Button text="Duplicate" handler={duplicate} />
 			</Col>
 

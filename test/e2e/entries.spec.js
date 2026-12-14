@@ -3,8 +3,10 @@
 // number metrics (sets, reps, kg; defaults 1, 10, 20) and the levels Light, Medium and Hard (recoveries 0, 1 and 2 days).
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
+import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -509,4 +511,31 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	} finally {
 		await second.close();
 	}
+});
+
+test("A-8: #252: Back and Forward close the open modal and drop what was typed", async ({
+	page,
+}) => {
+	const app = new App(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	const protocols = new ProtocolsPage(page);
+	await openAsGuest(page);
+	await app.goTo("Protocols");
+	await protocols.expectOpen();
+	await app.goTo("Tracker");
+	await new TrackerPage(page).expectVisible();
+
+	await days.open(TARGET, -2);
+	await modal.expectOpen("Add entry");
+	await modal.notes.fill("not saved");
+
+	await page.goBack();
+	await protocols.expectOpen();
+	await modal.expectClosed();
+
+	await page.goForward();
+	await new TrackerPage(page).expectVisible();
+	await modal.expectClosed();
+	await days.expectEmpty(TARGET, -2);
 });
