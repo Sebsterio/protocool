@@ -15,11 +15,17 @@ export const IconPicker = ({ icon, setIcon }: IconPickerProps) => {
 		"icon-picker__icon" + (icon === key ? " icon-picker__icon--selected" : "");
 
 	return (
-		<div className="icon-picker">
+		<div className="icon-picker" role="group" aria-label="Icon">
 			{iconKeys.map((key) => (
-				<div key={key} className={getClass(key)} onClick={() => setIcon(key)}>
+				<button
+					type="button"
+					aria-pressed={icon === key}
+					key={key}
+					className={getClass(key)}
+					onClick={() => setIcon(key)}
+				>
 					<Icon {...TARGET_ICONS[key]} name={key} />
-				</div>
+				</button>
 			))}
 		</div>
 	);

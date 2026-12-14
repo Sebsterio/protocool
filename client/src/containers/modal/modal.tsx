@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components";
 import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
+import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { BrokenMenu, Dialog, UndoToast } from "./components";
 
@@ -59,7 +60,10 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 					onClose={closeModal}
 					isPending={isPending}
 					{...(menu.mode === "entry"
-						? { "aria-labelledby": titleId }
+						? {
+								"aria-labelledby": titleId,
+								opener: findTrackerCell(menu.cell.date, menu.cell.targetId),
+							}
 						: { "aria-label": LABELS[menu.mode] })}
 				>
 					<ErrorBoundary

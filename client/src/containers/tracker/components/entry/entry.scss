@@ -20,6 +20,11 @@ $planned: rgb(102 102 102);
 	$entry-radius: $radius-1;
 
 	box-sizing: border-box;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
 	height: 95%;
 	width: 95%;
 	overflow: hidden;
@@ -69,6 +74,7 @@ $planned: rgb(102 102 102);
 
 	&__exercise {
 		position: absolute;
+		inset: 0;
 		height: 100%;
 		width: 100%;
 		box-sizing: border-box;
@@ -106,6 +112,7 @@ $planned: rgb(102 102 102);
 
 	&__details {
 		position: absolute;
+		inset: 0;
 		height: 100%;
 		width: 100%;
 		display: flex;

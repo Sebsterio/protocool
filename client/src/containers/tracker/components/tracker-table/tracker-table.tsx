@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+
+import { columnsInView } from "../../tracker.utils";
+import type { ColumnRange } from "../../tracker.utils";
 
 import "./tracker-table.scss";
 
@@ -12,6 +15,8 @@ interface TrackerTableProps {
 	children?: ReactNode;
 	tableRef: RefObject<HTMLDivElement | null>;
 	setFirstDayRendered: Dispatch<SetStateAction<number>>;
+	/** Told which columns are in full view, whenever that may have changed. */
+	setInView: Dispatch<SetStateAction<ColumnRange | null>>;
 	cellSize: number;
 }
 
@@ -20,6 +25,7 @@ const TrackerTable = ({
 	children,
 	tableRef,
 	setFirstDayRendered,
+	setInView,
 	cellSize,
 }: TrackerTableProps) => {
 	const TABLE_X_PADDING = 15 * cellSize;
@@ -37,6 +43,27 @@ const TrackerTable = ({
 		table.scrollLeft = (table.scrollWidth - table.offsetWidth) / 2;
 		setHasRendered(true);
 	}, [hasRendered, tableRef]);
+
+	// ------------------------- View ----------------------------
+
+	const side = useRef<HTMLDivElement>(null);
+	const updateInView = () => {
+		const table = tableRef.current;
+		if (!table || !side.current) return;
+		const next = columnsInView(
+			paddingLeft - table.scrollLeft,
+			table.clientWidth - side.current.offsetWidth,
+			cellSize
+		);
+		setInView((last) => (last?.first === next?.first && last?.last === next?.last ? last : next));
+	};
+
+	// After every render, because each can move the columns, and on a resize, which may render nothing
+	useLayoutEffect(() => {
+		updateInView();
+		window.addEventListener("resize", updateInView);
+		return () => window.removeEventListener("resize", updateInView);
+	});
 
 	// ------------------------- Scroll --------------------------
 
@@ -59,6 +86,7 @@ const TrackerTable = ({
 
 	const handleScroll = () => {
 		if (!tableRef.current) return;
+		updateInView();
 		const { scrollLeft, offsetWidth, scrollWidth } = tableRef.current;
 		const scrollRight = scrollWidth - offsetWidth - scrollLeft;
 
@@ -93,7 +121,9 @@ const TrackerTable = ({
 			aria-label="Tracker table"
 			tabIndex={0}
 		>
-			<div className="tracker-table__side">{sideColumn}</div>
+			<div className="tracker-table__side" ref={side}>
+				{sideColumn}
+			</div>
 
 			<div className="tracker-table__fake-padding" style={{ width: paddingLeft + "px" }}></div>
 

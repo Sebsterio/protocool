@@ -26,6 +26,7 @@ import {
 	lvl,
 	num,
 	openCell,
+	scrollAhead,
 	seedEntry,
 	seedTracker,
 	settleIo,
@@ -69,24 +70,56 @@ describe("Duplicate", () => {
 		const dialog = await screen.findByRole("dialog");
 		expect(notesOf(dialog)).toHaveValue("Heavy day");
 		expect(screen.queryByRole("status")).toBeNull();
+		await user.click(button(dialog, "Cancel"));
+		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
 	});
 
 	it("D-1: Escape cancels the pick mode, and the source's modal returns", async () => {
 		const { container, user } = await setupTracker([source]);
 		await startDuplicate(user, container);
 		await screen.findByText("Pick a day to copy to");
-
+		cellButton(container, PAST, ROW.squats).focus();
 		await user.keyboard("{Escape}");
 		const dialog = await screen.findByRole("dialog");
 		expect(notesOf(dialog)).toHaveValue("Heavy day");
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
+		await user.keyboard("{Escape}");
+		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
 	});
+
+	it("T-10: Continue then Cancel returns to the destination", async () => {
+		const { container, user } = await setupTracker([source, [PAST, SQUATS.id, { notes: "old" }]]);
+		await startDuplicate(user, container);
+		await pick(user, container, PAST);
+		await user.click(button(await screen.findByRole("alertdialog"), "Continue"));
+		await user.click(button(await screen.findByRole("dialog"), "Cancel"));
+		expect(cellButton(container, PAST, ROW.squats)).toHaveFocus();
+	});
+
+	it.each(["before", "after"])(
+		"T-10: focus returns to the table if the source leaves %s reopening",
+		async (when) => {
+			const { container, user } = await setupTracker([source]);
+			const table = screen.getByRole("region", { name: "Tracker table" });
+			await startDuplicate(user, container);
+			if (when === "before") scrollAhead(container, ROW.squats);
+			await user.click(button(await screen.findByRole("status"), "Cancel"));
+			const dialog = await screen.findByRole("dialog");
+			if (when === "after") scrollAhead(container, ROW.squats);
+			await user.click(button(dialog, "Cancel"));
+			expect(table).toHaveFocus();
+		}
+	);
 
 	it("T-5, D-1: row headers do nothing in pick mode, nor while the confirmation is open", async () => {
 		const { container, user } = await setupTracker([source, [PAST, SQUATS.id, { notes: "old" }]]);
 		await startDuplicate(user, container);
 		await screen.findByText("Pick a day to copy to");
-		await user.click(screen.getByText("stretch"));
+		const header = screen.getByRole("button", { name: "Edit stretch" });
+		expect(header).toHaveAttribute("aria-disabled", "true");
+		await user.click(header);
+		expect(header).toHaveFocus();
+		await user.keyboard("{Enter} ");
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.getByText("Pick a day to copy to")).toBeVisible();
 

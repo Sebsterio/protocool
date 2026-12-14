@@ -64,6 +64,7 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 			key={name}
 			type={type}
 			name={name}
+			aria-label={`Metric ${i + 1} ${name}`}
 			value={value}
 			checked={type === "checkbox" ? !!value : undefined}
 			min={0}
@@ -77,7 +78,13 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		const { label, type, default: defaultValue } = metric;
 
 		return [
-			<Button key="remove" text="-" handler={removeMetric} data={["index", i]} />,
+			<Button
+				key="remove"
+				text="-"
+				aria-label={`Remove metric ${i + 1}`}
+				handler={removeMetric}
+				data={["index", i]}
+			/>,
 			MetricInput("label", "text", label, i),
 			MetricInput("type", "select", type, i, [
 				["number", "Number"],

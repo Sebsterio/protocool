@@ -1,10 +1,12 @@
 import { expect } from "@playwright/test";
 
+import { TrackerDays } from "./tracker-days.js";
+
 // The tracker grid: a sticky column of targets on the left and one column per day.
-// Nothing here has an accessible role, so cells are located by structure (class names of the current client).
 export class TrackerPage {
 	constructor(page) {
 		this.page = page;
+		this.table = page.getByRole("region", { name: "Tracker table" });
 		this.syncIcon = page.locator(".mini-spinner img");
 		this.modalTitle = page.getByRole("heading", { name: /^(Add|Edit) entry$/ });
 	}
@@ -18,26 +20,39 @@ export class TrackerPage {
 	}
 
 	target(name) {
-		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
-		return this.page.locator(".tracker-target").filter({ hasText: new RegExp(`^${name}$`) });
+		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
 	}
 
-	// The cell for a target in today's column. Rows line up by index across the side column and day columns.
-	async todayCell(target) {
-		const names = await this.page
-			.locator(".tracker-column--side .tracker-target")
-			.allTextContents();
-		const row = names.indexOf(target);
-		if (row < 0) throw new Error(`No target "${target}" in: ${names.join(", ")}`);
-		return this.page
-			.locator(".tracker-column--today .tracker-column__cell")
-			.nth(row)
-			.locator(".entry");
+	todayCell(target) {
+		return new TrackerDays(this.page).cell(target, 0);
+	}
+
+	scrollPosition() {
+		return this.table.evaluate((table) => table.scrollLeft);
+	}
+
+	// Whether the focus is on the table or in it
+	hasFocus() {
+		return this.table.evaluate((table) => table.contains(globalThis.document.activeElement));
+	}
+
+	isFocused(locator) {
+		return locator.evaluate((element) => element === globalThis.document.activeElement);
+	}
+
+	async tabTo(locator, key = "Tab") {
+		await expect(locator).toBeVisible();
+		const focused = locator.and(this.page.locator(":focus"));
+		for (let i = 0; i < 200; i++) {
+			if (await focused.count()) return;
+			await this.page.keyboard.press(key);
+		}
+		await expect(locator).toBeFocused();
 	}
 
 	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
 	async addEntry({ target, level }) {
-		await (await this.todayCell(target)).click();
+		await this.todayCell(target).click();
 		await expect(this.modalTitle).toHaveText("Add entry");
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		await this.page.getByRole("button", { name: new RegExp(`^${level} Recovery:`) }).click();
@@ -45,11 +60,11 @@ export class TrackerPage {
 	}
 
 	async expectEntry(target) {
-		await expect(await this.todayCell(target)).toHaveClass(/entry--activity/);
+		await expect(this.todayCell(target)).toHaveClass(/entry--activity/);
 	}
 
 	async expectNoEntry(target) {
-		await expect(await this.todayCell(target)).not.toHaveClass(/entry--activity/);
+		await expect(this.todayCell(target)).not.toHaveClass(/entry--activity/);
 	}
 
 	// Number of cells with an exercise logged, across all rendered days
