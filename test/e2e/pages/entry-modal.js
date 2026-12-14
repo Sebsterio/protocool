@@ -154,6 +154,21 @@ export class EntryModal {
 		expect(top).toBeLessThan(bottom);
 	}
 
+	// Scrolls the level row like a user does: the last button comes into view (M-10)
+	async expectLevelsScroll() {
+		await this.level("Custom").hover();
+		await this.page.mouse.wheel(500, 0);
+		await expect(this.levelGroup.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+	}
+
+	// A label longer than its input: it's cut, and the line stays on its row (M-25)
+	async expectLongLabelCut() {
+		const label = this.line(0).locator("label").first();
+		await label.evaluate((e) => (e.textContent = "Repetitions until failure"));
+		expect(await label.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+		await this.expectRows();
+	}
+
 	async expectRows() {
 		await this.expectOneRow(this.line(0).locator("input, button"));
 		await this.expectOneRow(

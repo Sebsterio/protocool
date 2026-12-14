@@ -8,6 +8,8 @@ import { Button, Input } from "@/components";
 import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-modal.utils";
 import type { Day } from "../entry-modal.utils";
 
+import { GUARD_MS } from "./changed-warning";
+
 import "./levels-section.scss";
 
 /** The Custom inputs (M-15): whether they show, and their values (undefined: an empty box). */
@@ -55,6 +57,8 @@ export const LevelsSection = ({
 	done,
 }: LevelsSectionProps) => {
 	const customButton = useRef<HTMLButtonElement>(null);
+	// The second tap of a double tap on Discard would save whatever comes in under the finger: a level, or Clear level
+	const discardedAt = useRef(-Infinity);
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
@@ -86,7 +90,14 @@ export const LevelsSection = ({
 					onTap={onCustom}
 				/>
 				<div className="entry-level__panels">
-					<div className="entry-level__panel" inert={custom.open} aria-hidden={custom.open}>
+					<div
+						className="entry-level__panel"
+						inert={custom.open}
+						aria-hidden={custom.open}
+						onClickCapture={(e) => {
+							if (performance.now() - discardedAt.current < GUARD_MS) e.stopPropagation();
+						}}
+					>
 						{target.levels.map((lvl) => (
 							<LevelButton
 								key={lvl.id}
@@ -100,16 +111,7 @@ export const LevelsSection = ({
 							/>
 						))}
 
-						{level && (
-							<Button
-								text="×"
-								aria-label="Clear level"
-								handler={(event) => {
-									// M-15: the second click on Discard can land here.
-									if (event.detail <= 1) onTap(null);
-								}}
-							/>
-						)}
+						{level && <Button text="×" aria-label="Clear level" handler={() => onTap(null)} />}
 					</div>
 					<div
 						className="entry-level__panel entry-level__panel--inputs"
@@ -143,6 +145,7 @@ export const LevelsSection = ({
 							text="×"
 							aria-label="Discard custom level"
 							handler={() => {
+								discardedAt.current = performance.now();
 								customButton.current?.focus();
 								onDiscard();
 							}}

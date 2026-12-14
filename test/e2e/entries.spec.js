@@ -569,6 +569,8 @@ test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on i
 	await modal.expectLevelsShown();
 	await modal.expectOpen("Edit entry");
 	await modal.expectRows();
+	await modal.expectLongLabelCut();
+	await modal.expectLevelsScroll();
 	await modal.customButton.click();
 	await modal.expectIntensity(7);
 	await modal.cancel();

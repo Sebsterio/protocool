@@ -1,6 +1,6 @@
 // The Entry modal (spec: tracker.md, M-1 to M-23). Written before the code (#160), to the accessible names of #160's
 // brief; #162 built the modal.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -609,7 +609,7 @@ describe("Entry modal: level", () => {
 		expect(await entryChanges()).toEqual([]);
 	});
 
-	it("M-15, M-14: discard restores just the custom inputs and a second click cannot clear the level", async () => {
+	it("M-15, M-14: discard restores just the custom inputs and a double tap sets or clears no level", async () => {
 		const { container, user } = await setupTracker([withLine(NOW, { level: LOST_PLAN })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "keep");
@@ -620,7 +620,8 @@ describe("Entry modal: level", () => {
 		const custom = button(dialog, "Custom (planned)");
 		expect(custom).toHaveFocus();
 		const writes = countEntryWrites();
-		fireEvent.click(button(dialog, "Clear level"), { detail: 2 });
+		await user.click(button(dialog, "Clear level"));
+		await user.click(levelButton(dialog, "Medium"));
 		await settleIo();
 		expect(writes).toHaveLength(0);
 		await user.click(custom);
