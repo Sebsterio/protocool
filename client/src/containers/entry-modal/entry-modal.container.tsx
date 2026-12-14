@@ -6,7 +6,7 @@ import type { EntryStamp } from "@/data/entries";
 import { isEmptyEntry } from "@/data/entry-utils";
 import type { EntryCopy } from "@/data/entry-utils";
 import type { EntryData } from "@workout-optimizer/shared";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 
 import { ChangedWarning } from "./components";
 import EntryModal from "./entry-modal";
@@ -19,8 +19,6 @@ interface EntryModalContainerProps extends Commit {
 	draft?: EntryCopy;
 	titleId?: string;
 	closeModal: () => void;
-	/** Told whether a dialog of this menu is open above it. */
-	setIsCovered: (isCovered: boolean) => void;
 }
 
 /** A save, and what follows it: closing the modal, or Duplicate's pick (D-5). */
@@ -47,19 +45,10 @@ const EntryModalContainer = ({
 	closeModal,
 	isPending,
 	commit,
-	setIsCovered,
 }: EntryModalContainerProps) => {
 	const { startPicking, showToast } = useModal();
 	const { date, target, stamp: openedStamp } = cell;
 	const [conflict, setConflict] = useState<Conflict | null>(null);
-
-	const isWarning = !!conflict;
-	// A layout effect: the alert changes owner before anyone can see or read both dialogs
-	useLayoutEffect(() => {
-		if (!isWarning) return;
-		setIsCovered(true);
-		return () => setIsCovered(false);
-	}, [isWarning, setIsCovered]);
 
 	// Saves over the version the modal opened on, or over the one a warning was about. An entry emptied on screen has
 	// nothing to copy: saving it deletes it (M-22), and Duplicate then closes the modal like Save
@@ -112,7 +101,6 @@ const EntryModalContainer = ({
 				draft={draft}
 				titleId={titleId}
 				isPending={isPending}
-				isCovered={isWarning}
 				saveEntry={(data) => save({ data, next: "close" })}
 				deleteEntry={handleDelete}
 				duplicateEntry={(data) => save({ data, next: "pick" })}

@@ -268,16 +268,16 @@ describe("The warning before an overwrite (M-24)", () => {
 	});
 
 	// jsdom has no `inert`: that the keyboard can't reach the modal is tested in test/e2e/entries.spec.js
-	it("M-24: #219: the modal is inert under the warning, and only then", async () => {
+	it("M-24, A-8: #219: the modal is inert under the warning, and only then", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere();
 		await user.click(button(dialog, "Save"));
 		const ask = await warning();
-		for (const control of dialog.querySelectorAll("button, input, textarea"))
-			expect(!!control.closest("[inert]")).toBe(!ask.contains(control));
+		expect(dialog.closest("[inert]")).not.toBeNull();
+		expect(ask.closest("[inert]")).toBeNull();
 		await user.click(button(ask, "Cancel"));
 		await gone("alertdialog");
-		expect(dialog.querySelector("[inert]")).toBeNull();
+		expect(dialog.closest("[inert]")).toBeNull();
 		expect(button(dialog, "Save")).toHaveFocus();
 	});
 

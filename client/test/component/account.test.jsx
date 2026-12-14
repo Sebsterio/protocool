@@ -46,10 +46,6 @@ describe("Account page", () => {
 		await startGuest();
 		const dialog = await askToLeave();
 		expect(dialog).toHaveTextContent("create an account or log in first");
-		// A-8: the page behind the dialog is inert
-		expect(
-			screen.getByRole("button", { name: "Leave guest mode" }).closest("fieldset")
-		).toHaveAttribute("inert");
 		expect(dialog).not.toHaveTextContent("Unsent changes");
 
 		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

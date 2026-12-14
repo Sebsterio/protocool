@@ -76,8 +76,12 @@ export class ProtocolEditor {
 			.filter({ has: this.page.getByText(name, { exact: true }) });
 	}
 
+	editButton(name) {
+		return this.targetRow(name).getByRole("button", { name: "Edit" });
+	}
+
 	async editTarget(name) {
-		await this.targetRow(name).getByRole("button", { name: "Edit" }).click();
+		await this.editButton(name).click();
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toBeVisible();
 	}
 

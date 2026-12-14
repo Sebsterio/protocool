@@ -52,6 +52,29 @@ export class App {
 		expect(isOnTop).toBe(true);
 	}
 
+	// Presses Tab through the dialog and past its end: the focus is never on the page behind it
+	async expectTabStaysIn(dialog) {
+		let inDialog = 0;
+		for (let i = 0; i < 40; i++) {
+			await this.page.keyboard.press("Tab");
+			const where = await dialog.evaluate((element) => {
+				const { activeElement, body } = element.ownerDocument;
+				if (element.contains(activeElement)) return "dialog";
+				return activeElement === body ? "browser" : activeElement.outerHTML;
+			});
+			if (where === "dialog") inDialog++;
+			else expect(where).toBe("browser");
+		}
+		expect(inDialog).toBeGreaterThan(2);
+	}
+
+	async expectFocusInPage() {
+		const main = this.page.getByRole("main");
+		await expect
+			.poll(() => main.evaluate((e) => e.contains(e.ownerDocument.activeElement)))
+			.toBe(true);
+	}
+
 	// Presses Tab until the alert's X has the focus; fails if it can't be reached
 	async tabToDismissAlert() {
 		const isFocused = () =>
