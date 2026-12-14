@@ -1,7 +1,7 @@
 # 0036. Design tokens, themes and modes, and how they reach the first paint
 
 - Date: 2026-12-14
-- Status: Accepted
+- Status: Accepted, amended 2026-12-14 (see Amendment)
 - Builds on: [0003](0003-theming-tokens-first.md) (tokens first), [0027](0027-styling-plain-css-tokens-after-m4.md)
   (plain CSS custom properties)
 
@@ -76,3 +76,15 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - Browsers from before mid-2024 show the app without its colours. Accepted for v1.
 - Screenshots protect only the slices that run them: a change made without them isn't caught by CI.
 - Skins may later need a component layer on top of these tokens.
+
+## Amendment (2026-12-14): the tokens as built
+- **Section 1, text on the cells:** it doesn't come from the theme. Log and plan text use `--color-cell-log` and
+  `--color-cell-plan`, shared by all themes, so there are no `--color-on-done` and `--color-on-planned`. The contrast
+  unit test checks both against the cells' fills, with the recovery tails, in all 6 combinations.
+- **Section 1, what a theme sets:** also `--color-accent-soft`, the tint behind a primary action and the active
+  navigation item.
+- `--color-on-accent` stays in the contract and the contrast test, though nothing uses it yet: the restyle puts no text on
+  a solid accent fill, and the first such element needs this colour.
+- **Section 1's table and the Consequences, older browsers:** the production build (Lightning CSS) replaces every
+  `light-dark()` with custom properties, so browsers from before mid-2024 should get the colours too. This isn't tested
+  on such a browser.
