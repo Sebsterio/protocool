@@ -69,13 +69,15 @@
 	&__text {
 		font-size: $sizing-s;
 
-		// Hidden on mobile: only the icon fits the pill
+		// Hidden on mobile: only the icon fits the pill. Clipped, or the label would take the next link's taps
 		width: 0;
+		overflow: hidden;
 		opacity: 0;
 
 		@include min-width("s") {
 			margin-left: $spacing-xs;
 			width: auto;
+			overflow: visible;
 			transform: translateX(0); // `none` blocks :after transform
 			opacity: 1;
 

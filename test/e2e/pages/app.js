@@ -19,6 +19,20 @@ export class App {
 		await this.navLink(name).click();
 	}
 
+	// The mouse and not `click()`, which aims again when something covers the link
+	async expectLinksTakeTheirTaps() {
+		for (const name of ["Protocols", "Statistics", "Account", "Settings", "Tracker"]) {
+			const link = this.navLink(name);
+			const { x, y, width, height } = await link.boundingBox();
+			for (const at of [x + 8, x + width / 2, x + width - 8]) {
+				await this.navLink(name === "Tracker" ? "Settings" : "Tracker").press("Enter");
+				await expect(link).not.toHaveAttribute("aria-current");
+				await this.page.mouse.click(at, y + height / 2);
+				await expect(link).toHaveAttribute("aria-current", "page");
+			}
+		}
+	}
+
 	async expectComingSoon() {
 		await expect(this.page.getByRole("heading", { name: "Coming soon..." })).toBeVisible();
 	}
