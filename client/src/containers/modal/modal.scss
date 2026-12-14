@@ -18,13 +18,16 @@
 		overflow-wrap: anywhere;
 		width: 96vw;
 		max-height: 96vh;
-		// For a confirmation that is too tall for the screen: its buttons must stay in reach. The menus scroll inside
-		overflow: hidden auto;
 		padding: $spacing-m $spacing-xs;
 
 		background-color: var(--color-background);
 		box-shadow: var(--shadow-container);
 		border-radius: $radius-card;
+
+		// A confirmation can be too tall for the screen, and its buttons must stay in reach. The menus scroll inside
+		&[role="alertdialog"] {
+			overflow: hidden auto;
+		}
 
 		@include min-width("xs") {
 			max-width: 21.5rem;

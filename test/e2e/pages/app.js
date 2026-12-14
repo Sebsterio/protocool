@@ -5,14 +5,11 @@ import { readFile } from "node:fs/promises";
 export class App {
 	constructor(page) {
 		this.page = page;
-		// Each nav link holds an img (alt = name) and a span with the same text, so its accessible name is doubled
-		// ("Tracker Tracker"); match the link by role and a name prefix.
 		this.header = page.locator("header");
 	}
 
 	navLink(name) {
-		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
-		return this.header.getByRole("link", { name: new RegExp(`^${name} ${name}$`) });
+		return this.header.getByRole("link", { name, exact: true });
 	}
 
 	async goTo(name) {
