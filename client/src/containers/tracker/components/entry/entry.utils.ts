@@ -30,6 +30,9 @@ export function cellName(
 		parts.push(`${levelState(entry.level)} level, intensity ${entry.level.intensity}`);
 	for (const line of shown) parts.push(`${line.kind} ${line.text}`);
 	if (more) parts.push(`${more} more line${more === 1 ? "" : "s"}`);
+	// Lines the cell can't show, because the target has no metrics any more: the entry still isn't empty (M-21)
+	const stored = entry?.details?.length ?? 0;
+	if (stored && !shown.length) parts.push(`${stored} line${stored === 1 ? "" : "s"}`);
 	if (entry?.notes) parts.push("note");
 	if (!parts.length) parts.push("empty");
 	return [target.name, fromLocalDate(date).toDateString(), ...parts].join(", ");

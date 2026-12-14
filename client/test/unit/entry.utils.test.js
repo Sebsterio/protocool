@@ -13,10 +13,10 @@ describe("cellName", () => {
 	const log = { done: true, values: { sets: 3, reps: 10, kg: 20 } };
 	const plan = { done: false, values: { sets: 3, kg: 20 } };
 
-	it("T-10: names empty cells and skips lines without text", () => {
+	it("T-10: names empty cells, and counts lines that have no text to show", () => {
 		expect(name()).toBe(prefix + "empty");
 		expect(cellName({ ...target, metrics: [] }, "2026-12-10", { details: [log] })).toBe(
-			prefix + "empty"
+			prefix + "1 line"
 		);
 		expect(name({ notes: "remember" })).toBe(prefix + "note");
 	});
