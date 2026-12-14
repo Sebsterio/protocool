@@ -95,6 +95,8 @@ npm run client-build     # then the end-to-end tests:
 npm run test:e2e         # Playwright, Chromium, against the production build on :5055
 npm run test:e2e:ui      # the same tests in Playwright's UI mode, to run and inspect them yourself
 npm run test:e2e:debug   # a visible browser that pauses before every step (Playwright Inspector)
+npm run test:screens     # compares screenshots of the main screens with the committed ones (Windows only, not in CI)
+npm run test:screens:update   # rewrites them after a deliberate change
 ```
 
 - The API and end-to-end tests run against an in-memory MongoDB (mongodb-memory-server, version pinned in

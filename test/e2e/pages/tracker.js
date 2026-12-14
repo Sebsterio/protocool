@@ -31,6 +31,14 @@ export class TrackerPage {
 		return this.table.evaluate((table) => table.scrollLeft);
 	}
 
+	async scrollUnderHeaders() {
+		const left = (await this.scrollPosition()) + 56;
+		await this.table.evaluate((table, x) => table.scrollTo(x, 44), left);
+		await expect
+			.poll(() => this.table.evaluate((table) => [table.scrollLeft, table.scrollTop]))
+			.toEqual([left, 44]);
+	}
+
 	// Whether the focus is on the table or in it
 	hasFocus() {
 		return this.table.evaluate((table) => table.contains(globalThis.document.activeElement));

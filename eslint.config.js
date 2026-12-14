@@ -311,7 +311,7 @@ export default defineConfig([
 
 	// Selectors live only in the page objects (test/e2e/CLAUDE.md). This block's list replaces the base one, so it repeats it.
 	{
-		files: ["test/e2e/**/*.spec.js"],
+		files: ["test/e2e/**/*.{spec,screens}.js"],
 		rules: {
 			"no-restricted-syntax": [
 				"error",

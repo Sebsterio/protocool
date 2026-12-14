@@ -6,6 +6,7 @@ export class ProtocolsPage {
 		this.heading = page.getByRole("heading", { name: "Protocols Page" });
 		this.privateTab = page.getByRole("button", { name: "Private", exact: true });
 		this.publicTab = page.getByRole("button", { name: "Public", exact: true });
+		this.spinner = page.locator(".snippet .spinner__content");
 	}
 
 	async expectOpen() {
@@ -58,6 +59,13 @@ export class ProtocolsPage {
 		const row = this.row(name);
 		await expect(row).toHaveCount(1);
 		await expect(row).toContainText(author);
+	}
+
+	async expectPublicSaved(name, saved) {
+		const row = this.row(name);
+		await expect(row).toBeInViewport({ ratio: 1 });
+		if (saved) await expect(row).toContainClass("snippet--greyedOut");
+		else await expect(row).not.toContainClass("snippet--greyedOut");
 	}
 
 	async view(name) {

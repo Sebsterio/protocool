@@ -1,4 +1,5 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 // The page chrome shared by every screen: header navigation, the alert bar.
 export class App {
@@ -16,6 +17,36 @@ export class App {
 
 	async goTo(name) {
 		await this.navLink(name).click();
+	}
+
+	async expectComingSoon() {
+		await expect(this.page.getByRole("heading", { name: "Coming soon..." })).toBeVisible();
+	}
+
+	// Compares the page with its committed screenshot, to the pixel
+	async capture(name, { hover } = {}) {
+		const { page } = this;
+		if (hover) {
+			await hover.hover();
+			await expect(hover.and(page.locator(":hover"))).toBeVisible();
+		} else {
+			await page.mouse.move(-10, -10);
+			await expect(page.locator(":hover")).toHaveCount(0);
+		}
+		await page.evaluate(() =>
+			Promise.all([...globalThis.document.images].map((image) => image.decode()))
+		);
+		const file = `${name}.png`;
+		await expect(page).toHaveScreenshot(file);
+		// The line above waits until the page settles, but ignores changes to antialiased pixels at any threshold.
+		// Equal pixels give equal bytes, so compare those too.
+		const shot = await page.screenshot({ animations: "disabled", caret: "hide", scale: "css" });
+		const info = test.info();
+		const baseline = await readFile(info.snapshotPath(file, { kind: "screenshot" }));
+		if (!shot.equals(baseline)) {
+			await info.attach(`${name}-exact`, { body: shot, contentType: "image/png" });
+			throw new Error(`${file} differs from its baseline in antialiased pixels only`);
+		}
 	}
 
 	async expectHeaderVisible() {
