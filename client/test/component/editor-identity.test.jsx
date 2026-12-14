@@ -54,7 +54,7 @@ describe("The Entry modal's draft", () => {
 		const { container, user } = await setupTracker([source]);
 		const first = await openCell(user, container, NOW, ROW.squats);
 		await user.type(notesOf(first), ", dropped");
-		await user.click(button(first, "Remove"));
+		await user.click(button(first, "Remove line 1"));
 		await user.click(button(first, "Cancel"));
 		await gone("dialog");
 

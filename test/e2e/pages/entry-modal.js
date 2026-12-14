@@ -72,7 +72,7 @@ export class EntryModal {
 	}
 
 	removeButton(index) {
-		return this.line(index).getByRole("button", { name: "Remove", exact: true });
+		return this.line(index).getByRole("button", { name: `Remove line ${index + 1}`, exact: true });
 	}
 
 	async fillMetric(index, label, value) {

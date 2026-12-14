@@ -10,11 +10,12 @@ import { useState } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
 
-import ProtocolSnippet from "./protocol-snippet";
+import ProtocolSnippet, { isReset } from "./protocol-snippet";
 import type { ProtocolSnippetParentProps } from "./protocol-snippet";
 
 const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
-	const { protocol } = props;
+	const { protocol, protocolsLength } = props;
+	const reset = isReset(protocol.id, protocolsLength);
 	const report = useReport();
 	const { isPending, commit } = useCommit();
 	const current = useCurrentProtocol();
@@ -43,7 +44,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 			/>
 			{asking && (
 				<AskDialog
-					title={`Delete ${protocol.name}?`}
+					title={`${reset ? "Reset" : "Delete"} ${protocol.name}?`}
 					onCancel={() => setAsking(false)}
 					isPending={isPending}
 					choices={[
@@ -51,6 +52,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 						{ label: "Delete protocol and data", onChoose: () => remove(true) },
 					]}
 				>
+					{reset && <p>The starter protocol replaces it.</p>}
 					<p>Keep data keeps the entries of its targets, for statistics.</p>
 					<p>And data deletes them.</p>
 				</AskDialog>

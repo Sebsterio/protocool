@@ -28,7 +28,7 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 	return (
 		<>
 			<ul className="entry-lines" aria-label="Details">
-				{rows.map((row) => (
+				{rows.map((row, index) => (
 					<li
 						key={row.key}
 						className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}
@@ -81,6 +81,7 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 						/>
 						<Button
 							text="Remove"
+							subject={`line ${index + 1}`}
 							handler={() => setRows((all) => all.filter((r) => r.key !== row.key))}
 						/>
 					</li>

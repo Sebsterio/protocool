@@ -93,7 +93,7 @@ describe("Protocols page, private list", () => {
 		expect(await getProtocol("p1")).toBeUndefined();
 	});
 
-	it("P-6, P-7: the only saved protocol reads Reset, asks like Delete, and the starter comes back", async () => {
+	it("P-6, P-7: the only saved protocol reads Reset, asks under its own title with P-6's choices, and the starter comes back", async () => {
 		await startGuest();
 		const mine = "00000000-0000-4000-8000-0000000000c1";
 		await withProtocol(
@@ -110,6 +110,8 @@ describe("Protocols page, private list", () => {
 		const reset = within(row).getByRole("button", { name: "Reset" });
 		await userEvent.click(reset);
 		let ask = await screen.findByRole("alertdialog");
+		expect(within(ask).getByRole("heading", { name: "Reset Mine?" })).toBeVisible();
+		expect(within(ask).getByText("The starter protocol replaces it.")).toBeVisible();
 		await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect(reset).toHaveFocus(); // focus returns to the button that opened the dialog

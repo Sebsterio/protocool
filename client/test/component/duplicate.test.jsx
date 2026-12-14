@@ -554,12 +554,11 @@ describe("Leaving the Tracker during Duplicate", () => {
 		}
 	);
 
-	it("D-1: Duplicate works in an Entry modal that stayed open while the user left and came back", async () => {
+	it("A-8: #252: an Entry modal open while the user left is closed when they come back", async () => {
 		const { container, user } = await setupApp();
-		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await openCell(user, container, NOW, ROW.squats);
 		await leave(user);
 		await comeBack(user);
-		await user.click(button(dialog, "Duplicate"));
-		expect(await screen.findByText("Pick a day to copy to")).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
