@@ -83,8 +83,8 @@
 	flex-wrap: wrap;
 	justify-content: flex-end;
 
-	// At the bottom it would cover an open dialog's buttons on a phone
-	body:has(.modal) & {
+	// At the bottom it would cover an open dialog's buttons on a phone, and at the top the alert
+	body:has(.modal):not(:has(.alert)) & {
 		top: $spacing-m;
 		bottom: auto;
 	}

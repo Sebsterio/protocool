@@ -225,6 +225,14 @@ test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
 		await days.expectLines("chest", 0, Array(3).fill(["log", "12-10-100"]));
 		await days.expectTextFits("chest", 0);
 	}
+
+	await days.open("chest", 0);
+	await modal.fillMetric(0, "sets", 10000);
+	await modal.fillMetric(0, "reps", 10000);
+	await modal.fillMetric(0, "kg", 10000);
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectCutAtEnd("chest", 0);
 });
 
 test("A-12: on a phone the days reach both edges while scrolling, at the largest cell size", async ({

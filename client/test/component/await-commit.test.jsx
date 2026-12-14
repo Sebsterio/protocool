@@ -273,16 +273,15 @@ describe("The Delete toast's Undo (M-17)", () => {
 
 	it("#220: over a dialog, the toast belongs to it and leaves it the focus when it expires", async () => {
 		const { user, container } = await deleteOne();
-		const cell = cellButton(container, NOW, ROW.squats);
-		focusOn(cell);
-		focusOn(button(toast(), "Dismiss"));
 		const dialog = await openCell(user, container, NOW - 1, ROW.squats);
 		const owned = dialog.getAttribute("aria-owns").split(" ");
 		expect(owned.some((id) => globalThis.document.getElementById(id).contains(toast()))).toBe(true);
+		// It didn't come from anywhere that could take it back
+		act(() => globalThis.document.activeElement.blur());
 		focusOn(button(toast(), "Dismiss"));
 		await wait(11_000);
 		expect(toast()).toBeNull();
-		expect(dialog).toContainElement(globalThis.document.activeElement);
+		expect(dialog).toHaveFocus();
 	});
 
 	it("#220: a toast that goes leaves the focus alone when it is elsewhere", async () => {

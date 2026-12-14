@@ -3,7 +3,10 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { EntryModal } from "./pages/entry-modal.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
+import { TrackerDays } from "./pages/tracker-days.js";
+import { TrackerPage } from "./pages/tracker.js";
 
 for (const [screen, viewport] of [
 	["a wide screen", { width: 1280, height: 800 }],
@@ -49,3 +52,26 @@ for (const [screen, viewport] of [
 		await expect(editor.targetRow("biceps")).toHaveCount(1);
 	});
 }
+
+test("M-17, A-4: on a phone, the Delete toast doesn't cover the alert over a dialog", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const app = new App(page);
+	const account = new AccountPage(page);
+	const editor = new ProtocolEditor(page);
+	const tracker = new TrackerPage(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.addEntry({ target: "arms", level: "Medium" });
+	await new TrackerDays(page).open("arms", 0);
+	await modal.delete();
+	await tracker.target("arms").click();
+	await editor.targetName().fill("back");
+	await editor.targetSaveButton.click();
+	await expect(app.announcement()).toBeVisible();
+	await app.expectAlertOnTop();
+	await expect(modal.undoButton).toBeVisible(); // the toast was there all along
+});
