@@ -27,14 +27,14 @@ import * as syncRoute from "./routes/sync.ts";
 // Request bodies are JSON. POST /api/sync has its own, larger limit (SYNC_LIMITS.serverBodyLimitBytes; ADR 0020 addendum).
 export const JSON_BODY_LIMIT = "100kb";
 
-// The CSP for the SPA: everything from this origin, plus Google Fonts (the stylesheet and the font files). Vite inlines
-// small assets as data: URIs. upgrade-insecure-requests is off: it would break plain-http localhost runs, and the
-// production deployment terminates TLS at the proxy.
+// The CSP for the SPA: everything from this origin. fontSrc is spelled out because Helmet's default allows any https
+// font. Vite inlines small assets as data: URIs. upgrade-insecure-requests is off: it would break plain-http localhost
+// runs, and the production deployment terminates TLS at the proxy.
 export const CSP_DIRECTIVES = {
 	defaultSrc: ["'self'"],
 	scriptSrc: ["'self'"],
-	styleSrc: ["'self'", "https://fonts.googleapis.com"],
-	fontSrc: ["'self'", "https://fonts.gstatic.com"],
+	styleSrc: ["'self'"],
+	fontSrc: ["'self'"],
 	imgSrc: ["'self'", "data:"],
 	connectSrc: ["'self'"],
 	frameAncestors: ["'none'"],
