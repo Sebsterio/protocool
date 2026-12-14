@@ -72,11 +72,11 @@ export class TrackerDays {
 		expect(cut).toEqual([]);
 	}
 
-	// A line that is too long starts inside the cell and ends with an ellipsis, so it doesn't read as other values
+	// A line that is too long starts inside the cell and is trimmed at its end
 	async expectCutAtEnd(target, offset, text) {
 		const line = this.cell(target, offset).locator("[data-line]").first();
 		await expect(line).toHaveText(text);
-		await expect(line).toHaveCSS("text-overflow", "ellipsis");
+		await expect(line).toHaveCSS("overflow-x", "clip");
 		const { isCut, isStartShown } = await line.evaluate((el) => {
 			const range = globalThis.document.createRange();
 			range.selectNodeContents(el);
