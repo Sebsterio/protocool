@@ -24,7 +24,13 @@ export default defineConfig({
 	projects: [
 		{
 			name: "screens",
-			use: { ...base.projects[0].use, viewport: { width: 360, height: 740 } },
+			use: {
+				...base.projects[0].use,
+				viewport: { width: 360, height: 740 },
+				// Partial raster redraws only the changed part of a tile and keeps the rest, so the edges of text and
+				// corners would depend on when the page painted, and differ by a few pixels between runs
+				launchOptions: { args: ["--disable-partial-raster"] },
+			},
 		},
 	],
 });
