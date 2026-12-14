@@ -74,5 +74,5 @@ test("M-17, A-4: on a phone, the Delete toast doesn't cover the alert over a dia
 	await expect(app.announcement()).toBeVisible();
 	await app.expectAlertOnTop();
 	await app.dismissAlertButton().click({ trial: true, timeout: 5000 });
-	await expect(modal.undoButton).toBeInViewport({ ratio: 1 }); // the toast was there all along
+	await modal.undoButton.click({ trial: true, timeout: 5000 }); // the toast is still there, and usable
 });
