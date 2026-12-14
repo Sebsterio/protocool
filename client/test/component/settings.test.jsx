@@ -20,7 +20,7 @@ it("A-15: redirects /options to Settings", async () => {
 
 it("A-13: Theme and Mode show the current choices and apply and save each change", async () => {
 	await renderApp("/settings");
-	const theme = within(screen.getByRole("group", { name: "Theme" }));
+	const theme = within(await screen.findByRole("group", { name: "Theme" }));
 	const mode = within(screen.getByRole("group", { name: "Mode" }));
 	expect(theme.getByRole("radio", { name: "Sky" })).toBeChecked();
 	expect(mode.getByRole("radio", { name: "System" })).toBeChecked();
@@ -43,6 +43,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 
 it("A-13: the checked choices follow a change in another tab", async () => {
 	await renderApp("/settings");
+	await screen.findByRole("group", { name: "Theme" });
 	localStorage.setItem("appearance", '{"theme":"ember","colorMode":"light"}');
 	act(() => {
 		globalThis.dispatchEvent(new globalThis.StorageEvent("storage", { key: "appearance" }));

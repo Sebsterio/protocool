@@ -33,7 +33,7 @@ const AccountPageContainer = () => {
 	// The confirmation no longer applies once the device has left guest mode in another tab
 	const isAsking = leaving !== null && mode === "guest";
 
-	// Leaving guest mode deletes everything on the device (A-9), so it asks first
+	// Leaving guest mode deletes everything but the device settings (A-9), so it asks first
 	const askToLeave = () => {
 		clearAlert();
 		report(async () => setLeaving({ owner: await getMeta("accountId") }));
