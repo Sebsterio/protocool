@@ -5,11 +5,9 @@ body,
 	height: 100vh;
 }
 
-#root {
-	isolation: isolate;
-}
-
 body {
+	// The dialogs are in the body, next to #root, and the alert inside it has to show above them
+	isolation: isolate;
 	font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji";
 	font-size: 14px;

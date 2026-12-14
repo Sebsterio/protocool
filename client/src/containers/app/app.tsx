@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/auth";
 import { useMode } from "@/data/meta";
+import { useEffect } from "react";
 
 import { Button, Text } from "@/components";
 import Header from "@/components/header";
@@ -7,6 +8,7 @@ import Alert from "@/containers/alert";
 import { Guarded } from "@/containers/guards";
 import Modal from "@/containers/modal";
 import { AppRoutes, routes } from "@/routes";
+import { watchLostFocus } from "@/utils/focus";
 
 import "./app.scss";
 
@@ -27,21 +29,28 @@ const brokenHeader = (retry: () => void) => (
 
 // The header, the routes (the start guard reads the mode too) and, in Modal, the open menu each have an error boundary
 // of their own, so a failed live read in one leaves the others working. The outer one catches whatever is left (A-4).
-const App = () => (
-	<div className="app">
-		<Guarded>
-			<Guarded fallback={brokenHeader}>
-				<AppHeader />
-			</Guarded>
-			<Alert />
-			<main>
-				<Guarded>
-					<AppRoutes />
-				</Guarded>
+// An open dialog makes the `data-page` parts inert (A-8): the alert and the toast stay usable. `main` takes the focus
+// when the element that had it is gone and nothing nearer can.
+const App = () => {
+	useEffect(() => watchLostFocus(), []);
+	return (
+		<div className="app">
+			<Guarded>
+				<div data-page>
+					<Guarded fallback={brokenHeader}>
+						<AppHeader />
+					</Guarded>
+				</div>
+				<Alert />
+				<main data-page tabIndex={-1}>
+					<Guarded>
+						<AppRoutes />
+					</Guarded>
+				</main>
 				<Modal />
-			</main>
-		</Guarded>
-	</div>
-);
+			</Guarded>
+		</div>
+	);
+};
 
 export default App;

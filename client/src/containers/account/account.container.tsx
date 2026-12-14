@@ -4,7 +4,6 @@ import { getMeta, setMode, useMode, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
 import { useState } from "react";
 
-import { Fieldset } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
 
 import AccountPage from "./account.page";
@@ -58,16 +57,14 @@ const AccountPageContainer = () => {
 
 	return (
 		<>
-			<Fieldset disabled={false} inert={isAsking}>
-				<AccountPage
-					user={user}
-					isGuest={mode === "guest"}
-					logout={logout}
-					skipAuth={continueAsGuest}
-					leaveGuest={askToLeave}
-					clearError={clearAlert}
-				/>
-			</Fieldset>
+			<AccountPage
+				user={user}
+				isGuest={mode === "guest"}
+				logout={logout}
+				skipAuth={continueAsGuest}
+				leaveGuest={askToLeave}
+				clearError={clearAlert}
+			/>
 			{isAsking && (
 				<AskDialog
 					title="Leave guest mode?"

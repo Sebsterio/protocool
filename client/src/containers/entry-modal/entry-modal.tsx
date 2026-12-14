@@ -20,8 +20,6 @@ interface EntryModalProps {
 	titleId?: string;
 	/** A write is under way: the modal is blocked until it has committed or failed. */
 	isPending: boolean;
-	/** The warning is open over the modal, which can't be used meanwhile: its draft is what Overwrite saves (M-24). */
-	isCovered: boolean;
 	/** Saves the entry, then closes the modal. */
 	saveEntry: (data: EntryData) => void;
 	/** Deletes the cell's stored entry, then closes the modal (M-17). */
@@ -39,7 +37,6 @@ const EntryModal = ({
 	draft,
 	titleId,
 	isPending,
-	isCovered,
 	saveEntry,
 	deleteEntry,
 	duplicateEntry,
@@ -113,7 +110,7 @@ const EntryModal = ({
 	);
 
 	return (
-		<Fieldset disabled={isPending} inert={isCovered}>
+		<Fieldset disabled={isPending}>
 			<Menu header={header} footer={footer} contentLabel="Entry">
 				<Stack compact>
 					{target.description && (

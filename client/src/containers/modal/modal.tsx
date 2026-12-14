@@ -1,14 +1,13 @@
 import { useCommit } from "@/contexts/alert";
 import type { Menu, ModalView, Toast } from "@/contexts/modal";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { ErrorBoundary } from "@/components";
-import { ALERT_ID } from "@/containers/alert/alert";
 import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
-import { BrokenMenu, UndoToast } from "./components";
+import { BrokenMenu, Dialog, UndoToast } from "./components";
 
 import "./modal.scss";
 
@@ -51,63 +50,53 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 	// The toast can show over a dialog, and one's write decides what becomes of the other (a Delete replaces the toast),
 	// so a write of either blocks both
 	const isPending = isSaving || isUndoing;
-	// The menu has a dialog of its own open. The alert then belongs to that one: an element can have only one owner
-	const [isCovered, setIsCovered] = useState(false);
-
 	const menu = view.mode === "closed" ? null : view;
 
 	return (
 		<>
 			{menu && (
-				<div className="modal">
-					<div className="modal__bg" onClick={isPending ? undefined : closeModal}></div>
-					<div
-						className="modal__card"
-						role="dialog"
-						aria-modal="true"
-						aria-owns={isCovered ? undefined : ALERT_ID}
-						tabIndex={-1}
-						{...(menu.mode === "entry"
-							? { "aria-labelledby": titleId }
-							: { "aria-label": LABELS[menu.mode] })}
+				<Dialog
+					onClose={closeModal}
+					isPending={isPending}
+					{...(menu.mode === "entry"
+						? { "aria-labelledby": titleId }
+						: { "aria-label": LABELS[menu.mode] })}
+				>
+					<ErrorBoundary
+						key={menuKey(menu)}
+						fallback={(retry) => (
+							<BrokenMenu
+								titleId={titleId}
+								onRetry={retry}
+								onClose={closeModal}
+								isPending={isPending}
+							/>
+						)}
 					>
-						<ErrorBoundary
-							key={menuKey(menu)}
-							fallback={(retry) => (
-								<BrokenMenu
-									titleId={titleId}
-									onRetry={retry}
-									onClose={closeModal}
-									isPending={isPending}
-								/>
-							)}
-						>
-							{menu.mode === "entry" && (
-								<EntryModal
-									cell={menu.cell}
-									draft={menu.draft}
-									titleId={titleId}
-									closeModal={closeModal}
-									isPending={isPending}
-									commit={commit}
-									setIsCovered={setIsCovered}
-								/>
-							)}
-							{menu.mode === "protocol-target" && (
-								<ProtocolTargetMenu
-									protocolId={menu.protocolId}
-									targetId={menu.targetId}
-									closeModal={closeModal}
-									isPending={isPending}
-									commit={commit}
-								/>
-							)}
-							{menu.mode === "protocol" && (
-								<ProtocolPreview protocol={menu.protocol} isPending={isPending} commit={commit} />
-							)}
-						</ErrorBoundary>
-					</div>
-				</div>
+						{menu.mode === "entry" && (
+							<EntryModal
+								cell={menu.cell}
+								draft={menu.draft}
+								titleId={titleId}
+								closeModal={closeModal}
+								isPending={isPending}
+								commit={commit}
+							/>
+						)}
+						{menu.mode === "protocol-target" && (
+							<ProtocolTargetMenu
+								protocolId={menu.protocolId}
+								targetId={menu.targetId}
+								closeModal={closeModal}
+								isPending={isPending}
+								commit={commit}
+							/>
+						)}
+						{menu.mode === "protocol" && (
+							<ProtocolPreview protocol={menu.protocol} isPending={isPending} commit={commit} />
+						)}
+					</ErrorBoundary>
+				</Dialog>
 			)}
 
 			{toast && (

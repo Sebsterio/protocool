@@ -6,8 +6,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { EntryModal } from "./pages/entry-modal.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
+import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 // Known violations, by rule id. A page's test asserts its exact sorted list, so a new violation or a fixed one fails it.
@@ -85,6 +87,39 @@ test("Tracker page", async ({ page }) => {
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 	expect(await violatedRules(page, "tracker")).toEqual([]);
+});
+
+test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.addEntry({ target: "arms", level: "Medium" });
+	await tracker.addEntry({ target: "back", level: "Medium" });
+
+	await days.open("arms", 0);
+	await modal.expectOpen("Edit entry");
+	await modal.addLog();
+	await modal.addPlan();
+	expect(await violatedRules(page, "entry-modal")).toEqual([COLOR_CONTRAST]);
+
+	await modal.duplicate();
+	await modal.expectPicking(true);
+	expect(await violatedRules(page, "pick-banner")).toEqual([COLOR_CONTRAST]);
+
+	await days.open("back", 0);
+	await expect(modal.confirm).toBeVisible();
+	expect(await violatedRules(page, "confirmation")).toEqual([]);
+	await page.keyboard.press("Escape"); // back to picking
+	await page.keyboard.press("Escape"); // back to the source's modal
+	await modal.expectOpen("Edit entry");
+
+	await modal.deleteButton.click();
+	await expect(modal.undoButton).toBeVisible();
+	expect(await violatedRules(page, "toast")).toEqual([]);
 });
 
 test("Protocols page, private list", async ({ page }) => {
