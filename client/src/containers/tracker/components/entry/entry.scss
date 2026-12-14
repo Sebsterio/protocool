@@ -114,6 +114,13 @@
 	// One text line per line: logs and plans in different font styles (T-8)
 	&__line {
 		line-height: 1.1;
+		// 12-10-100 and four lines fit at every cell size (T-8, A-12)
+		font-size: min(1rem, calc(var(--cell-size) * 0.19));
+		// A longer line is trimmed at its end
+		max-width: 100%;
+		box-sizing: border-box;
+		padding-inline: 2px; // room for the text's shadow
+		overflow-x: clip;
 
 		&--plan {
 			color: var(--color-cell-plan);

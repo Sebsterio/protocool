@@ -22,7 +22,7 @@ const Alert = ({ errorMessage, clearError }: AlertProps) => {
 	// dialog (Tab got here through the rest of the page), the dialog itself takes it
 	const dismiss = () => {
 		clearError();
-		const dialog = document.querySelector<HTMLElement>(`[aria-owns="${ALERT_ID}"]`);
+		const dialog = document.querySelector<HTMLElement>(`[aria-owns~="${ALERT_ID}"]`);
 		const from = cameFrom.current;
 		const isBack =
 			from instanceof HTMLElement && from.isConnected && (!dialog || dialog.contains(from));

@@ -24,6 +24,11 @@
 		box-shadow: var(--shadow-container);
 		border-radius: $radius-card;
 
+		// A confirmation can be too tall for the screen, and its buttons must stay in reach. The menus scroll inside
+		&[role="alertdialog"] {
+			overflow: hidden auto;
+		}
+
 		@include min-width("xs") {
 			max-width: 21.5rem;
 			padding: $spacing-l $spacing-m;
@@ -77,6 +82,12 @@
 	bottom: $spacing-m;
 	flex-wrap: wrap;
 	justify-content: flex-end;
+
+	// At the bottom it would cover an open dialog's buttons on a phone, and at the top the alert
+	body:has(.modal):not(:has(.alert)) & {
+		top: $spacing-m;
+		bottom: auto;
+	}
 
 	&__text {
 		flex: 1 1 14rem;

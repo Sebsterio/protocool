@@ -46,6 +46,14 @@ export class ProtocolsPage {
 		await this.row(name).getByRole("button", { name: "Edit" }).click();
 	}
 
+	// Opens the confirmation and checks that its buttons can be clicked; `trial` doesn't press them
+	async expectDeleteChoicesReachable(name) {
+		await this.row(name).getByRole("button", { name: "Delete" }).click();
+		const buttons = this.page.getByRole("alertdialog").getByRole("button");
+		await expect(buttons).toHaveCount(3);
+		for (const button of await buttons.all()) await button.click({ trial: true, timeout: 5000 });
+	}
+
 	async activate(name) {
 		await this.row(name).getByRole("button", { name: "Activate" }).click();
 	}

@@ -8,7 +8,7 @@ import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
-import { BrokenMenu, Dialog, UndoToast } from "./components";
+import { BrokenMenu, Dialog, TOAST_ID, UndoToast } from "./components";
 
 import "./modal.scss";
 
@@ -103,16 +103,19 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 				</Dialog>
 			)}
 
-			{toast && (
-				<UndoToast
-					key={`${toast.date}:${toast.targetId}`}
-					toast={toast}
-					onUndo={() => undoToast(toast)}
-					onDismiss={dismissToast}
-					isPending={isPending}
-					isUndoing={isUndoing}
-				/>
-			)}
+			{/* Always there, because the open dialog's `aria-owns` points at it */}
+			<div id={TOAST_ID}>
+				{toast && (
+					<UndoToast
+						key={`${toast.date}:${toast.targetId}`}
+						toast={toast}
+						onUndo={() => undoToast(toast)}
+						onDismiss={dismissToast}
+						isPending={isPending}
+						isUndoing={isUndoing}
+					/>
+				)}
+			</div>
 		</>
 	);
 };

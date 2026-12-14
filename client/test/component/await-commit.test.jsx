@@ -245,6 +245,55 @@ describe("The Delete toast's Undo (M-17)", () => {
 		expect(alert()).toBeNull();
 	});
 
+	const focusOn = (element) => act(() => element.focus());
+
+	it("#220: a dismissed toast gives the focus back to where it came from", async () => {
+		const { user, container } = await deleteOne();
+		const cell = cellButton(container, NOW, ROW.squats);
+		focusOn(cell);
+		focusOn(button(toast(), "Dismiss"));
+		await user.keyboard("{Enter}");
+		expect(toast()).toBeNull();
+		expect(cell).toHaveFocus();
+	});
+
+	it("#220: the focus goes to the page when the toast is undone and nothing else had it", async () => {
+		const { user } = await deleteOne();
+		// The app's page, which this harness leaves out
+		const main = globalThis.document.createElement("main");
+		main.tabIndex = -1;
+		globalThis.document.body.append(main);
+		act(() => globalThis.document.activeElement.blur());
+		focusOn(button(toast(), "Undo"));
+		await user.keyboard("{Enter}");
+		await waitFor(() => expect(toast()).toBeNull());
+		expect(main).toHaveFocus();
+		main.remove();
+	});
+
+	it("#220: over a dialog, the toast belongs to it and leaves it the focus when it expires", async () => {
+		const { user, container } = await deleteOne();
+		const dialog = await openCell(user, container, NOW - 1, ROW.squats);
+		const owned = dialog.getAttribute("aria-owns").split(" ");
+		expect(owned.some((id) => globalThis.document.getElementById(id).contains(toast()))).toBe(true);
+		// It didn't come from anywhere that could take it back
+		act(() => globalThis.document.activeElement.blur());
+		focusOn(button(toast(), "Dismiss"));
+		await wait(11_000);
+		expect(toast()).toBeNull();
+		expect(dialog).toHaveFocus();
+	});
+
+	it("#220: a toast that goes leaves the focus alone when it is elsewhere", async () => {
+		const { container } = await deleteOne();
+		focusOn(button(toast(), "Dismiss"));
+		const cell = cellButton(container, NOW, ROW.squats);
+		focusOn(cell);
+		await wait(11_000);
+		expect(toast()).toBeNull();
+		expect(cell).toHaveFocus();
+	});
+
 	it("M-17: #212: after a failed restore the toast still closes by itself", async () => {
 		const { user } = await deleteOne();
 		failWrites();
@@ -512,7 +561,9 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		const { dialog } = await failSave();
 		expect(alert()).toHaveTextContent(/^disk full$/);
 		// Not under the page that `aria-modal` hides
-		const owned = globalThis.document.getElementById(dialog.getAttribute("aria-owns"));
+		const owned = globalThis.document.getElementById(
+			dialog.getAttribute("aria-owns").split(" ")[0]
+		);
 		expect(owned).toContainElement(alert());
 	});
 
@@ -564,7 +615,7 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		failWrites();
 		await userEvent.click(button(ask, "Delete protocol, keep data"));
 		await screen.findByRole("alert");
-		const owned = globalThis.document.getElementById(ask.getAttribute("aria-owns"));
+		const owned = globalThis.document.getElementById(ask.getAttribute("aria-owns").split(" ")[0]);
 		expect(owned).toContainElement(alert());
 		await waitFor(() => expect(button(ask, "Cancel")).toBeEnabled());
 

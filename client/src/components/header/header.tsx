@@ -20,7 +20,7 @@ const Header = ({ routes }: { routes: NavRoute[] }) => {
 						.filter((route) => route.inNavBar)
 						.map(({ path, icon, name }) => (
 							<NavLink className="nav-link" to={path} key={path} end={path === "/"}>
-								<img className="nav-link__icon" src={icon} alt={name} />
+								<img className="nav-link__icon" src={icon} alt="" />
 								<span className="nav-link__text">{name}</span>
 							</NavLink>
 							// add label; hidden except when navLink active

@@ -195,6 +195,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.deleteButton.click();
 	await expect(modal.undoButton).toBeVisible();
 	expect(await violatedRules(page, "toast")).toEqual([]);
+	await expect(modal.undoButton).toBeVisible(); // it was there for every scan: the toast closes by itself
 });
 
 test("A-14: Entry modal with Custom's inputs, and with a planned level", async ({ page }) => {

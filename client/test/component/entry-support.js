@@ -202,7 +202,7 @@ export const holdCellRead = () => {
 };
 
 /**
- * Scrolls the tracker 8 days ahead, to the days 7, 8 and 9 from today, while their entries never load: the grid draws
+ * Scrolls the tracker 8 days ahead, to the days 6 to 10 from today, while their entries never load: the grid draws
  * every cell there as empty. Returns the cell of `row` on day 8.
  */
 export const AHEAD = 8;
@@ -214,11 +214,11 @@ export const scrollAhead = (container, row) => {
 	const table = screen.getByRole("region", { name: "Tracker table" });
 	table.scrollLeft = 360;
 	fireEvent.scroll(table);
-	const column = container.querySelectorAll(".tracker-column:not(.tracker-column--side)")[1];
+	const column = container.querySelectorAll(".tracker-column:not(.tracker-column--side)")[2];
 	return column.querySelectorAll(".tracker-column__cell")[row].querySelector(".entry");
 };
 
-/** The cell wrapper of the row `row` on the day `offset` from today (the tracker shows -1, 0 and +1 here). */
+/** The cell wrapper of the row `row` on the day `offset` from today (the tracker shows -2 to +2 here). */
 export const cellWrapper = (container, offset, row) => {
 	let column = container.querySelector(".tracker-column--today");
 	for (let i = 0; i < Math.abs(offset); i++)

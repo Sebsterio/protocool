@@ -42,10 +42,11 @@ const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) =>
 		const table = tableRef.current;
 		if (!table) return;
 
-		// Render enough columns to overflow table
+		// Render enough columns to overflow the table. Scrolling moves them by up to two at a time, as soon as less than one
+		// is left over on a side (`moveContent`): with fewer than four to spare, the other side would run out
 		// NOTE: don't extract (useEffect warning)
 		const fillTable = () => {
-			let cols = Math.ceil(table.offsetWidth / cellSize) + 2;
+			let cols = Math.ceil(table.offsetWidth / cellSize) + 4;
 			if (cols % 2 === 0) cols++;
 
 			setCols(cols);

@@ -56,6 +56,39 @@ export class TrackerDays {
 		}
 	}
 
+	// All the text, "…" included, is inside the cell, and no line is cut
+	async expectTextFits(target, offset) {
+		const cut = await this.cell(target, offset).evaluate((cell) => {
+			const box = cell.getBoundingClientRect();
+			return [...cell.querySelectorAll(".entry__line")]
+				.filter((line) => {
+					const { left, right, top, bottom } = line.getBoundingClientRect();
+					const isOutside =
+						left < box.left || right > box.right || top < box.top || bottom > box.bottom;
+					return isOutside || line.scrollWidth > line.clientWidth;
+				})
+				.map((line) => line.textContent);
+		});
+		expect(cut).toEqual([]);
+	}
+
+	// A line that is too long starts inside the cell and is trimmed at its end
+	async expectCutAtEnd(target, offset, text) {
+		const line = this.cell(target, offset).locator("[data-line]").first();
+		await expect(line).toHaveText(text);
+		await expect(line).toHaveCSS("overflow-x", "clip");
+		const { isCut, isStartShown } = await line.evaluate((el) => {
+			const range = globalThis.document.createRange();
+			range.selectNodeContents(el);
+			const start = range.getBoundingClientRect().left;
+			return {
+				isCut: el.scrollWidth > el.clientWidth,
+				isStartShown: start >= el.closest(".entry").getBoundingClientRect().left,
+			};
+		});
+		expect({ isCut, isStartShown }).toEqual({ isCut: true, isStartShown: true });
+	}
+
 	// level: "planned" | "done" | null (no level)
 	async expectLevel(target, offset, level) {
 		const cell = this.cell(target, offset);

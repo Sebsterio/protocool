@@ -353,7 +353,7 @@ describe("The warning before an overwrite (M-24)", () => {
 		await changeElsewhere();
 		await user.click(button(dialog, "Save"));
 		const ask = await warning();
-		const owners = () => [...globalThis.document.querySelectorAll("[aria-owns=alert]")];
+		const owners = () => [...globalThis.document.querySelectorAll('[aria-owns~="alert"]')];
 		expect(owners()).toEqual([ask]); // the alert belongs to the dialog on top (#211, step 5)
 
 		const release = await holdWrites();
