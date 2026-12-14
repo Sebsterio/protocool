@@ -1,8 +1,10 @@
-// The theme and the mode on the built app, with its CSP (A-10, A-11, A-13; ADR 0036).
+// Device settings on the built app, with its CSP (A-10, A-11, A-12, A-13; ADR 0036).
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
 import { Appearance } from "./pages/appearance.js";
 import { SettingsPage } from "./pages/settings.js";
+import { TrackerPage } from "./pages/tracker.js";
 
 // --color-background of each theme, in light and in dark
 const BACKGROUNDS = {
@@ -113,7 +115,7 @@ for (const guest of [true, false]) {
 		await account.open("Account");
 		if (guest) {
 			await account.leaveGuestButton.click();
-			await expect(account.leaveDialog).toContainText("Your theme and mode stay.");
+			await expect(account.leaveDialog).toContainText("Your theme, mode and cell size stay.");
 			await account.confirmLeaveButton.click();
 		} else {
 			await account.logOut();
@@ -140,4 +142,48 @@ test("A-10: arrow keys change the choice within each group", async ({ page }) =>
 	await expect(settings.radio("Light")).toBeFocused();
 	await expect(settings.radio("Light")).toBeChecked();
 	await expect(settings.radio("Mint")).toBeChecked();
+});
+
+test("A-12, A-13, T-2: cell size survives reload and today opens centered at each size", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	for (const [size, keys] of [
+		[60, ["Home"]],
+		[120, ["End"]],
+		[90, ["ArrowLeft", "ArrowLeft", "ArrowLeft"]],
+	]) {
+		await settings.open();
+		for (const key of keys) await settings.cellSize.press(key);
+		await expect(settings.cellSize).toHaveValue(String(size));
+		await new App(page).goTo("Tracker");
+		await tracker.expectCenteredToday(size);
+		if (size === 120) {
+			await page.reload();
+			await tracker.expectCenteredToday(size);
+		}
+	}
+});
+
+test("A-12, A-13, T-2: resizing in another tab centers today after sideways scrolling", async ({
+	page,
+	context,
+	watch,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectCenteredToday(90);
+	await tracker.scrollOneDay();
+	const second = await context.newPage();
+	watch(second);
+	await second.goto("/settings");
+	const settings = new SettingsPage(second);
+	await settings.cellSize.press("End");
+	await tracker.expectCenteredToday(120);
 });

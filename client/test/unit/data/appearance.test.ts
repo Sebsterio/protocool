@@ -1,4 +1,4 @@
-// The device settings (A-10, A-11, A-13; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
+// The device settings (A-10, A-11, A-12, A-13; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
 // runs before the app's own script: every case runs both and compares <html>.
 import { readAppearance, saveAppearance, startAppearance } from "@/data/appearance.ts";
 import { readFileSync } from "node:fs";
@@ -26,26 +26,43 @@ beforeEach(() => {
 function applied(run: () => void) {
 	delete root.dataset.theme;
 	delete root.dataset.mode;
+	root.style.removeProperty("--cell-size");
 	run();
-	return { theme: root.dataset.theme, colorMode: root.dataset.mode };
+	const size = root.style.getPropertyValue("--cell-size");
+	expect(size).toMatch(/^\d+px$/);
+	return {
+		cellSize: Number.parseInt(size, 10),
+		theme: root.dataset.theme,
+		colorMode: root.dataset.mode,
+	};
 }
 
-const DEFAULTS = { theme: "sky", colorMode: "system" };
+const DEFAULTS = { theme: "sky", colorMode: "system", cellSize: 90 };
 const themes = ["sky", "mint", "ember"];
 const modes = ["system", "light", "dark"];
 
 const CASES: [string, string | null, typeof DEFAULTS][] = [
+	...[60, 70, 80, 90, 100, 110, 120].map((cellSize): [string, string, typeof DEFAULTS] => [
+		"cell size " + cellSize,
+		JSON.stringify({ cellSize }),
+		{ ...DEFAULTS, cellSize },
+	]),
+	...[59, 65, 130, "90", null, 1e9].map((cellSize): [string, string, typeof DEFAULTS] => [
+		"invalid cell size " + JSON.stringify(cellSize),
+		JSON.stringify({ theme: "mint", cellSize }),
+		{ ...DEFAULTS, theme: "mint" },
+	]),
 	["nothing saved", null, DEFAULTS],
 	...themes.flatMap((theme) =>
 		modes.map((colorMode): [string, string, typeof DEFAULTS] => [
 			`${theme}, ${colorMode}`,
 			JSON.stringify({ theme, colorMode }),
-			{ theme, colorMode },
+			{ ...DEFAULTS, theme, colorMode },
 		])
 	),
 	["only a theme", '{"theme":"mint"}', { ...DEFAULTS, theme: "mint" }],
 	["only a mode", '{"colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
-	["an unknown theme", '{"theme":"neon","colorMode":"dark"}', { theme: "sky", colorMode: "dark" }],
+	["an unknown theme", '{"theme":"neon","colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
 	["an unknown mode", '{"theme":"ember","colorMode":"dim"}', { ...DEFAULTS, theme: "ember" }],
 	["values of other types", '{"theme":["mint"],"colorMode":1}', DEFAULTS],
 	["not JSON", "{theme", DEFAULTS],
@@ -56,12 +73,15 @@ const CASES: [string, string | null, typeof DEFAULTS][] = [
 ];
 
 describe("A-13: the saved appearance", () => {
-	it.each(CASES)("%s: the app and the first-paint script agree", (_name, stored, expected) => {
-		if (stored !== null) localStorage.setItem("appearance", stored);
-		expect(applied(startAppearance)).toEqual(expected);
-		expect(readAppearance()).toEqual(expected);
-		expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
-	});
+	it.each(CASES)(
+		"A-12, A-13: %s: the app and the first-paint script agree",
+		(_name, stored, expected) => {
+			if (stored !== null) localStorage.setItem("appearance", stored);
+			expect(applied(startAppearance)).toEqual(expected);
+			expect(readAppearance()).toEqual(expected);
+			expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
+		}
+	);
 
 	it("falls back to the defaults when localStorage is blocked", () => {
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
@@ -71,17 +91,28 @@ describe("A-13: the saved appearance", () => {
 		expect(applied(() => window.eval(firstPaintScript))).toEqual(DEFAULTS);
 	});
 
-	it("A-13: saves a change without replacing the other setting", () => {
+	it("A-13: saves a change without replacing the other settings", () => {
 		localStorage.setItem("appearance", '{"theme":"mint"}');
 		startAppearance();
 		saveAppearance({ colorMode: "dark" });
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
 			theme: "mint",
 			colorMode: "dark",
+			cellSize: 90,
 		});
 		expect(root.dataset).toMatchObject({ theme: "mint", mode: "dark" });
 	});
 
+	it("A-12: saving cell size preserves theme and mode", () => {
+		localStorage.setItem("appearance", '{"theme":"mint","colorMode":"dark"}');
+		startAppearance();
+		saveAppearance({ cellSize: 70 });
+		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
+			theme: "mint",
+			colorMode: "dark",
+			cellSize: 70,
+		});
+	});
 	it("A-13: keeps applying changes when storage refuses writes", () => {
 		startAppearance();
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -90,16 +121,18 @@ describe("A-13: the saved appearance", () => {
 		saveAppearance({ theme: "ember" });
 		expect(root.dataset.theme).toBe("ember");
 		saveAppearance({ colorMode: "light" });
-		expect(readAppearance()).toEqual({ theme: "ember", colorMode: "light" });
+		expect(readAppearance()).toEqual({ ...DEFAULTS, theme: "ember", colorMode: "light" });
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
 	});
 
-	it("follows a change made in another tab, and no other key", () => {
+	it("A-13: follows a change made in another tab, and no other key", () => {
 		startAppearance();
-		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark"}');
+		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellSize":120}');
 		window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
 		expect(root.dataset.theme).toBe("sky");
+		expect(root.style.getPropertyValue("--cell-size")).toBe("90px");
 		window.dispatchEvent(new StorageEvent("storage", { key: "appearance" }));
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "dark" });
+		expect(root.style.getPropertyValue("--cell-size")).toBe("120px");
 	});
 });

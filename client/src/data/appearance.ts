@@ -1,18 +1,23 @@
-// The device settings (A-13, ADR 0036): theme and mode, as one JSON value in localStorage. Nothing else reads or writes it,
-// except public/appearance.js, which does the same as readAppearance() and applyAppearance() before the first paint: the
-// key, the allowed values and the defaults are repeated there.
+// The device settings (A-13, ADR 0036): theme, mode and cell size, as one JSON value in localStorage. Nothing else
+// reads or writes it, except public/appearance.js, which does the same as readAppearance() and applyAppearance() before
+// the first paint: the key, the allowed values and the defaults are repeated there.
 import { useSyncExternalStore } from "react";
 
 const KEY = "appearance";
 export const THEMES = ["sky", "mint", "ember"] as const;
 export const COLOR_MODES = ["system", "light", "dark"] as const;
 
+export const CELL_SIZE_MIN = 60;
+export const CELL_SIZE_MAX = 120;
+export const CELL_SIZE_STEP = 10;
+
 export interface Appearance {
+	cellSize: number;
 	theme: (typeof THEMES)[number];
 	colorMode: (typeof COLOR_MODES)[number];
 }
 
-const DEFAULTS: Appearance = { theme: "sky", colorMode: "system" };
+const DEFAULTS: Appearance = { theme: "sky", colorMode: "system", cellSize: 90 };
 const listeners = new Set<() => void>();
 let current: Appearance | undefined;
 
@@ -27,7 +32,15 @@ function storedValue(): Record<string, unknown> {
 
 function loadAppearance(): Appearance {
 	const stored = storedValue();
+	const { cellSize } = stored;
 	return {
+		cellSize:
+			typeof cellSize === "number" &&
+			cellSize >= CELL_SIZE_MIN &&
+			cellSize <= CELL_SIZE_MAX &&
+			(cellSize - CELL_SIZE_MIN) % CELL_SIZE_STEP === 0
+				? cellSize
+				: DEFAULTS.cellSize,
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
 	};
@@ -55,9 +68,10 @@ function updateThemeColor(): void {
 
 function applyAppearance(appearance: Appearance): void {
 	current = appearance;
-	const { dataset } = document.documentElement;
+	const { dataset, style } = document.documentElement;
 	dataset.theme = appearance.theme;
 	dataset.mode = appearance.colorMode;
+	style.setProperty("--cell-size", appearance.cellSize + "px");
 	updateThemeColor();
 	for (const listener of listeners) listener();
 }

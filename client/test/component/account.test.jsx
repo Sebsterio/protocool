@@ -46,6 +46,7 @@ describe("Account page", () => {
 		await startGuest();
 		const dialog = await askToLeave();
 		expect(dialog).toHaveTextContent("create an account or log in first");
+		expect(dialog).toHaveTextContent("Your theme, mode and cell size stay.");
 		expect(dialog).not.toHaveTextContent("Unsent changes");
 
 		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

@@ -27,6 +27,29 @@ export class TrackerPage {
 		return new TrackerDays(this.page).cell(target, 0);
 	}
 
+	async expectCenteredToday(size) {
+		await expect(
+			new TrackerDays(this.page).today.locator(".tracker-column__cell").first()
+		).toHaveCSS("width", size + "px");
+		await expect.poll(() => this.todayOffset()).toBeLessThanOrEqual(1);
+	}
+
+	todayOffset() {
+		return this.table.evaluate((table) => {
+			const today = table.querySelector(".tracker-column--today")?.getBoundingClientRect();
+			if (!today) return Infinity;
+			const left = table.querySelector(".tracker-table__side").getBoundingClientRect().right;
+			const right = table.getBoundingClientRect().left + table.clientWidth;
+			return Math.abs((today.left + today.right - left - right) / 2);
+		});
+	}
+
+	async scrollOneDay() {
+		const width = await new TrackerDays(this.page).today.evaluate((column) => column.offsetWidth);
+		await this.table.evaluate((table, x) => table.scrollBy(x, 0), width);
+		await expect.poll(() => this.todayOffset()).toBeGreaterThanOrEqual(width - 1);
+	}
+
 	scrollPosition() {
 		return this.table.evaluate((table) => table.scrollLeft);
 	}

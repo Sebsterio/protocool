@@ -164,6 +164,23 @@ test.describe("Guest", () => {
 		await new App(page).capture("tracker");
 	});
 
+	test("A-12: tracker with entries at both ends of the cell size range", async ({ page }) => {
+		await addEntries(page);
+		const settings = new SettingsPage(page);
+		const app = new App(page);
+		for (const [size, key] of [
+			[60, "Home"],
+			[120, "End"],
+		]) {
+			await settings.open();
+			await settings.cellSize.press(key);
+			await app.goTo("Tracker");
+			await new TrackerPage(page).expectCenteredToday(size);
+			await new TrackerDays(page).expectLevel("chest", 0, "done");
+			await app.capture("tracker-" + size);
+		}
+	});
+
 	test("#85: text over done and planned recovery tails", async ({ page }) => {
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);

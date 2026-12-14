@@ -74,7 +74,7 @@ const AccountPageContainer = () => {
 				>
 					<p>
 						All entries and protocols on this device will be deleted. This can't be undone. Your
-						theme and mode stay.
+						theme, mode and cell size stay.
 					</p>
 					{leaving.owner ? (
 						<p>
