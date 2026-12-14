@@ -10,10 +10,10 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"lint:script": "eslint . --max-warnings 0",
-		"lint:styles": "stylelint \"**/*.(s)css\" --max-warnings 0",
+		"lint:styles": "stylelint \"**/*.{css,scss}\" --max-warnings 0",
 		"lint": "npm run lint:script && npm run lint:styles",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-		"fix": "eslint . --fix & stylelint \"**/*.(s)css\" --fix",
+		"fix": "eslint . --fix & stylelint \"**/*.{css,scss}\" --fix",
 		"format": "prettier --write ."
 	},
 	"dependencies": {

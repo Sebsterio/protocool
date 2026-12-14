@@ -9,6 +9,7 @@ import { BrowserRouter } from "react-router";
 import AppContainer from "@/containers/app";
 
 import "@/style/global/index.scss";
+import "@/style/tokens.css";
 
 // The public library is the only server data besides the sync; it is fetched when the Public list opens.
 const queryClient = new QueryClient({

@@ -1,0 +1,46 @@
+:root {
+	/* Theme colours */
+	--color-background: #ffffff;
+	--color-accent: #0000ff;
+	--color-done: #6eddaf;
+	--color-planned: #6ed4dd;
+
+	/* Shared colours and shadows */
+	--color-text: #242424;
+	--color-text-strong: #000000;
+	--color-text-weak: #808080;
+	--color-border: #808080;
+	--color-border-strong: #000000;
+	--color-border-weak: #c0c0c0;
+	--color-surface-disabled: #c0c0c0;
+	--color-surface-selected: #e6e6e6;
+	--color-focus: buttontext;
+	--color-nav-underline: #000000;
+	--color-picker-check: #ffffff;
+	--color-spinner-track: #c3c3c399;
+	--color-spinner-indicator: #636767;
+	--color-error-text: #af0303;
+	--color-error-border: #ff0000;
+	--color-error-surface: #ffbdbd;
+	--color-toggle-thumb: #242424;
+	--color-level-border: #ff0000;
+	--color-level-selected: #fae2e2;
+	--color-tracker-header: #ffffff80;
+	--color-tracker-today: #ffffff33;
+	--color-cell-empty: #d4dcfa;
+	--color-cell-empty-end: #dbe2fb;
+	--color-cell-log: #242424;
+	--color-cell-plan: #666666;
+
+	--shadow-container: 0 0.1rem 0.6rem 0 #00000099;
+	--color-picker-hover-shadow: #cdcdcde6;
+	--color-cell-shadow: #00000033;
+	--color-cell-hover-shadow: #00000066;
+	--color-intensity-0: #00000033;
+	--color-intensity-1: #0000004d;
+	--color-intensity-2: #00000066;
+	--color-intensity-3: #00000080;
+	--color-intensity-highlight: #ffffffcc;
+	--color-log-shadow: #00000033;
+	--color-log-highlight: #ffffff66;
+}

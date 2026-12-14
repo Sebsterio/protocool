@@ -7,7 +7,7 @@
 	gap: $spacing-m;
 	justify-content: center;
 	list-style-type: none;
-	background-color: var(--background-color);
+	background-color: var(--color-background);
 
 	// TODO extend Menu with bg:app|primary|etc.. OR replace with Accordion or Modal
 	margin-top: -1rem;
@@ -22,18 +22,18 @@
 		transition: 0.5s ease-in-out;
 		text-align: center;
 		cursor: pointer;
-		color: black; /// -------------------- <
+		color: var(--color-text-strong);
 
 		&:hover {
 			transform: scale(1.2);
-			box-shadow: 0 0 1px 2px rgb(205 205 205 / 90%);
+			box-shadow: 0 0 1px 2px var(--color-picker-hover-shadow);
 		}
 
 		&:has(input:checked) {
 			display: flex;
 			justify-content: center;
 			align-items: center;
-			color: white; /// -------------------- <
+			color: var(--color-picker-check);
 
 			&::after {
 				content: "✓";

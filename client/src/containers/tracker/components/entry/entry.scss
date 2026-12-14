@@ -1,15 +1,4 @@
-@use "sass:color";
 @use "@/style/library" as *;
-
-// exercise
-$active: rgb(110 221 175);
-$neutral: rgb(212 220 250);
-$neutral-1: color.adjust($neutral, $lightness: 1.5);
-$active-planned: rgb(110 212 221);
-
-// exercise text
-$done: rgb(36 36 36);
-$planned: rgb(102 102 102);
 
 .entry {
 	// vars derived from recoveryLevel
@@ -32,34 +21,34 @@ $planned: rgb(102 102 102);
 	user-select: none;
 
 	border-radius: $entry-radius;
-	background: linear-gradient(to right, $neutral, $neutral-1);
-	box-shadow: 1px 1px 3px 0 rgb(0 0 0 / 20%);
+	background: linear-gradient(to right, var(--color-cell-empty), var(--color-cell-empty-end));
+	box-shadow: 1px 1px 3px 0 var(--color-cell-shadow);
 	transition:
 		transform $duration-short,
 		box-shadow $duration-short;
 
 	&:hover {
 		transform: scale(1.2);
-		box-shadow: 2px 2px 6px 0 rgb(0 0 0 / 40%);
+		box-shadow: 2px 2px 6px 0 var(--color-cell-hover-shadow);
 	}
 
-	// A planned level and its tail differ in colour from a done one (T-6, T-7). Minimal until M4b's tokens.
+	// A planned level and its tail differ in colour from a done one (T-6, T-7).
 	&--recovery {
-		background: linear-gradient(to right, $active, $neutral);
+		background: linear-gradient(to right, var(--color-done), var(--color-cell-empty));
 		background-size: calc(var(--background-width-multiplier) * var(--cell-size)) 100%;
 		background-position-x: calc(var(--background-pos-x-multiplier) * var(--cell-size) * -1);
 	}
 
 	&--recovery-planned {
-		background-image: linear-gradient(to right, $active-planned, $neutral);
+		background-image: linear-gradient(to right, var(--color-planned), var(--color-cell-empty));
 	}
 
 	&--activity {
-		background: $active;
+		background: var(--color-done);
 	}
 
 	&--planned {
-		background: $active-planned;
+		background: var(--color-planned);
 	}
 
 	&--selecting {
@@ -81,30 +70,30 @@ $planned: rgb(102 102 102);
 		border-radius: $entry-radius;
 
 		--r: 0; // blur-radius, offset x & y
-		--o: 0; // opacity (black only)
+		--intensity-shadow: transparent;
 		// prettier-ignore
 		box-shadow: 
-			inset calc(var(--r) * -1) calc(var(--r) * -1) var(--r) 0 rgb(0 0 0 / var(--o)),
-			inset var(--r) var(--r) var(--r) 0 rgb(255 255 255 / 80%);
+			inset calc(var(--r) * -1) calc(var(--r) * -1) var(--r) 0 var(--intensity-shadow),
+			inset var(--r) var(--r) var(--r) 0 var(--color-intensity-highlight);
 
 		&--intensity-0 {
 			--r: 1px;
-			--o: 0.2;
+			--intensity-shadow: var(--color-intensity-0);
 		}
 
 		&--intensity-1 {
 			--r: 2px;
-			--o: 0.3;
+			--intensity-shadow: var(--color-intensity-1);
 		}
 
 		&--intensity-2 {
 			--r: 3px;
-			--o: 0.4;
+			--intensity-shadow: var(--color-intensity-2);
 		}
 
 		&--intensity-3 {
 			--r: 4px;
-			--o: 0.5;
+			--intensity-shadow: var(--color-intensity-3);
 		}
 	}
 
@@ -127,16 +116,16 @@ $planned: rgb(102 102 102);
 		line-height: 1.1;
 
 		&--plan {
-			color: $planned;
+			color: var(--color-cell-plan);
 			font-style: italic;
 			font-weight: 300;
 		}
 
 		&--log {
-			color: $done;
+			color: var(--color-cell-log);
 			text-shadow:
-				-1px -1px 1px rgb(0 0 0 / 20%),
-				1px 1px 1px rgb(255 255 255 / 40%);
+				-1px -1px 1px var(--color-log-shadow),
+				1px 1px 1px var(--color-log-highlight);
 		}
 	}
 }

@@ -4,14 +4,14 @@
 	padding: 1em;
 	display: flex;
 	justify-content: stretch;
-	border: 1px solid black;
+	border: 1px solid var(--color-border-strong);
 
 	&--highlight {
-		border: 2px solid blue;
+		border: 2px solid var(--color-accent);
 	}
 
 	&--greyedOut {
-		background-color: silver;
+		background-color: var(--color-surface-disabled);
 	}
 
 	&__main {
