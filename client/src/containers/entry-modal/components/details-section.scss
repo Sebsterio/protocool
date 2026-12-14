@@ -2,6 +2,7 @@
 
 // Minimal until M4b adds the tokens for the planned and done states
 .entry-lines {
+	min-width: 0;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -13,6 +14,19 @@
 		align-items: flex-end;
 		gap: $spacing-xs;
 		padding: $spacing-xs 0;
+
+		// M-25: the inputs shrink, and a label that doesn't fit is cut
+		.input,
+		.input > * {
+			min-width: 0;
+		}
+
+		label {
+			padding-bottom: 2px; // the cut would take the descenders too
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
 
 		&--plan {
 			font-style: italic;

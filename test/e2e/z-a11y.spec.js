@@ -17,15 +17,19 @@ import { TrackerPage } from "./pages/tracker.js";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // What axe leaves unmeasured for a known reason that isn't the colours:
-// - Text over a gradient. The only gradients on the scanned pages are the tracker's cells, and the unit test of the tokens
-//   (client/test/unit/contrast.test.js) covers the text on them.
-// - A snippet partly scrolled out of sight at the end of the preview's list. The others are measured.
+// - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
+//   and the unit test of the tokens (client/test/unit/contrast.test.js) covers the text on them.
+// - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
+//   level row (M-10). The others are measured.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
 const isCoveredElsewhere = (node) =>
 	node.any.some(
 		({ data }) =>
-			(data?.messageKey === "elmPartiallyObscured" && node.target.join(" ").includes(".snippet")) ||
-			(data?.messageKey === "bgGradient" && node.html.includes('class="entry__line')) ||
+			(data?.messageKey === "elmPartiallyObscured" &&
+				/\.snippet|\.level-button__/.test(node.target.join(" "))) ||
+			(data?.messageKey === "bgGradient" &&
+				(node.html.includes('class="entry__line') ||
+					node.html.includes('class="level-button__'))) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);
 
@@ -187,6 +191,27 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.deleteButton.click();
 	await expect(modal.undoButton).toBeVisible();
 	expect(await violatedRules(page, "toast")).toEqual([]);
+});
+
+test("A-14: Entry modal with Custom's inputs, and with a planned level", async ({ page }) => {
+	const account = new AccountPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+
+	await days.open("arms", 1);
+	await modal.openCustom();
+	expect(await violatedRules(page, "entry-modal-custom")).toEqual([]);
+	await modal.cancel();
+
+	await days.open("arms", 1);
+	await modal.tapLevel("Medium");
+	await modal.expectClosed();
+	await days.open("arms", 1);
+	await modal.expectLevelState("Medium", "mixed");
+	expect(await violatedRules(page, "entry-modal-planned")).toEqual([]);
 });
 
 test("Protocols page, private list", async ({ page }) => {

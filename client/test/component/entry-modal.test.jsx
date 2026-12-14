@@ -1,6 +1,6 @@
 // The Entry modal (spec: tracker.md, M-1 to M-23). Written before the code (#160), to the accessible names of #160's
 // brief; #162 built the modal.
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -28,6 +28,7 @@ import {
 	setupTracker,
 	stored,
 } from "./entry-support.js";
+import { countEntryWrites } from "./writes.js";
 
 fixToday();
 
@@ -290,10 +291,8 @@ describe("Entry modal: details", () => {
 		]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [first, next] = lineItems(dialog);
-		expect(within(first).getByRole("button", { name: "Remove line 1" })).toHaveTextContent(
-			"Remove"
-		);
-		expect(within(next).getByRole("button", { name: "Remove line 2" })).toHaveTextContent("Remove");
+		expect(within(first).getByRole("button", { name: "Remove line 1" })).toHaveTextContent("×");
+		expect(within(next).getByRole("button", { name: "Remove line 2" })).toHaveTextContent("×");
 	});
 
 	it("M-7: each line can be removed", async () => {
@@ -349,11 +348,11 @@ describe("Entry modal: level", () => {
 
 		expect(buttons).toHaveLength(4);
 		["Light", "Medium", "Hard"].forEach((label, i) =>
-			expect(buttons[i].textContent.startsWith(label)).toBe(true)
+			expect(buttons[i + 1].textContent.startsWith(label)).toBe(true)
 		);
-		expect(buttons[1]).toHaveTextContent("1"); // Medium: 1 day of recovery
-		expect(buttons[2]).toHaveTextContent("2"); // Hard: 2 days
-		expect(buttons[3]).toHaveTextContent("Custom");
+		expect(buttons[2]).toHaveTextContent("1"); // Medium: 1 day of recovery
+		expect(buttons[3]).toHaveTextContent("2"); // Hard: 2 days
+		expect(buttons[0]).toHaveTextContent("Custom");
 	});
 
 	it("M-10: a target with no levels shows only Custom", async () => {
@@ -571,23 +570,89 @@ describe("Entry modal: level", () => {
 		expect(within(dialog).queryByRole("button", { name: "Mark done" })).toBeNull();
 	});
 
-	it("M-15: Custom shows intensity and recovery inputs; Save writes done", async () => {
-		const { container, user } = await setupTracker();
-		const dialog = await openCell(user, container, PAST, ROW.squats);
-		await user.click(button(dialog, "Custom"));
-		expect(within(dialog).queryByRole("button", { name: /^Medium/ })).toBeNull();
-		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "7");
-		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "5");
-		await save(user, dialog);
-
-		await waitFor(async () =>
-			expect((await stored(PAST, SQUATS.id)).level).toEqual({
-				intensity: 7,
-				recovery: 5,
-				done: true,
-			})
-		);
+	it.each([
+		["custom", CUSTOM_PLAN],
+		["lost", LOST_PLAN],
+	])("M-11, M-16, M-21: Custom announces a %s level open and closed", async (_kind, plan) => {
+		const { container, user } = await setupTracker([
+			withLine(NOW, { level: plan }),
+			withLine(PAST, { level: { ...plan, done: true } }),
+		]);
+		for (const [offset, name, value] of [
+			[NOW, "Custom (planned)", "mixed"],
+			[PAST, "Custom (done)", "true"],
+		]) {
+			const dialog = await openCell(user, container, offset, ROW.squats);
+			const custom = button(dialog, name);
+			expect(custom).toHaveAttribute("aria-expanded", "true");
+			expect(custom).toHaveAttribute("aria-pressed", value);
+			await user.click(custom);
+			expect(button(dialog, name)).toHaveAttribute("aria-expanded", "false");
+			expect(custom).toHaveAttribute("aria-pressed", value);
+			expect(within(dialog).queryByRole("button", { name: "Mark done" })).toBeNull();
+			await cancel(user, dialog);
+		}
 	});
+
+	it("M-15: returning to the opening values and tapping Custom keeps other edits without writing", async () => {
+		const { container, user } = await setupTracker();
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
+		await user.type(notes, "keep");
+		await user.click(button(dialog, "Custom"));
+		await user.type(field(dialog, "Intensity"), "4");
+		await user.clear(field(dialog, "Intensity"));
+		await user.click(button(dialog, "Custom"));
+		expect(levelButton(dialog, "Medium")).toBeVisible();
+		expect(notes).toHaveValue("keep");
+		await settleIo();
+		expect(await entryChanges()).toEqual([]);
+	});
+
+	it("M-15, M-14: discard restores just the custom inputs and a second click cannot clear the level", async () => {
+		const { container, user } = await setupTracker([withLine(NOW, { level: LOST_PLAN })]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "keep");
+		expect(within(dialog).queryByRole("button", { name: "Clear level" })).toBeNull();
+		await setNumber(user, field(dialog, "Intensity"), "1");
+		await user.clear(field(dialog, "Recovery"));
+		await user.click(button(dialog, "Discard custom level"));
+		const custom = button(dialog, "Custom (planned)");
+		expect(custom).toHaveFocus();
+		const writes = countEntryWrites();
+		fireEvent.click(button(dialog, "Clear level"), { detail: 2 });
+		await settleIo();
+		expect(writes).toHaveLength(0);
+		await user.click(custom);
+		expect(field(dialog, "Intensity")).toHaveValue(7);
+		expect(field(dialog, "Recovery")).toHaveValue(5);
+		await save(user, dialog);
+		expect(await stored(NOW, SQUATS.id)).toMatchObject({ notes: "keep", level: LOST_PLAN });
+	});
+
+	it.each(["Save", "Custom"])(
+		"M-15: %s writes custom values with other edits and closes",
+		async (action) => {
+			const { container, user } = await setupTracker();
+			const dialog = await openCell(user, container, PAST, ROW.squats);
+			await user.click(button(dialog, "Custom"));
+			expect(within(dialog).queryByRole("button", { name: /^Medium/ })).toBeNull();
+			await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "7");
+			await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "5");
+			await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "keep");
+			await user.click(button(dialog, action));
+			await closed();
+			expect((await stored(PAST, SQUATS.id)).notes).toBe("keep");
+
+			await waitFor(async () =>
+				expect((await stored(PAST, SQUATS.id)).level).toEqual({
+					intensity: 7,
+					recovery: 5,
+					done: true,
+				})
+			);
+		}
+	);
 
 	it("M-15: a custom level is planned in future, follows switch today", async () => {
 		const { container, user } = await setupTracker();
@@ -946,18 +1011,5 @@ describe("Entry modal: review follow-ups (#162)", () => {
 
 		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
-	});
-
-	it("M-16: a custom level's state shows with Custom collapsed", async () => {
-		const custom = entryLevel({ intensity: 7, recovery: 5, done: false });
-		const { container, user } = await setupTracker([
-			withLine(PAST, { details: [], level: custom }),
-		]);
-		const dialog = await openCell(user, container, PAST, ROW.squats);
-		expect(within(dialog).getByText("Custom level, planned")).toBeVisible();
-
-		await user.click(button(dialog, "Custom"));
-		expect(within(dialog).queryByRole("spinbutton", { name: "Intensity" })).toBeNull();
-		expect(within(dialog).getByText("Custom level, planned")).toBeVisible();
 	});
 });

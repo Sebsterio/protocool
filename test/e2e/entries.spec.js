@@ -539,3 +539,38 @@ test("A-8: #252: Back and Forward close the open modal and drop what was typed",
 	await modal.expectClosed();
 	await days.expectEmpty(TARGET, -2);
 });
+
+test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on its second tap, and × discards it", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+
+	await days.open(TARGET, 0);
+	await modal.addLog();
+	await modal.expectRows();
+	const { x } = await modal.customButton.boundingBox();
+	await modal.openCustom();
+	expect((await modal.customButton.boundingBox()).x).toBeCloseTo(x, 1);
+	await modal.fillIntensity(7);
+	await modal.customButton.click();
+	await modal.expectClosed();
+	await days.expectLevel(TARGET, 0, "done");
+
+	// The level has no button of its own, so the modal opens on its inputs (M-21)
+	await days.open(TARGET, 0);
+	await expect(modal.customButton).toHaveAttribute("aria-pressed", "true");
+	await modal.expectIntensity(7);
+	await modal.fillIntensity(2);
+	// A double click: its second click must not reach Clear level (M-14)
+	await modal.discardCustomButton.dblclick();
+	await modal.expectLevelsShown();
+	await modal.expectOpen("Edit entry");
+	await modal.expectRows();
+	await modal.customButton.click();
+	await modal.expectIntensity(7);
+	await modal.cancel();
+	await days.expectLevel(TARGET, 0, "done");
+});

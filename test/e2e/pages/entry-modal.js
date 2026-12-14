@@ -12,9 +12,13 @@ export class EntryModal {
 		this.addLogButton = this.dialog.getByRole("button", { name: "Add log", exact: true });
 		this.addPlanButton = this.dialog.getByRole("button", { name: "Add plan", exact: true });
 		this.levelGroup = this.dialog.getByRole("group", { name: "Level", exact: true });
-		this.customButton = this.levelGroup.getByRole("button", { name: "Custom" });
+		this.customButton = this.levelGroup.getByRole("button", { name: /^Custom/ });
 		this.loggingSwitch = this.levelGroup.getByRole("switch", { name: "Logging" });
 		this.clearLevelButton = this.dialog.getByRole("button", { name: "Clear level", exact: true });
+		this.discardCustomButton = this.levelGroup.getByRole("button", {
+			name: "Discard custom level",
+			exact: true,
+		});
 		this.deleteButton = this.dialog.getByRole("button", { name: "Delete", exact: true });
 		this.duplicateButton = this.dialog.getByRole("button", { name: "Duplicate", exact: true });
 		this.cancelButton = this.dialog.getByRole("button", { name: "Cancel", exact: true });
@@ -127,6 +131,45 @@ export class EntryModal {
 
 	async fillIntensity(value) {
 		await this.dialog.getByLabel("Intensity", { exact: true }).fill(String(value));
+	}
+
+	async expectIntensity(value) {
+		await expect(this.dialog.getByLabel("Intensity", { exact: true })).toHaveValue(String(value));
+	}
+
+	// Waits out the slide (M-15)
+	async expectLevelsShown() {
+		await expect(this.discardCustomButton).toHaveCount(0);
+		await this.levelGroup.evaluate((group) =>
+			Promise.all(group.getAnimations({ subtree: true }).map((a) => a.finished))
+		);
+	}
+
+	// Every control of a line, or of the level row, crosses the same horizontal line: none has wrapped (M-10, M-25)
+	async expectOneRow(controls) {
+		const boxes = await Promise.all((await controls.all()).map((c) => c.boundingBox()));
+		expect(boxes.length).toBeGreaterThan(3);
+		const top = Math.max(...boxes.map((b) => b.y));
+		const bottom = Math.min(...boxes.map((b) => b.y + b.height));
+		expect(top).toBeLessThan(bottom);
+	}
+
+	async expectRows() {
+		await this.expectOneRow(this.line(0).locator("input, button"));
+		await this.expectOneRow(
+			this.levelGroup.getByRole("button").filter({ hasText: /Custom|Recovery|×/ })
+		);
+		// The modal doesn't scroll sideways; only the level row may
+		const wide = await this.dialog.evaluate((dialog) =>
+			[dialog, ...dialog.querySelectorAll("div:not(.entry-level__row), ul, li")]
+				.filter(
+					(e) =>
+						e.scrollWidth > e.clientWidth + 1 &&
+						e.computedStyleMap().get("overflow-x").value !== "clip"
+				)
+				.map((e) => `${e.className}: ${e.scrollWidth} > ${e.clientWidth}`)
+		);
+		expect(wide).toEqual([]);
 	}
 
 	async save() {

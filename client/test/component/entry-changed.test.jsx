@@ -119,6 +119,18 @@ describe("The warning before an overwrite (M-24)", () => {
 		}
 	);
 
+	it("M-24, M-15: tapping Custom again warns before overwriting a newer entry", async () => {
+		const { dialog, user } = await openEdited();
+		await user.click(button(dialog, "Custom"));
+		await user.clear(within(dialog).getByRole("spinbutton", { name: "Intensity" }));
+		await changeElsewhere();
+		const writes = countEntryWrites();
+		await user.click(button(dialog, "Custom"));
+		await warning();
+		expect(writes).toHaveLength(0);
+		await expectStored(THEIRS);
+	});
+
 	it("M-24, M-23: #215: Mark done warns and writes nothing; Overwrite carries it out", async () => {
 		const planned = { intensity: 7, recovery: 5, done: false };
 		const { dialog, user } = await open({ ...SEED, level: planned });

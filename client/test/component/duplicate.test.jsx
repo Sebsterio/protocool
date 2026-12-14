@@ -424,6 +424,7 @@ describe("Duplicate to another row", () => {
 
 	it("D-6, M-14: Clear level saves the copy, so it shows the toast too", async () => {
 		const { dialog, user } = await copyTo(PRESS, PAST);
+		await user.click(button(dialog, "Discard custom level"));
 		await user.click(button(dialog, "Clear level"));
 		await closed();
 		expect(toast()).toHaveTextContent(SKIPPED);
