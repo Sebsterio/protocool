@@ -27,7 +27,10 @@ export const TrackerTarget = ({
 	if (icon) nameClass += " tracker-target__name--small";
 
 	return (
-		<div
+		<button
+			type="button"
+			aria-label={`Edit ${name}`}
+			aria-disabled={isPickingDate || undefined}
 			className="tracker-target"
 			onClick={
 				isPickingDate
@@ -36,13 +39,13 @@ export const TrackerTarget = ({
 			}
 		>
 			{icon && (
-				<div className="tracker-target__icon">
-					<Icon {...getTargetIcon(icon)} />
-				</div>
+				<span className="tracker-target__icon">
+					<Icon {...getTargetIcon(icon)} alt="" />
+				</span>
 			)}
 
-			<div className={nameClass}>{name}</div>
-		</div>
+			<span className={nameClass}>{name}</span>
+		</button>
 	);
 };
 

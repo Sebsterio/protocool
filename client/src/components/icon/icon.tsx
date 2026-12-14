@@ -20,9 +20,9 @@ export const Icon = ({ url, size, name, alt = name ?? "icon" }: IconProps) => {
 	if (size) iconStyle.transform = `scale(${getScaleFromSize(size)})`;
 
 	return (
-		<div className="icon">
+		<span className="icon">
 			<img className="icon__img" src={url} alt={alt} style={iconStyle} />
-		</div>
+		</span>
 	);
 };
 

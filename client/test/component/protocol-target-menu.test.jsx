@@ -32,6 +32,47 @@ const renderMenu = async (menuTarget = arms) => {
 };
 
 describe("Edit Target modal", () => {
+	it("#221: the keyboard selects named icons with Enter and Space", async () => {
+		await renderMenu();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole("button", { name: "Icon" }));
+		const icons = screen.getByRole("group", { name: "Icon" });
+		const cardio = screen.getByRole("button", { name: "cardio" });
+		const arms = screen.getByRole("button", { name: "arms", pressed: true });
+		expect(icons).toContainElement(cardio);
+		await user.tab();
+		await user.tab();
+		await user.tab();
+		expect(cardio).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(cardio).toHaveAttribute("aria-pressed", "true");
+		expect(arms).toHaveAttribute("aria-pressed", "false");
+		await user.tab();
+		expect(arms).toHaveFocus();
+		await user.keyboard(" ");
+		expect(arms).toHaveAttribute("aria-pressed", "true");
+	});
+	it("#221: names each level and metric control by row", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Levels" }));
+		for (const [role, name] of [
+			["textbox", "Level 1 label"],
+			["spinbutton", "Level 1 intensity"],
+			["spinbutton", "Level 1 recovery"],
+			["button", "Remove level 1"],
+		])
+			expect(screen.getByRole(role, { name })).toBeVisible();
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		for (const [role, name] of [
+			["textbox", "Metric 1 label"],
+			["combobox", "Metric 1 type"],
+			["spinbutton", "Metric 1 default"],
+			["checkbox", "Metric 2 default"],
+			["button", "Remove metric 1"],
+		])
+			expect(screen.getByRole(role, { name })).toBeVisible();
+	});
+
 	it("P-24: shows the tabs and the target's labelled name and description", async () => {
 		await renderMenu();
 		for (const tab of ["Description", "Icon", "Metrics", "Levels"]) {
@@ -105,7 +146,7 @@ describe("Edit Target modal: the spec's metric rules (#163)", () => {
 		});
 		await renderMenu(oneMetric);
 		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
-		await userEvent.click(screen.getByRole("button", { name: "-" }));
+		await userEvent.click(screen.getByRole("button", { name: "Remove metric 1" }));
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		expect(

@@ -55,6 +55,20 @@ $gap: 4px; // $spacing-xxs;
 		align-items: center;
 		position: relative;
 
+		&:has(> :focus-visible) {
+			z-index: 100;
+		}
+
+		> :focus-visible {
+			outline: 3px solid currentcolor;
+			outline-offset: -3px;
+		}
+
+		// Scrolled into view below the sticky heads
+		> * {
+			scroll-margin-top: $head-height;
+		}
+
 		&:hover {
 			z-index: 99;
 		}

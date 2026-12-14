@@ -16,9 +16,10 @@ interface DayProps {
 	byTarget: Map<string, EntryData[]>;
 	openCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
+	isTabStop: boolean;
 }
 
-const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate }: DayProps) => {
+const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate, isTabStop }: DayProps) => {
 	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
 
 	return (
@@ -36,6 +37,7 @@ const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate }: DayPro
 						entry={entry}
 						openCell={openCell}
 						isPickingDate={isPickingDate}
+						isTabStop={isTabStop}
 						recoveryLevel={getRecoveryLevel(
 							date,
 							targetEntries,

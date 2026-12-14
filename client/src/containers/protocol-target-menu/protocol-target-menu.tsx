@@ -141,10 +141,7 @@ const ProtocolTargetMenu = ({
 					description,
 					setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
 					icon,
-					// The icons aren't form controls, so the fieldset doesn't block them
-					setIcon: (key) => {
-						if (!isPending) setIcon(key);
-					},
+					setIcon,
 					metrics,
 					setMetrics,
 					levels,

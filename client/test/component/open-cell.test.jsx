@@ -78,7 +78,7 @@ describe("Opening a cell", () => {
 	it("M-1: an occupied cell outside the loaded range opens its entry, and Save keeps it", async () => {
 		const { container, user, seeded } = await setupTracker([far]);
 		const cell = scrollAhead(container, ROW.squats);
-		expect(cell).toHaveTextContent(""); // drawn as empty
+		expect(cell).toHaveAccessibleName(/, empty$/); // drawn as empty
 		await user.click(cell);
 
 		const dialog = await screen.findByRole("dialog");

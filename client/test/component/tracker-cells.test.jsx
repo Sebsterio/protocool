@@ -13,6 +13,7 @@ import {
 	STRETCH,
 	TWINS,
 	YOGA,
+	cellButton,
 	cellWrapper,
 	entryLevel,
 	fixToday,
@@ -30,6 +31,29 @@ const attrOf = (wrapper, name) =>
 const lines = (wrapper) => [...wrapper.querySelectorAll("[data-line]")];
 
 describe("Tracker rows", () => {
+	it.each(["{Enter}", " "])(
+		"T-10: %s opens a named row header and cell and Escape restores focus",
+		async (key) => {
+			const { user } = await setupTracker();
+			const table = screen.getByRole("region", { name: "Tracker table" });
+			table.focus();
+			await user.tab();
+			const header = screen.getByRole("button", { name: "Edit squats" });
+			expect(header).toHaveFocus();
+			await user.keyboard(key);
+			await screen.findByRole("heading", { name: "Edit Target" });
+			await user.keyboard("{Escape}");
+			expect(header).toHaveFocus();
+			const cell = screen.getByRole("button", { name: "squats, Wed Dec 09 2026, empty" });
+			for (let i = 0; i < 5; i++) await user.tab();
+			expect(cell).toHaveFocus();
+			await user.keyboard(key);
+			await screen.findByRole("heading", { name: "Add entry" });
+			await user.keyboard("{Escape}");
+			expect(cell).toHaveFocus();
+		}
+	);
+
 	it("T-4: rows are the visible targets in protocol order, icon and name", async () => {
 		// The protocol lists squats, secret (hidden), stretch, yoga, plain, twins
 		const { container } = await setupTracker([[NOW, SECRET.id, { notes: "of a hidden target" }]]);
@@ -43,7 +67,8 @@ describe("Tracker rows", () => {
 			"plain",
 			"twins",
 		]);
-		for (const header of headers) expect(within(header).getByRole("img")).toBeInTheDocument();
+		for (const header of headers)
+			expect(within(header).getByRole("presentation")).toHaveAttribute("alt", "");
 		expect(screen.queryByText("secret")).toBeNull();
 
 		// Every day has one cell per visible target
@@ -173,7 +198,9 @@ describe("Tracker cells: text", () => {
 		const empty = cellWrapper(container, NOW, ROW.yoga);
 		expect(attrOf(empty, "data-level")).toBe("done"); // the entry is there
 		expect(lines(empty)).toHaveLength(0);
-		expect(empty.textContent).toBe("");
+		expect(cellButton(container, NOW, ROW.yoga)).toHaveAccessibleName(
+			"yoga, Thu Dec 10 2026, done level, intensity 1, note"
+		);
 		// ... and a cell with a line does show text
 		expect(lines(cellWrapper(container, NOW, ROW.squats))).toHaveLength(1);
 	});

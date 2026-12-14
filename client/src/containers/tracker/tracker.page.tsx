@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import getDateInfo from "@/utils/date";
 
 import { Day, Side, TrackerTable } from "./components";
+import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
 
 // No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
@@ -25,6 +26,9 @@ interface TrackerPageProps {
 const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) => {
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
+
+	// The columns in full view, or null until that is known
+	const [inView, setInView] = useState<ColumnRange | null>(null);
 
 	const tableRef = useRef<HTMLDivElement>(null);
 
@@ -87,10 +91,11 @@ const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) =>
 		<TrackerTable
 			tableRef={tableRef}
 			setFirstDayRendered={setFirstDayRendered}
+			setInView={setInView}
 			cellSize={cellSize}
 			sideColumn={<Side protocol={protocol} isPickingDate={isPickingDate} />}
 		>
-			{Array.from({ length: cols }, (_, i) => firstDayRendered + i).map((dateOffset) => (
+			{Array.from({ length: cols }, (_, i) => firstDayRendered + i).map((dateOffset, i) => (
 				<Day
 					day={dateOffset}
 					key={dateOffset}
@@ -99,6 +104,7 @@ const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) =>
 					byTarget={byTarget}
 					openCell={openCell}
 					isPickingDate={isPickingDate}
+					isTabStop={!inView || (i >= inView.first && i <= inView.last)}
 				/>
 			))}
 		</TrackerTable>

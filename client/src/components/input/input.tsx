@@ -18,6 +18,7 @@ type InputTarget = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 export interface InputProps {
 	type?: string;
 	label?: ReactNode;
+	"aria-label"?: string;
 	handler: (value: string, target: InputTarget) => void;
 	/** For a select: [value, display name] pairs. */
 	options?: [string, string][];
@@ -61,6 +62,7 @@ export const Input = (props: InputProps) => {
 		className: "input__input",
 		onChange: (e) => handler(e.target.value, e.target),
 		...getAttributesFromProps(props, [
+			"aria-label",
 			"name",
 			"value",
 			"min",

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 // Cells of the tracker grid in any day column, for the Entry modal journeys (#162). A day is an offset from today
-// (-2 is two days ago). Rows line up by index across the side column and the day columns, as in TrackerPage.
+// (-2 is two days ago).
 // The cell element carries `data-level` ("planned" | "done") and `data-tail` (T-6, T-7); each text line is an element
 // with `data-line` ("log" | "plan"), at most 3, then an element with the text "…" (T-8). The markers are the brief's.
 export class TrackerDays {
@@ -16,22 +16,15 @@ export class TrackerDays {
 		return this.today.locator(`xpath=${axis}::*[${Math.abs(offset)}]`);
 	}
 
-	async rowOf(target) {
-		const names = await this.page
-			.locator(".tracker-column--side .tracker-target")
-			.allTextContents();
-		const row = names.indexOf(target);
-		if (row < 0) throw new Error(`No target "${target}" in: ${names.join(", ")}`);
-		return row;
-	}
-
-	async cell(target, offset) {
-		const row = await this.rowOf(target);
-		return this.column(offset).locator(".tracker-column__cell").nth(row).locator(".entry");
+	cell(target, offset) {
+		// eslint-disable-next-line no-restricted-syntax -- #34: the target name is escaped
+		const name = new RegExp("^" + RegExp.escape(target) + ", ");
+		// Existing journeys also inspect the stored cell behind an open dialog.
+		return this.column(offset).getByRole("button", { name, includeHidden: true });
 	}
 
 	async open(target, offset) {
-		await (await this.cell(target, offset)).click();
+		await this.cell(target, offset).click();
 	}
 
 	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1)
@@ -45,17 +38,17 @@ export class TrackerDays {
 
 	// The cell's text lines in order, e.g. ["3-10-20", "1-10-20"]
 	async lineTexts(target, offset) {
-		return (await this.cell(target, offset)).locator("[data-line]").allTextContents();
+		return this.cell(target, offset).locator("[data-line]").allTextContents();
 	}
 
 	// The cell's lines' kinds in order, e.g. ["log", "plan"]
 	async lineKinds(target, offset) {
-		const lines = (await this.cell(target, offset)).locator("[data-line]");
+		const lines = this.cell(target, offset).locator("[data-line]");
 		return lines.evaluateAll((els) => els.map((el) => el.getAttribute("data-line")));
 	}
 
 	async expectLines(target, offset, expected) {
-		const cell = await this.cell(target, offset);
+		const cell = this.cell(target, offset);
 		await expect(cell.locator("[data-line]")).toHaveText(expected.map(([, text]) => text));
 		await expect(cell.locator("[data-line]")).toHaveCount(expected.length);
 		for (const [i, [kind]] of expected.entries()) {
@@ -65,20 +58,20 @@ export class TrackerDays {
 
 	// level: "planned" | "done" | null (no level)
 	async expectLevel(target, offset, level) {
-		const cell = await this.cell(target, offset);
+		const cell = this.cell(target, offset);
 		if (level) await expect(cell).toHaveAttribute("data-level", level);
 		else await expect(cell).not.toHaveAttribute("data-level", /.*/);
 	}
 
 	// tail: "planned" | "done" | null (no tail)
 	async expectTail(target, offset, tail) {
-		const cell = await this.cell(target, offset);
+		const cell = this.cell(target, offset);
 		if (tail) await expect(cell).toHaveAttribute("data-tail", tail);
 		else await expect(cell).not.toHaveAttribute("data-tail", /.*/);
 	}
 
 	async expectEmpty(target, offset) {
-		const cell = await this.cell(target, offset);
+		const cell = this.cell(target, offset);
 		await expect(cell.locator("[data-line]")).toHaveCount(0);
 		await expect(cell).not.toHaveAttribute("data-level", /.*/);
 	}

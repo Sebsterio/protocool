@@ -50,6 +50,7 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 			key={name}
 			type={type}
 			name={name}
+			aria-label={`Level ${i + 1} ${name}`}
 			value={value}
 			min={0}
 			data={["index", i]}
@@ -60,7 +61,13 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 	const getTableRow = (level: Level, i: number) => {
 		const { label, intensity, recovery } = level;
 		return [
-			<Button key="remove" text="-" handler={removeLevel} data={["index", i]} />,
+			<Button
+				key="remove"
+				text="-"
+				aria-label={`Remove level ${i + 1}`}
+				handler={removeLevel}
+				data={["index", i]}
+			/>,
 			LevelInput("label", "text", label, i),
 			LevelInput("intensity", "number", intensity, i),
 			LevelInput("recovery", "number", recovery, i),

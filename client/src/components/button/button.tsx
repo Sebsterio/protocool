@@ -8,6 +8,7 @@ interface ButtonProps {
 	text?: string;
 	/** What the button acts on: the accessible name is the text, then this ("Show Squats" for "Show" and "Squats"). */
 	subject?: string;
+	"aria-label"?: string;
 	children?: ReactNode;
 	handler?: MouseEventHandler<HTMLButtonElement>;
 	/** A data attribute: [name, value] renders `data-name="value"`. */
@@ -22,7 +23,7 @@ export const Button = (props: ButtonProps) => {
 	const attributes: Record<string, unknown> = {
 		onClick: handler,
 		className: getClassNamesFromProps("button", props, ["active"]),
-		...getAttributesFromProps(props, ["disabled"]),
+		...getAttributesFromProps(props, ["disabled", "aria-label"]),
 	};
 
 	if (text && props.subject) attributes["aria-label"] = `${text} ${props.subject}`;
