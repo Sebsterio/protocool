@@ -95,15 +95,16 @@ Level:
   and closes the modal. If the entry then holds nothing (no lines, no notes), it is deleted. *(the deletion is
   derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, in
-  the same row, and Save writes them. Tapping Custom again brings the buttons back and keeps the inputs, so Save still
-  writes them. An "×" to the right of the inputs also brings the buttons back, but discards what was typed (user,
-  2026-12-14). *(that Save does the writing, and not the tap itself, is derived)* While the inputs show, this "×"
-  takes the place of Clear level's, and its accessible name says what it does. *(derived)* The change slides: the
-  levels move out to and in from the right, the inputs to and from the left, and the Custom button doesn't move (user,
-  2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* Their state follows M-12: past
-  done, future planned, today as the switch says. *(derived)* If one of the two inputs is left empty, Save writes it
-  as 0 (user, 2026-12-12); with both empty, Save keeps the stored level. *(the second part is today)* Clear level
-  (M-14) is how to remove a level.
+  the same row, and Save writes them. Tapping Custom again saves them straight away, like a level tap (M-12): it saves
+  the entry, with any other edits, and closes the modal. Save does the same while the inputs show (user, 2026-12-14).
+  If the inputs are as they opened, the tap writes nothing and only brings the level buttons back. *(derived)* An "×"
+  to the right of the inputs discards what was typed there and brings the level buttons back; the modal stays open
+  (user, 2026-12-14). While the inputs show, this "×" takes the place of Clear level's, and its accessible name says
+  what it does. *(derived)* The change slides: the levels move out to and in from the right, the inputs to and from
+  the left, and the Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced
+  motion. *(derived)* Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If
+  one of the two inputs is left empty, Save writes it as 0 (user, 2026-12-12); with both empty, Save keeps the stored
+  level. *(the second part is today)* Clear level (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
