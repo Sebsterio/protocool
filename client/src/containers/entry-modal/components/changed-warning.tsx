@@ -1,5 +1,5 @@
 import type { EntryStamp } from "@/data/entries";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
 import { fromLocalDate } from "@/utils/date";
@@ -39,9 +39,9 @@ export const ChangedWarning = ({
 	isPending,
 }: ChangedWarningProps) => {
 	// Each version has a warning of its own (its `key`), so the time starts again with each. The button isn't disabled
-	// meanwhile, which would change what is focused and announced
+	// meanwhile, which would change what is focused and announced. A layout effect: the time starts as the warning shows
 	const shownAt = useRef<number | null>(null);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		shownAt.current = performance.now();
 	}, []);
 	const handleOverwrite = () => {

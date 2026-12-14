@@ -1,5 +1,5 @@
 import type { OpenedCell } from "@/contexts/modal";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 import { Fieldset } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
@@ -17,7 +17,8 @@ interface PickBannerProps {
 // Duplicate's pick mode (D-1): a banner over the tracker while the next cell clicked becomes the destination. Escape
 // cancels too; while the confirmation shows instead, it cancels that (AskDialog, D-3)
 export const PickBanner = ({ onCancel, isPending }: PickBannerProps) => {
-	useEffect(() => {
+	// A layout effect: Escape works as soon as the banner shows
+	useLayoutEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			// Not a held key, which has just cancelled the confirmation
 			if (e.key === "Escape" && !e.repeat && !isPending) onCancel();
