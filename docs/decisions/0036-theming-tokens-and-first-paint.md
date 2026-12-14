@@ -25,7 +25,12 @@ M4b. What shaped the choice:
   for System, or one of the two. System mode then needs no script, and native controls follow.
 - A token computed from a theme's colour is declared in the themes' blocks, not on `:root`: a custom property's `var()`
   is resolved where it is declared, so on `:root` it would keep the default theme's colour.
-- Stylelint bans raw colours everywhere except `tokens.css`, using its built-in rules.
+- Shades that Sass computes today become written-out values, and shadows keep their transparency. Icons are `<img>` files,
+  so a filter per mode adapts them. Native controls get their border, focus and `accent-color` from tokens.
+- The Tracker's sticky date strip, row headers and corner get solid colours, so scrolled cells don't show through them.
+- Stylelint (`client/.stylelintrc.js`) bans raw colours everywhere except `tokens.css`, with its built-in rules: hex,
+  named and functional colours, also in gradients, shadows and Sass variables. It doesn't see styles in TSX, so a theme's
+  swatch sets `data-theme` on itself and uses the tokens.
 
 | Option | Effort | Risk | Keeps later features possible |
 |---|---|---|---|
@@ -40,6 +45,11 @@ M4b. What shaped the choice:
   the defaults, applies it to `<html>`, and follows changes made in another tab.
 - `client/public/appearance.js`, a classic script in `<head>`, does the same before the first paint. It has to repeat the
   key, the defaults and the allowed values; a unit test runs both on the same inputs and compares the results.
+- The page's background and `color-scheme` are on `<html>`, in the stylesheet that the built page loads in `<head>`, so
+  they are right before React starts. The dev server loads styles later and may flash.
+- The browser bar's colour (`theme-color`) follows the theme's background. The installed app's splash screen comes from
+  the static manifest and doesn't.
+- When the cell size changes, the tracker is redrawn with today in the middle, instead of adjusting the scroll position.
 - Moving the theme to the protocol later changes this module, not the components.
 
 | Option | Effort | Risk |
@@ -55,9 +65,11 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 ### 4. Checks
 - **In CI:** axe scans in all 6 combinations of theme and mode, and a unit test that computes the contrast of the token
   pairs. axe reports text over a gradient as "incomplete" rather than as a failure, so the unit test covers the recovery
-  tails, at both ends.
+  tails, for log and plan text at both ends. The scans include a tracker with entries, and fail on an incomplete contrast
+  result that the unit test doesn't cover.
 - **Locally:** Playwright compares screenshots with Windows baselines that are committed. Fonts render differently on
   each system, so these baselines would fail in CI, and Linux ones would need a CI run for every deliberate change.
+  The browser's date is frozen, so the timeline looks the same every day.
 - **Fonts** are the device's own. The Google Fonts links go, and the CSP entries for them.
 
 ## Consequences
