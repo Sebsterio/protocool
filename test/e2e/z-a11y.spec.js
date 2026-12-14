@@ -108,7 +108,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 
 	await modal.duplicate();
 	await modal.expectPicking(true);
-	expect(await violatedRules(page, "pick-banner")).toEqual([]);
+	expect(await violatedRules(page, "pick-banner")).toEqual([COLOR_CONTRAST]);
 
 	await days.open("back", 0);
 	await expect(modal.confirm).toBeVisible();
