@@ -5,10 +5,48 @@ body,
 	height: 100vh;
 }
 
+html {
+	background-color: var(--color-background);
+	color: var(--color-text);
+	accent-color: var(--color-accent);
+}
+
+button,
+input,
+select,
+textarea {
+	color: inherit;
+
+	&:disabled {
+		color: var(--color-text-weak);
+	}
+}
+
+button,
+select {
+	background-color: var(--color-surface-button);
+}
+
+input,
+textarea {
+	background-color: var(--color-surface-input);
+}
+
+input,
+select,
+textarea {
+	border: 1px solid var(--color-border);
+}
+
+:focus-visible {
+	outline: 2px solid var(--color-focus);
+}
+
 body {
 	// The dialogs are in the body, next to #root, and the alert inside it has to show above them
 	isolation: isolate;
-	font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji",
+	font-family:
+		system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji";
 	font-size: 14px;
 

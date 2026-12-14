@@ -49,6 +49,8 @@
 	}
 
 	&__icon {
+		filter: var(--filter-icon);
+
 		// smaller on mobile
 		transition: transform $duration-short;
 		transform: scale(0.9);

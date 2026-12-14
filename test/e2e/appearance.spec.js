@@ -1,0 +1,87 @@
+// The theme and the mode on the built app, with its CSP (A-10, A-11, A-13; ADR 0036).
+import { expect, test } from "./fixtures.js";
+import { AccountPage } from "./pages/account.js";
+import { Appearance } from "./pages/appearance.js";
+
+// --color-background of each theme, in light and in dark
+const BACKGROUNDS = {
+	sky: { light: "rgb(245, 249, 254)", dark: "rgb(15, 20, 26)" },
+	mint: { light: "rgb(246, 252, 249)", dark: "rgb(14, 21, 19)" },
+	ember: { light: "rgb(254, 248, 243)", dark: "rgb(24, 18, 15)" },
+};
+
+// Holds back every request that matches, until release() is called
+async function hold(page, url) {
+	const held = Promise.withResolvers();
+	const requested = Promise.withResolvers();
+	await page.route(url, async (route) => {
+		requested.resolve();
+		await held.promise;
+		await route.continue();
+	});
+	return { requested: requested.promise, release: held.resolve };
+}
+
+for (const { name, saved, device, background } of [
+	{ name: "nothing saved", device: "dark", background: BACKGROUNDS.sky.light }, // #85: Light until slice 8
+	{
+		name: "Mint, Dark",
+		saved: { theme: "mint", colorMode: "dark" },
+		device: "light",
+		background: BACKGROUNDS.mint.dark,
+	},
+	{
+		name: "Ember, Light",
+		saved: { theme: "ember", colorMode: "light" },
+		device: "dark",
+		background: BACKGROUNDS.ember.light,
+	},
+	{
+		name: "Ember, System on a dark device",
+		saved: { theme: "ember", colorMode: "system" },
+		device: "dark",
+		background: BACKGROUNDS.ember.dark,
+	},
+]) {
+	test(`A-13: the first paint has the saved colours: ${name}`, async ({ page }) => {
+		const appearance = new Appearance(page);
+		await page.emulateMedia({ colorScheme: device });
+		if (saved) await appearance.saveBeforeLoad(saved);
+		const script = await hold(page, "**/appearance.js");
+		const styles = await hold(page, "**/assets/*.css");
+		const app = await hold(page, "**/assets/*.js");
+
+		const loaded = page.goto("/");
+		await script.requested;
+		// Nothing shows before the script that sets the colours has run, nor before the colours themselves are there
+		await page.waitForTimeout(300);
+		expect(await appearance.hasPainted()).toBe(false);
+		script.release();
+		await styles.requested;
+		await page.waitForTimeout(300);
+		expect(await appearance.hasPainted()).toBe(false);
+
+		styles.release();
+		await app.requested;
+		await appearance.expectBackground(background);
+		expect(await appearance.paintedColour()).toBe(background);
+		await appearance.expectAppNotStarted();
+
+		app.release();
+		await loaded;
+		await new AccountPage(page).expectChoices();
+		await appearance.expectBackground(background);
+	});
+}
+
+test("A-11: System follows the device while the app is open", async ({ page }) => {
+	const appearance = new Appearance(page);
+	await page.emulateMedia({ colorScheme: "light" });
+	await appearance.saveBeforeLoad({ theme: "mint", colorMode: "system" });
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.expectChoices();
+	await appearance.expectBackground(BACKGROUNDS.mint.light);
+	await page.emulateMedia({ colorScheme: "dark" });
+	await appearance.expectBackground(BACKGROUNDS.mint.dark);
+});
