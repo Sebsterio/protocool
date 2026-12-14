@@ -8,13 +8,19 @@
   the target's icon and name. *(derived)*
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
   nothing (user, 2026-12-12).
+- **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that says
+  its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row header
+  that opened it, also when the timeline has moved meanwhile. Moving between cells with the arrow keys comes later.
+  (user, 2026-12-14; *the names and the focus are derived*)
 
 ## Cells
-- **T-6** Every cell with a level has a background colour, and its style (colour, elevation…) shows the level's
-  intensity. The colour of a planned level differs slightly from a done level's (user, 2026-12-13; details in M4b).
+- **T-6** Every cell with a level has a background colour, which shows the level's state: the theme's done colour or its
+  planned colour (A-10). The two differ slightly (user, 2026-12-13). The cell's relief (how raised it looks) shows the
+  intensity, in the same way for both states and in every theme. *(the split between colour and relief is today's, kept
+  by the user's decision to leave the grid's look alone)*
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
-  entry's cell and fades with distance. A planned level's tail differs from a done level's tail in the same way their
-  cells differ.
+  entry's cell, in its colour, and fades with distance to the colour of an empty cell. A planned level's tail differs
+  from a done level's tail in the same way their cells differ.
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
   Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4,
   M-21) shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for
@@ -43,13 +49,18 @@ Details:
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
   *(the position is derived)*
 - **M-7** Each line can be removed. *(derived from the 2020 app)* Each Remove button is named for its line ("Remove
-  line 2"), so assistive technology can tell them apart (user, 2026-12-12).
+  line 2"), so assistive technology can tell them apart (user, 2026-12-12). On screen it is always "×" (user,
+  2026-12-14).
+- **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
+  (user, 2026-12-14). The number boxes keep room for three digits. *(derived)*
 - **M-8** On a future day, Done can't be ticked.
 - **M-9** Plans don't expire: on a past day, plans stay plans, and the user can tick them done later.
 
 Level:
 - **M-10** The section lists the target's levels, each with its label and its recovery, and a Custom button. A target
-  with no levels shows only Custom. *(derived)*
+  with no levels shows only Custom. *(derived)* They form one row: Custom on the left, then the levels, then Clear level
+  (M-14) on the right. When the levels don't fit, they scroll sideways (user, 2026-12-14), while Custom and Clear level
+  stay in place. *(the last part is derived)*
 - **M-21** An entry's level records which of the target's levels it is (its identity) and a copy of its intensity and
   recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
   marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
@@ -77,12 +88,16 @@ Level:
   button to tap, see M-23.
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
-- **M-14** When the entry has a level, a **Clear level** button removes it, saves and closes the modal. If the entry
-  then holds nothing (no lines, no notes), it is deleted. *(the deletion is derived)*
-- **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, and
-  Save writes them. Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If one
-  of the two inputs is left empty, Save writes it as 0 (user, 2026-12-12); with both empty, Save keeps the stored
-  level. *(the second part is today)* Clear level (M-14) is how to remove a level.
+- **M-14** When the entry has a level, a **Clear level** button, shown as "×" (user, 2026-12-14), removes it, saves
+  and closes the modal. If the entry then holds nothing (no lines, no notes), it is deleted. *(the deletion is
+  derived)*
+- **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, in
+  the same row, and Save writes them. Tapping Custom again brings the buttons back. The change slides: the levels move
+  out to and in from the right, the inputs to and from the left, and the Custom button doesn't move (user,
+  2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* Their state follows M-12: past
+  done, future planned, today as the switch says. *(derived)* If one of the two inputs is left empty, Save writes it
+  as 0 (user, 2026-12-12); with both empty, Save keeps the stored level. *(the second part is today)* Clear level
+  (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
@@ -114,7 +129,8 @@ Buttons:
   so such an entry can be deleted even when its cell shows no text. *(derived)*
 - **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
   target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
-  intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)*
+  intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)* It sits in
+  the level row, after the Recovery input (user, 2026-12-14).
 
 ## Duplicate
 - **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the

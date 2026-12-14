@@ -37,6 +37,10 @@ spec; before it, the code said program, field, param and log entry).
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
+| Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` *(from M4b)* |
+| Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` *(from M4b)* |
+| Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
+| Device settings | Theme, mode and cell size: saved on the device, not in the account ([A-13](#app-wide)). | `appearance` *(from M4b)* |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -90,7 +94,23 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-7** A scrollable area, such as the tracker's grid or a preview's details, can be reached with the keyboard and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
-  dialog, as its Cancel does. (user, 2026-12-12)
+  dialog, as its Cancel does. (user, 2026-12-12) The browser's Back and Forward navigate as usual: an open dialog
+  closes and its unsaved edits are discarded, as with Cancel (user, 2026-12-14; to be refined later). A save that is
+  already running still finishes, and a failure shows the alert. *(the last sentence is derived)*
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
   and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
-  account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13)
+  account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings
+  (A-13) are the exception: they stay.
+- **A-10** The **Settings** page offers three themes: **Sky** (blue, the default), **Mint** (close to the colours before
+  M4b) and **Ember** (warm). A theme sets a plain background colour, an accent colour, a done colour and a planned
+  colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14)
+- **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
+  follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
+- **A-12** Settings has a slider for the tracker's cell size: 60 to 120 px in steps of 10, 90 by default. (user,
+  2026-12-14)
+- **A-13** Theme, mode and cell size apply at once, without a Save button, and are saved on the device. They survive a
+  reload, signing out and Leave guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses
+  them: the wrong colours never flash. *(applying at once is derived)*
+- **A-14** In every theme and mode, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text), and so do the
+  parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
+- **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
