@@ -84,3 +84,5 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - A theme also sets `--color-accent-soft`, the tint behind a primary action and the active navigation item.
 - `--color-on-accent` stays in the contract and the contrast test, though nothing uses it yet: the restyle puts no text on
   a solid accent fill, and the first such element needs this colour.
+- Browsers from before mid-2024 do get their colours in the built app, unlike the Consequences say: the build (Lightning
+  CSS) replaces every `light-dark()` with custom properties that they support. Not tested on such a browser.
