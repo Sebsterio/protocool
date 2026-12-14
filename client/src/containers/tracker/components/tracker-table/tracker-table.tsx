@@ -67,8 +67,8 @@ const TrackerTable = ({
 
 	// ------------------------- Scroll --------------------------
 
-	// "Shift" cols by 1 &&
-	// jump-scroll by 1 col width to appear static in relation cols
+	// "Shift" cols by as many as fill the space &&
+	// jump-scroll by their width to appear static in relation cols
 	const fakeScroll = (sign: number, space: number) => {
 		const stepsToShift = sign * Math.abs(Math.ceil(space / cellSize));
 		setFirstDayRendered((firstDayRendered) => firstDayRendered + stepsToShift * 1);

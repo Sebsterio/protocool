@@ -26,12 +26,12 @@
 		grid-column: 1 / -1;
 		width: 100%;
 		height: 2rem;
-		cursor: pointer;
-		appearance: none;
 		border: none;
-		background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center /
-			100% 4px no-repeat;
+		cursor: pointer;
+	}
 
+	// Forced colours would hide this track, so there the slider stays the browser's own
+	@media (forced-colors: none) {
 		@mixin thumb {
 			box-sizing: border-box;
 			width: 1.5rem;
@@ -41,13 +41,19 @@
 			background: var(--color-accent);
 		}
 
-		&::-webkit-slider-thumb {
+		input {
 			appearance: none;
-			@include thumb;
-		}
+			background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center /
+				100% 4px no-repeat;
 
-		&::-moz-range-thumb {
-			@include thumb;
+			&::-webkit-slider-thumb {
+				appearance: none;
+				@include thumb;
+			}
+
+			&::-moz-range-thumb {
+				@include thumb;
+			}
 		}
 	}
 }

@@ -47,7 +47,7 @@ export class TrackerPage {
 	async scrollOneDay() {
 		const width = await new TrackerDays(this.page).today.evaluate((column) => column.offsetWidth);
 		await this.table.evaluate((table, x) => table.scrollBy(x, 0), width);
-		await expect.poll(() => this.todayOffset()).toBeGreaterThanOrEqual(width - 1);
+		await expect.poll(() => this.todayOffset()).toBeCloseTo(width, -1);
 	}
 
 	scrollPosition() {

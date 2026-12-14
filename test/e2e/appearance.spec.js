@@ -29,7 +29,7 @@ for (const { name, saved, device, background } of [
 	{ name: "nothing saved", device: "dark", background: BACKGROUNDS.sky.dark },
 	{
 		name: "Mint, Dark",
-		saved: { theme: "mint", colorMode: "dark" },
+		saved: { theme: "mint", colorMode: "dark", cellSize: 120 },
 		device: "light",
 		background: BACKGROUNDS.mint.dark,
 	},
@@ -67,6 +67,7 @@ for (const { name, saved, device, background } of [
 		styles.release();
 		await app.requested;
 		await appearance.expectBackground(background);
+		await appearance.expectCellSize(saved?.cellSize ?? 90);
 		expect(await appearance.paintedColour()).toBe(background);
 		await appearance.expectAppNotStarted();
 
@@ -107,6 +108,8 @@ for (const guest of [true, false]) {
 		await appearance.expectBackground(BACKGROUNDS.ember.light);
 		await settings.radio("Dark").check();
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+		await settings.cellSize.press("Home");
+		await appearance.expectCellSize(60);
 		await page.reload();
 		await expect(settings.radio("Ember")).toBeChecked();
 		await expect(settings.radio("Dark")).toBeChecked();
@@ -124,6 +127,7 @@ for (const guest of [true, false]) {
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
 		await page.reload();
 		await account.expectChoices();
+		await appearance.expectCellSize(60);
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
 	});
 }
