@@ -43,9 +43,16 @@
 	color: var(--color-text);
 	@include flex-bar;
 	padding: $spacing-xs $spacing-xxs;
+	border-radius: $radius-pill;
+
+	&[aria-current="page"] {
+		background: var(--color-accent-soft);
+		color: var(--color-accent);
+	}
 
 	@include min-width("xs") {
-		padding: $spacing-m;
+		margin: $spacing-xxs 2px;
+		padding: calc($spacing-m - $spacing-xxs) $spacing-xxs;
 	}
 
 	&__icon {
@@ -60,17 +67,14 @@
 	}
 
 	&__text {
-		margin-left: $spacing-xs;
 		font-size: $sizing-s;
 
-		// Hidden on mobile && not parent hover
+		// Hidden on mobile: only the icon fits the pill
 		width: 0;
 		opacity: 0;
-		transform: translateX(-10%) scale(0.5);
-		transform-origin: left;
-		transition: none;
 
 		@include min-width("s") {
+			margin-left: $spacing-xs;
 			width: auto;
 			transform: translateX(0); // `none` blocks :after transform
 			opacity: 1;
@@ -92,18 +96,7 @@
 		}
 	}
 
-	&:hover &__text {
-		transition:
-			transform $duration-short,
-			opacity $duration-short;
-		width: auto;
-		opacity: 1;
-		transform: translateX(0); // `none` causes a bug
-
-		@include min-width("s") {
-			&::after {
-				transform: none;
-			}
-		}
+	&:hover &__text::after {
+		transform: none;
 	}
 }

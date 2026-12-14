@@ -127,7 +127,7 @@ const ProtocolTargetMenu = ({
 	const menuFooter = (
 		<Row>
 			<Button handler={closeModal} text="Cancel" />
-			<Button handler={handleSubmit} text="Save" />
+			<Button primary handler={handleSubmit} text="Save" />
 		</Row>
 	);
 

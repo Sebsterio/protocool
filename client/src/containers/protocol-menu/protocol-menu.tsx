@@ -186,7 +186,7 @@ const ProtocolMenu = ({
 
 						<Row>
 							<Button text="Cancel" handler={() => setDraft({})} disabled={!isDirty} />
-							<Button text="Save" handler={handleSubmit} disabled={!isDirty} />
+							<Button primary text="Save" handler={handleSubmit} disabled={!isDirty} />
 						</Row>
 
 						<Separator text="Targets" />

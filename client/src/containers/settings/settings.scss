@@ -1,4 +1,7 @@
+@use "@/style/library" as *;
+
 .settings-swatch {
+	border-radius: $radius-pill;
 	margin-left: auto;
 	width: 5rem;
 	height: 1.25rem;
@@ -15,11 +18,11 @@
 .settings-size {
 	display: grid;
 	grid-template-columns: 1fr auto;
-	margin-top: 1rem;
+	margin-top: $spacing-l;
 	gap: 0.5rem;
 
 	label {
-		font-weight: bold;
+		font-weight: 500;
 	}
 
 	input {
@@ -43,8 +46,8 @@
 
 		input {
 			appearance: none;
-			background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center /
-				100% 4px no-repeat;
+			background: linear-gradient(var(--color-border), var(--color-border)) center / 100% 2px
+				no-repeat;
 
 			&::-webkit-slider-thumb {
 				appearance: none;

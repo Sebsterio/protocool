@@ -54,7 +54,7 @@ const AccountPage = ({
 					{isGuest ? (
 						<Button text="Leave guest mode" handler={leaveGuest} />
 					) : (
-						<Button text="Continue as guest" handler={skipAuth} />
+						<Button primary text="Continue as guest" handler={skipAuth} />
 					)}
 				</Stack>
 			)}

@@ -7,7 +7,7 @@
 	}
 
 	&--h-xl {
-		max-height: 85vh;
+		max-height: 88vh;
 	}
 
 	&__header {
@@ -16,7 +16,8 @@
 	}
 
 	&__content {
-		padding: 1rem 0;
+		margin-inline: -2px;
+		padding: 1rem 2px;
 		overflow-y: auto;
 	}
 

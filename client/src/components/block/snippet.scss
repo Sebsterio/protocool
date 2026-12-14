@@ -1,30 +1,35 @@
-.snippet {
-	min-height: 80px;
-	position: relative;
-	padding: 1em;
-	display: flex;
-	justify-content: stretch;
-	border: 1px solid var(--color-border-strong);
+@use "@/style/library" as *;
 
-	&--highlight {
-		border: 2px solid var(--color-accent);
+.snippet {
+	display: flex;
+	padding: $spacing-s $spacing-xs;
+	overflow-wrap: anywhere;
+
+	& + & {
+		border-top: 1px solid var(--color-border-weak);
 	}
 
 	&--greyedOut {
-		background-color: var(--color-surface-disabled);
+		color: var(--color-text-weak);
+		background: var(--color-surface-disabled);
+	}
+
+	&--highlight {
+		border-inline-start: 3px solid var(--color-accent);
+		background: var(--color-accent-soft);
 	}
 
 	&__main {
-		margin-right: 1em;
+		min-width: 0;
+		margin-right: $spacing-xs;
 		flex: 0 1 100%;
 		display: grid;
-		place-content: stretch;
-		place-items: stretch;
+		align-content: center;
 	}
 
 	&__aside {
 		flex: 1 0 0;
 		display: flex;
-		flex-flow: row nowrap;
+		white-space: nowrap;
 	}
 }

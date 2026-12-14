@@ -55,7 +55,11 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 	);
 
 	const submitButton = (label: string, handler: Submit) => (
-		<Button text={label} handler={() => handler({ name, email, password, newPassword })} />
+		<Button
+			primary={mode === "login" || mode === "register"}
+			text={label}
+			handler={() => handler({ name, email, password, newPassword })}
+		/>
 	);
 
 	const formFields: Record<AuthFormMode, ReactNode> = {

@@ -1,9 +1,48 @@
+@use "@/style/library" as *;
+
 .button {
 	flex: 1 0 auto;
 	margin: 2px;
-	padding: 0.5em;
+	padding: $spacing-xs 0.4rem;
+	min-height: 2.5rem;
+	border: 1px solid var(--color-border-weak);
+	border-radius: $radius-field;
+	background: transparent;
+	cursor: pointer;
 
 	&--active {
 		border: 2px solid var(--color-accent);
+	}
+
+	&--primary,
+	&--active[disabled] {
+		color: var(--color-accent);
+		background: var(--color-accent-soft);
+		border-color: transparent;
+		border-radius: $radius-pill;
+	}
+
+	&--compact {
+		flex: none;
+		padding: 0;
+		width: 2rem;
+		min-height: 2rem;
+		border-radius: 50%;
+	}
+
+	&--primary:enabled:hover {
+		text-decoration: underline;
+	}
+
+	&:enabled:not(&--primary):hover {
+		border-color: var(--color-border);
+		background-color: var(--color-surface-input);
+	}
+
+	&:disabled:not(&--active[disabled]) {
+		cursor: default;
+		color: var(--color-text-weak);
+		background: var(--color-surface-disabled);
+		border-color: transparent;
 	}
 }

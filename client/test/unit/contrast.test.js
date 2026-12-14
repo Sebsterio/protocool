@@ -51,6 +51,7 @@ function mix(from, to, share) {
 const CELLS = ["done", "planned", "cell-empty", "cell-empty-end"];
 const SURFACES = [
 	"background",
+	"accent-soft",
 	"surface-input",
 	"surface-button",
 	"surface-disabled",
@@ -69,9 +70,13 @@ const PAIRS = [
 	["on-accent", ["accent"], 4.5],
 	["error-text", ["error-surface"], 4.5],
 	// Parts of controls
-	["accent", ["background"], 3],
-	["border", ["background", "surface-input"], 3],
-	["border-strong", ["background", "surface-selected"], 3],
+	["accent", ["background", "accent-soft"], 4.5],
+	["border", ["background", "surface-input", "accent-soft", "surface-disabled"], 3],
+	[
+		"border-strong",
+		["background", "surface-selected", "surface-input", "accent-soft", "surface-disabled"],
+		3,
+	],
 	["focus", [...SURFACES, "error-surface"], 3],
 	["toggle-thumb", ["background"], 3],
 	["level-border", ["background", "level-selected"], 3],
@@ -80,7 +85,7 @@ const PAIRS = [
 ];
 
 it("A-10: every theme sets the same colours, each for light and dark", () => {
-	const names = ["background", "accent", "on-accent", "done", "planned"];
+	const names = ["background", "accent", "accent-soft", "on-accent", "done", "planned"];
 	for (const theme of THEMES) expect(Object.keys(themeTokens[theme]), theme).toEqual(names);
 });
 

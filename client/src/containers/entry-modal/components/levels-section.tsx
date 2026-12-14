@@ -111,7 +111,9 @@ export const LevelsSection = ({
 							/>
 						))}
 
-						{level && <Button text="×" aria-label="Clear level" handler={() => onTap(null)} />}
+						{level && (
+							<Button compact text="×" aria-label="Clear level" handler={() => onTap(null)} />
+						)}
 					</div>
 					<div
 						className="entry-level__panel entry-level__panel--inputs"
@@ -142,6 +144,7 @@ export const LevelsSection = ({
 							<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
 						)}
 						<Button
+							compact
 							text="×"
 							aria-label="Discard custom level"
 							handler={() => {

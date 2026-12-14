@@ -20,7 +20,7 @@ export const BrokenMenu = ({ titleId, onRetry, onClose, isPending }: BrokenMenuP
 				<Text>This dialog failed to load.</Text>
 				<Row>
 					<Button text="Close" handler={onClose} />
-					<Button text="Try again" handler={onRetry} />
+					<Button primary text="Try again" handler={onRetry} />
 				</Row>
 			</Stack>
 		</Fieldset>

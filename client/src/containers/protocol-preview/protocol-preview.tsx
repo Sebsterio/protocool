@@ -35,7 +35,12 @@ const ProtocolPreview = ({
 	const menuFooter = (
 		<Row>
 			<Button text="Back" handler={closeModal} />
-			<Button text={isSaved ? "Saved" : "Save"} handler={save} disabled={isSaved || isActivated} />
+			<Button
+				primary
+				text={isSaved ? "Saved" : "Save"}
+				handler={save}
+				disabled={isSaved || isActivated}
+			/>
 			<Button
 				text={isActivated ? "Activated" : "Activate"}
 				handler={activate}

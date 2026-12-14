@@ -180,7 +180,7 @@ export class EntryModal {
 				.filter(
 					(e) =>
 						e.scrollWidth > e.clientWidth + 1 &&
-						e.computedStyleMap().get("overflow-x").value !== "clip"
+						["auto", "scroll"].includes(e.computedStyleMap().get("overflow-x").value)
 				)
 				.map((e) => `${e.className}: ${e.scrollWidth} > ${e.clientWidth}`)
 		);

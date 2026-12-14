@@ -32,8 +32,18 @@ const ProtocolsPage = ({ clearError }: { clearError: () => void }) => {
 		<Stack>
 			<Heading text="Protocols Page" />
 			<Row>
-				<Button text="Private" handler={openPrivateList} disabled={list === "private"} />
-				<Button text="Public" handler={openPublicList} disabled={list === "public"} />
+				<Button
+					text="Private"
+					handler={openPrivateList}
+					active={list === "private"}
+					disabled={list === "private"}
+				/>
+				<Button
+					text="Public"
+					handler={openPublicList}
+					active={list === "public"}
+					disabled={list === "public"}
+				/>
 			</Row>
 		</Stack>
 	);

@@ -22,7 +22,7 @@ const brokenHeader = (retry: () => void) => (
 	<header className="header">
 		<div className="header__wrap">
 			<Text>The navigation failed to load.</Text>
-			<Button text="Try again" handler={retry} />
+			<Button primary text="Try again" handler={retry} />
 		</div>
 	</header>
 );

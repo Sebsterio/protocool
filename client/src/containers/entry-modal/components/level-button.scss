@@ -1,4 +1,7 @@
+@use "@/style/library" as *;
+
 .level-button {
+	border-radius: $radius-field;
 	flex: none;
 	white-space: nowrap;
 	margin: 0 2px;
