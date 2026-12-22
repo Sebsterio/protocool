@@ -54,8 +54,8 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
 - Done early (before M4): the `e2e` job runs in Playwright's container image, so apt no longer stalls it, and docs-only
   PRs skip the heavy jobs (`chore/ci-e2e-container`).
 
-**Done when:** merging to `main` deploys, every PR gets a preview URL that is cleaned up when it closes, and the bill
-is $0.
+**Done when:** a release that the user approves deploys `main` to production, every PR gets a preview URL that is
+cleaned up when it closes, and the bill is $0.
 
 **Mode:** an attended session for accounts and billing, then `/loop` for pipeline fixes.
 
