@@ -2,12 +2,19 @@
 // still shows what the other one has cleared since. Nothing it writes may reach the data that is there now.
 import type { AppDatabase } from "@/data/db.ts";
 import { db } from "@/data/db.ts";
-import { holdGeneration, isMadeHere, readDevice, watchDevice } from "@/data/device.ts";
+import {
+	WATCH_RETRY_MS,
+	holdGeneration,
+	isMadeHere,
+	readDevice,
+	readShownDevice,
+	watchDevice,
+} from "@/data/device.ts";
 import type { SeenDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
 import { deleteEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
-import { joinDevice } from "@/data/local-data.ts";
-import { getMeta } from "@/data/meta.ts";
+import { joinDevice, startGuest } from "@/data/local-data.ts";
+import { getMeta, getMode } from "@/data/meta.ts";
 import {
 	addTargetTo,
 	deleteTargetFrom,
@@ -124,7 +131,35 @@ describe("signing in with a guest's data", () => {
 	});
 });
 
+describe("choosing guest mode", () => {
+	it("#222: is refused once the device holds another account's data", async () => {
+		const chosenFor = await readShownDevice(stale);
+		await switchAccount();
+		await expect(startGuest(chosenFor, stale)).rejects.toThrow(/Nothing was done/);
+		await expect(readShownDevice(stale)).rejects.toThrow(/Nothing was done/);
+		expect(await getMode()).toBe("account");
+
+		await startGuest(await readDevice(), stale);
+		expect(await getMode()).toBe("guest");
+	});
+});
+
 describe("watchDevice", () => {
+	it("A-4, #222: reports a database that can't be read, and goes on once it can", async () => {
+		const next = vi.fn();
+		const onError = vi.fn();
+		stale.close(); // reads fail as they do after a failed open
+		const stop = watchDevice(next, onError, stale);
+		await until(() => onError.mock.calls.length > 0);
+		expect(next).not.toHaveBeenCalled();
+
+		await stale.open();
+		await vi.waitFor(() => expect(next).toHaveBeenCalled(), { timeout: 2 * WATCH_RETRY_MS });
+		await switchAccount();
+		await until(() => next.mock.lastCall?.[0].owner === "bob");
+		stop();
+	});
+
 	it("#222: tells each tab when the data or its owner changes, and which tab made the data", async () => {
 		const seen: SeenDevice[] = [];
 		const stop = watchDevice((device) => seen.push(device), vi.fn(), stale);

@@ -8,7 +8,7 @@ import { liveQuery } from "dexie";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { getMeta, nodeIn } from "./meta.ts";
+import { OtherAccount, getMeta, nodeIn } from "./meta.ts";
 
 export interface Device {
 	generation: string;
@@ -22,6 +22,16 @@ export const readDevice = (database: AppDatabase = db): Promise<Device> =>
 		generation: await nodeIn(database),
 		owner: await getMeta("accountId", database),
 	}));
+
+/**
+ * The device, for an action on the data this tab shows: throws `OtherAccount` when the database holds other data by now.
+ */
+export async function readShownDevice(database: AppDatabase = db): Promise<Device> {
+	const shown = database.heldGeneration;
+	const device = await readDevice(database);
+	if (shown && device.generation !== shown) throw new OtherAccount();
+	return device;
+}
 
 /** Whether the database still holds this data, for this owner. Inside the transaction that depends on it. */
 export const isStill = async (device: Device, database: AppDatabase) =>
@@ -46,15 +56,45 @@ export interface SeenDevice {
 	owner: string | null;
 }
 
-/** Calls `next` with the device now and after every change, in any tab. Returns the function that stops it. */
+/** How long `watchDevice` waits before it reads again after a failure. */
+export const WATCH_RETRY_MS = 2000;
+
+/**
+ * Calls `next` with the device now and after every change, in any tab. When the database can't be read it calls `onError`
+ * and tries again until it can. Returns the function that stops it.
+ */
 export function watchDevice(
 	next: (device: SeenDevice) => void,
 	onError: (error: unknown) => void,
 	database: AppDatabase = db
 ): () => void {
-	const subscription = liveQuery(async () => ({
-		generation: (await getMeta("node", database)) ?? null,
-		owner: (await getMeta("accountId", database)) ?? null,
-	})).subscribe({ next, error: onError });
-	return () => subscription.unsubscribe();
+	let stop = () => {};
+	const start = () => {
+		// The failure is a value here: a live query says nothing about a database that couldn't be opened, and after any
+		// failure it doesn't run again
+		const subscription = liveQuery(async () => {
+			try {
+				return {
+					device: {
+						generation: (await getMeta("node", database)) ?? null,
+						owner: (await getMeta("accountId", database)) ?? null,
+					},
+				};
+			} catch (error) {
+				return { error };
+			}
+		}).subscribe((seen) => {
+			if (seen.device) {
+				next(seen.device);
+				return;
+			}
+			subscription.unsubscribe();
+			const retry = setTimeout(start, WATCH_RETRY_MS);
+			stop = () => clearTimeout(retry);
+			onError(seen.error);
+		});
+		stop = () => subscription.unsubscribe();
+	};
+	start();
+	return () => stop();
 }

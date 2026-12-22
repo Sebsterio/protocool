@@ -1,6 +1,8 @@
 import { db, outboxKey } from "./db.ts";
 import type { AppDatabase, RecordType } from "./db.ts";
-import { getMeta, setMeta, setMode } from "./meta.ts";
+import { isStill } from "./device.ts";
+import type { Device } from "./device.ts";
+import { OtherAccount, getMeta, setMeta, setMode } from "./meta.ts";
 
 /**
  * Sign-in: queues every record (tombstones too) with its own stamp, so the next sync pushes everything and the
@@ -30,6 +32,16 @@ export const joinDevice = (userId: string, database: AppDatabase = db): Promise<
 		await setMode("account", database);
 		await setMeta("accountId", userId, database);
 		return true;
+	});
+
+/**
+ * "Continue as guest": the device's data, whoever's it is, is used without an account from here on. `device` is what the
+ * user chose it for; when another tab has changed it since, this throws and changes nothing (#222).
+ */
+export const startGuest = (device: Device, database: AppDatabase = db): Promise<void> =>
+	database.transaction("rw", database.meta, async () => {
+		if (!(await isStill(device, database))) throw new OtherAccount();
+		await setMode("guest", database);
 	});
 
 /** Removes the keys the old redux-persist store left in localStorage (ADR 0013: no data migration). */

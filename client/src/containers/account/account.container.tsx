@@ -2,7 +2,7 @@ import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
-import { setMode, useMode, usePendingCount } from "@/data/meta";
+import { useMode, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
 import { useState } from "react";
 
@@ -11,15 +11,14 @@ import { AskDialog } from "@/containers/modal/components";
 import AccountPage from "./account.page";
 
 const AccountPageContainer = () => {
-	const { user, signOut } = useAuth();
+	const { user, signOut, continueAsGuest } = useAuth();
 	const mode = useMode();
 	const { showAlert, clearAlert } = useAlert();
 	const report = useReport();
 
-	// "Continue as guest": the same database, no sync (ADR 0022)
-	const continueAsGuest = () => {
+	const skipAuth = () => {
 		clearAlert();
-		report(() => setMode("guest"));
+		report(continueAsGuest);
 	};
 
 	// The data the user is asked to give up, as it was when the confirmation opened. It has an owner when the device holds
@@ -59,7 +58,7 @@ const AccountPageContainer = () => {
 				user={user}
 				isGuest={mode === "guest"}
 				logout={logout}
-				skipAuth={continueAsGuest}
+				skipAuth={skipAuth}
 				leaveGuest={askToLeave}
 				clearError={clearAlert}
 			/>
