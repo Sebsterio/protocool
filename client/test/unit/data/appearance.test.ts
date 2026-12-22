@@ -78,7 +78,7 @@ describe("A-13: the saved appearance", () => {
 		(_name, stored, expected) => {
 			if (stored !== null) localStorage.setItem("appearance", stored);
 			expect(applied(startAppearance)).toEqual(expected);
-			expect(readAppearance()).toEqual(expected);
+			expect(readAppearance()).toEqual({ ...expected, targetsExpanded: false });
 			expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
 		}
 	);
@@ -99,6 +99,7 @@ describe("A-13: the saved appearance", () => {
 			theme: "mint",
 			colorMode: "dark",
 			cellSize: 90,
+			targetsExpanded: false,
 		});
 		expect(root.dataset).toMatchObject({ theme: "mint", mode: "dark" });
 	});
@@ -111,8 +112,25 @@ describe("A-13: the saved appearance", () => {
 			theme: "mint",
 			colorMode: "dark",
 			cellSize: 70,
+			targetsExpanded: false,
 		});
 	});
+
+	it.each([
+		[true, true],
+		[false, false],
+		["true", false],
+		[1, false],
+	])("T-4, A-13: a saved target column state of %j loads as %j", (targetsExpanded, expected) => {
+		localStorage.setItem("appearance", JSON.stringify({ theme: "mint", targetsExpanded }));
+		startAppearance();
+		expect(readAppearance()).toEqual({
+			...DEFAULTS,
+			theme: "mint",
+			targetsExpanded: expected,
+		});
+	});
+
 	it("A-13: keeps applying changes when storage refuses writes", () => {
 		startAppearance();
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -121,7 +139,12 @@ describe("A-13: the saved appearance", () => {
 		saveAppearance({ theme: "ember" });
 		expect(root.dataset.theme).toBe("ember");
 		saveAppearance({ colorMode: "light" });
-		expect(readAppearance()).toEqual({ ...DEFAULTS, theme: "ember", colorMode: "light" });
+		expect(readAppearance()).toEqual({
+			...DEFAULTS,
+			theme: "ember",
+			colorMode: "light",
+			targetsExpanded: false,
+		});
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
 	});
 

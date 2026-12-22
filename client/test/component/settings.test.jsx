@@ -31,6 +31,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "system",
 		cellSize: 90,
+		targetsExpanded: false,
 	});
 	await userEvent.click(mode.getByRole("radio", { name: "Dark" }));
 	expect(globalThis.document.documentElement.dataset.mode).toBe("dark");
@@ -38,6 +39,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "dark",
 		cellSize: 90,
+		targetsExpanded: false,
 	});
 	expect(theme.getByRole("radio", { name: "Mint" })).toBeChecked();
 	expect(mode.getByRole("radio", { name: "Dark" })).toBeChecked();

@@ -1,6 +1,7 @@
-// The device settings (A-13, ADR 0036): theme, mode and cell size, as one JSON value in localStorage. Nothing else
-// reads or writes it, except public/appearance.js, which does the same as readAppearance() and applyAppearance() before
-// the first paint: the key, the allowed values and the defaults are repeated there.
+// The device settings (A-13, ADR 0036): theme, mode, cell size and the tracker's target column, as one JSON value in
+// localStorage. Nothing else reads or writes it, except public/appearance.js, which does the same as readAppearance()
+// and applyAppearance() before the first paint: the key, the allowed values and the defaults are repeated there. It
+// leaves out the target column, which only the app draws.
 import { useSyncExternalStore } from "react";
 
 const KEY = "appearance";
@@ -15,9 +16,16 @@ export interface Appearance {
 	cellSize: number;
 	theme: (typeof THEMES)[number];
 	colorMode: (typeof COLOR_MODES)[number];
+	/** The tracker's target column shows the names next to the icons (T-4). */
+	targetsExpanded: boolean;
 }
 
-const DEFAULTS: Appearance = { theme: "sky", colorMode: "system", cellSize: 90 };
+const DEFAULTS: Appearance = {
+	theme: "sky",
+	colorMode: "system",
+	cellSize: 90,
+	targetsExpanded: false,
+};
 const listeners = new Set<() => void>();
 let current: Appearance | undefined;
 
@@ -43,6 +51,7 @@ function loadAppearance(): Appearance {
 				: DEFAULTS.cellSize,
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
+		targetsExpanded: stored.targetsExpanded === true,
 	};
 }
 

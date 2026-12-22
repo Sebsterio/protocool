@@ -47,6 +47,16 @@ const TrackerTable = ({
 	// ------------------------- View ----------------------------
 
 	const side = useRef<HTMLDivElement>(null);
+	const sideWidth = useRef<number>(null);
+
+	// The day in the middle stays there when the side column gets wider or narrower (T-4)
+	const keepMiddle = () => {
+		if (!tableRef.current || !side.current) return;
+		const width = side.current.offsetWidth;
+		tableRef.current.scrollLeft += Math.trunc((width - (sideWidth.current ?? width)) / 2);
+		sideWidth.current = width;
+	};
+
 	const updateInView = () => {
 		const table = tableRef.current;
 		if (!table || !side.current) return;
@@ -60,6 +70,7 @@ const TrackerTable = ({
 
 	// After every render, because each can move the columns, and on a resize, which may render nothing
 	useLayoutEffect(() => {
+		keepMiddle();
 		updateInView();
 		window.addEventListener("resize", updateInView);
 		return () => window.removeEventListener("resize", updateInView);

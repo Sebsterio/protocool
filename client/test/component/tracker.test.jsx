@@ -1,4 +1,5 @@
 // The Tracker page (route "/", the app's home once signed in or as a guest; main container: containers/tracker).
+import { readAppearance, saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,6 +28,33 @@ describe("Tracker page", () => {
 		for (const name of ["cardio", "arms", "chest", "back"]) {
 			expect(await screen.findByText(name)).toBeVisible();
 		}
+	});
+
+	it("T-4, A-13: the corner button expands and collapses the target column and saves the state", async () => {
+		saveAppearance({ targetsExpanded: false });
+		await startGuest();
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await screen.findByText("arms");
+		const side = container.querySelector(".tracker-column--side");
+		const expectExpanded = (expanded) => {
+			expect(side.classList.contains("tracker-column--expanded")).toBe(expanded);
+			for (const header of side.querySelectorAll(".tracker-target"))
+				expect(header.classList.contains("tracker-target--expanded")).toBe(expanded);
+			expect(readAppearance().targetsExpanded).toBe(expanded);
+			expect(JSON.parse(localStorage.getItem("appearance")).targetsExpanded).toBe(expanded);
+		};
+		expectExpanded(false);
+
+		const show = screen.getByRole("button", { name: "Show target names" });
+		expect(show).toHaveTextContent("<>");
+		await userEvent.click(show);
+		expectExpanded(true);
+
+		const hide = screen.getByRole("button", { name: "Hide target names" });
+		expect(hide).toHaveTextContent("><");
+		expect(hide).toHaveFocus();
+		await userEvent.click(hide);
+		expectExpanded(false);
 	});
 
 	it("T-2: renders exactly one column for today and no logged entries", async () => {

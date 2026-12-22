@@ -70,8 +70,30 @@ $gap: 4px; // $spacing-xxs;
 		background: inherit;
 	}
 
+	// As wide as the longest name, up to a limit that leaves room for the days on a phone (T-4)
+	&--expanded {
+		width: max-content;
+		max-width: min(40vw, 15rem);
+	}
+
 	&--side &__head {
 		width: 100%;
+		box-sizing: border-box;
+		padding-right: $gap;
+	}
+
+	// The toggle takes the room that the sync status leaves
+	&--side &__head-item {
+		padding: 0;
+
+		&:first-child {
+			flex: 1;
+			align-self: stretch;
+		}
+
+		&:last-child {
+			flex: 0 0 1.1rem;
+		}
 	}
 
 	&--side &__body {

@@ -17,13 +17,15 @@ const MAX_RECOVERY_DAYS = DATA_LIMITS.recovery;
 
 interface TrackerPageProps {
 	cellSize: number;
+	/** The target column shows the names next to the icons (T-4). */
+	targetsExpanded: boolean;
 	/** A click on a cell: opens it, or picks it as Duplicate's destination. */
 	openCell: (cell: CellRef) => void;
 	/** Duplicate's pick mode is on (D-1). */
 	isPickingDate: boolean;
 }
 
-const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) => {
+const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: TrackerPageProps) => {
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
 
@@ -91,7 +93,9 @@ const TrackerPage = ({ cellSize, openCell, isPickingDate }: TrackerPageProps) =>
 			setFirstDayRendered={setFirstDayRendered}
 			setInView={setInView}
 			cellSize={cellSize}
-			sideColumn={<Side protocol={protocol} isPickingDate={isPickingDate} />}
+			sideColumn={
+				<Side protocol={protocol} isExpanded={targetsExpanded} isPickingDate={isPickingDate} />
+			}
 		>
 			{Array.from({ length: cols }, (_, i) => firstDayRendered + i).map((dateOffset, i) => (
 				<Day

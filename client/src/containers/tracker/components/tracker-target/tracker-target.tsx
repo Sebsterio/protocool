@@ -10,6 +10,8 @@ import "./tracker-target.scss";
 export interface TrackerTargetProps {
 	protocolId: string;
 	target: Target;
+	/** The name always shows, next to the icon (T-4). */
+	isExpanded: boolean;
 	openModal: (menu: PageMenu) => void;
 	/** Duplicate's pick mode is on: the header does nothing (T-5). */
 	isPickingDate: boolean;
@@ -18,6 +20,7 @@ export interface TrackerTargetProps {
 export const TrackerTarget = ({
 	protocolId,
 	target,
+	isExpanded,
 	openModal,
 	isPickingDate,
 }: TrackerTargetProps) => {
@@ -26,12 +29,15 @@ export const TrackerTarget = ({
 	let nameClass = "tracker-target__name";
 	if (icon) nameClass += " tracker-target__name--small";
 
+	let buttonClass = "tracker-target";
+	if (isExpanded) buttonClass += " tracker-target--expanded";
+
 	return (
 		<button
 			type="button"
 			aria-label={`Edit ${name}`}
 			aria-disabled={isPickingDate || undefined}
-			className="tracker-target"
+			className={buttonClass}
 			onClick={
 				isPickingDate
 					? undefined

@@ -38,6 +38,8 @@ describe("Tracker rows", () => {
 			const table = screen.getByRole("region", { name: "Tracker table" });
 			table.focus();
 			await user.tab();
+			expect(screen.getByRole("button", { name: "Show target names" })).toHaveFocus();
+			await user.tab();
 			const header = screen.getByRole("button", { name: "Edit squats" });
 			expect(header).toHaveFocus();
 			await user.keyboard(key);

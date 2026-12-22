@@ -23,6 +23,30 @@ export class TrackerPage {
 		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
 	}
 
+	get showNames() {
+		return this.page.getByRole("button", { name: "Show target names" });
+	}
+
+	get hideNames() {
+		return this.page.getByRole("button", { name: "Hide target names" });
+	}
+
+	// Whether the name is drawn in full, inside its row header (T-4)
+	async expectNameShown(name, shown) {
+		const isShown = () =>
+			this.target(name).evaluate((header) => {
+				const text = header.querySelector(".tracker-target__name");
+				const [inner, outer] = [text.getBoundingClientRect(), header.getBoundingClientRect()];
+				return (
+					inner.height > 0 &&
+					text.scrollWidth <= text.clientWidth &&
+					inner.left >= outer.left &&
+					inner.right <= outer.right
+				);
+			});
+		await expect.poll(isShown).toBe(shown);
+	}
+
 	todayCell(target) {
 		return new TrackerDays(this.page).cell(target, 0);
 	}

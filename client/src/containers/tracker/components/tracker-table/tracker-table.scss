@@ -10,6 +10,7 @@
 	background: inherit;
 
 	&__side {
+		flex: 0 0 auto;
 		position: sticky;
 		z-index: 999;
 		left: 0;

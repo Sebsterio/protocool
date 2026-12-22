@@ -253,3 +253,29 @@ test("A-12: on a phone the days reach both edges while scrolling, at the largest
 	expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
 	expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
 });
+
+for (const width of [1280, 360]) {
+	test(`T-4, A-13, T-2: the target column expands, keeps the middle day and survives reload, ${width} px wide`, async ({
+		page,
+	}) => {
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height: 740 });
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectCenteredToday(90);
+		await tracker.expectNameShown("chest", false);
+
+		await tracker.showNames.click();
+		await tracker.expectNameShown("chest", true);
+		await tracker.expectCenteredToday(90);
+		await page.reload();
+		await tracker.expectNameShown("chest", true);
+		await tracker.expectCenteredToday(90);
+		expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
+		expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
+
+		await tracker.hideNames.click();
+		await tracker.expectNameShown("chest", false);
+	});
+}
