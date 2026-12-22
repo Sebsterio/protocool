@@ -152,4 +152,6 @@ must make the same promise.
 - **The hook reads the session itself** (the signed cookie, then `internalAdapter.findSession`). Better Auth's
   `getSessionFromCtx` answers "no session" when the database fails, and that would skip the check. Look at this again
   when bumping Better Auth.
+- **Log out always asks the server,** also when another tab has already cleared the device: that doesn't prove that the
+  session has ended, and a session left behind would sign the user in again on the next load.
 - **On the device,** both clear only the data of the account they were started for ([0022](0022-state-dexie.md)).
