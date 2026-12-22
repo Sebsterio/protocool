@@ -33,8 +33,8 @@ Claude orchestrates: planning, architecture, reasoning, review and merges.
 
 ## Delegation
 If the `codex` skill is listed, use it for broad lookups, mechanical migrations and well-defined implementation, to save
-Claude usage; on a quota error, or when Codex can't, use a subagent. If it isn't listed, Codex is switched off: use the
-project agents and don't run its script. Auth, sync, data isolation, security and review stay with Claude either way.
+Claude usage; on a quota error, or when Codex can't, use a subagent. If it isn't listed, Codex is switched off: use
+subagents instead and don't run its script. Auth, sync, data isolation, security and review stay with Claude either way.
 
 ## Subagents
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
