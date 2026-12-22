@@ -1,7 +1,7 @@
 // One error handler for the whole API. Every failure answers { error: { code, message } } with a message that is ours;
 // stack traces, Mongoose and MongoDB messages stay in the log (with the request id) and never reach the client.
 // Validation failures (400) add `fields`: the failing paths, never the values.
-import type { ErrorCode } from "@workout-optimizer/shared";
+import type { ErrorCode } from "@app/shared";
 import type { NextFunction, Request, Response } from "express";
 
 /** An error a route raises on purpose: the status, a snake_case code and a message that is safe to show. */

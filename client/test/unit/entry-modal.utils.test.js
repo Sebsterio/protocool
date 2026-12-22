@@ -1,6 +1,6 @@
 // The Entry modal's pure rules (#162): the notes' text (M-3, with ADR 0032's string rule) and what Save writes from a
 // line's inputs (M-21).
-import { isCleanString } from "@workout-optimizer/shared";
+import { isCleanString } from "@app/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {

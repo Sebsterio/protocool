@@ -1,5 +1,5 @@
 import { ApiError, call, isApiError } from "@/api/call";
-import { endpoint, endpoints, sync } from "@workout-optimizer/shared";
+import { endpoint, endpoints, sync } from "@app/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 

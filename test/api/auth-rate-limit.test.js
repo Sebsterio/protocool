@@ -30,7 +30,7 @@ async function failedSignIns(email, n, headers, send = (body) => api().post(SIGN
 }
 
 describe("sign-in", () => {
-	// https://github.com/Sebsterio/workout-optimizer/issues/36
+	// https://github.com/Sebsterio/protocool/issues/36
 	it("#36: repeated failed sign-ins get 429 from the 4th within 10 s", async () => {
 		const user = await registerUser();
 		const ip = uniqueIp();

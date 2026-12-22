@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 
-// #66 (https://github.com/Sebsterio/workout-optimizer/issues/66, fixed in M4 step 3): the Input component links each
+// #66 (https://github.com/Sebsterio/protocool/issues/66, fixed in M4 step 3): the Input component links each
 // label to its control, so a labelled field has an accessible name.
 
 test("#66: each label of the register form points at its field's id", async ({ page }) => {

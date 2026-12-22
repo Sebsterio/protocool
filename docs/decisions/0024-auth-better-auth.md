@@ -97,7 +97,7 @@ Built in M4 step 8 (#94) with Better Auth 1.7.29. Code: `server/auth.ts`. The "t
   24-hex string, as #93's design assumed (ObjectId in storage, a string in code and on the wire).
 - **Rate limits in MongoDB work:** `rateLimit` holds one document per `<ip>|<path>` key. Sign-up and sign-in get 429
   from the 4th request in 10 s (Better Auth's default rules). The limit holds across app instances.
-- **Client IP:** Better Auth reads only `x-workout-optimizer-client-ip`. `app.ts` overwrites that header with Express's
+- **Client IP:** Better Auth reads only `x-protocool-client-ip`. `app.ts` overwrites that header with Express's
   `req.ip` (`TRUST_PROXY_HOPS`) on every request. A spoofed `X-Forwarded-For` or a client-sent copy of the header can't
   change the key (tests).
 - **Session durations:** Better Auth's defaults. A session lasts 7 days, is refreshed once a day while in use, and the

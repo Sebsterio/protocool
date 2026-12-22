@@ -23,8 +23,8 @@ import {
 	syncNow,
 	useSyncStatus,
 } from "@/sync/sync-service.ts";
+import type { Hlc, PulledChange } from "@app/shared";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import type { Hlc, PulledChange } from "@workout-optimizer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";

@@ -10,7 +10,7 @@ import {
 	mergeHlc,
 	nextHlc,
 	parseHlc,
-} from "@workout-optimizer/shared";
+} from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 const NODE_A = "0123456789abcdef";

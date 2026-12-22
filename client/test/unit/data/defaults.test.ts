@@ -15,7 +15,7 @@ import {
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
 import { clearLocalData } from "@/sync/sync-service.ts";
-import { formatHlc, isNewer } from "@workout-optimizer/shared";
+import { formatHlc, isNewer } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, protocolData, target } from "../support/builders.ts";

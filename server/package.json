@@ -1,5 +1,5 @@
 {
-	"name": "@workout-optimizer/server",
+	"name": "@app/server",
 	"version": "1.0.0",
 	"private": true,
 	"type": "module",
@@ -10,7 +10,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@workout-optimizer/shared": "*",
+		"@app/shared": "*",
 		"better-auth": "^1.7.29",
 		"compression": "^1.8.2",
 		"dotenv": "^8.2.0",

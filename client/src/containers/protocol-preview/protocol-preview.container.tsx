@@ -6,7 +6,7 @@ import {
 	useCurrentProtocol,
 	useProtocol,
 } from "@/data/protocols";
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@app/shared";
 import { useNavigate } from "react-router";
 
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";

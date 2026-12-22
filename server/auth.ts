@@ -4,7 +4,7 @@
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
-import { cleanString } from "@workout-optimizer/shared";
+import { cleanString } from "@app/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -25,7 +25,7 @@ import SyncCounter from "./models/sync-counter.ts";
  * Express's req.ip (TRUST_PROXY_HOPS) on every request, overwriting whatever the client sent, so a client can't pick
  * its own IP by sending this header or X-Forwarded-For.
  */
-export const CLIENT_IP_HEADER = "x-workout-optimizer-client-ip";
+export const CLIENT_IP_HEADER = "x-protocool-client-ip";
 
 /**
  * The Better Auth endpoints the app uses. app.ts forwards only these to Better Auth: every request it sees writes a
@@ -88,7 +88,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
 
 	return betterAuth({
-		appName: "Workout Optimizer",
+		appName: "Protocool",
 		baseURL: appOrigin,
 		basePath: "/api/auth",
 		secret,

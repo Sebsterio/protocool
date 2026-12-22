@@ -224,7 +224,7 @@ describe("POST /api/auth/delete-user", () => {
 		expect((await api().get(LIBRARY)).body).toHaveLength(1);
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/39
+	// https://github.com/Sebsterio/protocool/issues/39
 	it("#39: no document in any collection mentions the user's id or email afterwards", async () => {
 		const user = await registerUser({ name: "Ann" });
 		await seed(user);

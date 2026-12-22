@@ -91,7 +91,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	}
 });
 
-// #42 (https://github.com/Sebsterio/workout-optimizer/issues/42, superseded by per-record sync in M4 step 10): a protocol
+// #42 (https://github.com/Sebsterio/protocool/issues/42, superseded by per-record sync in M4 step 10): a protocol
 // made as a guest used to be lost when registering, because the update of a protocol with no remote copy rejected on 404
 // before the fallback to creating it. Every protocol is a record now, and registering uploads them all.
 test("registering after editing as a guest uploads the edited protocol, and it is there on a second browser", async ({

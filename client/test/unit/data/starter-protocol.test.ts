@@ -10,7 +10,7 @@
 import { db } from "@/data/db.ts";
 import { ensureStarter } from "@/data/protocols.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "@/data/starter-protocol.ts";
-import { ProtocolData } from "@workout-optimizer/shared";
+import { ProtocolData } from "@app/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ID_A, protocolData } from "../support/builders.ts";

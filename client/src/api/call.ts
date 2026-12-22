@@ -1,13 +1,6 @@
 // The client's one way to talk to the API (ADR 0023): a typed fetch wrapper that reads the same endpoint objects as the
 // server's route(). It adds no response validation; the server owns that.
-import type {
-	BodyOf,
-	Endpoint,
-	ErrorBody,
-	ParamsOf,
-	QueryOf,
-	ResponseOf,
-} from "@workout-optimizer/shared";
+import type { BodyOf, Endpoint, ErrorBody, ParamsOf, QueryOf, ResponseOf } from "@app/shared";
 
 /** A non-2xx answer. `body` is the parsed ErrorBody when the server sent one. */
 export class ApiError extends Error {

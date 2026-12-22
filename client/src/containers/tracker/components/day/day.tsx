@@ -1,7 +1,7 @@
 import type { CellRef } from "@/contexts/modal";
 import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData } from "@app/shared";
 
 import getDateInfo from "@/utils/date";
 

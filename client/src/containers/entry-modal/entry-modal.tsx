@@ -1,6 +1,6 @@
 import type { OpenedCell } from "@/contexts/modal";
 import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData, EntryLevel } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel } from "@app/shared";
 import { useState } from "react";
 
 import { Button, Fieldset, Input, Menu, Row, Separator, Stack, Text } from "@/components";

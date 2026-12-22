@@ -1,5 +1,5 @@
 import type { PageMenu } from "@/contexts/modal";
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@app/shared";
 
 import { Button, Snippet, Spinner, Stack } from "@/components";
 

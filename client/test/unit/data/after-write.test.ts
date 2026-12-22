@@ -15,7 +15,7 @@ import {
 	setAfterWrite,
 } from "@/data/sync-store.ts";
 import { putProtocol, write } from "@/data/write.ts";
-import type { PulledChange } from "@workout-optimizer/shared";
+import type { PulledChange } from "@app/shared";
 import Dexie from "dexie";
 import { describe, expect, it, vi } from "vitest";
 

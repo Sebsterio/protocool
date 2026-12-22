@@ -1,6 +1,6 @@
 import { LevelButton } from ".";
 import type { Target } from "@/data/protocol-targets";
-import type { EntryLevel } from "@workout-optimizer/shared";
+import type { EntryLevel } from "@app/shared";
 import { useRef } from "react";
 
 import { Button, Input } from "@/components";

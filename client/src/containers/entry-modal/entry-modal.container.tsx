@@ -5,7 +5,7 @@ import { deleteEntry, saveEntry } from "@/data/entries";
 import type { EntryStamp } from "@/data/entries";
 import { isEmptyEntry } from "@/data/entry-utils";
 import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData } from "@app/shared";
 import { useState } from "react";
 
 import { ChangedWarning } from "./components";

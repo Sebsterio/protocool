@@ -36,7 +36,7 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
 - **M4c: Architecture and code quality**, closed 2026-12-13, before M4b. Epic #211 has its plan, decisions and PRs.
   The conventions are [ADR 0034](decisions/0034-client-conventions.md).
 - **M4b: UI and design tokens**, closed 2026-12-14. Epic
-  [#85](https://github.com/Sebsterio/workout-optimizer/issues/85) has its plan, decisions and PRs. The architecture is
+  [#85](https://github.com/Sebsterio/protocool/issues/85) has its plan, decisions and PRs. The architecture is
   [ADR 0036](decisions/0036-theming-tokens-and-first-paint.md).
 
 ## M5: CI/CD and hosting (outline)
@@ -44,7 +44,7 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
 - PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
 - GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
 - No deploy, previews included, while an issue labelled
-  [`security`](https://github.com/Sebsterio/workout-optimizer/issues?q=is%3Aopen+label%3Asecurity) is open.
+  [`security`](https://github.com/Sebsterio/protocool/issues?q=is%3Aopen+label%3Asecurity) is open.
 - A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
 - Cache headers ([ADR 0031](decisions/0031-performance-no-ssr.md)): `/assets/*` gets `public, max-age=31536000,
   immutable`; `index.html`, `manifest.json` and later `sw.js` get `no-cache`. An API test checks them.

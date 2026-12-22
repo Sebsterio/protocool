@@ -1,10 +1,10 @@
 // The local database (ADR 0022): one Dexie database per browser profile. Records are the wire records of the sync
 // protocol (ADR 0020/0021) plus the stamp of their last change; only `src/data/` touches it (ADR 0034).
-import type { EntryData, Hlc, ProtocolData, SettingsData } from "@workout-optimizer/shared";
+import type { EntryData, Hlc, ProtocolData, SettingsData } from "@app/shared";
 import Dexie from "dexie";
 import type { Table } from "dexie";
 
-export const DB_NAME = "workout-optimizer";
+export const DB_NAME = "protocool";
 
 /**
  * A record and the stamp of its last change. A deleted record stays as a tombstone (`deleted: true`, no data), so an

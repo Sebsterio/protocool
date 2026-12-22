@@ -5,7 +5,7 @@ import type { ProtocolChanges } from "@/data/protocol-edits";
 import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
-import { DATA_LIMITS } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 

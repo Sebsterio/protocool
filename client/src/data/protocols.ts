@@ -1,5 +1,5 @@
-import { DATA_LIMITS } from "@workout-optimizer/shared";
-import type { ProtocolData, PublicProtocol } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
+import type { ProtocolData, PublicProtocol } from "@app/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { truncate } from "@/utils/text";

@@ -1,8 +1,8 @@
 // What the sync service (`@/sync/sync-service.ts`) reads and writes on the device: the outbox, the pulled records, the
 // clock and the cursor. Nothing here goes through `write()`, so a sync never triggers another one. Only `sync/` may import
 // this file (ADR 0034).
-import { isNewer, mergeHlc } from "@workout-optimizer/shared";
-import type { Change, ChangeRef, PulledChange, SyncResponse } from "@workout-optimizer/shared";
+import { isNewer, mergeHlc } from "@app/shared";
+import type { Change, ChangeRef, PulledChange, SyncResponse } from "@app/shared";
 
 import { db, outboxKey } from "./db.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";

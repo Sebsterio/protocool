@@ -1,5 +1,5 @@
 {
-	"name": "workout-optimizer",
+	"name": "protocool",
 	"description": "Exercise Tracker App",
 	"version": "1.0.0",
 	"author": "Sebastian Rosloniec",
@@ -60,9 +60,9 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/Sebsterio/workout-optimizer.git"
+		"url": "git+https://github.com/Sebsterio/protocool.git"
 	},
 	"bugs": {
-		"url": "https://github.com/Sebsterio/workout-optimizer/issues"
+		"url": "https://github.com/Sebsterio/protocool/issues"
 	}
 }

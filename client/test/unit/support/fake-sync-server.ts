@@ -10,8 +10,8 @@
 //
 // The test fails when a request isn't the scripted one (push or pull, and its cursor), when two requests are open at
 // once, when a scripted request never came, and when a request or an answer breaks the shared contract.
-import { SyncRequest, SyncResponse } from "@workout-optimizer/shared";
-import type { ErrorBody, PulledChange } from "@workout-optimizer/shared";
+import { SyncRequest, SyncResponse } from "@app/shared";
+import type { ErrorBody, PulledChange } from "@app/shared";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";

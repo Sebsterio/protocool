@@ -2,7 +2,7 @@
 // transaction, and the clock (meta.clock) never goes backwards, also across two tabs on one database.
 //
 // Contract these tests fix (the implementer follows it):
-//   @/data/db.ts       DB_NAME = "workout-optimizer"; db (the shared AppDatabase); openDatabase(name = DB_NAME) returns a NEW
+//   @/data/db.ts       DB_NAME = "protocool"; db (the shared AppDatabase); openDatabase(name = DB_NAME) returns a NEW
 //                      AppDatabase instance on that database (a second "tab"); record types ProtocolRecord, EntryRecord,
 //                      SettingsRecord, OutboxEntry. Tables: protocols, entries, settings, outbox (key "<type>:<id>"), meta.
 //   @/data/meta.ts     getNode(database = db): Promise<string> (16 hex; created once per database, race-safe),
@@ -14,7 +14,7 @@
 import { db } from "@/data/db.ts";
 import { getClock, getNode } from "@/data/meta.ts";
 import { deleteProtocol } from "@/data/protocols.ts";
-import { Hlc, parseHlc } from "@workout-optimizer/shared";
+import { Hlc, parseHlc } from "@app/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo } from "../support/async.ts";

@@ -1,4 +1,4 @@
-# workout-optimizer
+# Protocool
 
 Exercise Tracker PWA: an Express + MongoDB API and a React single-page app.
 

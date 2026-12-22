@@ -12,8 +12,8 @@ import {
 } from "@/data/protocol-edits";
 import { getProtocol, useProtocol } from "@/data/protocols";
 import type { SavedProtocol } from "@/data/protocols";
+import { endpoints } from "@app/shared";
 import { useMutation } from "@tanstack/react-query";
-import { endpoints } from "@workout-optimizer/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
 

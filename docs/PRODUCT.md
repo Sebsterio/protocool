@@ -1,4 +1,4 @@
-# Product: Workout Optimizer
+# Product: Protocool
 
 These requirements come from the discovery interview on 2026-12-02. The user is the source of intent, so update this
 file when intent changes, and record the reasoning behind each change in an ADR ([decisions](decisions/README.md)).

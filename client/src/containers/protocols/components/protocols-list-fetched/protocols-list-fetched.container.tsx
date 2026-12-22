@@ -1,8 +1,8 @@
 import { call } from "@/api/call";
 import { errorMessage, useAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
+import { endpoints } from "@app/shared";
 import { useQuery } from "@tanstack/react-query";
-import { endpoints } from "@workout-optimizer/shared";
 import { useEffect } from "react";
 
 import ProtocolsListFetched from "./protocols-list-fetched";

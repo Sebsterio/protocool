@@ -1,4 +1,4 @@
-import type { EntryData, Hlc } from "@workout-optimizer/shared";
+import type { EntryData, Hlc } from "@app/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";

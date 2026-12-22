@@ -5,7 +5,7 @@ import { NotFound } from "./pages/not-found.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 
-// #54 (https://github.com/Sebsterio/workout-optimizer/issues/54): the editor with no protocol selected used to crash
+// #54 (https://github.com/Sebsterio/protocool/issues/54): the editor with no protocol selected used to crash
 // the page. The protocol id is in the URL now, so the old /edit-program URL redirects to the Protocols page and an
 // unknown id shows the not-found view.
 

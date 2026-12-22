@@ -3,7 +3,7 @@
 import { db } from "@/data/db.ts";
 import type { AppDatabase } from "@/data/db.ts";
 import { readEntry, saveEntry as saveOver } from "@/data/entries.ts";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData } from "@app/shared";
 
 /** Saves through the app's own save, over whatever the cell holds; `null` deletes the entry. */
 export async function saveEntry(

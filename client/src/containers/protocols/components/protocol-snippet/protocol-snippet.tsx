@@ -1,5 +1,5 @@
 import type { SavedProtocol } from "@/data/protocols";
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@app/shared";
 
 import { Col, Snippet, Text } from "@/components";
 import { Button } from "@/components";

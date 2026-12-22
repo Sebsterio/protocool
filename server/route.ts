@@ -12,7 +12,7 @@ import {
 	type QueryOf,
 	type ResponseOf,
 	UNSAFE_METHODS,
-} from "@workout-optimizer/shared";
+} from "@app/shared";
 import type { Express, NextFunction, Request, Response } from "express";
 import type { z } from "zod";
 
