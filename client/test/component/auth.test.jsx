@@ -923,6 +923,29 @@ describe("another tab changes the device's data", () => {
 		expect(await getMode()).toBe("account");
 	});
 
+	it("#222: a lookup that failed is made again as soon as the browser is back online", async () => {
+		await signedInAccountPage();
+		let failed = 0;
+		server.use(
+			http.get("*/api/auth/get-session", () => {
+				failed++;
+				return HttpResponse.error();
+			})
+		);
+		await clearedElsewhere();
+		await screen.findByText(CLEARED);
+		await waitFor(() => expect(failed).toBe(1));
+		await flushIo();
+		answerSession(user);
+		globalThis.dispatchEvent(new Event("online"));
+
+		// Sooner than the timer would
+		await waitFor(
+			() => expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible(),
+			{ timeout: 2000 }
+		);
+	});
+
 	it("#222: a session lookup that answers late doesn't undo a newer one", async () => {
 		await signedInAccountPage();
 		const late = Promise.withResolvers();
