@@ -92,3 +92,20 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
 - **Logout** tries a sync first, asks before losing unsent changes, then clears the database.
 - **Server-only data:** TanStack Query, for the public library.
 - **UI state:** React contexts for alerts, the modal and the session.
+
+## Addendum: local data is bound to its owner (2026-12-22, M5, [#222](https://github.com/Sebsterio/protocool/issues/222))
+Tabs share one database, so a tab can still show, or be about to save, what another tab has cleared since. Code:
+`client/src/data/device.ts`, `write.ts` and `empty-tables.ts`, `client/src/contexts/device.tsx`.
+- **`meta.node` names one generation of the local data.** It is random, and every clear removes it. Joining an account
+  with a guest's data keeps it, so open drafts survive signing in. Nothing new is stored.
+- **A tab writes only to the generation its UI shows.** `write()` compares the two inside the transaction, and refuses
+  the write if they differ. Only the starter protocol that the app writes by itself is exempt.
+- **The UI is keyed by the generation.** When any tab clears the data, the others start their UI over, with an alert: an
+  open editor, the Undo toast and unsaved input go. That is the visible part. A tab in the background can lag, so the check
+  in `write()` is the guarantee.
+- **A clear names what it clears:** the generation, its owner, and the unsent changes the user agreed to lose. If the
+  data was replaced, it clears nothing. If another change is waiting by then, the app asks again. The starter protocol
+  is written back in the same transaction.
+- **Joining an account is one transaction,** so two tabs that sign in at once can't mix two accounts' data.
+- **Sync** checks the generation and the owner in the transactions that read the outbox and apply an answer, so a late
+  answer can't reach data that was cleared and joined again.

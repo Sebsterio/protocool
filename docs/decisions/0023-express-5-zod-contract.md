@@ -114,3 +114,14 @@ Drafted in M4 step 7, before any handler is converted ([0028](0028-m4-integratio
 ## Addendum: the old endpoints are gone (2026-12-04, M4 step 11)
 The log, program, programs and programs-list endpoints are removed. The contract lists health, `POST /api/sync`,
 `GET /api/library` and `POST /api/library`; auth is Better Auth's own endpoints under `/api/auth/*`, outside the contract.
+
+## Addendum: requests name their account (2026-12-22, M5, [#222](https://github.com/Sebsterio/protocool/issues/222))
+Tabs share the session cookie, so after an account change in one tab, another tab's requests carry the new session.
+- **`x-protocool-account`** (`ACCOUNT_HEADER` in `shared/src/contract.ts`) holds the id of the user a request is meant for.
+  The client's `call()` requires it, by type, for every `auth: "required"` endpoint.
+- **`route()` checks it** right after the session check: a missing header is 400 `bad_request`, and another user than the
+  session's is 409 `conflict`. Nothing was done in either case.
+- **The session stays the only authority.** The header can only cause a refusal; a handler still gets the user from the
+  session.
+- **On a 409** the client stops its automatic sync, keeps the outbox, and looks its session up again.
+- Sign-out and account deletion make the same check ([0024](0024-auth-better-auth.md)).
