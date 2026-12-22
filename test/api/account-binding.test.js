@@ -2,7 +2,7 @@
 // now, so a stale tab's request can arrive with another account's session. The server refuses it and changes nothing.
 import { ACCOUNT_HEADER } from "@app/shared";
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, authed, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 import { LIBRARY, SYNC, protocolChange, publishBody, stampAt } from "./sync-helpers.js";
@@ -65,6 +65,35 @@ describe("a request meant for another account than the session's", () => {
 	it("#222: the account is compared before the body is looked at", async () => {
 		const res = await send(SYNC, { nonsense: true }, ann.id);
 		expect(res.status).toBe(409);
+	});
+});
+
+describe("when the check itself can't be made", () => {
+	it.each([
+		["signing out", SIGN_OUT],
+		["deleting the account", DELETE],
+	])("#222: %s fails instead of skipping it", async (_, path) => {
+		// Better Auth reads the session with an aggregation (its user is joined) or a findOne
+		const db = mongoose.connection.getClient().db(mongoose.connection.name);
+		const proto = Object.getPrototypeOf(db.collection("session"));
+		let failed = false;
+		const spies = ["findOne", "aggregate", "find"].map((name) => {
+			const original = proto[name];
+			return vi.spyOn(proto, name).mockImplementation(function (...args) {
+				if (this.collectionName !== "session" || failed) return original.apply(this, args);
+				failed = true; // the first lookup only: the ones after it work again
+				throw new Error("boom: database down");
+			});
+		});
+		let res;
+		try {
+			res = await send(path, { password: bob.password }, ann.id);
+		} finally {
+			for (const spy of spies) spy.mockRestore();
+		}
+		expect(failed).toBe(true);
+		expect(res.status).toBe(500);
+		await expectUntouched();
 	});
 });
 

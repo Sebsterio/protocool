@@ -3,6 +3,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db.ts";
 import type { AppDatabase, MetaKey, MetaValues, OutboxEntry } from "./db.ts";
 
+/** What the user asked for was meant for another account than the one the device or the browser's session holds (#222). */
+export class OtherAccount extends Error {
+	constructor(options?: ErrorOptions) {
+		super("Nothing was done: the account in this browser changed in another tab.", options);
+	}
+}
+
 export async function getMeta<K extends MetaKey>(
 	key: K,
 	database: AppDatabase = db

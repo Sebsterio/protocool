@@ -7,7 +7,7 @@ import { truncate } from "@/utils/text";
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { importedTargetId } from "./ids.ts";
-import { getMeta } from "./meta.ts";
+import { OtherAccount, getMeta } from "./meta.ts";
 import { COPY_SUFFIX } from "./protocol-targets.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
@@ -199,8 +199,7 @@ export const getProtocolOf = (
 	database: AppDatabase = db
 ): Promise<SavedProtocol | undefined> =>
 	database.transaction("r", database.protocols, database.meta, async () => {
-		if ((await getMeta("accountId", database)) !== accountId)
-			throw new Error("Nothing was done: the account in this browser changed in another tab.");
+		if ((await getMeta("accountId", database)) !== accountId) throw new OtherAccount();
 		return getProtocol(id, database);
 	});
 
