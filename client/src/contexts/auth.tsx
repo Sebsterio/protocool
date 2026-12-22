@@ -231,10 +231,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const signOut = useCallback(
 		() =>
 			forAccount(async (id) => {
+				const endSession = async () => {
+					try {
+						await authApi.signOut(id);
+					} catch (error) {
+						if (isApiError(error) && error.status === 409) throw error;
+						if (!(isApiError(error) && error.status === 401))
+							throw new Error("Couldn't sign out. Check your connection and try again.", {
+								cause: error,
+							});
+					}
+					setSessionUser(null);
+				};
 				const device = await readDevice();
 				if (!device.owner) {
-					// Another tab has logged out and cleared the device: this one only has to follow
-					await refresh();
+					// Another tab has cleared the device: nothing of this account is left to send or clear. That doesn't prove its
+					// session has ended (Leave guest mode clears too), so end it all the same.
+					await endSession();
 					return true;
 				}
 				if (device.owner !== id) throw new OtherAccount();
@@ -246,16 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					if (session && session.id !== id) throw new OtherAccount();
 				}
 				if (!confirmLoss(unsent.length)) return false;
-				try {
-					await authApi.signOut(id);
-				} catch (error) {
-					if (isApiError(error) && error.status === 409) throw error;
-					if (!(isApiError(error) && error.status === 401))
-						throw new Error("Couldn't sign out. Check your connection and try again.", {
-							cause: error,
-						});
-				}
-				setSessionUser(null);
+				await endSession();
 				// A change that another tab saved since then can't be sent any more, so ask again. If the user keeps it, the
 				// device is left as after an expired session. Data that was replaced meanwhile isn't ours to clear.
 				while ((await clearLocalData(device, unsent)) === "more-unsent") {
@@ -264,7 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				}
 				return true;
 			}),
-		[forAccount, refresh, setSessionUser]
+		[forAccount, setSessionUser]
 	);
 
 	// The server checks the password, then deletes the account, its data and its sessions; on failure nothing is
