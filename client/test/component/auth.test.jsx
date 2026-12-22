@@ -2,7 +2,8 @@
 // closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
-import { countPending, getMeta, getMode, setMeta } from "@/data/meta.ts";
+import { joinDevice } from "@/data/local-data.ts";
+import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { screen, waitFor } from "@testing-library/react";
@@ -13,12 +14,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Account from "@/containers/account";
 
+import { clearDevice } from "../unit/support/clear-device.ts";
 import { scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 import { saveProtocol } from "../unit/support/save-protocol.ts";
 
 import { renderAt } from "./render.jsx";
-import { startAccount, target, user } from "./seed.js";
+import { startAccount, startGuest, target, user } from "./seed.js";
 import { server } from "./server.js";
+import { holdWrites } from "./writes.js";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 // A sign-in or sign-up runs on after its visible effect (the sync, the starter protocol); a test must not end before the
@@ -67,6 +70,14 @@ const signedInAccountPage = async () => {
 	await renderAt(Account, { url: "/account", user });
 	await screen.findByRole("heading", { name: "Welcome, Ann" });
 };
+
+// Whose session the browser holds from here on, e.g. after a sign-in here or in another tab
+const answerSession = (sessionUser) =>
+	server.use(
+		http.get("*/api/auth/get-session", () =>
+			HttpResponse.json(sessionUser && { user: sessionUser, session: { id: "s2" } })
+		)
+	);
 
 const logOut = () => userEvent.click(screen.getByRole("button", { name: "Log out" }));
 
@@ -329,6 +340,7 @@ describe("An expired session, and signing in as another user", () => {
 		server.use(
 			http.post("*/api/auth/sign-in/email", () => {
 				signedIn = true;
+				answerSession({ id, name });
 				return HttpResponse.json({ user: { id, name, email: `${id}@example.com` }, token: "t" });
 			}),
 			http.post("*/api/auth/sign-out", () => {
@@ -431,16 +443,11 @@ describe("An expired session, and signing in as another user", () => {
 });
 
 // The app's wiring: the sync service gets its user from the auth context
-const WithSync = ({ children }) => {
+const Startup = () => {
 	const { userId, refresh } = useAuth();
 	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
-	return children;
+	return null;
 };
-const Page = () => (
-	<WithSync>
-		<Account />
-	</WithSync>
-);
 
 // Review fix: the sync works only for the account whose data the device holds (meta.accountId === the session's user)
 describe("data never crosses accounts", () => {
@@ -462,7 +469,7 @@ describe("data never crosses accounts", () => {
 			})
 		);
 		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
-		await renderAt(Page, { url: "/account", user: u2 });
+		await renderAt(Account, { url: "/account", user: u2, Startup });
 
 		await waitFor(() => expect(signOut).toHaveLength(1));
 		expect(confirm).toHaveBeenCalledTimes(1);
@@ -478,12 +485,12 @@ describe("data never crosses accounts", () => {
 		routeSync();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
 		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
-		const first = await renderAt(Page, { url: "/account", user: u2 });
+		const first = await renderAt(Account, { url: "/account", user: u2, Startup });
 		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
 		first.unmount();
 
 		// A reload: the same session cookie, the same device
-		await renderAt(Page, { url: "/account", user: u2 });
+		await renderAt(Account, { url: "/account", user: u2, Startup });
 		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
 		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible(); // abandoning the session has run to its end
 		expect(fake.requests).toEqual([]);
@@ -498,9 +505,10 @@ describe("data never crosses accounts", () => {
 		fake.nothingNewAfter(2);
 		routeSync();
 		server.use(
-			http.post("*/api/auth/sign-in/email", () =>
-				HttpResponse.json({ user: { id: "u2", name: "Bob", email: "u2@example.com" }, token: "t" })
-			)
+			http.post("*/api/auth/sign-in/email", () => {
+				answerSession(u2);
+				return HttpResponse.json({ user: { ...u2, email: "u2@example.com" }, token: "t" });
+			})
 		);
 		// The user is looking at the confirm: syncs are triggered meanwhile
 		vi.spyOn(globalThis, "confirm").mockImplementation(() => {
@@ -508,15 +516,16 @@ describe("data never crosses accounts", () => {
 			void syncNow();
 			return true;
 		});
-		await renderAt(Page, { url: "/account" });
+		await renderAt(Account, { url: "/account", Startup });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
-		await formClosed();
-		expect(sentIds()).toEqual(["standard", "settings"]);
+		// The clear starts the page over at once, so its form closes before the first sync
+		await waitFor(() => expect(sentIds()).toEqual(["standard", "settings"]));
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
 	});
 });
 
@@ -527,10 +536,6 @@ describe("the browser's session is another account's by now", () => {
 		HttpResponse.json(
 			{ error: { code: "conflict", message: "This browser is signed in to another account now" } },
 			{ status: 409 }
-		);
-	const sessionOfBob = () =>
-		http.get("*/api/auth/get-session", () =>
-			HttpResponse.json({ user: { id: "u2", name: "Bob" }, session: { id: "s2" } })
 		);
 	const expectKept = async () => {
 		expect(await db.protocols.get(P1)).toBeDefined();
@@ -543,8 +548,8 @@ describe("the browser's session is another account's by now", () => {
 		await userData();
 		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
 		let account;
+		answerSession({ id: "u2", name: "Bob" });
 		server.use(
-			sessionOfBob(),
 			http.post("*/api/auth/sign-out", ({ request }) => {
 				account = request.headers.get(ACCOUNT_HEADER);
 				return conflict();
@@ -562,20 +567,23 @@ describe("the browser's session is another account's by now", () => {
 	it("#222: Log out sends nothing when the device holds another account's data", async () => {
 		await signedInAccountPage();
 		await userData();
-		await setMeta("accountId", "u2");
 		const seen = record();
+		// Another tab's sign-in commits just before the click; this tab hasn't seen it
+		const release = await holdWrites(() => setMeta("accountId", "u2"));
 
 		await logOut();
+		await release();
 
 		expect(await screen.findByText(CHANGED)).toBeVisible();
-		expect(seen).toEqual([]);
+		expect(seen).not.toContain("POST /api/auth/sign-out");
 		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 
 	it("#222: Delete account deletes nothing", async () => {
 		await signedInAccountPage();
 		await userData();
-		server.use(sessionOfBob(), http.post("*/api/auth/delete-user", conflict));
+		answerSession({ id: "u2", name: "Bob" });
+		server.use(http.post("*/api/auth/delete-user", conflict));
 
 		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -587,11 +595,11 @@ describe("the browser's session is another account's by now", () => {
 
 	it("#222: a refused sync keeps the data and the outbox, says why, and signs the tab out", async () => {
 		await startAccount();
-		await renderAt(Page, { url: "/account", user });
+		await renderAt(Account, { url: "/account", user, Startup });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		await userData();
 		const pending = await countPending();
-		server.use(sessionOfBob());
+		answerSession({ id: "u2", name: "Bob" });
 		fake.push(0, {
 			status: 409,
 			body: { error: { code: "conflict", message: "Another account" } },
@@ -603,5 +611,109 @@ describe("the browser's session is another account's by now", () => {
 		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
 		expect(await countPending()).toBe(pending);
 		await expectKept();
+	});
+});
+
+// What another tab does to the device while this one is open (#222). `db` plays both: the live queries see any change
+describe("another tab changes the device's data", () => {
+	const CLEARED = /The data on this device was cleared in another tab/;
+	const clearedElsewhere = async () => {
+		await clearDevice();
+		db.madeGeneration = undefined; // not by this tab
+	};
+	const bob = { id: "u2", name: "Bob" };
+
+	it("#222: when another user has signed in there, this tab becomes theirs and says what happened", async () => {
+		await signedInAccountPage();
+		answerSession(bob);
+		await clearedElsewhere();
+		await joinDevice("u2");
+
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(screen.getByText(CLEARED)).toBeVisible();
+	});
+
+	it("#222: when it logged out there, this tab is logged out too, without the alert about an expired session", async () => {
+		await signedInAccountPage();
+		answerSession(null);
+		await clearedElsewhere();
+
+		expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeVisible();
+		expect(await screen.findByText(CLEARED)).toBeVisible();
+		expect(screen.queryByText(/session has expired/)).toBeNull();
+	});
+
+	it("#222: when a guest signed in there, this tab is signed in too and nothing open is closed", async () => {
+		await startGuest();
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Leave guest mode" }));
+		await screen.findByRole("alertdialog");
+		await setMode("account"); // closes only the question, which no longer applies
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		answerSession(bob);
+		await joinDevice("u2");
+		await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(screen.queryByText(CLEARED)).toBeNull();
+	});
+
+	it("#222: Log out asks again about a change saved after the count; declining keeps the data", async () => {
+		await signedInAccountPage();
+		await db.outbox.clear();
+		server.use(
+			http.post("*/api/auth/sign-out", async () => {
+				await userData(); // another tab saves while the session ends
+				return HttpResponse.json({ success: true });
+			})
+		);
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+
+		await logOut();
+
+		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+		expect(confirm.mock.calls[0][0]).toMatch(/^1 change hasn't been sent/);
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("#222: Log out clears that change too when the user agrees", async () => {
+		await signedInAccountPage();
+		await db.outbox.clear();
+		server.use(
+			http.post("*/api/auth/sign-out", async () => {
+				await userData();
+				return HttpResponse.json({ success: true });
+			})
+		);
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+
+		await logOut();
+
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
+		expect(screen.queryByText(CLEARED)).toBeNull(); // this tab did it
+	});
+
+	it("#222: a sign-in whose session another tab has replaced meanwhile doesn't clear that user's data", async () => {
+		await startAccount();
+		await joinDevice("u1");
+		await userData();
+		await db.outbox.clear();
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		server.use(
+			http.post("*/api/auth/sign-in/email", () => {
+				answerSession(user); // the other tab signed in as u1 right after
+				return HttpResponse.json({ user: { ...bob, email: "u2@example.com" }, token: "t" });
+			})
+		);
+		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Login" }));
+
+		expect(await screen.findByText(/Nothing was done/)).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
 	});
 });

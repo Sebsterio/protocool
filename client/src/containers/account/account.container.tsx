@@ -1,18 +1,14 @@
 import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
-import { getMeta, setMode, useMode, usePendingCount } from "@/data/meta";
+import { readDevice } from "@/data/device";
+import type { Device } from "@/data/device";
+import { setMode, useMode, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
 import { useState } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
 
 import AccountPage from "./account.page";
-
-/** What the user is asked to agree to, read when the confirmation opened. */
-interface Leaving {
-	/** The account whose data the device holds too (its session expired), if any. */
-	owner: string | undefined;
-}
 
 const AccountPageContainer = () => {
 	const { user, signOut } = useAuth();
@@ -26,7 +22,9 @@ const AccountPageContainer = () => {
 		report(() => setMode("guest"));
 	};
 
-	const [leaving, setLeaving] = useState<Leaving | null>(null);
+	// The data the user is asked to give up, as it was when the confirmation opened. It has an owner when the device holds
+	// an account's data too (its session expired)
+	const [leaving, setLeaving] = useState<Device | null>(null);
 	const { isPending, commit } = useCommit();
 	// Live: another tab may write while the confirmation is open
 	const unsent = usePendingCount() ?? 0;
@@ -36,12 +34,12 @@ const AccountPageContainer = () => {
 	// Leaving guest mode deletes everything but the device settings (A-9), so it asks first
 	const askToLeave = () => {
 		clearAlert();
-		report(async () => setLeaving({ owner: await getMeta("accountId") }));
+		report(async () => setLeaving(await readDevice()));
 	};
 
-	const leave = ({ owner }: Leaving) =>
+	const leave = (device: Device) =>
 		void commit(async () => {
-			await leaveGuestMode(owner);
+			await leaveGuestMode(device);
 			setLeaving(null);
 		});
 

@@ -2,7 +2,8 @@
 // committed; the sync service sets it to schedule a sync. Nothing a sync writes itself calls it, or every sync would
 // start another one (that the service sets it, and what a write then triggers, is tested in ../sync/service.test.ts).
 import { db } from "@/data/db.ts";
-import { emptyTables } from "@/data/empty-tables.ts";
+import { readDevice } from "@/data/device.ts";
+import { resetDevice } from "@/data/empty-tables.ts";
 import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, setMeta } from "@/data/meta.ts";
@@ -76,9 +77,10 @@ describe("the data layer's callback", () => {
 		const afterWrite = vi.fn();
 		setAfterWrite(afterWrite);
 
-		const [mine] = await pendingChanges();
+		const device = await readDevice();
+		const [mine] = await pendingChanges(device);
 		await markRejected([mine!]);
-		expect(await pendingChanges()).toEqual([]);
+		expect(await pendingChanges(device)).toEqual([]);
 		await clearRejectedMarks();
 		const pulled: PulledChange = {
 			type: "protocol",
@@ -88,11 +90,11 @@ describe("the data layer's callback", () => {
 			data: protocolData("Theirs"),
 			rev: 1,
 		};
-		await applyResponse("user-1", page([pulled], 1), [mine!]);
+		await applyResponse(device, page([pulled], 1), [mine!]);
 		expect((await getProtocol(ID_B))?.name).toBe("Theirs");
 		expect(await countPending()).toBe(0);
 		await enqueueAll();
-		await emptyTables();
+		await resetDevice(device, "all");
 
 		expect(afterWrite).not.toHaveBeenCalled();
 	});

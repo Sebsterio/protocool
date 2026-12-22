@@ -14,11 +14,11 @@ import {
 	getCurrentProtocol,
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
-import { clearLocalData } from "@/sync/sync-service.ts";
 import { formatHlc, isNewer } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, protocolData, target } from "../support/builders.ts";
+import { clearDevice } from "../support/clear-device.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
 
@@ -60,7 +60,7 @@ describe("the default records' floor stamp", () => {
 	it("clearing the local data writes the defaults again with the floor stamp of the new node", async () => {
 		await ensureStarter();
 		await saveProtocol(ID_A, protocolData("Alpha"));
-		await clearLocalData();
+		await clearDevice();
 		const floor = formatHlc({ wall: 0, counter: 0, node: await node() });
 		expect((await db.protocols.get("standard"))?.hlc).toBe(floor);
 		expect((await db.settings.get("settings"))?.hlc).toBe(floor);

@@ -5,8 +5,9 @@ import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
 import { isApiError } from "@/api/call.ts";
 import { useAlert } from "@/contexts/alert.tsx";
-import { enqueueAll } from "@/data/local-data.ts";
-import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
+import { readDevice, watchDevice } from "@/data/device.ts";
+import { joinDevice } from "@/data/local-data.ts";
+import { getMeta, getMode, listPending } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/protocols.ts";
 import { clearLocalData, syncNow } from "@/sync/sync-service.ts";
 import {
@@ -52,22 +53,24 @@ const AuthContext = createContext<AuthValue | null>(null);
  * chose to keep the previous account's unsent changes: nothing was changed.
  */
 async function joinAccount(user: SessionUser, activate: () => void): Promise<boolean> {
-	// The data on the device belongs to the account it last joined. Another user must not inherit it.
-	const previous = await getMeta("accountId");
-	if (previous && previous !== user.id) {
-		const unsent = await countPending();
+	// The data on the device belongs to the account it last joined. Another user must not inherit it. Another tab can
+	// change it at any point, so each round looks again.
+	while (!(await joinDevice(user.id))) {
+		const device = await readDevice();
+		if (!device.owner || device.owner === user.id) continue;
+		const unsent = await listPending();
+		const n = unsent.length;
 		if (
-			unsent > 0 &&
+			n > 0 &&
 			!window.confirm(
-				`${unsent} ${unsent === 1 ? "change" : "changes"} from the previous account ${unsent === 1 ? "hasn't" : "haven't"} been sent and will be lost. Continue?`
+				`${n} ${n === 1 ? "change" : "changes"} from the previous account ${n === 1 ? "hasn't" : "haven't"} been sent and will be lost. Continue?`
 			)
 		)
 			return false;
-		await clearLocalData();
+		// Another tab may have signed in since, and then the data is that session's: not ours to clear (#222)
+		if ((await authApi.getSession())?.id !== user.id) throw accountChanged();
+		await clearLocalData(device, unsent);
 	}
-	await enqueueAll();
-	await setMode("account");
-	await setMeta("accountId", user.id);
 	activate();
 	await syncNow();
 	await ensureStarter();
@@ -79,6 +82,13 @@ const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
 const accountChanged = (cause?: unknown) =>
 	new Error("Nothing was done: the account in this browser changed in another tab.", { cause });
+
+/** Asks before unsent changes are lost by logging out. */
+const confirmLoss = (unsent: number) =>
+	unsent === 0 ||
+	window.confirm(
+		`${unsent} ${unsent === 1 ? "change hasn't" : "changes haven't"} been sent and will be lost. Log out anyway?`
+	);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<SessionUser | null>(null);
@@ -136,6 +146,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		},
 		[userId, refresh]
 	);
+
+	// Another tab gave the device's data another owner: its session is this tab's too, so take that user over and sync.
+	// What this tab does itself has set the user by the time the change is seen here.
+	useEffect(() => {
+		let owner: string | null | undefined;
+		return watchDevice(
+			(device) => {
+				const isFirst = owner === undefined;
+				if (device.owner === owner) return;
+				owner = device.owner;
+				if (isFirst || owner === userId()) return;
+				void refresh().then(() => (userId() === null ? undefined : syncNow()));
+			},
+			// The parts of the UI that read the database show the failure (A-4)
+			() => undefined
+		);
+	}, [refresh, userId]);
 
 	// The first lookup. A session without account mode (the database was cleared, the browser dropped it) joins the
 	// account like a sign-in.
@@ -200,16 +227,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const signOut = useCallback(
 		() =>
 			forAccount(async (id) => {
-				if ((await getMeta("accountId")) !== id) throw accountChanged();
+				const device = await readDevice();
+				if (device.owner !== id) throw accountChanged();
 				await syncNow();
-				const unsent = await countPending();
-				if (
-					unsent > 0 &&
-					!window.confirm(
-						`${unsent} ${unsent === 1 ? "change hasn't" : "changes haven't"} been sent and will be lost. Log out anyway?`
-					)
-				)
-					return false;
+				let unsent = await listPending();
+				if (!confirmLoss(unsent.length)) return false;
 				try {
 					await authApi.signOut(id);
 				} catch (error) {
@@ -220,7 +242,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 						});
 				}
 				setSessionUser(null);
-				await clearLocalData();
+				// A change that another tab saved since then can't be sent any more, so ask again. If the user keeps it, the
+				// device is left as after an expired session. Data that was replaced meanwhile isn't ours to clear.
+				while ((await clearLocalData(device, unsent)) === "more-unsent") {
+					unsent = await listPending();
+					if (!confirmLoss(unsent.length)) return false;
+				}
 				return true;
 			}),
 		[forAccount, setSessionUser]
@@ -231,9 +258,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const deleteAccount = useCallback(
 		(password: string) =>
 			forAccount(async (id) => {
+				const device = await readDevice();
+				if (device.owner !== id) throw accountChanged();
 				await authApi.deleteAccount(password, id);
 				setSessionUser(null);
-				await clearLocalData();
+				await clearLocalData(device, "all");
 			}),
 		[forAccount, setSessionUser]
 	);
