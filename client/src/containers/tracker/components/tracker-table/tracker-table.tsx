@@ -53,7 +53,9 @@ const TrackerTable = ({
 	const keepMiddle = () => {
 		if (!tableRef.current || !side.current) return;
 		const width = side.current.offsetWidth;
-		tableRef.current.scrollLeft += Math.trunc((width - (sideWidth.current ?? width)) / 2);
+		const shift = Math.trunc((width - (sideWidth.current ?? width)) / 2);
+		// Even a write that changes nothing would stop a scroll in progress
+		if (shift) tableRef.current.scrollLeft += shift;
 		sideWidth.current = width;
 	};
 
@@ -70,10 +72,13 @@ const TrackerTable = ({
 
 	// After every render, because each can move the columns, and on a resize, which may render nothing
 	useLayoutEffect(() => {
-		keepMiddle();
-		updateInView();
-		window.addEventListener("resize", updateInView);
-		return () => window.removeEventListener("resize", updateInView);
+		const update = () => {
+			keepMiddle();
+			updateInView();
+		};
+		update();
+		window.addEventListener("resize", update);
+		return () => window.removeEventListener("resize", update);
 	});
 
 	// ------------------------- Scroll --------------------------

@@ -1,7 +1,7 @@
 # 0036. Design tokens, themes and modes, and how they reach the first paint
 
 - Date: 2026-12-14
-- Status: Accepted, amended 2026-12-14 (see Amendment)
+- Status: Accepted, amended 2026-12-14 and 2026-12-22 (see the Amendments)
 - Builds on: [0003](0003-theming-tokens-first.md) (tokens first), [0027](0027-styling-plain-css-tokens-after-m4.md)
   (plain CSS custom properties)
 
@@ -88,3 +88,8 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - **Section 1's table and the Consequences, older browsers:** the production build (Lightning CSS) replaces every
   `light-dark()` with custom properties, so browsers from before mid-2024 should get the colours too. This isn't tested
   on such a browser.
+
+## Amendment (2026-12-22): the tracker's target column
+- **Section 2, the stored value:** it also holds `targetsExpanded`, whether the tracker's target column shows the names
+  ([T-4](../spec/tracker.md)). `public/appearance.js` skips it: only React draws the column, and it reads the value on
+  its first render, so nothing flashes.
