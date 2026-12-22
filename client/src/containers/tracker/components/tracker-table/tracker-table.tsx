@@ -53,10 +53,11 @@ const TrackerTable = ({
 	const keepMiddle = () => {
 		if (!tableRef.current || !side.current) return;
 		const width = side.current.offsetWidth;
-		const shift = Math.trunc((width - (sideWidth.current ?? width)) / 2);
+		const lastWidth = sideWidth.current ?? width;
+		const shift = Math.trunc((width - lastWidth) / 2);
 		// Even a write that changes nothing would stop a scroll in progress
 		if (shift) tableRef.current.scrollLeft += shift;
-		sideWidth.current = width;
+		sideWidth.current = lastWidth + 2 * shift; // an odd pixel counts the next time
 	};
 
 	const updateInView = () => {

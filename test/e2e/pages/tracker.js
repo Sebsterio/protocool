@@ -30,6 +30,25 @@ export class TrackerPage {
 		return this.page.getByRole("button", { name: "Hide target names" });
 	}
 
+	iconWidth(name) {
+		return this.target(name).evaluate(
+			(header) => header.querySelector(".tracker-target__icon").getBoundingClientRect().width
+		);
+	}
+
+	// Scrolls the days smoothly, and returns how many pixels they really moved
+	async smoothScroll(pixels) {
+		return this.table.evaluate(async (table, left) => {
+			const before = table.querySelector(".tracker-column--today").getBoundingClientRect().left;
+			const ended = new Promise((resolve) =>
+				table.addEventListener("scrollend", resolve, { once: true })
+			);
+			table.scrollBy({ left, behavior: "smooth" });
+			await ended;
+			return before - table.querySelector(".tracker-column--today").getBoundingClientRect().left;
+		}, pixels);
+	}
+
 	sideWidth() {
 		return this.table.evaluate(
 			(table) => table.querySelector(".tracker-table__side").getBoundingClientRect().width

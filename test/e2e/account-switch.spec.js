@@ -26,7 +26,7 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	const tracker = new TrackerPage(page);
 	const bob = await createUser(request, baseURL, "Bob");
 	const ann = await account.signUp("Ann");
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 
 	await replaceSession(context, baseURL, bob);
 	await tracker.addEntry({ target: "chest", level: "Light" });
@@ -47,7 +47,7 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	await accountB.goto();
 	await accountB.login(bob);
 	await trackerB.expectVisible();
-	await trackerB.expectSync("synced");
+	await accountB.expectSynced();
 	expect(await accountB.localCounts()).toMatchObject({ entries: 0 });
 
 	// Ann signs in again: her entry is sent, to her account
@@ -102,7 +102,7 @@ test("#222: a stale tab's Log out neither ends the new session nor clears the de
 	const bob = await createUser(request, baseURL, "Bob");
 	await account.signUp("Ann");
 	await tracker.addEntry({ target: "chest", level: "Light" });
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	await app.goTo("Account");
 
 	await replaceSession(context, baseURL, bob);

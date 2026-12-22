@@ -1,8 +1,11 @@
 import { expect } from "@playwright/test";
 
+import { SyncWatch } from "./network.js";
+
 export class AccountPage {
 	constructor(page) {
 		this.page = page;
+		this.sync = new SyncWatch(page);
 		this.logIn = page.getByRole("button", { name: "Log in", exact: true });
 		this.createAccount = page.getByRole("button", { name: "Create account", exact: true });
 		this.continueAsGuestButton = page.getByRole("button", {
@@ -129,15 +132,20 @@ export class AccountPage {
 		);
 	}
 
-	// The device has nothing left to send and has stored an answer from the server: one transaction clears the sent
-	// changes, writes the pulled ones and sets the cursor
+	// A sync run has ended since the page was loaded, the device holds what it brought, and nothing is left to send
 	async expectSynced() {
 		await expect
 			.poll(async () => {
+				const { endedAt } = this.sync;
 				const { outbox, meta } = (await this.localData()).tables;
-				return { unsent: outbox.length, pulled: meta.some(({ key }) => key === "cursor") };
+				const cursor = meta.find(({ key }) => key === "cursor")?.value;
+				return {
+					ended: endedAt !== null && endedAt === this.sync.endedAt,
+					applied: cursor === endedAt,
+					unsent: outbox.length,
+				};
 			})
-			.toEqual({ unsent: 0, pulled: true });
+			.toEqual({ ended: true, applied: true, unsent: 0 });
 	}
 
 	async logOut() {
