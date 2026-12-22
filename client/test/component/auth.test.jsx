@@ -601,17 +601,55 @@ describe("the browser's session is another account's by now", () => {
 		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 
-	it("#222: Log out in a second tab, after the first one logged out, only signs the tab out", async () => {
+	// Another tab has cleared the device: it logged out, or it left guest mode while this session went on
+	it.each([
+		["is still active", () => HttpResponse.json({ success: true })],
+		["has expired", () => HttpResponse.json({ message: "Unauthorized" }, { status: 401 })],
+	])(
+		"#222: Log out with the device cleared by another tab signs out on the server, whether the session %s",
+		async (_, answer) => {
+			await signedInAccountPage();
+			await clearLocalData();
+			const seen = record();
+			let account;
+			server.use(
+				http.post("*/api/auth/sign-out", ({ request }) => {
+					account = request.headers.get(ACCOUNT_HEADER);
+					return answer();
+				})
+			);
+
+			await logOut();
+
+			expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(account).toBe("u1");
+			expect(seen).toEqual(["POST /api/auth/sign-out"]);
+		}
+	);
+
+	it("#222, #36: Log out with the device cleared by another tab says so when the server can't be reached", async () => {
 		await signedInAccountPage();
-		await clearLocalData(); // the first tab
-		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
-		const seen = record();
+		await clearLocalData();
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
 
 		await logOut();
 
+		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
+		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+	});
+
+	it("#222: a sync refused after the session ended says nothing when the device is another account's by now", async () => {
+		await syncedPage();
+		fake.pull(2, async () => {
+			await setMeta("accountId", "u2");
+			return { status: 401, body: { error: { code: "unauthorized", message: "Not signed in" } } };
+		});
+		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
+		globalThis.dispatchEvent(new Event("online"));
+
 		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
 		expect(screen.queryByRole("alert")).toBeNull();
-		expect(seen).toEqual(["GET /api/auth/get-session"]);
 	});
 
 	it("#222: a declined sign-in ends the session of the user who just signed in, and no other", async () => {
@@ -646,7 +684,7 @@ describe("the browser's session is another account's by now", () => {
 		expect(screen.queryByText(/signed in to another account now/)).toBeNull();
 	});
 
-	it("#222: Delete account after the session expired says that the user is signed out", async () => {
+	it("#222: the Delete account form closes when the session expires", async () => {
 		await syncedPage();
 		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
 		fake.pull(2, {
@@ -655,11 +693,33 @@ describe("the browser's session is another account's by now", () => {
 		});
 		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
 		globalThis.dispatchEvent(new Event("online"));
-		await screen.findByText(/session has expired/);
+
+		expect(await screen.findByText(/session has expired/)).toBeVisible();
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(screen.queryByRole("button", { name: "CLOSE ACCOUNT" })).toBeNull();
+	});
+
+	it("#222: a refused Delete account can't be sent again for the user the tab now belongs to", async () => {
+		await signedInAccountPage();
+		await userData();
+		const named = [];
+		server.use(
+			sessionOfBob(),
+			http.post("*/api/auth/delete-user", async ({ request }) => {
+				named.push(request.headers.get(ACCOUNT_HEADER));
+				await setMeta("accountId", "u2"); // another tab has signed in as Bob
+				return conflict();
+			})
+		);
+
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 		await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
 
-		expect(await screen.findByText("You're signed out. Sign in again first.")).toBeVisible();
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(screen.queryByRole("button", { name: "CLOSE ACCOUNT" })).toBeNull();
+		expect(named).toEqual(["u1"]);
 	});
 
 	it("#222: Delete account deletes nothing", async () => {

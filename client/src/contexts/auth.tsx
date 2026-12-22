@@ -204,10 +204,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const signOut = useCallback(
 		() =>
 			forAccount(async (id) => {
+				const endSession = async () => {
+					try {
+						await authApi.signOut(id);
+					} catch (error) {
+						if (isApiError(error) && error.status === 409) throw error;
+						if (!(isApiError(error) && error.status === 401))
+							throw new Error("Couldn't sign out. Check your connection and try again.", {
+								cause: error,
+							});
+					}
+					setSessionUser(null);
+				};
 				const owner = await getMeta("accountId");
 				if (!owner) {
-					// Another tab has logged out and cleared the device: this one only has to follow
-					await refresh();
+					// Another tab has cleared the device: nothing of this account is left to send or clear. That doesn't prove its
+					// session has ended (Leave guest mode clears too), so end it all the same.
+					await endSession();
 					return true;
 				}
 				if (owner !== id) throw new OtherAccount();
@@ -225,20 +238,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					)
 				)
 					return false;
-				try {
-					await authApi.signOut(id);
-				} catch (error) {
-					if (isApiError(error) && error.status === 409) throw error;
-					if (!(isApiError(error) && error.status === 401))
-						throw new Error("Couldn't sign out. Check your connection and try again.", {
-							cause: error,
-						});
-				}
-				setSessionUser(null);
+				await endSession();
 				await clearLocalData();
 				return true;
 			}),
-		[forAccount, refresh, setSessionUser]
+		[forAccount, setSessionUser]
 	);
 
 	// The server checks the password, then deletes the account, its data and its sessions; on failure nothing is
