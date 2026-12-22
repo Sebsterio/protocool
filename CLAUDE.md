@@ -32,17 +32,17 @@ Claude orchestrates: planning, architecture, reasoning, review and merges.
   the PR and explain why the user needs to merge it.
 
 ## Delegation
-To save Claude usage, give broad lookups, mechanical migrations and well-defined implementation to Codex with the
-`codex` skill. Auth, sync, data isolation, security and review stay with Claude. Use a subagent when Codex can't.
+If the `codex` skill is listed, use it for broad lookups, mechanical migrations and well-defined implementation, to save
+Claude usage; on a quota error, or when Codex can't, use a subagent. If it isn't listed, Codex is switched off: use
+subagents instead and don't run its script. Auth, sync, data isolation, security and review stay with Claude either way.
 
 ## Subagents
 Always pick the model, and say which and why in one line: **haiku** for mechanical lookups and listings; **sonnet**
 for reading and summarizing code, tests and mechanical migrations; **opus** only where judgment matters
 (architecture, security, conflicting evidence, final reviews). Prefer the project agents in `.claude/agents/`, which
 set their own model; never leave another subagent on the default (built-in Explore runs on Opus). Ask for findings
-with `path:line`, not file contents.
-Effort: reviewer `xhigh` for auth, sync, data isolation, security and whole-branch reviews; test-writer `high` for
-sync and data.
+with `path:line`, not file contents. Effort: reviewer `xhigh` for auth, sync, data isolation, security and whole-branch
+reviews; test-writer `high` for sync and data.
 
 ## Worktrees
 The Agent tool's `isolation: "worktree"` fails on the drive letter. Push from a worktree with
