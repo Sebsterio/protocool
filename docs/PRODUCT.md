@@ -32,7 +32,9 @@ Must have:
 - Basic statistics, such as per-target history and streaks, replacing the "Coming soon" page.
 - An installable PWA that works offline.
 - Three themes, each with a light and a dark mode, built on design tokens (see Theming).
-- Account deletion that removes all of the user's data.
+- Account deletion that removes everything the account owns on the server and clears the device used, and says what it
+  can't reach: other devices, and the author's name in copies others imported
+  ([ADR 0024](decisions/0024-auth-better-auth.md), amended 2026-12-22).
 - Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M6).
 
 Out of scope for v1:

@@ -1,7 +1,7 @@
 # 0011. Agent autonomy and the low-risk merge policy
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-11 (see Amendment)
+- Status: Accepted, amended 2026-12-11, 2026-12-13 and 2026-12-22 (see the amendments)
 
 ## Context
 The user wants to learn long-running agent work while keeping control of risky changes. Agents act through the user's
@@ -46,3 +46,8 @@ docs-and-tests merge rule above and retires the milestone runs of [0030](0030-mi
 ## Amendment (2026-12-13): the files Codex and other agents read
 With Codex delegation ([0035](0035-codex-delegation.md)), the user also merges any PR that touches `.codex/**`,
 `.agents/**` or any `AGENTS.md`, and the agent and secret-scan config.
+
+## Amendment (2026-12-22): merging is not releasing
+The user confirmed the path-based merge rule above for M5 onwards. A merge no longer reaches production: releases need
+the user's approval ([0010](0010-cicd-previews-no-staging.md), amended the same day), and Claude never starts or
+approves one.

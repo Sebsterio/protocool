@@ -15,8 +15,8 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0007](0007-claude-capacity.md) | Agent capacity: Claude Max 5x | Accepted |
 | [0008](0008-evolve-in-place-typescript.md) | Evolve in place, TypeScript first | Accepted (principle) |
 | [0009](0009-hosting-cloud-run.md) | Hosting direction: a container on Cloud Run | Accepted (direction) |
-| [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, auto-deploy, no staging | Accepted |
-| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11) |
+| [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, auto-deploy, no staging | Accepted (amended 2026-12-22) |
+| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11, 2026-12-13, 2026-12-22) |
 | [0012](0012-repo-housekeeping-and-secrets.md) | Repo housekeeping; rotate secrets, no history rewrite | Accepted |
 | [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
 | [0014](0014-local-dev-database.md) | Local dev database | Accepted |
@@ -29,7 +29,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted (superseded in part by 0032 and 0033) |
 | [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted (superseded in part by 0032) |
 | [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
-| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted |
+| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22) |
 | [0025](0025-react-router-8.md) | Router: React Router 8 in declarative mode | Accepted |
 | [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
