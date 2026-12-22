@@ -2,8 +2,9 @@
 // closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
-import { getMeta, getMode, setMeta } from "@/data/meta.ts";
+import { countPending, getMeta, getMode, setMeta } from "@/data/meta.ts";
 import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -429,20 +430,20 @@ describe("An expired session, and signing in as another user", () => {
 	});
 });
 
+// The app's wiring: the sync service gets its user from the auth context
+const WithSync = ({ children }) => {
+	const { userId, refresh } = useAuth();
+	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
+	return children;
+};
+const Page = () => (
+	<WithSync>
+		<Account />
+	</WithSync>
+);
+
 // Review fix: the sync works only for the account whose data the device holds (meta.accountId === the session's user)
 describe("data never crosses accounts", () => {
-	// The app's wiring: the sync service gets its user from the auth context
-	const WithSync = ({ children }) => {
-		const { userId, refresh } = useAuth();
-		useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
-		return children;
-	};
-	const Page = () => (
-		<WithSync>
-			<Account />
-		</WithSync>
-	);
-
 	const deviceOfU1 = async () => {
 		await startAccount();
 		await setMeta("accountId", "u1");
@@ -516,5 +517,91 @@ describe("data never crosses accounts", () => {
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
 		expect(sentIds()).toEqual(["standard", "settings"]);
+	});
+});
+
+// Another tab signed in to another account: the browser's cookie is that session's, while this tab still works for u1
+describe("the browser's session is another account's by now", () => {
+	const CHANGED = "Nothing was done: the account in this browser changed in another tab.";
+	const conflict = () =>
+		HttpResponse.json(
+			{ error: { code: "conflict", message: "This browser is signed in to another account now" } },
+			{ status: 409 }
+		);
+	const sessionOfBob = () =>
+		http.get("*/api/auth/get-session", () =>
+			HttpResponse.json({ user: { id: "u2", name: "Bob" }, session: { id: "s2" } })
+		);
+	const expectKept = async () => {
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+		expect(await getMode()).toBe("account");
+	};
+
+	it("#222: Log out ends nobody's session and clears nothing, and the tab is no longer signed in", async () => {
+		await signedInAccountPage();
+		await userData();
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		let account;
+		server.use(
+			sessionOfBob(),
+			http.post("*/api/auth/sign-out", ({ request }) => {
+				account = request.headers.get(ACCOUNT_HEADER);
+				return conflict();
+			})
+		);
+
+		await logOut();
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(account).toBe("u1");
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		await expectKept();
+	});
+
+	it("#222: Log out sends nothing when the device holds another account's data", async () => {
+		await signedInAccountPage();
+		await userData();
+		await setMeta("accountId", "u2");
+		const seen = record();
+
+		await logOut();
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(seen).toEqual([]);
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#222: Delete account deletes nothing", async () => {
+		await signedInAccountPage();
+		await userData();
+		server.use(sessionOfBob(), http.post("*/api/auth/delete-user", conflict));
+
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		await expectKept();
+	});
+
+	it("#222: a refused sync keeps the data and the outbox, says why, and signs the tab out", async () => {
+		await startAccount();
+		await renderAt(Page, { url: "/account", user });
+		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		await userData();
+		const pending = await countPending();
+		server.use(sessionOfBob());
+		fake.push(0, {
+			status: 409,
+			body: { error: { code: "conflict", message: "Another account" } },
+		});
+		routeSync();
+		globalThis.dispatchEvent(new Event("online"));
+
+		expect(await screen.findByText(/signed in to another account now/)).toBeVisible();
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await countPending()).toBe(pending);
+		await expectKept();
 	});
 });

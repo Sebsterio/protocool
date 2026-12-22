@@ -270,29 +270,46 @@ describe("failures", () => {
 		expect((await db.outbox.toArray()).map((e) => e.key)).toEqual([`entry:2026-04-11:${TARGET_X}`]);
 	});
 
-	it("#96: a 401 stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again", async () => {
-		await saveProtocol(ID_A, protocolData("A"));
-		fake.push(0, {
-			status: 401,
-			body: { error: { code: "unauthorized", message: "Not signed in" } },
-		});
-		const onUnauthorized = vi.fn();
-		vi.useFakeTimers({ toFake: FAKED });
-		harness.start({ onUnauthorized, debounceMs: 30, intervalMs: 40 });
-		await until(() => onUnauthorized.mock.calls.length === 1); // the run on start gets the 401
-		await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
-		window.dispatchEvent(new Event("online")); // …and so would this
-		await vi.advanceTimersByTimeAsync(10_000); // many intervals and debounces
-		await flushIo();
-		expect(fake.requests).toHaveLength(1);
-		expect(onUnauthorized).toHaveBeenCalledTimes(1);
-		expect(await countPending()).toBe(2);
+	// 409: another tab signed in to another account, whose session the browser sends now
+	it.each([
+		["#96: a 401", 401, "unauthorized"],
+		["#222: a 409", 409, "conflict"],
+	] as const)(
+		"%s stops the automatic triggers and calls onUnauthorized once; an explicit syncNow tries again",
+		async (_, status, code) => {
+			await saveProtocol(ID_A, protocolData("A"));
+			fake.push(0, { status, body: { error: { code, message: "Refused" } } });
+			const onUnauthorized = vi.fn();
+			vi.useFakeTimers({ toFake: FAKED });
+			harness.start({ onUnauthorized, debounceMs: 30, intervalMs: 40 });
+			await until(() => onUnauthorized.mock.calls.length === 1); // the run on start gets the 401
+			await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
+			window.dispatchEvent(new Event("online")); // …and so would this
+			await vi.advanceTimersByTimeAsync(10_000); // many intervals and debounces
+			await flushIo();
+			expect(fake.requests).toHaveLength(1);
+			expect(onUnauthorized).toHaveBeenCalledTimes(1);
+			expect(await countPending()).toBe(2);
 
-		fake.push(0, storedFrom(1)); // signed in again
-		fake.nothingNewAfter(2);
+			fake.push(0, storedFrom(1)); // signed in again
+			fake.nothingNewAfter(2);
+			await syncNow();
+			expect(fake.pushes()[1]!.changes.map((c) => c.id)).toEqual([ID_A, ID_B]);
+			expect(await countPending()).toBe(0);
+		}
+	);
+});
+
+describe("the account a request is meant for", () => {
+	it("#222: every push and pull names the account whose data the device holds", async () => {
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		harness.start();
 		await syncNow();
-		expect(fake.pushes()[1]!.changes.map((c) => c.id)).toEqual([ID_A, ID_B]);
-		expect(await countPending()).toBe(0);
+		// The push, its pull, and the pull of the queued run
+		expect(fake.requests.map((r) => r.changes.length)).toEqual([1, 0, 0]);
+		expect(fake.accounts).toEqual([USER, USER, USER]);
 	});
 });
 

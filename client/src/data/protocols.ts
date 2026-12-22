@@ -7,6 +7,7 @@ import { truncate } from "@/utils/text";
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { importedTargetId } from "./ids.ts";
+import { getMeta } from "./meta.ts";
 import { COPY_SUFFIX } from "./protocol-targets.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
@@ -178,6 +179,21 @@ export async function getProtocol(
 	const row = await database.protocols.get(id);
 	return !row?.deleted && row?.data ? { id, ...row.data } : undefined;
 }
+
+/**
+ * The protocol as it is now, but only from the data of this account: ids such as the starter's exist in every account,
+ * so after a change of account in another tab the same id would name someone else's protocol (#222).
+ */
+export const getProtocolOf = (
+	accountId: string,
+	id: string,
+	database: AppDatabase = db
+): Promise<SavedProtocol | undefined> =>
+	database.transaction("r", database.protocols, database.meta, async () => {
+		if ((await getMeta("accountId", database)) !== accountId)
+			throw new Error("Nothing was done: the account in this browser changed in another tab.");
+		return getProtocol(id, database);
+	});
 
 /**
  * The protocol the settings name; the starter when that's unset, missing or deleted; and when the starter is gone too

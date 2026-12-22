@@ -2,10 +2,13 @@
 // contract and runs, in order:
 //   1. the Origin check on unsafe methods (403 `forbidden`, also when Origin is missing): CSRF;
 //   2. the session check for `auth: "required"` (401 `unauthorized`);
-//   3. Zod parsing of params, query and body (400 `bad_request` with `fields`);
-//   4. the handler, which gets only the parsed values and the session's user id, and returns the response body.
+//   3. for the same endpoints, the account the request is meant for (ACCOUNT_HEADER) against the session's user (400
+//      `bad_request` when it is missing, 409 `conflict` when it is another one);
+//   4. Zod parsing of params, query and body (400 `bad_request` with `fields`);
+//   5. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
 import {
+	ACCOUNT_HEADER,
 	type BodyOf,
 	type Endpoint,
 	type ParamsOf,
@@ -16,7 +19,7 @@ import {
 import type { Express, NextFunction, Request, Response } from "express";
 import type { z } from "zod";
 
-import { type Auth, type SessionUser, sessionUser } from "./auth.ts";
+import { type Auth, type SessionUser, accountProblem, sessionUser } from "./auth.ts";
 import { HttpError } from "./middleware/errors.ts";
 
 /** What a handler receives. `userId` is set only for `auth: "required"`, and only from the session. */
@@ -70,7 +73,11 @@ export function createRoute(
 			// 2. The session (Better Auth's cookie).
 			const user = auth === "required" ? await sessionUser(getAuth, req) : undefined;
 
-			// 3. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
+			// 3. The account the client means: a stale tab sends another account's data with this session's cookie (#222).
+			const problem = user && accountProblem(req.get(ACCOUNT_HEADER), user.id);
+			if (problem) throw new HttpError(problem.status, problem.code, problem.message);
+
+			// 4. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
 			const issues: string[] = [];
 			const params = parse(request.params, req.params, "params", issues);
 			const query = parse(request.query, req.query, "query", issues);
@@ -79,7 +86,7 @@ export function createRoute(
 			else if (!isEmpty(req.body)) issues.push("body");
 			if (issues.length) throw badRequest(issues);
 
-			// 4. The handler.
+			// 5. The handler.
 			// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the parsed parts are `unknown` per endpoint; the schemas just validated them as this endpoint's input
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
 				typeof endpoint

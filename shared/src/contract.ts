@@ -16,6 +16,14 @@ export const UNSAFE_METHODS: ReadonlySet<Method> = new Set(["POST", "PUT", "PATC
  */
 export type Auth = "required" | "none";
 
+/**
+ * The request header that names the account a request is meant for: the id of the user the tab works for. Every
+ * `auth: "required"` endpoint needs it, and so do Better Auth's sign-out and account deletion. The browser sends whatever
+ * session cookie it holds now, which another tab may have replaced; the server refuses the request (409 `conflict`)
+ * when the two differ (#222). It never grants anything: the user always comes from the session.
+ */
+export const ACCOUNT_HEADER = "x-protocool-account";
+
 /** Any Zod schema. Request parts are objects; a response body can be any schema. */
 type Schema = z.ZodType;
 
@@ -64,7 +72,7 @@ export const ErrorCode = z.enum([
 	"unauthorized", // 401: no session (auth: "required")
 	"forbidden", // 403: signed in but not allowed, or a cross-origin unsafe request (CSRF)
 	"not_found", // 404
-	"conflict", // 409
+	"conflict", // 409: the session is another account's than the one the request names (ACCOUNT_HEADER)
 	"payload_too_large", // 413
 	"unsupported_media_type", // 415
 	"too_many_requests", // 429 (Better Auth's limiter, step 8)

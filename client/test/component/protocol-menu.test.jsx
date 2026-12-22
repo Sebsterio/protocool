@@ -1,6 +1,8 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
+import { setMeta } from "@/data/meta.ts";
 import { updateProtocol } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -217,6 +219,49 @@ describe("Protocol editor, publishing (#121)", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 		expect(await screen.findByText("Too many protocols")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+	});
+
+	const CHANGED = "Nothing was done: the account in this browser changed in another tab.";
+
+	it("#222: names the signed-in account; when the session is another one's by now, says so and offers no more Publish", async () => {
+		let account;
+		server.use(
+			http.post("*/api/library", ({ request }) => {
+				account = request.headers.get(ACCOUNT_HEADER);
+				return HttpResponse.json(
+					{ error: { code: "conflict", message: "Another account" } },
+					{ status: 409 }
+				);
+			})
+		);
+		await renderEditor();
+		server.use(
+			http.get("*/api/auth/get-session", () =>
+				HttpResponse.json({ user: { id: "u2", name: "Bob" }, session: { id: "s2" } })
+			)
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(account).toBe("u1");
+		expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
+		expect(await getProtocol("p1")).toBeDefined();
+	});
+
+	it("#222: sends nothing when the device holds another account's data by now", async () => {
+		let sent = false;
+		server.use(
+			http.post("*/api/library", () => {
+				sent = true;
+				return HttpResponse.json({ id: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" }, { status: 201 });
+			})
+		);
+		await renderEditor();
+		await setMeta("accountId", "u2"); // as another tab that joined another account would
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(sent).toBe(false);
 	});
 });
 
