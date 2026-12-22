@@ -7,10 +7,11 @@
 //   fake.pull(1, page([change], 2))           the next one carries no changes and cursor 1, and gets this answer
 //   fake.nothingNewAfter(2)                   when no scripted request is left: any number of pulls from cursor 2
 //   fake.requests, pushes(), sizes            the request bodies so far, those with changes, and their UTF-8 sizes
+//   fake.accounts                             the account each request named (#222)
 //
 // The test fails when a request isn't the scripted one (push or pull, and its cursor), when two requests are open at
 // once, when a scripted request never came, and when a request or an answer breaks the shared contract.
-import { SyncRequest, SyncResponse } from "@app/shared";
+import { ACCOUNT_HEADER, SyncRequest, SyncResponse } from "@app/shared";
 import type { ErrorBody, PulledChange } from "@app/shared";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -21,7 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
  * request that stays open until the client aborts it.
  */
 export type Failure =
-	{ status: 400 | 401 | 500; body: ErrorBody | string } | "network error" | "no answer";
+	{ status: 400 | 401 | 409 | 500; body: ErrorBody | string } | "network error" | "no answer";
 /** A pull accepts and ignores nothing. */
 type Page = SyncResponse & { accepted: []; ignored: [] };
 /** A function runs while the request is open: it can hold the answer back, or write to the database first. */
@@ -59,6 +60,7 @@ const describeStep = ({ kind, cursor }: Pick<Step, "kind" | "cursor">) =>
 export class FakeSyncServer {
 	requests: SyncRequest[] = [];
 	sizes: number[] = [];
+	accounts: (string | null)[] = [];
 	private steps: Step[] = [];
 	private idleCursor: number | undefined;
 	private open = 0;
@@ -67,6 +69,7 @@ export class FakeSyncServer {
 	reset(): void {
 		this.requests = [];
 		this.sizes = [];
+		this.accounts = [];
 		this.steps = [];
 		this.idleCursor = undefined;
 		this.open = 0;
@@ -99,6 +102,7 @@ export class FakeSyncServer {
 		this.open++;
 		try {
 			if (this.open > 1) this.problems.push("two requests open at once");
+			this.accounts.push(request.headers.get(ACCOUNT_HEADER));
 			return await this.answer(await request.text(), request.signal);
 		} catch (error) {
 			this.problems.push(String(error));

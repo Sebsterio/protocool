@@ -1,5 +1,6 @@
 import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
 import { ApiError, isApiError } from "@/api/call";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // fetch stub; Better Auth's client calls the global fetch. Calls are read back as {path, method, body}.
@@ -50,7 +51,7 @@ describe("auth wrapper", () => {
 
 	it("signOut posts to /api/auth/sign-out", async () => {
 		const fn = stub(Response.json({ success: true }));
-		await signOut();
+		await signOut("u1");
 		const [req] = sent(fn);
 		expect(req.path).toBe("/api/auth/sign-out");
 		expect(req.method).toBe("POST");
@@ -71,11 +72,22 @@ describe("auth wrapper", () => {
 
 	it("deleteAccount posts the password to /api/auth/delete-user", async () => {
 		const fn = stub(Response.json({ success: true }));
-		await deleteAccount("pw");
+		await deleteAccount("pw", "u1");
 		const [req] = sent(fn);
 		expect(req.path).toBe("/api/auth/delete-user");
 		expect(req.method).toBe("POST");
 		expect(await bodyOf(req)).toEqual({ password: "pw" });
+	});
+
+	it("#222: signing out and deleting name the account they are meant for", async () => {
+		const fn = vi.fn(() => Promise.resolve(Response.json({ success: true })));
+		vi.stubGlobal("fetch", fn);
+		await signOut("u1");
+		await deleteAccount("pw", "u1");
+		const named = sent(fn).map(({ req, init }) =>
+			(req ? req.headers : new Headers(init?.headers)).get(ACCOUNT_HEADER)
+		);
+		expect(named).toEqual(["u1", "u1"]);
 	});
 
 	it("never sends an x-auth-token header", async () => {
@@ -111,7 +123,7 @@ describe("auth wrapper", () => {
 		expect(limited.body.error.code).toBe("too_many_requests");
 
 		stub(Response.json({ code: "INVALID_PASSWORD", message: "Invalid password" }, { status: 400 }));
-		const bad = await deleteAccount("x").catch((e) => e);
+		const bad = await deleteAccount("x", "u1").catch((e) => e);
 		expect(bad.status).toBe(400);
 		expect(bad.body.error).toEqual({ code: "bad_request", message: "Invalid password" });
 	});

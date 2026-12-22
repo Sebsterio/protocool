@@ -4,7 +4,7 @@
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
-import { cleanString } from "@app/shared";
+import { ACCOUNT_HEADER, cleanString } from "@app/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -65,6 +65,29 @@ export interface AuthOptions {
 	secret: string;
 	/** The app's pino logger: Better Auth's own messages go there instead of stderr. */
 	logger: Logger;
+}
+
+/** The Better Auth endpoints that act on the session's account, so the request must name it (ACCOUNT_HEADER). */
+const ACCOUNT_BOUND_PATHS = ["/sign-out", "/delete-user"];
+
+/**
+ * Compares the account a request is meant for (ACCOUNT_HEADER) with the session's user (#222). Returns the refusal, or
+ * undefined when they match. A missing header is refused too, so a caller that forgets it can't skip the check.
+ */
+export function accountProblem(expected: string | undefined | null, userId: string) {
+	if (!expected)
+		return {
+			status: 400,
+			code: "bad_request",
+			message: `The ${ACCOUNT_HEADER} header is required`,
+		} as const;
+	if (expected !== userId)
+		return {
+			status: 409,
+			code: "conflict",
+			message: "This browser is signed in to another account now",
+		} as const;
+	return undefined;
 }
 
 /**
@@ -131,9 +154,24 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			useSecureCookies: appOrigin.startsWith("https:"),
 		},
 		hooks: {
-			// Deleting an account always asks for the password (ADR 0024). Better Auth would otherwise accept a fresh
-			// session alone.
+			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
+			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
+				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
+				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
+				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
+					const { authCookies, secret: signedWith, internalAdapter } = ctx.context;
+					const token = await ctx.getSignedCookie(authCookies.sessionToken.name, signedWith);
+					const found = token ? await internalAdapter.findSession(token) : null;
+					const problem =
+						found &&
+						found.session.expiresAt > new Date() &&
+						accountProblem(ctx.headers?.get(ACCOUNT_HEADER), found.session.userId);
+					if (problem)
+						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
+							message: problem.message,
+						});
+				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
 					if (typeof password !== "string" || password.length === 0) {

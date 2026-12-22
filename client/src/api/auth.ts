@@ -2,6 +2,7 @@
 // so a failure throws the same ApiError that call() throws, and the alerts keep working. The session
 // lives in an httpOnly cookie; nothing here (or anywhere in the client) holds a token.
 import { ApiError } from "@/api/call";
+import { ACCOUNT_HEADER } from "@app/shared";
 import type { ErrorCode } from "@app/shared";
 import { createAuthClient } from "better-auth/client";
 
@@ -79,8 +80,12 @@ export async function signIn({
 	return toUser(unwrap(await authClient.signIn.email({ email, password })));
 }
 
-export async function signOut(): Promise<void> {
-	unwrap(await authClient.signOut());
+/** The account a request is meant for: the server refuses it (409) when the session is another one's by now (#222). */
+const meantFor = (userId: string) => ({ headers: { [ACCOUNT_HEADER]: userId } });
+
+/** Ends the session, if it is still this user's. */
+export async function signOut(userId: string): Promise<void> {
+	unwrap(await authClient.signOut({ fetchOptions: meantFor(userId) }));
 }
 
 /** The signed-in user, or null when there is no session. */
@@ -89,6 +94,7 @@ export async function getSession(): Promise<SessionUser | null> {
 	return data?.user ? { id: data.user.id, name: data.user.name } : null;
 }
 
-export async function deleteAccount(password: string): Promise<void> {
-	unwrap(await authClient.deleteUser({ password }));
+/** Deletes the account of the session, if it is still this user's. */
+export async function deleteAccount(password: string, userId: string): Promise<void> {
+	unwrap(await authClient.deleteUser({ password, fetchOptions: meantFor(userId) }));
 }

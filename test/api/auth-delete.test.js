@@ -1,5 +1,6 @@
 // Account deletion (M4 step 8, ADR 0024, #39): POST /api/auth/delete-user asks for the password, clears our own
 // collections in one transaction (beforeDelete), then Better Auth deletes the user, its sessions and its accounts.
+import { ACCOUNT_HEADER } from "@app/shared";
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import request from "supertest";
@@ -336,6 +337,7 @@ describe("POST /api/auth/delete-user", () => {
 				.post(DELETE)
 				.set("Origin", ORIGIN)
 				.set("Cookie", user.token)
+				.set(ACCOUNT_HEADER, user.id)
 				.set("X-Forwarded-For", uniqueIp())
 				.send({ password: user.password });
 			expect(spy).toHaveBeenCalled();
@@ -372,6 +374,7 @@ describe("POST /api/auth/delete-user", () => {
 			const res = await api()
 				.post(DELETE)
 				.set("Cookie", user.token)
+				.set(ACCOUNT_HEADER, user.id)
 				.set("X-Forwarded-For", uniqueIp())
 				.send({ password: user.password });
 			expect(spy).toHaveBeenCalled();
@@ -405,6 +408,7 @@ describe("afterDelete (a row written between our deletion and Better Auth's)", (
 				.post(DELETE)
 				.set("Origin", ORIGIN)
 				.set("Cookie", user.token)
+				.set(ACCOUNT_HEADER, user.id)
 				.set("X-Forwarded-For", uniqueIp())
 				.send({ password: user.password });
 			expect(res.status).toBe(200);

@@ -10,7 +10,7 @@ import {
 	showTargetIn,
 	updateProtocol,
 } from "@/data/protocol-edits";
-import { getProtocol, useProtocol } from "@/data/protocols";
+import { getProtocolOf, useProtocol } from "@/data/protocols";
 import type { SavedProtocol } from "@/data/protocols";
 import { endpoints } from "@app/shared";
 import { useMutation } from "@tanstack/react-query";
@@ -29,7 +29,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	if (protocol && protocol !== lastSeen) setLastSeen(protocol);
 	const report = useReport();
 	const { openModal } = useModal();
-	const { user } = useAuth();
+	const { user, forAccount } = useAuth();
 	const { showAlert } = useAlert();
 
 	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
@@ -37,13 +37,18 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const publication = useMutation({
 		// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
 		networkMode: "always",
-		// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31)
-		mutationFn: async (id: string) => {
-			const current = await getProtocol(id);
-			if (!current) throw new Error("This protocol no longer exists, so it can't be published.");
-			const { id: _id, ...data } = current;
-			return call(endpoints.publishToLibrary, { body: { protocol: data, allowRepublish: true } });
-		},
+		// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31). Only the signed-in
+		// user's own protocol goes out, and only under their name (#222)
+		mutationFn: (id: string) =>
+			forAccount(async (account) => {
+				const current = await getProtocolOf(account, id);
+				if (!current) throw new Error("This protocol no longer exists, so it can't be published.");
+				const { id: _id, ...data } = current;
+				return call(endpoints.publishToLibrary, {
+					account,
+					body: { protocol: data, allowRepublish: true },
+				});
+			}),
 		onError: (error) => showAlert(errorMessage(error)),
 	});
 

@@ -27,7 +27,7 @@ export type SyncStatus = "idle" | "syncing" | "error";
 export interface SyncOptions {
 	/** The id of the signed-in user, or null. Asked at every trigger, so a sign-in after the start needs no restart. */
 	userId: () => string | null;
-	/** Called once when the server answers 401 (the session ended). */
+	/** Called once when the server answers 401 (the session ended) or 409 (it is another account's by now, #222). */
 	onUnauthorized?: () => void;
 	/** Wait after the last write before syncing. */
 	debounceMs?: number;
@@ -72,7 +72,7 @@ type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, 
 let config: Config | null = null;
 /** Resolves when the refused marks of the latest start are cleared; every run waits for it. */
 let ready: Promise<void> = Promise.resolve();
-/** Set by a 401: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
+/** Set by a 401 or a 409: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
 let unauthorized = false;
 /** Set while the device's data is being cleared: no run starts (see `pauseSync`). */
 let paused = false;
@@ -206,7 +206,7 @@ async function runOnce() {
 	} catch (error) {
 		if (error instanceof AccountChanged) {
 			setStatus("idle");
-		} else if (isApiError(error) && error.status === 401) {
+		} else if (isApiError(error) && (error.status === 401 || error.status === 409)) {
 			unauthorized = true;
 			setStatus("idle");
 			current.onUnauthorized?.();
@@ -275,7 +275,10 @@ function namedChanges(error: unknown, count: number): Set<number> {
 	return found;
 }
 
-/** Stops the run when the account changed since it started (here, or in another tab). */
+/**
+ * Stops the run when the account changed since it started (here, or in another tab). The session cookie can change before
+ * either of these does, so each request also names its account, and the server refuses another one's session (#222).
+ */
 async function assertAccount(run: Run) {
 	if (run.userId() !== run.accountId || (await getMeta("accountId")) !== run.accountId)
 		throw new AccountChanged();
@@ -292,6 +295,7 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 	await assertAccount(run);
 	try {
 		const response = await call(sync, {
+			account: run.accountId,
 			body: { cursor: await getCursor(), changes },
 			signal: run.signal(),
 		});
@@ -314,6 +318,7 @@ async function pull(run: Run) {
 	for (;;) {
 		await assertAccount(run);
 		const response = await call(sync, {
+			account: run.accountId,
 			body: { cursor: await getCursor(), changes: [] },
 			signal: run.signal(),
 		});

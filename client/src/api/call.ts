@@ -1,5 +1,6 @@
 // The client's one way to talk to the API (ADR 0023): a typed fetch wrapper that reads the same endpoint objects as the
 // server's route(). It adds no response validation; the server owns that.
+import { ACCOUNT_HEADER } from "@app/shared";
 import type { BodyOf, Endpoint, ErrorBody, ParamsOf, QueryOf, ResponseOf } from "@app/shared";
 
 /** A non-2xx answer. `body` is the parsed ErrorBody when the server sent one. */
@@ -17,13 +18,18 @@ export class ApiError extends Error {
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
-interface CallInput<E extends Endpoint> {
+/** For an endpoint that needs a session: the id of the user the request is meant for (ACCOUNT_HEADER, #222). */
+type AccountInput<E extends Endpoint> = E["auth"] extends "required"
+	? { account: string }
+	: { account?: undefined };
+
+type CallInput<E extends Endpoint> = AccountInput<E> & {
 	params?: ParamsOf<E>;
 	query?: QueryOf<E>;
 	body?: BodyOf<E>;
 	/** Aborts the request (e.g. `AbortSignal.timeout(ms)`); the fetch then rejects, like a network failure. */
 	signal?: AbortSignal;
-}
+};
 
 const buildPath = (path: string, params: object = {}): string =>
 	path.replace(/:(\w+)/g, (_, name: string) => {
@@ -39,10 +45,10 @@ const buildPath = (path: string, params: object = {}): string =>
 
 export async function call<E extends Endpoint>(
 	endpoint: E,
-	input: CallInput<E> = {}
+	...[input]: E["auth"] extends "required" ? [CallInput<E>] : [CallInput<E>?]
 ): Promise<ResponseOf<E>> {
-	let url = buildPath(endpoint.path, input.params);
-	if (input.query) {
+	let url = buildPath(endpoint.path, input?.params);
+	if (input?.query) {
 		const search = new URLSearchParams(
 			Object.entries(input.query).map(([k, v]) => [k, String(v)])
 		).toString();
@@ -50,15 +56,16 @@ export async function call<E extends Endpoint>(
 	}
 
 	const headers: Record<string, string> = {};
-	if (input.body !== undefined) headers["Content-Type"] = "application/json";
+	if (input?.body !== undefined) headers["Content-Type"] = "application/json";
+	if (input?.account !== undefined) headers[ACCOUNT_HEADER] = input.account;
 
 	// The session is an httpOnly cookie (ADR 0024); `credentials` sends it. No auth header is ever added by hand.
 	const res = await fetch(url, {
 		method: endpoint.method,
 		headers,
-		body: input.body !== undefined ? JSON.stringify(input.body) : undefined,
+		body: input?.body !== undefined ? JSON.stringify(input.body) : undefined,
 		credentials: "same-origin",
-		signal: input.signal,
+		signal: input?.signal,
 	});
 
 	const text = await res.text();
