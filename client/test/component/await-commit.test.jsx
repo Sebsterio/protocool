@@ -267,7 +267,8 @@ describe("The Delete toast's Undo (M-17)", () => {
 		focusOn(button(toast(), "Undo"));
 		await user.keyboard("{Enter}");
 		await waitFor(() => expect(toast()).toBeNull());
-		expect(main).toHaveFocus();
+		// React gives the focus back just after it has removed the toast
+		await waitFor(() => expect(main).toHaveFocus());
 		main.remove();
 	});
 
