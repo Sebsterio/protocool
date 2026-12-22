@@ -125,6 +125,17 @@ npm run test:screens:update   # rewrites them after a deliberate change
 - Tests named `#<issue>: …` and marked `it.fails` or `test.fail()` are **expected to fail**: they describe the fix for an
   open bug or security issue. When the fix lands they turn red, and the fix flips them.
 
+## AI agents: switching Codex on or off
+Claude Code follows [CLAUDE.md](CLAUDE.md) and hands bounded work to the OpenAI Codex CLI through the `codex` skill. To
+make it use Claude subagents instead, for example to save Codex quota:
+
+1. In Claude Code, run `/skills` and highlight `codex`.
+2. Press Space until it says `off`, then Esc to save. Do the same to turn it back `on`.
+3. Start a new session, so that the change is sure to apply.
+
+The setting is saved in `.claude/settings.local.json`, which isn't in git, so each machine has its own. With Codex on,
+Claude still falls back to subagents when Codex runs out of quota.
+
 ## Project docs
 - [docs/PRODUCT.md](docs/PRODUCT.md): what the product is for
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones
