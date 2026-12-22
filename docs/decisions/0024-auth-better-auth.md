@@ -1,7 +1,7 @@
 # 0024. Auth: Better Auth with cookie sessions, and password reset by email
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted, amended 2026-12-22 (see Amendment)
 
 ## Context
 Today's auth (M2 survey and issues):
@@ -129,3 +129,18 @@ Built in M4 step 8 (#94) with Better Auth 1.7.29. Code: `server/auth.ts`. The "t
     best effort: its failure is logged, and the deletion still answers 200.
   - Sign-out that fails (offline, server error) keeps the user signed in with an error. The httpOnly cookie can only
     be ended by the server.
+
+## Amendment (2026-12-22): what account deletion promises
+Decided by the user when planning M5
+([#224](https://github.com/Sebsterio/protocool/issues/224), from the 2026-12-11 audit's A5-03 and A5-04).
+
+- **Deleted:** everything the account owns on the server (the account and its sessions, its synced data, its published
+  protocols), and the data on the device that asked for the deletion. If clearing that device fails, it can be retried.
+- **Kept, and the app says so before the user confirms:**
+  - other devices keep their local copy until it is cleared there;
+  - the display name stays in the sources of protocols that other people already imported (P-14), and shows again if
+    they republish them.
+- Clearing other devices when they reconnect, and removing the name from copies, can be added later.
+
+[#223](https://github.com/Sebsterio/protocool/issues/223) builds this, including the text. The privacy policy (M6)
+must make the same promise.
