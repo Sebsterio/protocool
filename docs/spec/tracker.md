@@ -8,8 +8,8 @@
   the target's icon and name. *(derived)* The column has two states: narrow, the default, where a target with an icon
   shows its name only on hover, and expanded, where every name shows next to its icon. The corner cell above the row
   headers holds the button that switches between them; for now its text is `<>` (expand) or `><` (collapse), until it
-  gets an icon. The state is kept on the device (A-13). An expanded column is at most 25% of the screen's width or
-  250 px, whichever is lower, and its icons are half as big as in the narrow one. (user, 2026-12-22) It is no wider
+  gets an icon. The state is kept on the device (A-13). An expanded column is at most 30% of the screen's width or
+  250 px, whichever is lower, and its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider
   than its longest name needs; a longer name wraps, and is cut after three lines. The day in the middle stays there when
   the column changes. *(the last two sentences are derived)*
   Assistive technology always gets the name (user, 2026-12-14).

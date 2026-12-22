@@ -270,8 +270,8 @@ for (const width of [1280, 360]) {
 		await tracker.showNames.click();
 		await tracker.expectNameShown("chest", true);
 		await tracker.expectCenteredToday(90);
-		expect(await tracker.iconWidth("chest")).toBeCloseTo(icon / 2, 0);
-		expect(await tracker.sideWidth()).toBeLessThanOrEqual(Math.min(width / 4, 250));
+		expect(await tracker.iconWidth("chest")).toBeCloseTo(icon * 0.7, 0);
+		expect(await tracker.sideWidth()).toBeLessThanOrEqual(Math.min(width * 0.3, 250));
 		await page.reload();
 		await tracker.expectNameShown("chest", true);
 		await tracker.expectCenteredToday(90);

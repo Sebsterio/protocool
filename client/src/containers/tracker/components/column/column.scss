@@ -73,7 +73,7 @@ $gap: 4px; // $spacing-xxs;
 	// As wide as the longest name, up to a limit (T-4)
 	&--expanded {
 		width: max-content;
-		max-width: min(25vw, 250px);
+		max-width: min(30vw, 250px);
 	}
 
 	&--side &__head {

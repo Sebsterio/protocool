@@ -39,6 +39,9 @@ export class TrackerPage {
 	// Scrolls the days smoothly, and returns how many pixels they really moved
 	async smoothScroll(pixels) {
 		return this.table.evaluate(async (table, left) => {
+			// The scrollend of the first centering may still be due
+			const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+			for (let i = 0; i < 2; i++) await frame();
 			const before = table.querySelector(".tracker-column--today").getBoundingClientRect().left;
 			const ended = new Promise((resolve) =>
 				table.addEventListener("scrollend", resolve, { once: true })
