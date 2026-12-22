@@ -4,7 +4,7 @@
 // Order matters: the client-IP header, logging and security headers first, then Better Auth (which reads its own
 // request bodies, so it comes before express.json()), body parsing, the API routes, the JSON 404 for unknown /api
 // paths, the SPA fallback (production), and the one error handler last.
-import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@workout-optimizer/shared";
+import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@app/shared";
 import { toNodeHandler } from "better-auth/node";
 import compression from "compression";
 import express, { type Express } from "express";

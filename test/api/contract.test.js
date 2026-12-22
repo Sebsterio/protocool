@@ -1,6 +1,6 @@
 // The endpoint contract as route() enforces it (M4 step 7, ADR 0023): Origin check, session, validation, stripping,
 // the route inventory and the dev/test response check. Each endpoint's own behaviour is in its test file.
-import * as shared from "@workout-optimizer/shared";
+import * as shared from "@app/shared";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";

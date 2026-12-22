@@ -32,8 +32,8 @@ import {
 	setCurrentProtocol,
 } from "@/data/protocols.ts";
 import { starterProtocol } from "@/data/starter-protocol.ts";
-import { ProtocolData } from "@workout-optimizer/shared";
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import { ProtocolData } from "@app/shared";
+import type { PublicProtocol } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import {

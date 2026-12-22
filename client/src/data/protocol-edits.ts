@@ -2,7 +2,7 @@
 // transaction, so a change made since the screen was drawn (another tab, a sync) stays, and whatever depends on the
 // record (the 30 targets, unique names) is decided against it as it is now. When the protocol or target is gone, an
 // edit throws and writes nothing: it never brings a deleted record back.
-import { ProtocolData } from "@workout-optimizer/shared";
+import { ProtocolData } from "@app/shared";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";

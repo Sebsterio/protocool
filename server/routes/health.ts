@@ -1,4 +1,4 @@
-import { endpoints } from "@workout-optimizer/shared";
+import { endpoints } from "@app/shared";
 import mongoose from "mongoose";
 
 import { HttpError } from "../middleware/errors.ts";

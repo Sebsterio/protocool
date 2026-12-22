@@ -1,7 +1,7 @@
 import type { CellRef } from "@/contexts/modal";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
-import type { EntryData } from "@workout-optimizer/shared";
+import type { EntryData } from "@app/shared";
 import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";

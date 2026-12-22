@@ -19,7 +19,7 @@ import { db } from "@/data/db.ts";
 import { countPending } from "@/data/meta.ts";
 import { deleteProtocol, getProtocol, setCurrentProtocol } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
-import { SYNC_LIMITS } from "@workout-optimizer/shared";
+import { SYNC_LIMITS } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import {

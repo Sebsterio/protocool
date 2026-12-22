@@ -33,7 +33,7 @@ async function sendBadSync(base) {
 }
 
 describe("POST /api/sync with an empty body", () => {
-	// https://github.com/Sebsterio/workout-optimizer/issues/38 (fixed in M4 step 6; this used to crash the process)
+	// https://github.com/Sebsterio/protocool/issues/38 (fixed in M4 step 6; this used to crash the process)
 	it("#38: answers a JSON 400 without internals and the server stays up", async () => {
 		// A failure to start the server throws here and fails the test.
 		const { base, exited } = await startServer({ database: "crash-test" });

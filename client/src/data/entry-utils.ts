@@ -1,6 +1,6 @@
 // Pure helpers the tracker needs, on the entry model (ADR 0032): the recovery tail reads the entry's level snapshot
 // (M-21), never the protocol's levels.
-import type { EntryData, Line } from "@workout-optimizer/shared";
+import type { EntryData, Line } from "@app/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
 

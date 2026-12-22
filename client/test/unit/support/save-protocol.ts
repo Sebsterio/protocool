@@ -3,7 +3,7 @@
 import { db } from "@/data/db.ts";
 import type { AppDatabase } from "@/data/db.ts";
 import { putProtocol, write } from "@/data/write.ts";
-import type { ProtocolData } from "@workout-optimizer/shared";
+import type { ProtocolData } from "@app/shared";
 
 export const saveProtocol = (id: string, data: ProtocolData, database: AppDatabase = db) =>
 	write(database, () => putProtocol(database, id, data));

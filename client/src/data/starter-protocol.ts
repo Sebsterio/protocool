@@ -2,7 +2,7 @@
 // data is cleared. Every id is fixed, so the starter is the same record on every device and its entries stay
 // attached (ADR 0021): the protocol id `standard`, target ids `standard-<name>`, level and metric ids `<name>-…`.
 // No `done` metric: Done belongs to the line (P-8, P-27, ADR 0032).
-import type { ProtocolData } from "@workout-optimizer/shared";
+import type { ProtocolData } from "@app/shared";
 
 export const STARTER_PROTOCOL_ID = "standard";
 

@@ -94,13 +94,13 @@ export class AccountPage {
 		await expect(this.logOutButton).toBeVisible();
 	}
 
-	// What the app keeps in IndexedDB (the Dexie database "workout-optimizer", ADR 0022): the rows of every table, as
+	// What the app keeps in IndexedDB (the Dexie database "protocool", ADR 0022): the rows of every table, as
 	// { tables: { protocols: [...], entries: [...], outbox: [...], ... }, json: "<all of it as text>" }.
 	localData() {
 		return this.page.evaluate(
 			() =>
 				new Promise((resolve, reject) => {
-					const open = globalThis.indexedDB.open("workout-optimizer");
+					const open = globalThis.indexedDB.open("protocool");
 					open.onerror = () => reject(open.error);
 					open.onsuccess = () => {
 						const idb = open.result;

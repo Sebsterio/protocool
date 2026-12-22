@@ -19,7 +19,7 @@
   its planned colour (A-10). The two differ slightly (user, 2026-12-13). The cell's relief (how raised it looks) shows
   the intensity, in the same way for both states and in every theme. *(the split between colour and relief is today's,
   kept by the user's decision to leave the grid's look alone)* A cue besides colour comes later
-  ([#273](https://github.com/Sebsterio/workout-optimizer/issues/273)).
+  ([#273](https://github.com/Sebsterio/protocool/issues/273)).
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell. A planned level's tail differs
   from a done level's tail in the same way their cells differ.

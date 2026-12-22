@@ -13,8 +13,8 @@ import {
 	listSavedProtocols,
 } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
-import { clampHlc, parseHlc } from "@workout-optimizer/shared";
-import type { Hlc, PulledChange } from "@workout-optimizer/shared";
+import { clampHlc, parseHlc } from "@app/shared";
+import type { Hlc, PulledChange } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import {

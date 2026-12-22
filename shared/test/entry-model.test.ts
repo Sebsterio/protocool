@@ -1,12 +1,6 @@
 // M4a acceptance tests (#160) for the record shapes of the entry model (ADR 0032, docs/spec): the schema rules that
 // #161 built.
-import {
-	Change,
-	EntryData,
-	ProtocolData,
-	PublicProtocol,
-	isCleanString,
-} from "@workout-optimizer/shared";
+import { Change, EntryData, ProtocolData, PublicProtocol, isCleanString } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 const TARGET = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

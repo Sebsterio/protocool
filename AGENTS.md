@@ -1,8 +1,8 @@
-# Workout Optimizer
+# Protocool
 
-Local-first workout tracker PWA (Express + MongoDB API, React SPA, TypeScript), revived from a 2020
-prototype as an open-source (MIT) portfolio product. One developer. These are the facts and rules for every agent;
-Claude Code also reads [CLAUDE.md](CLAUDE.md), which holds the orchestration on top.
+Local-first workout tracker PWA (Express + MongoDB API, React SPA, TypeScript), revived from a 2020 prototype as an
+open-source (MIT) portfolio product. One developer. "Protocool" is the app, "protocol" a domain term: never swap them.
+These are the rules for every agent; Claude Code also reads [CLAUDE.md](CLAUDE.md), which holds the orchestration.
 
 ## Intent
 The user is the source of intent, recorded in [docs/spec/](docs/spec/README.md) (requirement IDs; domain terms in

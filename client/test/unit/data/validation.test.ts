@@ -10,7 +10,7 @@
 import { db } from "@/data/db.ts";
 import { MAX_TARGETS, addTarget, duplicateTarget } from "@/data/protocol-targets.ts";
 import { duplicateProtocol } from "@/data/protocols.ts";
-import { ProtocolData } from "@workout-optimizer/shared";
+import { ProtocolData } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, TARGET_X, entryData, line, protocolData, target } from "../support/builders.ts";

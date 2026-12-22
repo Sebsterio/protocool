@@ -1,5 +1,5 @@
 {
-	"name": "workout-optimizer-client",
+	"name": "@app/client",
 	"version": "0.1.0",
 	"author": "Sebastian Rosloniec",
 	"private": true,
@@ -17,8 +17,8 @@
 		"format": "prettier --write ."
 	},
 	"dependencies": {
+		"@app/shared": "*",
 		"@tanstack/react-query": "^5.108.4",
-		"@workout-optimizer/shared": "*",
 		"better-auth": "^1.7.29",
 		"dexie": "^4.4.7",
 		"dexie-react-hooks": "^4.4.0",

@@ -23,7 +23,7 @@ const port = process.env.E2E_PORT || "5055";
 // when the tests end, so stop() never runs; with mongodb-memory-server's default random temp folder, every run would
 // leave about 260 MB behind.
 const checkout = createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 8);
-const dbPath = path.join(tmpdir(), `workout-optimizer-e2e-${port}-${checkout}`);
+const dbPath = path.join(tmpdir(), `protocool-e2e-${port}-${checkout}`);
 try {
 	rmSync(dbPath, { recursive: true, force: true });
 } catch (err) {

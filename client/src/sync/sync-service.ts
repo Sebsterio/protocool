@@ -18,8 +18,8 @@ import {
 	pendingChanges,
 	setAfterWrite,
 } from "@/data/sync-store.ts";
-import { SYNC_LIMITS, sync } from "@workout-optimizer/shared";
-import type { Change } from "@workout-optimizer/shared";
+import { SYNC_LIMITS, sync } from "@app/shared";
+import type { Change } from "@app/shared";
 import { useSyncExternalStore } from "react";
 
 export type SyncStatus = "idle" | "syncing" | "error";

@@ -431,7 +431,7 @@ describe("POST /api/auth/sign-in/email", () => {
 		expect(await collection("session").countDocuments()).toBe(1);
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/37 (fixed in M4 step 8 for sign-in; password reset meets it in M6)
+	// https://github.com/Sebsterio/protocool/issues/37 (fixed in M4 step 8 for sign-in; password reset meets it in M6)
 	it("#37: an unknown email and a wrong password get the same status, code and message", async () => {
 		const user = await registerUser();
 		const unknown = await signIn({ email: "nobody@example.test", password: "wrong-password" });
@@ -562,7 +562,7 @@ describe("the session cookie", () => {
 		expect(session.body.user.email).toBe("ann@example.test");
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/36
+	// https://github.com/Sebsterio/protocool/issues/36
 	it("#36: expires: Max-Age 7 days, and the session's expiresAt is 7 days ahead", async () => {
 		const before = Date.now();
 		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
@@ -576,7 +576,7 @@ describe("the session cookie", () => {
 		);
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/36
+	// https://github.com/Sebsterio/protocool/issues/36
 	it("#36: an expired session is refused, by the API and by the private routes", async () => {
 		const user = await registerUser();
 		await collection("session").updateMany(
@@ -726,13 +726,13 @@ describe("Better Auth's collections and ids (a real server on an empty database)
 });
 
 describe("hardening headers (#36)", () => {
-	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
+	// https://github.com/Sebsterio/protocool/issues/36 (fixed in M4 step 6)
 	it("#36: CORS does not answer Access-Control-Allow-Origin: * for an arbitrary origin", async () => {
 		const res = await api().get("/api/library").set("Origin", "https://evil.example");
 		expect(res.headers["access-control-allow-origin"]).toBeUndefined();
 	});
 
-	// https://github.com/Sebsterio/workout-optimizer/issues/36 (fixed in M4 step 6)
+	// https://github.com/Sebsterio/protocool/issues/36 (fixed in M4 step 6)
 	it("#36: responses carry X-Content-Type-Options: nosniff", async () => {
 		const res = await api().get("/api/library");
 		expect(res.headers["x-content-type-options"]).toBe("nosniff");

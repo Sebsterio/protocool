@@ -1,7 +1,7 @@
 // Small builders for the data-layer and sync tests: valid ProtocolData and EntryData in the shapes of ADR 0032 (they must
 // pass the shared Zod schemas, which the fake server checks), fixed ids and stamps.
-import { formatHlc, parseHlc } from "@workout-optimizer/shared";
-import type { EntryData, EntryLevel, Hlc, Line, ProtocolData } from "@workout-optimizer/shared";
+import { formatHlc, parseHlc } from "@app/shared";
+import type { EntryData, EntryLevel, Hlc, Line, ProtocolData } from "@app/shared";
 
 export type TargetData = ProtocolData["targets"][number];
 

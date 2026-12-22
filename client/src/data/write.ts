@@ -6,14 +6,8 @@
 // Stamping inside the transaction is what keeps one node's stamps increasing across browser tabs: IndexedDB runs
 // overlapping read-write transactions one after the other, also across tabs, so each one reads the clock the previous
 // one left. A clock held in memory per tab would hand out the same stamp twice.
-import {
-	EntryData,
-	ProtocolData,
-	SettingsData,
-	formatHlc,
-	nextHlc,
-} from "@workout-optimizer/shared";
-import type { Hlc } from "@workout-optimizer/shared";
+import { EntryData, ProtocolData, SettingsData, formatHlc, nextHlc } from "@app/shared";
+import type { Hlc } from "@app/shared";
 
 import { outboxKey } from "./db.ts";
 import type { AppDatabase } from "./db.ts";

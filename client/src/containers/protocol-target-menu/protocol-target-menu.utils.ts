@@ -1,7 +1,7 @@
 import { newLocalId } from "@/data/ids";
 import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
-import { DATA_LIMITS } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
 
 import { cleanInput } from "@/utils/text";
 

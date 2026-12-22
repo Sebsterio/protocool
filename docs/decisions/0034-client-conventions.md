@@ -122,4 +122,4 @@ target.
 
 Note, 2026-12-14: Back and Forward are an exception to section 4. They close an open dialog without waiting for a pending
 save (A-8 in [general.md](../spec/general.md)). The known problem this leaves is
-[#272](https://github.com/Sebsterio/workout-optimizer/issues/272), for a later overhaul of Back, Save and Cancel.
+[#272](https://github.com/Sebsterio/protocool/issues/272), for a later overhaul of Back, Save and Cancel.

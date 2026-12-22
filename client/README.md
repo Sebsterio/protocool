@@ -1,4 +1,4 @@
-# Workout Optimizer client
+# Protocool client
 
 React single-page app built with [Vite](https://vite.dev). See the root README for setup.
 

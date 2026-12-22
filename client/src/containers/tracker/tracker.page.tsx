@@ -1,8 +1,8 @@
 import type { CellRef } from "@/contexts/modal";
 import { useEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
-import { DATA_LIMITS } from "@workout-optimizer/shared";
-import type { EntryData } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
+import type { EntryData } from "@app/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import getDateInfo from "@/utils/date";

@@ -2,7 +2,7 @@
 // so a failure throws the same ApiError that call() throws, and the alerts keep working. The session
 // lives in an httpOnly cookie; nothing here (or anywhere in the client) holds a token.
 import { ApiError } from "@/api/call";
-import type { ErrorCode } from "@workout-optimizer/shared";
+import type { ErrorCode } from "@app/shared";
 import { createAuthClient } from "better-auth/client";
 
 export const authClient = createAuthClient({

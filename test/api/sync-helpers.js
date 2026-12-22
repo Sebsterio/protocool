@@ -2,7 +2,7 @@
 // map and a cursor, like step 10's client) and factories for valid protocol, entry and settings changes.
 //
 // This file imports no server model, so a test file that only needs the HTTP API (auth-delete.test.js) can use it.
-import * as shared from "@workout-optimizer/shared";
+import * as shared from "@app/shared";
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { authed } from "./helpers.js";

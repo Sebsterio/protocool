@@ -4,7 +4,7 @@
 import { readCell, restoreEntry } from "@/data/entries";
 import type { CellRead, EntryStamp } from "@/data/entries";
 import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData, PublicProtocol } from "@workout-optimizer/shared";
+import type { EntryData, PublicProtocol } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 

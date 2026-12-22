@@ -1,4 +1,4 @@
-import { type PublicProtocol as PublicProtocolBody, endpoints } from "@workout-optimizer/shared";
+import { type PublicProtocol as PublicProtocolBody, endpoints } from "@app/shared";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 

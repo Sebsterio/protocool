@@ -1,6 +1,6 @@
 // The public protocol library (M4 step 9, #95): GET /api/library and POST /api/library, on the `publicProtocols`
 // collection. The old /api/programs/public and /api/program/publish (named before #159) were retired in step 11 (#97).
-import * as shared from "@workout-optimizer/shared";
+import * as shared from "@app/shared";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 

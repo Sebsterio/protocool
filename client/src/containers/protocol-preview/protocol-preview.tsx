@@ -1,4 +1,4 @@
-import type { PublicProtocol } from "@workout-optimizer/shared";
+import type { PublicProtocol } from "@app/shared";
 
 import { Button, Fieldset, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
 

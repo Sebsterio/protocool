@@ -2,7 +2,7 @@
 // it. Spike A's seven scenarios, then access, validation, push and pull, paging, limits, per-user scoping, the model's
 // constraints and transactions. A "device" is a clock with its own node plus a local copy of the records
 // (sync-helpers.js).
-import * as shared from "@workout-optimizer/shared";
+import * as shared from "@app/shared";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 

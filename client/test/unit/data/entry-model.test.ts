@@ -10,7 +10,7 @@ import { db } from "@/data/db.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
 import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
-import type { EntryData, EntryLevel, ProtocolData } from "@workout-optimizer/shared";
+import type { EntryData, EntryLevel, ProtocolData } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, TARGET_Y } from "../support/builders.ts";

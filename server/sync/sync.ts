@@ -9,7 +9,7 @@ import {
 	type SyncResponse,
 	clampHlc,
 	isNewer,
-} from "@workout-optimizer/shared";
+} from "@app/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 

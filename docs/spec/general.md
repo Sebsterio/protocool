@@ -76,6 +76,8 @@ Decided by the user on 2026-12-05.
   - "rest", "program", "catalog", and "offline", "incognito" or "local" for guest mode.
 - Duplicate's chosen cell is its *destination*, since "target" names a protocol item.
 - In code, `event.target` is unrelated; domain code uses `Target`, `targetId` and `targets`.
+- "Protocool" is the app's name ([ADR 0037](../decisions/0037-rename-to-protocool.md)), not a misspelling of
+  "protocol", the domain term. Never change one into the other. (Decided 2026-12-22.)
 
 ## App-wide
 Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (see the
@@ -96,7 +98,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it. Escape closes the
   dialog, as its Cancel does. (user, 2026-12-12) The browser's Back and Forward navigate as usual: an open dialog
   closes and its unsaved edits are discarded, as with Cancel (user, 2026-12-14; to be refined later). What happens to
-  a save that is still running is *(open)*: [#272](https://github.com/Sebsterio/workout-optimizer/issues/272).
+  a save that is still running is *(open)*: [#272](https://github.com/Sebsterio/protocool/issues/272).
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
   and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
   account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings

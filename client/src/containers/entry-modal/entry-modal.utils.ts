@@ -2,8 +2,8 @@
 // the lines' inputs and what Save writes from them, the notes' text, and the toast's text.
 import type { EntryCopy, SkippedValues } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
-import { DATA_LIMITS } from "@workout-optimizer/shared";
-import type { EntryData, EntryLevel, Line } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
+import type { EntryData, EntryLevel, Line } from "@app/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
 import { cleanInput, truncate } from "@/utils/text";

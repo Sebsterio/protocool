@@ -1,7 +1,7 @@
 // Edits of a protocol's target list. Pure: each returns a new array and leaves its input alone. Targets are matched by id
 // (an entry refers to its target by id), not by object identity.
-import { DATA_LIMITS } from "@workout-optimizer/shared";
-import type { ProtocolData } from "@workout-optimizer/shared";
+import { DATA_LIMITS } from "@app/shared";
+import type { ProtocolData } from "@app/shared";
 
 import { truncate } from "@/utils/text";
 
