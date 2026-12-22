@@ -1,5 +1,6 @@
 // M4 step 6: the error handler, the unknown-route 404, helmet, trust proxy and log redaction. Most tests build their own
 // app with createApp() so they can add a test-only route or capture the log; none of them adds a production route.
+import { ACCOUNT_HEADER } from "@app/shared";
 import { Writable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -219,12 +220,14 @@ describe("request logging", () => {
 			.post("/api/sync")
 			.set("Origin", ORIGIN)
 			.set("Cookie", sessionCookie)
+			.set(ACCOUNT_HEADER, ok.body.user.id)
 			.send({ cursor: 0, changes: [] });
 		expect(private_.status).toBe(200); // signed in
 		const out = await request(app)
 			.post("/api/auth/sign-out")
 			.set("Origin", ORIGIN)
 			.set("Cookie", sessionCookie)
+			.set(ACCOUNT_HEADER, ok.body.user.id)
 			.send({});
 		expect(out.status).toBe(200);
 
