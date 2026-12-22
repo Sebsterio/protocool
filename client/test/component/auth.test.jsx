@@ -3,7 +3,7 @@
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { countPending, getMeta, getMode, setMeta } from "@/data/meta.ts";
-import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
+import { clearLocalData, pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -442,15 +442,15 @@ const Page = () => (
 	</WithSync>
 );
 
+const deviceOfU1 = async () => {
+	await startAccount();
+	await setMeta("accountId", "u1");
+	await userData(); // an unsent protocol of u1
+};
+const u2 = { id: "u2", name: "Bob" };
+
 // Review fix: the sync works only for the account whose data the device holds (meta.accountId === the session's user)
 describe("data never crosses accounts", () => {
-	const deviceOfU1 = async () => {
-		await startAccount();
-		await setMeta("accountId", "u1");
-		await userData(); // an unsent protocol of u1
-	};
-	const u2 = { id: "u2", name: "Bob" };
-
 	it("ADR 0022: startup with another user's session: asks; Cancel signs the session out, keeps the data and pushes nothing", async () => {
 		await deviceOfU1();
 		routeSync();
@@ -538,10 +538,22 @@ describe("the browser's session is another account's by now", () => {
 		expect(await getMode()).toBe("account");
 	};
 
+	// Ann's page with the sync service running; everything was sent, and the cursor is 2
+	const syncedPage = async () => {
+		await startAccount();
+		routeSync();
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(2);
+		await renderAt(Page, { url: "/account", user });
+		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		await waitFor(async () => expect(await countPending()).toBe(0));
+		await syncNow(); // behind the first run, so that has ended
+	};
+
 	it("#222: Log out ends nobody's session and clears nothing, and the tab is no longer signed in", async () => {
 		await signedInAccountPage();
 		await userData();
-		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		await db.outbox.clear(); // everything was sent
 		let account;
 		server.use(
 			sessionOfBob(),
@@ -559,17 +571,95 @@ describe("the browser's session is another account's by now", () => {
 		await expectKept();
 	});
 
-	it("#222: Log out sends nothing when the device holds another account's data", async () => {
+	it("#222: Log out doesn't ask about losing unsent changes when it can't go through", async () => {
+		await signedInAccountPage();
+		await userData();
+		server.use(sessionOfBob());
+		const seen = record();
+		const confirm = vi.spyOn(globalThis, "confirm");
+
+		await logOut();
+
+		expect(await screen.findByText(CHANGED)).toBeVisible();
+		expect(confirm).not.toHaveBeenCalled();
+		expect(seen).not.toContain("POST /api/auth/sign-out");
+		await expectKept();
+	});
+
+	it("#222: Log out ends no session when the device holds another account's data, and the tab becomes that user's", async () => {
 		await signedInAccountPage();
 		await userData();
 		await setMeta("accountId", "u2");
+		server.use(sessionOfBob());
 		const seen = record();
 
 		await logOut();
 
 		expect(await screen.findByText(CHANGED)).toBeVisible();
-		expect(seen).toEqual([]);
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(seen).not.toContain("POST /api/auth/sign-out");
 		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#222: Log out in a second tab, after the first one logged out, only signs the tab out", async () => {
+		await signedInAccountPage();
+		await clearLocalData(); // the first tab
+		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
+		const seen = record();
+
+		await logOut();
+
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(seen).toEqual(["GET /api/auth/get-session"]);
+	});
+
+	it("#222: a declined sign-in ends the session of the user who just signed in, and no other", async () => {
+		await deviceOfU1();
+		const named = [];
+		server.use(
+			http.post("*/api/auth/sign-out", ({ request }) => {
+				named.push(request.headers.get(ACCOUNT_HEADER));
+				return conflict(); // another tab has signed in since
+			})
+		);
+		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		await renderAt(Account, { url: "/account", user: u2 });
+
+		await waitFor(() => expect(named).toEqual(["u2"]));
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+		await expectKept();
+	});
+
+	it("#222: a tab that becomes another user's syncs for them, although its last sync was refused", async () => {
+		await syncedPage();
+		fake.pull(2, async () => {
+			await setMeta("accountId", "u2"); // the other tab finishes signing in
+			return { status: 409, body: { error: { code: "conflict", message: "Another account" } } };
+		});
+		server.use(sessionOfBob());
+		globalThis.dispatchEvent(new Event("online"));
+
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		await waitFor(() => expect(fake.accounts.at(-1)).toBe("u2"));
+		expect(screen.queryByText(/signed in to another account now/)).toBeNull();
+	});
+
+	it("#222: Delete account after the session expired says that the user is signed out", async () => {
+		await syncedPage();
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		fake.pull(2, {
+			status: 401,
+			body: { error: { code: "unauthorized", message: "Not signed in" } },
+		});
+		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
+		globalThis.dispatchEvent(new Event("online"));
+		await screen.findByText(/session has expired/);
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
+
+		expect(await screen.findByText("You're signed out. Sign in again first.")).toBeVisible();
 	});
 
 	it("#222: Delete account deletes nothing", async () => {
@@ -586,17 +676,14 @@ describe("the browser's session is another account's by now", () => {
 	});
 
 	it("#222: a refused sync keeps the data and the outbox, says why, and signs the tab out", async () => {
-		await startAccount();
-		await renderAt(Page, { url: "/account", user });
-		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		await syncedPage();
 		await userData();
 		const pending = await countPending();
 		server.use(sessionOfBob());
-		fake.push(0, {
+		fake.push(2, {
 			status: 409,
 			body: { error: { code: "conflict", message: "Another account" } },
 		});
-		routeSync();
 		globalThis.dispatchEvent(new Event("online"));
 
 		expect(await screen.findByText(/signed in to another account now/)).toBeVisible();

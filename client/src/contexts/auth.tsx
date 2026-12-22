@@ -6,7 +6,7 @@ import type { SessionUser } from "@/api/auth.ts";
 import { isApiError } from "@/api/call.ts";
 import { useAlert } from "@/contexts/alert.tsx";
 import { enqueueAll } from "@/data/local-data.ts";
-import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
+import { OtherAccount, countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/protocols.ts";
 import { clearLocalData, syncNow } from "@/sync/sync-service.ts";
 import {
@@ -30,8 +30,9 @@ interface AuthValue {
 	/** Looks the session up again (after the sync service met a 401 or a 409). Stable. */
 	refresh: () => Promise<void>;
 	/**
-	 * Runs a request for the signed-in user, given their id to name in it. When the browser's session is another account's
-	 * by now (409, #222), it looks the session up again and throws an error that says so. Stable.
+	 * Runs a request for the signed-in user, given their id to name in it. When the browser's session (409) or the device
+	 * (`OtherAccount`) is another account's by now, it looks the session up again, so that this tab catches up, and throws
+	 * an error that says so (#222). Stable.
 	 */
 	forAccount: <T>(request: (userId: string) => Promise<T>) => Promise<T>;
 	signIn: (credentials: { email: string; password: string }) => Promise<void>;
@@ -77,8 +78,7 @@ async function joinAccount(user: SessionUser, activate: () => void): Promise<boo
 const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
-const accountChanged = (cause?: unknown) =>
-	new Error("Nothing was done: the account in this browser changed in another tab.", { cause });
+const SIGNED_OUT = "You're signed out. Sign in again first.";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<SessionUser | null>(null);
@@ -116,7 +116,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (previous && previous.id === owner && session?.id !== owner)
 				showAlert(session ? SESSION_REPLACED : SESSION_EXPIRED);
 			// A session of someone else than the account the device holds isn't ours to sync
-			setSessionUser(session && session.id === owner ? session : null);
+			const next = session && session.id === owner ? session : null;
+			setSessionUser(next);
+			// A user this tab didn't sync for: start now, also when a refused sync has stopped the triggers
+			if (next && next.id !== previous?.id) void syncNow();
 		} catch {
 			// Offline or the server is down: keep what we have.
 		}
@@ -125,13 +128,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const forAccount = useCallback<AuthValue["forAccount"]>(
 		async (request) => {
 			const id = userId();
-			if (id === null) throw accountChanged();
+			if (id === null) throw new Error(SIGNED_OUT);
 			try {
 				return await request(id);
 			} catch (error) {
-				if (!(isApiError(error) && error.status === 409)) throw error;
+				const isRefused = isApiError(error) && error.status === 409;
+				if (!isRefused && !(error instanceof OtherAccount)) throw error;
 				await refresh();
-				throw accountChanged(error);
+				throw isRefused ? new OtherAccount({ cause: error }) : error;
 			}
 		},
 		[userId, refresh]
@@ -200,9 +204,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const signOut = useCallback(
 		() =>
 			forAccount(async (id) => {
-				if ((await getMeta("accountId")) !== id) throw accountChanged();
+				const owner = await getMeta("accountId");
+				if (!owner) {
+					// Another tab has logged out and cleared the device: this one only has to follow
+					await refresh();
+					return true;
+				}
+				if (owner !== id) throw new OtherAccount();
 				await syncNow();
 				const unsent = await countPending();
+				if (unsent > 0) {
+					// Don't ask about losing changes when the server would refuse to sign out. Offline, it can't be known
+					const session = await authApi.getSession().catch(() => null);
+					if (session && session.id !== id) throw new OtherAccount();
+				}
 				if (
 					unsent > 0 &&
 					!window.confirm(
@@ -223,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				await clearLocalData();
 				return true;
 			}),
-		[forAccount, setSessionUser]
+		[forAccount, refresh, setSessionUser]
 	);
 
 	// The server checks the password, then deletes the account, its data and its sessions; on failure nothing is

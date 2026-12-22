@@ -7,7 +7,7 @@
 import { ACCOUNT_HEADER, cleanString } from "@app/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
@@ -157,11 +157,16 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
-				// Without a session there is no account to mix up: Better Auth gives its own answer.
+				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
+				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
 				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
-					const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+					const { authCookies, secret: signedWith, internalAdapter } = ctx.context;
+					const token = await ctx.getSignedCookie(authCookies.sessionToken.name, signedWith);
+					const found = token ? await internalAdapter.findSession(token) : null;
 					const problem =
-						session && accountProblem(ctx.headers?.get(ACCOUNT_HEADER), session.user.id);
+						found &&
+						found.session.expiresAt > new Date() &&
+						accountProblem(ctx.headers?.get(ACCOUNT_HEADER), found.session.userId);
 					if (problem)
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
