@@ -15,7 +15,7 @@ test("log out clears the session and local data; continuing as a guest afterward
 	await account.signUp("Leaver");
 	await tracker.addEntry({ target: "chest", level: "Light" });
 	await tracker.expectEntry("chest");
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	// The device holds the starter protocol and the entry
 	expect(await account.localCounts()).toMatchObject({ protocols: 1, entries: 1 });
 
@@ -48,5 +48,4 @@ test("log out clears the session and local data; continuing as a guest afterward
 	await tracker.expectVisible();
 	await tracker.expectNoEntry("chest");
 	await expect(tracker.activityCount()).toHaveCount(0);
-	await tracker.expectSync("disabled");
 });

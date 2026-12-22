@@ -129,6 +129,17 @@ export class AccountPage {
 		);
 	}
 
+	// The device has nothing left to send and has stored an answer from the server: one transaction clears the sent
+	// changes, writes the pulled ones and sets the cursor
+	async expectSynced() {
+		await expect
+			.poll(async () => {
+				const { outbox, meta } = (await this.localData()).tables;
+				return { unsent: outbox.length, pulled: meta.some(({ key }) => key === "cursor") };
+			})
+			.toEqual({ unsent: 0, pulled: true });
+	}
+
 	async logOut() {
 		await this.logOutButton.click();
 	}

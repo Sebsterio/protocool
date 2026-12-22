@@ -70,10 +70,10 @@ $gap: 4px; // $spacing-xxs;
 		background: inherit;
 	}
 
-	// As wide as the longest name, up to a limit that leaves room for the days on a phone (T-4)
+	// As wide as the longest name, up to a limit (T-4)
 	&--expanded {
 		width: max-content;
-		max-width: min(40vw, 15rem);
+		max-width: min(25vw, 250px);
 	}
 
 	&--side &__head {
@@ -82,18 +82,11 @@ $gap: 4px; // $spacing-xxs;
 		padding-right: $gap;
 	}
 
-	// The toggle takes the room that the sync status leaves
+	// The toggle fills the corner
 	&--side &__head-item {
+		flex: 1;
+		align-self: stretch;
 		padding: 0;
-
-		&:first-child {
-			flex: 1;
-			align-self: stretch;
-		}
-
-		&:last-child {
-			flex: 0 0 1.1rem;
-		}
 	}
 
 	&--side &__body {

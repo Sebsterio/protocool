@@ -33,7 +33,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	await account.register(user);
 	// Registering lands on the tracker
 	await tracker.expectVisible();
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	await app.goTo("Account");
 	await account.expectWelcome(user.name);
 	expect((await api.waitFor("POST", "/api/auth/sign-up/email")).status).toBe(200);
@@ -46,7 +46,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	await tracker.addEntry({ target: "arms", level: "Hard" });
 	await tracker.expectEntry("arms");
 	expect((await api.waitForPush((c) => c.type === "entry")).status).toBe(200);
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	expect(
 		api
 			.pushed()
@@ -60,7 +60,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 	await tracker.expectVisible();
 	await tracker.expectEntry("arms");
 	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBe(200);
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	expect(
 		api.entries
 			.filter((e) => e.method === "GET" && e.path === "/api/auth/get-session")
@@ -83,7 +83,7 @@ test("sign up, sync an entry, reload, and see it from a second browser", async (
 		expect((await api2.waitFor("POST", "/api/auth/sign-in/email")).status).toBe(200);
 
 		await tracker2.expectEntry("arms");
-		await tracker2.expectSync("synced");
+		await account2.expectSynced();
 		await app2.goTo("Account");
 		await account2.expectWelcome(user.name);
 	} finally {
@@ -193,7 +193,7 @@ test("two browsers: the same protocol and entries after signing in, and an edit 
 	await tracker.expectVisible();
 	await tracker.addEntry({ target: "arms", level: "Hard" });
 	await tracker.addEntry({ target: "chest", level: "Light" });
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 
 	// Browser B: a second context signs in and reloads
 	const second = await newContext();
@@ -209,7 +209,7 @@ test("two browsers: the same protocol and entries after signing in, and an edit 
 		await accountB.goto();
 		await accountB.login(user);
 		await trackerB.expectVisible();
-		await trackerB.expectSync("synced");
+		await accountB.expectSynced();
 		await pageB.reload();
 		await trackerB.expectVisible();
 
@@ -234,7 +234,7 @@ test("two browsers: the same protocol and entries after signing in, and an edit 
 		await appB.goTo("Tracker");
 		await trackerB.expectVisible();
 		await trackerB.addEntry({ target: "back", level: "Medium" });
-		await trackerB.expectSync("synced");
+		await accountB.expectSynced();
 
 		// A picks it up when the browser comes back online (the sync's trigger), without a reload
 		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));

@@ -11,7 +11,6 @@ test("A-6: guest: an entry survives a reload and no sync request is made", async
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.expectSync("disabled");
 	await tracker.expectNoEntry("arms");
 
 	await tracker.addEntry({ target: "arms", level: "Medium" });
@@ -21,7 +20,6 @@ test("A-6: guest: an entry survives a reload and no sync request is made", async
 	await page.reload();
 	await tracker.expectVisible();
 	await tracker.expectEntry("arms");
-	await tracker.expectSync("disabled");
 
 	// Only the session lookup goes to the server; nothing is synced
 	expect(api.requestedPaths("/api/sync")).toEqual([]);

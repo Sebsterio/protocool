@@ -245,17 +245,6 @@ describe("Tracker page", () => {
 	});
 });
 
-describe("Tracker sync indicator", () => {
-	it("says how many changes the server refused", async () => {
-		await startGuest();
-		await db.outbox.update("protocol:standard", { rejected: true });
-		await db.meta.delete("mode"); // an account device: the indicator isn't "Sync disabled"
-		await db.meta.put({ key: "mode", value: "account" });
-		await renderAt(Tracker, { url: "/" });
-		expect(await screen.findByAltText("1 change couldn't be sent")).toBeVisible();
-	});
-});
-
 describe("Tracker table keyboard access (#115)", () => {
 	it("A-7: exposes the scrollable table as a focusable, named region", async () => {
 		await startGuest();

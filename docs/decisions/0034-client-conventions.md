@@ -94,7 +94,7 @@ target.
 | A write, a request or a one-off read fails, such as reading the entry of a clicked cell or loading the library (P-11) | throws an `Error` with a readable message | the alert (`showAlert(errorMessage(error))`) |
 | Input isn't valid | doesn't write | the alert |
 | An expected outcome that needs its own next step, such as an entry changed elsewhere (M-24) or an Undo that was overtaken (M-17) | the `data/` function returns it as a typed result | the dialog or toast the spec names |
-| Sync fails | sets the sync status and retries later | the sync indicator, not an alert; an expired session does alert |
+| Sync fails | sets the sync status and retries later | no alert, and since 2026-12-22 no sync indicator either, until [#294](https://github.com/Sebsterio/protocool/issues/294) brings it back; an expired session does alert |
 | Rendering or a live read (`useLiveQuery`) fails | throws | the error boundary, with Try again (A-4) |
 
 - The route pages, the modals and the rest of the app each have an error boundary.

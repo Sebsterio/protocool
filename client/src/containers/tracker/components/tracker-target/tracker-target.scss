@@ -42,7 +42,7 @@ $icon-cell: calc(max(50px, #{$side-width}) - 4px);
 		max-height: $sizing-s;
 	}
 
-	// The icon keeps the size and the place it has in the narrow column, and the name follows it
+	// The icon is half as big as in the narrow column. Its width and not its scale, so the name gets the room it frees
 	&--expanded {
 		flex-direction: row;
 		justify-content: flex-start;
@@ -53,7 +53,7 @@ $icon-cell: calc(max(50px, #{$side-width}) - 4px);
 
 	&--expanded &__icon {
 		flex: 0 0 auto;
-		width: calc(#{$icon-cell} * 0.75);
+		width: calc(#{$icon-cell} * 0.75 * 0.5);
 	}
 
 	// A long name wraps, and is cut where the row ends

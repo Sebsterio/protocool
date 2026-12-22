@@ -457,7 +457,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 			)
 		).status
 	).toBe(200);
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 
 	// Browser B: signs in and sees the same lines and level states
 	const second = await newContext();
@@ -473,7 +473,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await accountB.goto();
 		await accountB.login(user);
 		await trackerB.expectVisible();
-		await trackerB.expectSync("synced");
+		await accountB.expectSynced();
 		await pageB.reload();
 		await trackerB.expectVisible();
 		await daysB.expectLines(TARGET, -1, [["log", "4-6-30"]]);
@@ -501,7 +501,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 				)
 			).status
 		).toBe(200);
-		await trackerB.expectSync("synced");
+		await accountB.expectSynced();
 
 		// A picks it up when the browser comes back online, without a reload
 		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
