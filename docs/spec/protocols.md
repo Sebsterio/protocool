@@ -125,7 +125,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   button reads "Published" until the page reloads. *(today, except the hidden targets and the sources)* The description
   may be empty. *(today)* A protocol with no visible target can't be published: the server refuses it (user,
   2026-12-12), and the editor disables Publish, with the reason (M6). When publishing fails, the editor shows the
-  server's message as an alert and offers Publish again. *(today)*
+  server's message as an alert and offers Publish again. *(today)* An account can publish 10 copies in 24 hours and 50 in
+  total. *(derived; the numbers are provisional)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
   imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
