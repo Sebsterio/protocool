@@ -128,6 +128,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		databaseHooks: {
 			session: {
 				create: {
+					// The app uses neither, so they aren't kept (#223). The rate limits have their own record of the IP.
+					before: () => Promise.resolve({ data: { ipAddress: "", userAgent: "" } }),
 					// A sign-in that checked the password before the account was deleted can store its session after it. Better
 					// Auth removes the user's sessions once more after our deletion; this catches one stored later still (#223).
 					after: async (session) => {

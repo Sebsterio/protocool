@@ -15,6 +15,7 @@ import {
 	api,
 	authed,
 	cookieHeader,
+	mongoose,
 	registerUser,
 	uniqueIp,
 	useDatabase,
@@ -244,18 +245,56 @@ describe("request logging", () => {
 			ok.body.token,
 		];
 		for (const secret of secrets) expect(text).not.toContain(secret);
-		// It does log the request: method, url, status and the redacted headers.
-		const entry = cap
-			.lines()
-			.find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
-		expect(entry).toMatchObject({
-			req: { method: "POST", headers: { authorization: "[Redacted]" } },
-			res: { statusCode: 200 },
+		// It does log the request: id, method, path and status, and nothing else about it (#223).
+		const entries = cap.lines().filter((l) => l.req);
+		expect(entries.length).toBeGreaterThanOrEqual(4);
+		for (const { req, res } of entries) {
+			expect(Object.keys(req).sort()).toEqual(["id", "method", "url"]);
+			expect(Object.keys(res)).toEqual(["statusCode"]);
+		}
+		expect(entries.map(({ req, res }) => [req.method, req.url, res.statusCode])).toContainEqual([
+			"POST",
+			"/api/auth/sign-in/email",
+			200,
+		]);
+	});
+
+	it("#223: a failed database write logs its type and code, not the document or MongoDB's message", async () => {
+		const cap = capturedLogger();
+		const db = mongoose.connection.db;
+		await db.collection("unique").createIndex({ note: 1 }, { unique: true });
+		await db.collection("unique").insertOne({ note: "my knee hurts" });
+		const app = createApp({
+			logger: cap.logger,
+			routes: (app) => {
+				app.get("/api/test/duplicate", async () => {
+					await db.collection("unique").insertOne({ note: "my knee hurts" });
+				});
+				app.get("/api/test/cause", async () => {
+					await db
+						.collection("unique")
+						.insertOne({ note: "my knee hurts" })
+						.catch((cause) => {
+							throw new Error("Saving failed", { cause });
+						});
+				});
+			},
 		});
-		const cookied = cap.lines().find((l) => l.req?.url === "/api/sync" && l.res);
-		expect(cookied.req.headers.cookie).toBe("[Redacted]");
-		const signedOut = cap.lines().find((l) => l.req?.url === "/api/auth/sign-out" && l.res);
-		expect(signedOut.res.headers["set-cookie"]).toBe("[Redacted]");
+		for (const path of ["/api/test/duplicate", "/api/test/cause"])
+			expect((await request(app).get(path)).status).toBe(500);
+		expect(cap.text()).not.toContain("knee");
+		const logged = cap.lines().map((l) => l.err);
+		expect(logged).toContainEqual({
+			type: "MongoServerError",
+			code: 11000,
+			stack: expect.stringMatching(/^MongoServerError\n\s+at /),
+		});
+		expect(logged).toContainEqual({
+			type: "Error",
+			message: "Saving failed",
+			stack: expect.stringMatching(/^Error: Saving failed\n\s+at /),
+			cause: expect.objectContaining({ type: "MongoServerError", code: 11000 }),
+		});
 	});
 
 	it("logs the path without its query string", async () => {

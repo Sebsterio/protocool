@@ -578,6 +578,18 @@ describe("the session cookie", () => {
 	});
 
 	// https://github.com/Sebsterio/protocool/issues/36
+	it("#223: a session keeps neither the client's IP address nor its user agent", async () => {
+		const user = await registerUser();
+		await api()
+			.post("/api/auth/sign-in/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.set("User-Agent", "TestBrowser/1.0")
+			.send({ email: user.email, password: user.password });
+		const sessions = await mongoose.connection.db.collection("session").find({}).toArray();
+		expect(sessions).toHaveLength(2);
+		for (const session of sessions) expect(session).toMatchObject({ ipAddress: "", userAgent: "" });
+	});
+
 	it("#36: an expired session is refused, by the API and by the private routes", async () => {
 		const user = await registerUser();
 		await collection("session").updateMany(

@@ -3,6 +3,7 @@
 import {
 	type Change,
 	type ChangeRef,
+	type Hlc,
 	type PulledChange,
 	SYNC_LIMITS,
 	type SyncRequest,
@@ -19,6 +20,8 @@ import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
 import SyncCounter from "../models/sync-counter.ts";
 import { lockOwner } from "../owner.ts";
+
+import { type Clamped, forgetPassed, isReplay, rememberClamped } from "./replay.ts";
 
 // The three models share one schema shape; this types them as one.
 const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
@@ -57,19 +60,17 @@ export async function sync(
 	return { accepted, ignored, ...page };
 }
 
-/**
- * A clamped stamp is clamped again on a retry, to a later time, and could then win over a newer edit. So a record
- * remembers, per device (the stamp's node), the highest clamped stamp it was sent, accepted or not. A device's stamps
- * only increase, so a change from that device at or below it is a retry, or older than the device's own later edit:
- * either way it's ignored. The memory holds one stamp per device that ever ran fast.
- */
-const nodeOf = (hlc: string) => hlc.slice(-16);
-const rememberClamped = (hlc: string) => ({ $max: { [`clamped.${nodeOf(hlc)}`]: hlc } });
-
-interface Stored {
-	hlc?: string;
-	clamped?: Record<string, string>;
+/** A record as it is now, changes from this request included. */
+interface Current {
+	hlc: Hlc | undefined;
+	clamped: Clamped;
 }
+
+/** The update that stores the memory of clamped stamps; an empty one is no field at all. */
+const storeClamped = (clamped: Clamped) =>
+	Object.keys(clamped).length > 0
+		? { $set: { clamped }, $unset: {} }
+		: { $set: {}, $unset: { clamped: 1 } };
 
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
@@ -87,59 +88,68 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		if (!counter) throw new Error("sync counter upsert returned nothing");
 		const firstRev = counter.rev - changes.length + 1;
 		const now = Date.now();
-		// Each record as it was before this request.
-		const before = new Map<string, Stored | null>();
-		// Records already written by this request: the stamp the client sent and the one stored.
-		const written = new Map<string, { sent: string; stored: string }>();
+		const records = new Map<string, Current>();
+		// The stamp the client sent for the records already written by this request.
+		const written = new Map<string, Hlc>();
 
 		for (const [i, change] of changes.entries()) {
 			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
 			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
 			const key = `${change.type}:${change.id}`;
-			const clamped = clampHlc(change.hlc, now);
-			const remember = clamped !== change.hlc ? rememberClamped(change.hlc) : undefined;
 
-			if (!before.has(key)) {
-				before.set(
-					key,
-					await Record.findOne(filter, { hlc: 1, clamped: 1 }, { session }).lean<Stored | null>()
-				);
+			let record = records.get(key);
+			if (!record) {
+				const found = await Record.findOne(
+					filter,
+					{ hlc: 1, clamped: 1 },
+					{ session }
+				).lean<Partial<Current> | null>();
+				record = { hlc: found?.hlc, clamped: found?.clamped ?? {} };
+				records.set(key, record);
 			}
-			const stored = before.get(key);
-			const highest = stored?.clamped?.[nodeOf(change.hlc)];
-			if (highest !== undefined && change.hlc <= highest) {
+			if (isReplay(record.clamped, change.hlc)) {
 				ignored.push(ref);
 				continue;
 			}
 
-			const earlier = written.get(key);
-			let hlc: string;
-			if (earlier) {
-				// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can
-				// tie on the wall time, so the stored stamp never goes backwards.
-				hlc = clamped > earlier.stored ? clamped : earlier.stored;
-				if (change.hlc <= earlier.sent) hlc = "";
-			} else {
-				hlc = isNewer(clamped, stored?.hlc) ? clamped : "";
-			}
-			if (!hlc) {
+			const stamp = clampHlc(change.hlc, now);
+			const wasClamped = stamp !== change.hlc;
+			if (wasClamped) record.clamped = rememberClamped(record.clamped, change.hlc);
+
+			// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can tie on
+			// the wall time, so the stored stamp never goes backwards.
+			const sentEarlier = written.get(key);
+			const wins =
+				sentEarlier === undefined ? isNewer(stamp, record.hlc) : change.hlc > sentEarlier;
+			if (!wins) {
 				// The record exists (it was stored, or written earlier in this request).
-				if (remember) await Record.updateOne(filter, remember, { session });
+				if (wasClamped)
+					await Record.updateOne(filter, { $set: { clamped: record.clamped } }, { session });
 				ignored.push(ref);
 				continue;
 			}
+
+			const hlc = isNewer(stamp, record.hlc) ? stamp : record.hlc!;
+			record.hlc = hlc;
+			record.clamped = forgetPassed(record.clamped, hlc);
+			written.set(key, change.hlc);
 
 			const rev = firstRev + i;
-			const set = change.deleted
-				? { hlc, rev, deleted: true }
-				: { hlc, rev, deleted: false, data: change.data };
+			const memory = storeClamped(record.clamped);
 			await Record.updateOne(
 				filter,
-				{ $set: set, ...(change.deleted ? { $unset: { data: 1 } } : {}), ...remember },
+				change.deleted
+					? {
+							$set: { hlc, rev, deleted: true, ...memory.$set },
+							$unset: { data: 1, ...memory.$unset },
+						}
+					: {
+							$set: { hlc, rev, deleted: false, data: change.data, ...memory.$set },
+							$unset: memory.$unset,
+						},
 				{ upsert: true, session }
 			);
-			written.set(key, { sent: change.hlc, stored: hlc });
 			accepted.push(ref);
 		}
 	});
