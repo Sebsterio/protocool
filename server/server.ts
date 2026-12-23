@@ -18,7 +18,12 @@ const app = createApp({ logger });
 mongoose
 	.connect(process.env.MONGO_URI ?? "")
 	.then(() => logger.info("MongoDB connected"))
-	.catch((err: unknown) => logger.error({ err }, "MongoDB connection failed"));
+	.catch((err: unknown) => {
+		// Mongoose retries a connection it has lost, but not the first one. So the process ends, and the platform (or the
+		// developer) starts it again, instead of a server that answers 503 for good (#134).
+		logger.fatal({ err }, "MongoDB connection failed");
+		process.exit(1);
+	});
 
 const port = process.env.PORT || 5000;
 

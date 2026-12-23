@@ -1,6 +1,6 @@
 // Shared helpers for the API characterization tests.
 //
-// This is the only file that knows how the app is built (server/app.ts exports an Express app). If M4 changes the
+// This is the only file that knows how the app is built (createApp in server/app.ts). If M4 changes the
 // server framework, change `api()` here and the tests stay as they are.
 //
 // The app and the tests both import Mongoose through the same module, so they share one Mongoose instance.
@@ -10,11 +10,13 @@ import { METHODS as HTTP_METHODS } from "node:http";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 
-import app from "../../server/app.ts";
+import { createApp } from "../../server/app.ts";
 
 import { cookieHeader } from "./cookies.js";
 
-export { app, mongoose };
+/** The app under test, one per test file. */
+export const app = createApp();
+export { mongoose };
 
 /** The app's origin (vitest.config.mjs sets APP_URL for the api project): the Origin every request sends. */
 export const APP_URL = process.env.APP_URL ?? "";

@@ -24,6 +24,7 @@ let child;
  * `useChildServer()` once in the test file: it stops the child after each test.
  * `env` adds to (and overrides) the environment: BETTER_AUTH_SECRET and APP_URL come from vitest.config.mjs.
  * `waitForDatabase: false` resolves once it listens, for a server whose database can't be reached.
+ * `output()` is what it has logged so far.
  */
 export async function startServer({ database, env = {}, waitForDatabase = true }) {
 	const port = await freePort();
@@ -73,7 +74,7 @@ export async function startServer({ database, env = {}, waitForDatabase = true }
 		});
 	});
 	await ready;
-	return { base: `http://127.0.0.1:${port}`, exited };
+	return { base: `http://127.0.0.1:${port}`, exited, output: () => output };
 }
 
 /** Stops the child server after each test. Call once at the top level of a test file that uses startServer(). */
