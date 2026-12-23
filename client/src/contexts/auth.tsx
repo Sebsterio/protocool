@@ -101,6 +101,7 @@ const confirmLoss = (unsent: number) =>
 	);
 /** The same once the session has ended, about changes that another tab saved in the meantime. */
 const confirmLateLoss = (unsent: number) =>
+	unsent === 0 ||
 	window.confirm(
 		`You're logged out, but ${unsent} ${unsent === 1 ? "change" : "changes"} saved in another tab ${unsent === 1 ? "hasn't" : "haven't"} been sent. Delete ${unsent === 1 ? "it" : "them"} from this device?`
 	);
@@ -159,35 +160,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[setSessionUser, showAlert]
 	);
 
-	/** Looks the session up again. Resolves false when the server couldn't be reached: then nothing changes. */
-	const lookUp = useCallback(async () => {
+	/**
+	 * Looks the session up again. Resolves false when the server couldn't be reached: then nothing changes. A lookup that a
+	 * newer one has overtaken changes nothing either, and resolves as the newer one does.
+	 */
+	const newestLookup = useRef<Promise<boolean> | null>(null);
+	const lookUp = useCallback(() => {
 		const mine = ++decisions.current;
 		const isOvertaken = () => decisions.current !== mine;
-		try {
-			const hadOwner = !!(await getMeta("accountId"));
-			const session = await authApi.getSession();
-			// The device was cleared, but the session goes on: join them, as a reload would. Not when it was cleared during
-			// the lookup, since a logout elsewhere does that right after it has ended the session
-			const isUnclaimed = !hadOwner && (await getMode()) !== "guest";
-			if (isOvertaken()) return true;
-			if (session && isUnclaimed) await joinDevice(session.id);
-			const owner = await getMeta("accountId");
-			if (isOvertaken()) return true;
-			// Signed in before, but no session (#124) or another account's (#222) now: say so, keep the local data and the
-			// outbox. When the data is gone too, there is nothing left to sync.
-			const previous = userRef.current;
-			if (previous && previous.id === owner && session?.id !== owner)
-				showAlert(session ? SESSION_REPLACED : SESSION_EXPIRED);
-			// A session of someone else than the account the device holds isn't ours to sync
-			const next = session && session.id === owner ? session : null;
-			setSessionUser(next);
-			// A user this tab didn't sync for: start now, also when a refused sync has stopped the triggers
-			if (next && next.id !== previous?.id) void syncNow();
-			return true;
-		} catch {
-			// Offline or the server is down: keep what we have.
-			return false;
-		}
+		const run = async (): Promise<boolean> => {
+			try {
+				const hadOwner = !!(await getMeta("accountId"));
+				const session = await authApi.getSession();
+				// The device was cleared, but the session goes on: join them, as a reload would. Not when it was cleared during
+				// the lookup, since a logout elsewhere does that right after it has ended the session
+				const isUnclaimed = !hadOwner && (await getMode()) !== "guest";
+				if (isOvertaken()) return overtaken();
+				if (session && isUnclaimed) await joinDevice(session.id);
+				const owner = await getMeta("accountId");
+				const isGuest = (await getMode()) === "guest";
+				if (isOvertaken()) return overtaken();
+				// Signed in before, but no session (#124) or another account's (#222) now: say so, keep the local data and the
+				// outbox. When the data is gone too, there is nothing left to sync.
+				const previous = userRef.current;
+				if (previous && previous.id === owner && session?.id !== owner)
+					showAlert(session ? SESSION_REPLACED : SESSION_EXPIRED);
+				// A session of someone else than the account the device holds isn't ours to sync. In guest mode nothing syncs, so
+				// the tab mustn't look signed in
+				const next = session && session.id === owner && !isGuest ? session : null;
+				setSessionUser(next);
+				// A user this tab didn't sync for: start now, also when a refused sync has stopped the triggers
+				if (next && next.id !== previous?.id) void syncNow();
+				return true;
+			} catch {
+				// Offline or the server is down: keep what we have.
+				return isOvertaken() ? overtaken() : false;
+			}
+		};
+		const self = run();
+		newestLookup.current = self;
+		// Without a newer lookup, something else has decided who the user is
+		const overtaken = () => (newestLookup.current === self ? true : (newestLookup.current ?? true));
+		return self;
 	}, [setSessionUser, showAlert]);
 	const refresh = useCallback(async () => void (await lookUp()), [lookUp]);
 
@@ -239,8 +253,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				owner = device.owner;
 				if (isFirst || owner === userId()) return;
 				setSessionUser(null);
-				// Log out is ending the session: it looks up itself when that fails
-				if (!isLeaving.current) follow();
+				// Log out is ending the session, unless someone has signed in since. It looks up itself when that fails
+				if (!isLeaving.current || owner) follow();
 			},
 			// The parts of the UI that read the database show the failure (A-4)
 			() => undefined
@@ -319,8 +333,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			]);
 		if (userId() !== null) return;
 		setSessionUser(null); // an answer that is still on its way comes too late
-		await startGuest(device);
-	}, [lookUp, setSessionUser, userId]);
+		try {
+			await startGuest(device);
+		} catch (error) {
+			follow(); // another tab has changed the device
+			throw error;
+		}
+	}, [follow, lookUp, setSessionUser, userId]);
 
 	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so
 	// only the server can end it: if signing out fails (offline, server down) the user stays signed in and sees an
@@ -342,6 +361,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					}
 					setSessionUser(null);
 				};
+				// If the user keeps a change that another tab saved since then, the device is left as after an expired session
+				const clear = async (device: Device, agreed: Unsent) => {
+					const isCleared = await clearOwn(id, device, agreed);
+					if (!isCleared) showAlert(CHANGES_KEPT);
+					return isCleared;
+				};
 				const device = await readDevice();
 				if (!device.owner) {
 					// Another tab has cleared the device: nothing of this account is left to send. That doesn't prove its session
@@ -355,7 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					} finally {
 						isLeaving.current = false;
 					}
-					return clearOwn(id, await readDevice(), []);
+					return clear(await readDevice(), []);
 				}
 				if (device.owner !== id) throw new OtherAccount();
 				await syncNow();
@@ -367,10 +392,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				}
 				if (!confirmLoss(unsent.length)) return false;
 				await endSession();
-				// If the user keeps a change that another tab saved since then, the device is left as after an expired session
-				const isCleared = await clearOwn(id, device, unsent);
-				if (!isCleared) showAlert(CHANGES_KEPT);
-				return isCleared;
+				return clear(device, unsent);
 			}),
 		[follow, forAccount, setSessionUser, showAlert]
 	);

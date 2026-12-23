@@ -8,7 +8,7 @@ import { joinDevice } from "@/data/local-data.ts";
 import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
 import { useEffect } from "react";
@@ -946,6 +946,38 @@ describe("another tab changes the device's data", () => {
 		);
 	});
 
+	it("#222: a lookup that is overtaken by one that fails is still made again", async () => {
+		await startAccount();
+		let refresh;
+		const Probe = () => {
+			({ refresh } = useAuth());
+			return null;
+		};
+		await renderAt(Account, { url: "/account", user, Startup: Probe });
+		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		const late = Promise.withResolvers();
+		const first = Promise.withResolvers();
+		server.use(
+			http.get("*/api/auth/get-session", async () => {
+				first.resolve();
+				await late.promise;
+				return HttpResponse.json(null);
+			})
+		);
+		await setMeta("accountId", "u2"); // Bob signs in there
+		await first.promise;
+		server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
+		await act(refresh); // as after a refused sync
+		late.resolve();
+		await flushIo();
+		answerSession(u2);
+		globalThis.dispatchEvent(new Event("online"));
+
+		expect(
+			await screen.findByRole("heading", { name: "Welcome, Bob" }, { timeout: 2000 })
+		).toBeVisible();
+	});
+
 	it("#222: a session lookup that answers late doesn't undo a newer one", async () => {
 		await signedInAccountPage();
 		const late = Promise.withResolvers();
@@ -1015,6 +1047,46 @@ describe("another tab changes the device's data", () => {
 			expect(await getMode()).toBe("account");
 		});
 
+		it("#222: a double click signs in too", async () => {
+			await signedOutPage();
+			server.use(
+				http.get("*/api/auth/get-session", async () => {
+					await delay(50);
+					return HttpResponse.json({ user, session: { id: "s2" } });
+				})
+			);
+			await userEvent.dblClick(screen.getByRole("button", { name: "Continue as guest" }));
+
+			expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+			await flushIo();
+			expect(await getMode()).toBe("account");
+		});
+
+		it("#222: a lookup made again later doesn't sign in over the guest mode chosen meanwhile", async () => {
+			await signedInAccountPage();
+			server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
+			await clearedElsewhere();
+			await joinDevice("u2");
+			await screen.findByText(CLEARED);
+			await waitFor(() => expect(screen.getByRole("button", { name: "Log in" })).toBeVisible());
+			await flushIo();
+			await skip();
+			await waitFor(async () => expect(await getMode()).toBe("guest"));
+			let asked = 0;
+			server.use(
+				http.get("*/api/auth/get-session", () => {
+					asked++;
+					return HttpResponse.json({ user: u2, session: { id: "s2" } });
+				})
+			);
+			globalThis.dispatchEvent(new Event("online"));
+			await waitFor(() => expect(asked).toBeGreaterThan(0));
+			await flushIo();
+
+			expect(screen.queryByRole("heading", { name: /Welcome/ })).toBeNull();
+			expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		});
+
 		it.each([
 			["there is no session", () => HttpResponse.json(null)],
 			["the server can't be reached", () => HttpResponse.error()],
@@ -1027,14 +1099,19 @@ describe("another tab changes the device's data", () => {
 			await waitFor(async () => expect(await getMode()).toBe("guest"), { timeout: 4500 });
 		});
 
-		it("#222: changes nothing when another user has signed in meanwhile", async () => {
+		it("#222: changes nothing when another user has signed in meanwhile, and the tab becomes theirs", async () => {
 			await signedOutPage();
+			answerSession(u2);
 			server.use(
-				http.get("*/api/auth/get-session", async () => {
-					await clearedElsewhere();
-					await joinDevice("u2");
-					return HttpResponse.error();
-				})
+				http.get(
+					"*/api/auth/get-session",
+					async () => {
+						await clearedElsewhere();
+						await joinDevice("u2");
+						return HttpResponse.error();
+					},
+					{ once: true }
+				)
 			);
 			await skip();
 
@@ -1043,6 +1120,9 @@ describe("another tab changes the device's data", () => {
 			);
 			await flushIo();
 			expect(await getMode()).toBe("account");
+			await waitFor(() =>
+				expect(screen.getByRole("heading", { name: "Welcome, Bob" })).toBeVisible()
+			);
 		});
 	});
 });
