@@ -11,6 +11,9 @@
 //   - no changed file is one the user merges (userMerges: .claude/**, .github/**, .codex/**, .agents/**, any CLAUDE.md
 //     or AGENTS.md, docs/spec/**, docs/decisions/**, and the agent and secret-scan config).
 //   When the PR can't be read, the merge is blocked.
+// - Releases to production are the user's to start and approve (ADR 0010): `gh workflow run` works for preview.yml only,
+//   and `gh run rerun` not for a run of the Release workflow, or one that can't be looked up. An approval is a gh api
+//   write, so it is blocked too.
 // - Also blocked: gh api writes (except creating or editing a milestone) and GraphQL mutations, retargeting a PR to
 //   main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, printing the token, git
 //   credential, and calling api.github.com with curl or Invoke-RestMethod.
@@ -22,7 +25,8 @@
 //   through .claude/skills/codex/run.mjs, which sets the sandbox and keeps the user's Codex config out.
 // If the hook itself fails, the call is blocked (fail closed).
 //
-// Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
+// Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files }, and GUARD_RUN_FIXTURE to one with { workflowName },
+// instead of calling gh.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -447,6 +451,31 @@ function checkApi(args) {
 		: `gh api ${effective} calls are not allowed; use a gh subcommand (pr, issue, label, run)`;
 }
 
+// `gh run rerun [<run>] [--job <job>] [--failed] [--debug]`. The run's workflow decides.
+function checkRerun(args, cwd) {
+	const RELEASE = "a release to production is the user's to start (ADR 0010)";
+	const target = [];
+	for (let i = 0; i < args.length; i++) {
+		const [flag, inline] = args[i].startsWith("--") ? splitFlag(args[i]) : [args[i]];
+		if (["-R", "--repo", "-j", "--job"].includes(flag))
+			target.push(flag, inline ?? args[++i] ?? "");
+		else if (!flag.startsWith("-")) target.push(flag);
+		else if (!["--failed", "--debug", "-d"].includes(flag))
+			return `can't tell which run ${flag} means; ${RELEASE}`;
+	}
+	let workflow;
+	try {
+		workflow = JSON.parse(
+			process.env.GUARD_RUN_FIXTURE
+				? readFileSync(process.env.GUARD_RUN_FIXTURE, "utf8")
+				: gh(["run", "view", ...target, "--json", "workflowName"], cwd)
+		).workflowName;
+	} catch (e) {
+		return `couldn't look up the run (${String(e.message || e).split("\n")[0]}); ${RELEASE}`;
+	}
+	return !workflow || /release/i.test(workflow) ? RELEASE : "";
+}
+
 const BLOCKED_SUBCOMMANDS = {
 	repo: ["edit", "delete", "rename", "archive", "unarchive"],
 	secret: ["set", "delete", "remove"],
@@ -492,6 +521,9 @@ function checkGh(tokens, cwd, alone) {
 	}
 	if (cmd === "auth" && sub === "status" && args.some((a) => a === "--show-token" || a === "-t"))
 		return "printing the GitHub token is not allowed";
+	if (cmd === "workflow" && sub === "run" && args[0] !== "preview.yml")
+		return "gh workflow run works for preview.yml only (name it first): a release to production is the user's to start (ADR 0010)";
+	if (cmd === "run" && sub === "rerun") return checkRerun(lead.concat(args), cwd);
 	if (cmd === "api") return checkApi([sub, ...args].filter((x) => x !== undefined));
 	if (BLOCKED_SUBCOMMANDS[cmd]?.includes(sub))
 		return `gh ${cmd} ${sub} changes repo, account or gh settings; the user does that`;

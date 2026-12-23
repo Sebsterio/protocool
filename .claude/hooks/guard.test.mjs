@@ -178,6 +178,51 @@ test("merge: bypasses are blocked", () => {
 	);
 });
 
+test("release: starting, rerunning and approving one is blocked", () => {
+	const workflow = (workflowName) => {
+		const path = join(tmp, `run-${++fixtures}.json`);
+		writeFileSync(path, JSON.stringify({ workflowName }));
+		return { GUARD_RUN_FIXTURE: path };
+	};
+	const missing = { GUARD_RUN_FIXTURE: join(tmp, "missing.json") };
+	blocks([
+		"gh workflow run release.yml",
+		"gh workflow run Release -f commit=abc1234",
+		"gh workflow run 12345678",
+		"gh workflow run",
+		"gh workflow run --ref main release.yml",
+		"gh -R o/r workflow run release.yml",
+		"bash -c 'gh workflow run release.yml'",
+		"cd x && gh workflow run release.yml --ref main",
+		"gh api -X POST repos/o/r/actions/workflows/release.yml/dispatches -f ref=main",
+		"gh api repos/o/r/actions/runs/1/pending_deployments -f state=approved -F 'environment_ids[]=1'",
+		"gh api -X POST repos/o/r/actions/runs/1/rerun",
+	]);
+	const reruns = [
+		"gh run rerun 123",
+		"gh run rerun 123 --failed",
+		"gh run rerun --job 456",
+		"gh run rerun --job=456 -R o/r --debug",
+	];
+	blocks(reruns, workflow("Release"));
+	blocks(reruns, workflow(""));
+	blocks(reruns, missing);
+	allows(reruns, workflow("CI"));
+	blocks(["gh run rerun 123 --unknown"], workflow("CI"));
+	allows(
+		[
+			"gh workflow run preview.yml",
+			"gh workflow list",
+			"gh workflow view release.yml",
+			"gh run view 123 --log",
+			"gh run watch 123",
+			"gh run list --workflow release.yml",
+			"gh issue comment 29 --body 'Start it with gh workflow run release.yml'",
+		],
+		missing
+	);
+});
+
 test("admin: blocks repo-admin commands and API writes, allows reads", () => {
 	blocks([
 		"gh api -X PUT repos/o/r/pulls/7/merge",
