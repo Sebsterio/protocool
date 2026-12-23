@@ -46,12 +46,12 @@ describe("Tracker page", () => {
 		expectExpanded(false);
 
 		const show = screen.getByRole("button", { name: "Show target names" });
-		expect(show).toHaveTextContent("<>");
+		const expandIcon = show.querySelector("svg path").getAttribute("d");
 		await userEvent.click(show);
 		expectExpanded(true);
 
 		const hide = screen.getByRole("button", { name: "Hide target names" });
-		expect(hide).toHaveTextContent("><");
+		expect(hide.querySelector("svg path").getAttribute("d")).not.toBe(expandIcon);
 		expect(hide).toHaveFocus();
 		await userEvent.click(hide);
 		expectExpanded(false);
