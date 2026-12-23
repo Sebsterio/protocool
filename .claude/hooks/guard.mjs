@@ -31,6 +31,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const TAIL = "Don't retry in another form; if it's needed, ask the user.";
+const RETRY = "Retrying like that is fine";
 const SECRETS = ".env files hold secrets and stay unread and unchanged; refer to variables by name";
 
 // ---- Parsing shell commands ----
@@ -452,17 +453,16 @@ function checkApi(args) {
 }
 
 // `gh run rerun [<run>] [--job <job>] [--failed] [--debug]`. The run's workflow decides.
-function checkRerun(args, cwd) {
+function checkRerun(words, cwd) {
 	const RELEASE = "a release to production is the user's to start (ADR 0010)";
 	const target = [];
+	// A redirect isn't an argument: `2>&1`, `2>$null`, or `2> out`, whose target is a word of its own
+	const args = words.filter(
+		(w, i) => !/^(\d*|&)[<>]/.test(w) && !/^(\d*|&)[<>]+$/.test(words[i - 1] ?? "")
+	);
 	if (args.some((a) => /[$`]/.test(a)))
-		return "write the run's number itself, not a variable or $(…), so that the guard can look it up; retrying like that is fine";
+		return `write the run's number itself, not a variable or $(…), so that the guard can look it up. ${RETRY}`;
 	for (let i = 0; i < args.length; i++) {
-		// A redirect isn't an argument: `2>&1`, `>out`, or `2> out`, whose target is a token of its own
-		if (/^(\d*|&)[<>]/.test(args[i])) {
-			if (/[<>]$/.test(args[i])) i++;
-			continue;
-		}
 		const [flag, inline] = /^-[Rj]./.test(args[i])
 			? [args[i].slice(0, 2), args[i].slice(2)]
 			: splitFlag(args[i]);
@@ -815,7 +815,7 @@ async function main() {
 			}
 			for (const tokens of segs) {
 				const reason = checkGh(tokens, cwd, segs.length === 1) || checkOther(tokens);
-				if (reason) block(`${reason}. ${TAIL}`);
+				if (reason) block(reason.endsWith(RETRY) ? `${reason}.` : `${reason}. ${TAIL}`);
 			}
 			const codex = checkCodex(command);
 			if (codex) block(`${codex}.`);

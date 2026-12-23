@@ -210,6 +210,7 @@ test("release: starting, rerunning and approving one is blocked", () => {
 		"gh run rerun 123 -Ro/r",
 		"gh run rerun 123 --failed 2>&1 | tail -3",
 		"gh run rerun 123 2>/dev/null",
+		"gh run rerun 123 --failed 2>$null",
 		"gh run rerun 123 2> /dev/null && gh run watch 123",
 	];
 	blocks(reruns, workflow("Release"));
