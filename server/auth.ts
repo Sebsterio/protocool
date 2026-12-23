@@ -54,6 +54,13 @@ const DisplayName = cleanString()
 	.max(100)
 	.refine((name) => name.trim().length > 0);
 
+/**
+ * What Better Auth logs as an error when it rightly refuses a request (403). Anyone can send one, and errors email the
+ * owner (scripts/setup-gcp.sh), so these are warnings here.
+ */
+const REFUSAL =
+	/^(Invalid (origin|callbackURL|redirectURL|errorCallbackURL|newUserCallbackURL): |Blocked cross-site navigation)/;
+
 export interface AuthOptions {
 	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
 	appOrigin: string;
@@ -196,7 +203,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		// Through pino (JSON lines, redaction) at the same levels. Messages only: arguments can hold request data.
 		logger: {
 			level: "warn",
-			log: (level, message) => logger[level]({ component: "better-auth" }, message),
+			log: (level, message) =>
+				logger[REFUSAL.test(message) ? "warn" : level]({ component: "better-auth" }, message),
 		},
 	});
 }
