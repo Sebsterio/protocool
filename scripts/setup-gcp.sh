@@ -13,8 +13,9 @@
 # one, find its number with `gcloud secrets versions list <secret> --project=<project>`, remove it with
 # `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again.
 #
-# Not here: the spend caps (Google Cloud console), GitHub's `production` environment, and the backup job with its
-# schedule (#29, steps 8 and 11).
+# It also builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that.
+#
+# Not here: the spend caps (Google Cloud console) and GitHub's `production` environment (#29, step 8).
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
@@ -193,6 +194,31 @@ create_service() { # project, the service account that deploys
 		--member="serviceAccount:$(account "$1" "$2")" --role=roles/iam.serviceAccountUser
 }
 
+# The daily backup: a job that runs as `backup`, and a schedule that starts it. Cloud Shell has Docker.
+create_backup() { # project
+	local job=backup account image uri action=create
+	account=$(account "$1" backup)
+	if ! has_value "$1" mongo-uri-backup; then
+		echo "Skipped: the job needs mongo-uri-backup, which has no value yet"
+		return
+	fi
+	image="$REGION-docker.pkg.dev/$1/$REPOSITORY/$job:$(date -u +%Y%m%d-%H%M%S)"
+	docker build --pull --tag="$image" "$(dirname "$0")/../backup"
+	retry gcloud auth configure-docker "$REGION-docker.pkg.dev"
+	retry docker push "$image"
+	retry gcloud run jobs deploy "$job" --project="$1" --region="$REGION" --image="$image" \
+		--service-account="$account" --set-env-vars="BUCKET=$1-backups" \
+		--set-secrets="MONGO_URI=mongo-uri-backup:latest" \
+		--cpu=1 --memory=1Gi --tasks=1 --max-retries=1 --task-timeout=10m
+	retry gcloud run jobs add-iam-policy-binding "$job" --project="$1" --region="$REGION" \
+		--member="serviceAccount:$account" --role=roles/run.invoker
+	uri="https://run.googleapis.com/v2/projects/$1/locations/$REGION/jobs/$job:run"
+	exists gcloud scheduler jobs describe "$job" --project="$1" --location="$REGION" && action=update
+	retry gcloud scheduler jobs "$action" http "$job" --project="$1" --location="$REGION" \
+		--schedule="30 3 * * *" --time-zone=Etc/UTC --uri="$uri" --http-method=POST \
+		--oauth-service-account-email="$account"
+}
+
 # Google may give its default account the Editor role on a new project. Nothing here uses that account.
 drop_default_editor() { # project
 	local editors member
@@ -252,6 +278,9 @@ ask_secret "$PROD" mongo-uri-backup "Production database address, for the read-o
 
 step "Production: service"
 create_service "$PROD" releaser
+
+step "Production: daily backup"
+create_backup "$PROD"
 drop_default_editor "$PROD"
 
 # ----------------- Previews -----------------
