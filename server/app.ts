@@ -17,8 +17,10 @@ import { pinoHttp } from "pino-http";
 
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
+import { MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
 import { createLogger, serializeError, serializeRequest, serializeResponse } from "./logger.ts";
 import { apiNotFound, errorHandler } from "./middleware/errors.ts";
+import { createRateLimiter } from "./rate-limit.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
 import * as library from "./routes/library.ts";
@@ -54,12 +56,14 @@ export interface AppOptions {
 	appOrigin?: string;
 	/** Default BETTER_AUTH_SECRET. */
 	authSecret?: string;
+	/** Per account; default MAX_REQUESTS_PER_MINUTE. */
+	maxRequestsPerMinute?: number;
 	routes?: (app: Express) => void;
 }
 
 /**
  * Builds the app. The options are for tests: `logger` to capture log output, `trustProxyHops` to override
- * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, and `routes(app)` to mount extra routes ahead of the 404 and
+ * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, `maxRequestsPerMinute` for the rate limit, and `routes(app)` to mount extra routes ahead of the 404 and
  * error handlers.
  */
 export function createApp({
@@ -67,6 +71,7 @@ export function createApp({
 	trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS),
 	appOrigin = parseAppUrl(process.env.APP_URL),
 	authSecret = parseAuthSecret(process.env.BETTER_AUTH_SECRET),
+	maxRequestsPerMinute = MAX_REQUESTS_PER_MINUTE,
 	routes,
 }: AppOptions = {}): Express {
 	const app = express();
@@ -149,6 +154,7 @@ export function createApp({
 	const route = createRoute(app, {
 		appOrigin,
 		getAuth,
+		limitRate: createRateLimiter(maxRequestsPerMinute),
 		checkResponses: process.env.NODE_ENV !== "production",
 	});
 	for (const area of [health, library, syncRoute]) area.register(route);
