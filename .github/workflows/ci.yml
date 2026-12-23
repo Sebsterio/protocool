@@ -215,8 +215,8 @@ jobs:
             test-results/
           retention-days: 7
 
-  # The Docker image: builds it and tests it against an in-memory MongoDB (scripts/image-smoke.mjs). On main,
-  # `publish` then stores it.
+  # The Docker images, the app's and the daily backup's: builds them and tests them against an in-memory MongoDB
+  # (scripts/image-smoke.mjs, scripts/backup-smoke.mjs). On main, `publish` then stores the app's.
   image:
     name: image
     needs: changes
@@ -252,6 +252,10 @@ jobs:
         run: docker build -t protocool .
       - name: Test the image
         run: node scripts/image-smoke.mjs protocool
+      - name: Build the backup image
+        run: docker build -t protocool-backup backup
+      - name: Test the backup image
+        run: node scripts/backup-smoke.mjs protocool-backup
       - name: Hand the image to the publish job
         if: github.event_name == 'push'
         run: |

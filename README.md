@@ -93,6 +93,11 @@ means the newest. The new version gets the visitors only once it works. To go ba
 summary of each release names the version before it (`.github/workflows/release.yml`). That works for commits of the last
 30 days and for the newest 10, because older images are deleted.
 
+### Backups
+A Cloud Run job dumps the production database every night into a private bucket, which keeps each backup for 30 days
+(`backup/`, set up by `scripts/setup-gcp.sh`). `scripts/restore-test.sh` restores one into a throwaway database, to show
+that it works. Its header says how to restore for real.
+
 ### Checks
 
 ```powershell
