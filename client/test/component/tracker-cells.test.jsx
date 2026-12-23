@@ -104,7 +104,7 @@ describe("Tracker rows", () => {
 		expect(globalThis.document.activeElement).toHaveAccessibleName(/^stretch, /);
 	});
 
-	it("T-12: after midnight the days stay in place while a cell is clicked, and move when the user comes back", async () => {
+	it("T-2: after midnight the days stay in place while a cell is clicked, and move when the user comes back", async () => {
 		const { container } = await setupTracker();
 		const dates = () =>
 			[...container.querySelectorAll(".entry")].map((cell) => cell.id.slice(13, 23)).sort();
@@ -325,5 +325,18 @@ describe("Tracker cells: details and level are independent", () => {
 		const planUnderDone = cellWrapper(container, NOW, ROW.stretch);
 		expect(attrOf(planUnderDone, "data-level")).toBe("done");
 		expect(lines(planUnderDone).map((l) => l.getAttribute("data-line"))).toEqual(["plan"]);
+	});
+});
+
+describe("Tracker at midnight", () => {
+	fixToday({ also: ["setInterval", "clearInterval"] });
+
+	it("T-2: the next day becomes today within a minute", async () => {
+		const { container } = await setupTracker();
+		const marked = () => container.querySelector(".tracker-column--today .entry").id;
+		expect(marked()).toContain("2026-12-10");
+		vi.setSystemTime(new Date(2026, 11, 11, 0, 0, 1));
+		act(() => vi.advanceTimersByTime(60_000));
+		expect(marked()).toContain("2026-12-11");
 	});
 });

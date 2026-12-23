@@ -5,8 +5,8 @@ import { toLocalDate } from "@/utils/date";
 const CHECK_MS = 60_000;
 
 /**
- * Today's local date. After midnight it changes when the user comes back to the app, or within a minute, and never in the
- * middle of a click: that would move the days away from under the pointer.
+ * Today's local date. After midnight it changes when the user comes back to the app, or within a minute, and not with a
+ * render: a click on a cell causes one, which would move the days away from under the pointer (T-2).
  */
 export const useToday = () => {
 	const [today, setToday] = useState(() => toLocalDate(new Date()));

@@ -2,7 +2,9 @@
 
 ## Grid
 - **T-1** The timeline: columns are days, the past to the left, the future to the right.
-- **T-2** On opening, today's column is in the middle. Exactly one column is today's. *(the last part is today)*
+- **T-2** On opening, today's column is in the middle. Exactly one column is today's. *(the last part is today)* After
+  midnight the next day becomes today within a minute, or when the user comes back to the app, but not because a cell
+  is clicked: the click opens the day that was clicked. *(derived)*
 - **T-3** The timeline scrolls horizontally without end, in both directions.
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
   the target's icon and name. *(derived)* The column has two states: narrow, the default, where a target with an icon

@@ -102,7 +102,7 @@ test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the
 	}
 });
 
-test("T-12: the first click after midnight opens the cell that was clicked", async ({ page }) => {
+test("T-2: the first click after midnight opens the cell that was clicked", async ({ page }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 	const modal = new EntryModal(page);
