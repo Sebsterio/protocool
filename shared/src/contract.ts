@@ -75,7 +75,7 @@ export const ErrorCode = z.enum([
 	"conflict", // 409: the session is another account's than the one the request names (ACCOUNT_HEADER)
 	"payload_too_large", // 413
 	"unsupported_media_type", // 415
-	"too_many_requests", // 429 (Better Auth's limiter, step 8)
+	"too_many_requests", // 429 (Better Auth's limiter, and an account's own limits: server/limits.ts)
 	"internal", // 500
 	"unavailable", // 503 (health)
 ]);
@@ -86,7 +86,7 @@ export const ErrorBody = z.object({
 		code: ErrorCode,
 		message: z.string(),
 		/**
-		 * Validation failures only: the failing paths, dot-joined (`targets.2.name`, `query.limit`), at most 20. Paths
+		 * Validation failures, and changes that don't fit in the account's storage: the failing paths, dot-joined (`targets.2.name`, `query.limit`), at most 20. Paths
 		 * only, never the values that were sent.
 		 */
 		fields: z.array(z.string()).max(20).optional(),

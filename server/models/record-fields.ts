@@ -8,6 +8,8 @@ export const recordFields = {
 	rev: { type: Number, required: true },
 	deleted: { type: Boolean, required: true },
 	data: { type: mongoose.Schema.Types.Mixed },
-	/** Per device (node), the highest clamped stamp this record was sent (server/sync/sync.ts): retries are ignored. */
+	/** What the record counts for in the user's storage limit (sync-counter.ts), in bytes. */
+	size: { type: Number },
+	/** Per device (node), the highest clamped stamp this record was sent, so that retries are ignored (sync/replay.ts). */
 	clamped: { type: mongoose.Schema.Types.Mixed },
 };

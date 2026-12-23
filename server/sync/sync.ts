@@ -3,6 +3,7 @@
 import {
 	type Change,
 	type ChangeRef,
+	type Hlc,
 	type PulledChange,
 	SYNC_LIMITS,
 	type SyncRequest,
@@ -13,12 +14,15 @@ import {
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
+import { MAX_SYNC_BYTES, RECORD_OVERHEAD_BYTES } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
 import EntryRecord from "../models/entry-record.ts";
 import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
 import SyncCounter from "../models/sync-counter.ts";
 import { lockOwner } from "../owner.ts";
+
+import { type Clamped, forgetPassed, isReplay, rememberClamped } from "./replay.ts";
 
 // The three models share one schema shape; this types them as one.
 const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
@@ -57,19 +61,39 @@ export async function sync(
 	return { accepted, ignored, ...page };
 }
 
-/**
- * A clamped stamp is clamped again on a retry, to a later time, and could then win over a newer edit. So a record
- * remembers, per device (the stamp's node), the highest clamped stamp it was sent, accepted or not. A device's stamps
- * only increase, so a change from that device at or below it is a retry, or older than the device's own later edit:
- * either way it's ignored. The memory holds one stamp per device that ever ran fast.
- */
-const nodeOf = (hlc: string) => hlc.slice(-16);
-const rememberClamped = (hlc: string) => ({ $max: { [`clamped.${nodeOf(hlc)}`]: hlc } });
-
-interface Stored {
-	hlc?: string;
-	clamped?: Record<string, string>;
+/** A record as it is now, changes from this request included. */
+interface Current {
+	hlc: Hlc | undefined;
+	clamped: Clamped;
+	/** What it counts for in the storage limit; 0 when it isn't stored yet. */
+	size: number;
 }
+
+const byteLength = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+/** What a change's record counts for in the storage limit, without its memory of clamped stamps. */
+const sizeOf = (change: Change) =>
+	RECORD_OVERHEAD_BYTES + (change.deleted ? 0 : byteLength(change.data));
+
+/** What a record's memory of clamped stamps counts for: with 32 devices it is far bigger than a small record. */
+const memorySize = (clamped: Clamped) =>
+	Object.keys(clamped).length > 0 ? byteLength(clamped) : 0;
+
+/**
+ * The changes with their place in the request, deletions first, so that the room they free is there for the others. Two
+ * changes to one record don't depend on this order: their stamps decide.
+ */
+const deletionsFirst = (changes: Change[]) =>
+	[...changes.entries()].sort(([, a], [, b]) => Number(b.deleted) - Number(a.deleted));
+
+/** At most this many paths fit in an error (ErrorBody.fields). The client sends the rest again and hears of the others. */
+const MAX_FIELDS = 20;
+
+/** The update that stores the memory of clamped stamps; an empty one is no field at all. */
+const storeClamped = (clamped: Clamped) =>
+	Object.keys(clamped).length > 0
+		? { $set: { clamped }, $unset: {} }
+		: { $set: {}, $unset: { clamped: 1 } };
 
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
@@ -87,61 +111,106 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		if (!counter) throw new Error("sync counter upsert returned nothing");
 		const firstRev = counter.rev - changes.length + 1;
 		const now = Date.now();
-		// Each record as it was before this request.
-		const before = new Map<string, Stored | null>();
-		// Records already written by this request: the stamp the client sent and the one stored.
-		const written = new Map<string, { sent: string; stored: string }>();
+		const records = new Map<string, Current>();
+		// The stamp the client sent for the records already written by this request.
+		const written = new Map<string, Hlc>();
+		let bytes = counter.bytes ?? 0;
+		/** The indexes of the changes that don't fit in the storage limit. */
+		const tooMuch: number[] = [];
+		/** Counts the record's new size, if it fits. One that doesn't grow always does, so a full account can be emptied. */
+		const resize = (record: Current, size: number): boolean => {
+			const grows = size - record.size;
+			if (grows > 0 && bytes + grows > MAX_SYNC_BYTES) return false;
+			bytes += grows;
+			record.size = size;
+			return true;
+		};
 
-		for (const [i, change] of changes.entries()) {
+		for (const [i, change] of deletionsFirst(changes)) {
 			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
 			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
 			const key = `${change.type}:${change.id}`;
-			const clamped = clampHlc(change.hlc, now);
-			const remember = clamped !== change.hlc ? rememberClamped(change.hlc) : undefined;
 
-			if (!before.has(key)) {
-				before.set(
-					key,
-					await Record.findOne(filter, { hlc: 1, clamped: 1 }, { session }).lean<Stored | null>()
-				);
+			let record = records.get(key);
+			if (!record) {
+				const found = await Record.findOne(
+					filter,
+					{ hlc: 1, clamped: 1, size: 1 },
+					{ session }
+				).lean<Partial<Current> | null>();
+				record = { hlc: found?.hlc, clamped: found?.clamped ?? {}, size: found?.size ?? 0 };
+				records.set(key, record);
 			}
-			const stored = before.get(key);
-			const highest = stored?.clamped?.[nodeOf(change.hlc)];
-			if (highest !== undefined && change.hlc <= highest) {
+			if (isReplay(record.clamped, change.hlc)) {
 				ignored.push(ref);
 				continue;
 			}
 
-			const earlier = written.get(key);
-			let hlc: string;
-			if (earlier) {
-				// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can
-				// tie on the wall time, so the stored stamp never goes backwards.
-				hlc = clamped > earlier.stored ? clamped : earlier.stored;
-				if (change.hlc <= earlier.sent) hlc = "";
-			} else {
-				hlc = isNewer(clamped, stored?.hlc) ? clamped : "";
-			}
-			if (!hlc) {
+			const stamp = clampHlc(change.hlc, now);
+			const wasClamped = stamp !== change.hlc;
+			const remembered = wasClamped ? rememberClamped(record.clamped, change.hlc) : record.clamped;
+
+			// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can tie on
+			// the wall time, so the stored stamp never goes backwards.
+			const sentEarlier = written.get(key);
+			const wins =
+				sentEarlier === undefined ? isNewer(stamp, record.hlc) : change.hlc > sentEarlier;
+			if (!wins) {
 				// The record exists (it was stored, or written earlier in this request).
-				if (remember) await Record.updateOne(filter, remember, { session });
+				if (wasClamped) {
+					const size = record.size - memorySize(record.clamped) + memorySize(remembered);
+					if (!resize(record, size)) {
+						tooMuch.push(i);
+						continue;
+					}
+					record.clamped = remembered;
+					await Record.updateOne(filter, { $set: { clamped: remembered, size } }, { session });
+				}
 				ignored.push(ref);
 				continue;
 			}
+
+			const hlc = isNewer(stamp, record.hlc) ? stamp : record.hlc!;
+			const clamped = forgetPassed(remembered, hlc);
+			const size = sizeOf(change) + memorySize(clamped);
+			if (!resize(record, size)) {
+				// There is nothing to delete for a record the server never had (one it refused earlier, say)
+				if (change.deleted && record.hlc === undefined) ignored.push(ref);
+				else tooMuch.push(i);
+				continue;
+			}
+			record.hlc = hlc;
+			record.clamped = clamped;
+			written.set(key, change.hlc);
 
 			const rev = firstRev + i;
-			const set = change.deleted
-				? { hlc, rev, deleted: true }
-				: { hlc, rev, deleted: false, data: change.data };
+			const memory = storeClamped(record.clamped);
 			await Record.updateOne(
 				filter,
-				{ $set: set, ...(change.deleted ? { $unset: { data: 1 } } : {}), ...remember },
+				change.deleted
+					? {
+							$set: { hlc, rev, size, deleted: true, ...memory.$set },
+							$unset: { data: 1, ...memory.$unset },
+						}
+					: {
+							$set: { hlc, rev, size, deleted: false, data: change.data, ...memory.$set },
+							$unset: memory.$unset,
+						},
 				{ upsert: true, session }
 			);
-			written.set(key, { sent: change.hlc, stored: hlc });
 			accepted.push(ref);
 		}
+		// Refused by name, like an invalid change: the client keeps those on the device and sends the others again. This
+		// undoes the whole request.
+		if (tooMuch.length > 0)
+			throw new HttpError(
+				400,
+				"bad_request",
+				"Your account's storage is full",
+				tooMuch.slice(0, MAX_FIELDS).map((i) => `changes.${i}`)
+			);
+		await SyncCounter.updateOne({ userId: user }, { $set: { bytes } }, { session });
 	});
 	return { accepted, ignored };
 }

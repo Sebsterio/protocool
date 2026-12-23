@@ -3,11 +3,11 @@
 import { ACCOUNT_HEADER } from "@app/shared";
 import { Writable } from "node:stream";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
-import { createLogger } from "../../server/logger.ts";
+import { createLogger, serializeError } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
 
 import {
@@ -15,6 +15,7 @@ import {
 	api,
 	authed,
 	cookieHeader,
+	mongoose,
 	registerUser,
 	uniqueIp,
 	useDatabase,
@@ -244,18 +245,129 @@ describe("request logging", () => {
 			ok.body.token,
 		];
 		for (const secret of secrets) expect(text).not.toContain(secret);
-		// It does log the request: method, url, status and the redacted headers.
-		const entry = cap
-			.lines()
-			.find((l) => l.req?.url === "/api/auth/sign-in/email" && l.res?.statusCode === 200);
-		expect(entry).toMatchObject({
-			req: { method: "POST", headers: { authorization: "[Redacted]" } },
-			res: { statusCode: 200 },
+		// It does log the request: id, method, path and status, and nothing else about it (#223).
+		const entries = cap.lines().filter((l) => l.req);
+		expect(entries.length).toBeGreaterThanOrEqual(4);
+		for (const { req, res } of entries) {
+			expect(Object.keys(req).sort()).toEqual(["id", "method", "url"]);
+			expect(Object.keys(res)).toEqual(["statusCode"]);
+		}
+		expect(entries.map(({ req, res }) => [req.method, req.url, res.statusCode])).toContainEqual([
+			"POST",
+			"/api/auth/sign-in/email",
+			200,
+		]);
+	});
+
+	it("#223: a failed database write logs its type and code, not the document or MongoDB's message", async () => {
+		const cap = capturedLogger();
+		const db = mongoose.connection.db;
+		await db.collection("unique").createIndex({ note: 1 }, { unique: true });
+		await db.collection("unique").insertOne({ note: "my knee hurts" });
+		const app = createApp({
+			logger: cap.logger,
+			routes: (app) => {
+				app.get("/api/test/duplicate", async () => {
+					await db.collection("unique").insertOne({ note: "my knee hurts" });
+				});
+				app.get("/api/test/cause", async () => {
+					await db
+						.collection("unique")
+						.insertOne({ note: "my knee hurts" })
+						.catch((cause) => {
+							throw new Error("Saving failed", { cause });
+						});
+				});
+			},
 		});
-		const cookied = cap.lines().find((l) => l.req?.url === "/api/sync" && l.res);
-		expect(cookied.req.headers.cookie).toBe("[Redacted]");
-		const signedOut = cap.lines().find((l) => l.req?.url === "/api/auth/sign-out" && l.res);
-		expect(signedOut.res.headers["set-cookie"]).toBe("[Redacted]");
+		for (const path of ["/api/test/duplicate", "/api/test/cause"])
+			expect((await request(app).get(path)).status).toBe(500);
+		expect(cap.text()).not.toContain("knee");
+		const logged = cap.lines().map((l) => l.err);
+		expect(logged).toContainEqual({
+			type: "MongoServerError",
+			code: 11000,
+			stack: expect.stringMatching(/^MongoServerError\n\s+at /),
+		});
+		expect(logged).toContainEqual({
+			type: "Error",
+			message: "Saving failed",
+			stack: expect.stringMatching(/^Error: Saving failed\n\s+at /),
+			cause: expect.objectContaining({ type: "MongoServerError", code: 11000 }),
+		});
+	});
+
+	it("#223: an error of the JavaScript engine doesn't bring the query string into the log", async () => {
+		const cap = capturedLogger();
+		// Better Auth's handler can't build a URL from this Host
+		const res = await request(createApp({ logger: cap.logger }))
+			.get("/api/auth/get-session?token=query-token")
+			.set("Host", "x:99999");
+		expect(res.status).toBe(500);
+		const logged = cap.lines().find((l) => l.err);
+		expect(logged.err).toMatchObject({
+			type: "TypeError",
+			stack: expect.stringMatching(/\n\s+at /),
+		});
+		expect(cap.text()).not.toContain("query-token");
+	});
+
+	it("#223: a request whose client went away is logged without a status", async () => {
+		const cap = capturedLogger();
+		const reached = Promise.withResolvers();
+		const app = createApp({
+			logger: cap.logger,
+			routes: (app) => void app.get("/api/test/slow", () => reached.resolve()),
+		});
+		const aborted = request(app).get("/api/test/slow");
+		aborted.end(() => {});
+		await reached.promise;
+		aborted.abort();
+		await vi.waitFor(() => expect(cap.lines()).toHaveLength(1), { timeout: 5000 });
+		expect(cap.lines()[0].res).toEqual({ statusCode: null });
+	});
+
+	describe("#223: serializeError", () => {
+		it("ends a circular chain of causes", () => {
+			const a = new Error("a");
+			const b = new Error("b", { cause: a });
+			a.cause = b;
+			expect(serializeError(a)).toMatchObject({ message: "a", cause: { message: "b" } });
+		});
+
+		it.each([
+			["no constructor", Object.assign(new Error("my knee hurts"), { constructor: undefined })],
+			["a class without a name", new (class extends Error {})("my knee hurts")],
+			["a stack that isn't text", Object.assign(new Error("my knee hurts"), { stack: [] })],
+		])("leaves out the message of an error with %s", (_, error) => {
+			const logged = serializeError(error);
+			expect(logged).toMatchObject({ type: "UnknownError" });
+			expect(JSON.stringify(logged)).not.toContain("knee");
+		});
+
+		it("doesn't take a line of the message for a stack frame", () => {
+			class MongoServerError extends Error {}
+			const { stack } = serializeError(new MongoServerError("day 1\n  at the gym my knee hurts"));
+			expect(stack).toMatch(/^MongoServerError\n\s+at /);
+			expect(stack).not.toContain("knee");
+		});
+
+		it("keeps an error's message out of the line's own text", () => {
+			class MongoServerError extends Error {}
+			const cap = capturedLogger();
+			const error = new MongoServerError("my knee hurts");
+			cap.logger.error(error);
+			cap.logger.error({ err: error });
+			cap.logger.error({ err: error }, undefined);
+			cap.logger.error({ err: error }, "Saving failed");
+			expect(cap.lines().map((l) => l.msg)).toEqual([
+				"Unexpected error",
+				"Unexpected error",
+				"Unexpected error",
+				"Saving failed",
+			]);
+			expect(cap.text()).not.toContain("knee");
+		});
 	});
 
 	it("logs the path without its query string", async () => {

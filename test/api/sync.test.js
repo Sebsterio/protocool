@@ -736,7 +736,7 @@ describe("POST /api/sync: push and pull", () => {
 		expect(pulled[0]).not.toHaveProperty("data");
 	});
 
-	it("stores each record as { userId (ObjectId), id, hlc, rev, deleted, data } in its own collection, with no version key", async () => {
+	it("stores each record as { userId (ObjectId), id, hlc, rev, size, deleted, data } in its own collection, with no version key", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const p = randomUUID();
@@ -758,6 +758,7 @@ describe("POST /api/sync: push and pull", () => {
 			"hlc",
 			"id",
 			"rev",
+			"size",
 			"userId",
 		]);
 		expect(protocol.userId).toBeInstanceOf(mongoose.Types.ObjectId);
@@ -779,11 +780,19 @@ describe("POST /api/sync: push and pull", () => {
 			data: { currentProtocolId: p },
 		});
 		const tomb = await find("protocols", dead);
-		expect(Object.keys(tomb).sort()).toEqual(["_id", "deleted", "hlc", "id", "rev", "userId"]);
+		expect(Object.keys(tomb).sort()).toEqual([
+			"_id",
+			"deleted",
+			"hlc",
+			"id",
+			"rev",
+			"size",
+			"userId",
+		]);
 		expect(tomb).toMatchObject({ rev: 4, deleted: true });
 
 		const counter = await raw("syncCounters").findOne({});
-		expect(Object.keys(counter).sort()).toEqual(["_id", "rev", "userId"]);
+		expect(Object.keys(counter).sort()).toEqual(["_id", "bytes", "rev", "userId"]);
 		expect(counter.userId.toString()).toBe(user.id);
 		expect(counter.rev).toBe(4);
 	});
@@ -1610,6 +1619,8 @@ describe("POST /api/sync: clamped stamps", () => {
 			expect(forward.body.changes).toEqual([
 				expect.objectContaining({ data: expect.objectContaining({ level: entryLevel(2) }) }),
 			]);
+			// The stored stamp never goes back: it is still the older edit's, with the larger counter
+			expect(forward.body.changes[0].hlc).toBe(stampAt(t + 60_000, 3, FAST));
 
 			const other = day(1);
 			const a = entryChange(other, TARGET, stampAt(t + 3_600_005, 0, FAST), {
@@ -1684,5 +1695,104 @@ describe("POST /api/sync: clamped stamps", () => {
 		} finally {
 			now.mockRestore();
 		}
+	});
+
+	// #223: what a record remembers of clamped stamps is bounded, without the retry error coming back.
+	describe("#223: the memory of clamped stamps", () => {
+		const nodeNo = (i) => i.toString(16).padStart(16, "0");
+		const memory = async () => (await raw("entries").findOne({}))?.clamped;
+		const fastEdit = (t, node, ahead = 3_600_000) =>
+			entryChange(day(0), TARGET, stampAt(t + ahead, 0, node), { level: entryLevel(1) });
+
+		it("a clamped stamp is forgotten once the record's own stamp has passed it, and its retry still loses", async () => {
+			const user = await registerUser();
+			const t = Date.now();
+			const now = vi.spyOn(Date, "now");
+			try {
+				now.mockReturnValue(t);
+				const x = fastEdit(t, FAST);
+				await pushOnly(user, [x]);
+				expect(await memory()).toEqual({ [FAST]: x.hlc });
+
+				// Two hours later the fast clock's stamp is in the past, and another device edits
+				const later = t + 7_200_000;
+				now.mockReturnValue(later);
+				const y = entryChange(day(0), TARGET, stampAt(later, 0, "bbbbbbbbbbbbbbbb"), {
+					level: entryLevel(2),
+				});
+				await pushOnly(user, [y]);
+				expect(await memory()).toBeUndefined();
+
+				const retry = await post(user, { cursor: 0, changes: [x] });
+				expect(retry.body.ignored).toEqual([refOf(x)]);
+				expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc })]);
+			} finally {
+				now.mockRestore();
+			}
+		});
+
+		it("holds at most 32 devices, and a full memory still recognises the newest device's retry", async () => {
+			const user = await registerUser();
+			const t = Date.now();
+			const now = vi.spyOn(Date, "now");
+			try {
+				now.mockReturnValue(t);
+				// 40 devices, each further ahead than the one before, in one request
+				await pushOnly(
+					user,
+					Array.from({ length: 40 }, (_, i) => fastEdit(t, nodeNo(i), 7_200_000 + i))
+				);
+				const full = await memory();
+				expect(Object.keys(full).sort()).toEqual(
+					Array.from({ length: 32 }, (_, i) => nodeNo(i + 8))
+				);
+
+				// A device whose clock is less far ahead than all of those is remembered too: its retry must lose
+				now.mockReturnValue(t + 1000);
+				const x = fastEdit(t, FAST);
+				expect((await post(user, { cursor: 0, changes: [x] })).body.accepted).toEqual([refOf(x)]);
+				const after = await memory();
+				expect(Object.keys(after)).toHaveLength(32);
+				expect(after[FAST]).toBe(x.hlc);
+
+				now.mockReturnValue(t + 80_000);
+				const y = entryChange(day(0), TARGET, stampAt(t + 80_000, 0, "bbbbbbbbbbbbbbbb"), {
+					level: entryLevel(2),
+				});
+				expect((await post(user, { cursor: 0, changes: [y] })).body.accepted).toEqual([refOf(y)]);
+				now.mockReturnValue(t + 90_000);
+				const retry = await post(user, { cursor: 0, changes: [x] });
+				expect(retry.body.ignored).toEqual([refOf(x)]);
+				expect(retry.body.changes).toEqual([expect.objectContaining({ hlc: y.hlc })]);
+			} finally {
+				now.mockRestore();
+			}
+		});
+
+		it("a deleted record keeps the memory, so a retry can't bring it back", async () => {
+			const user = await registerUser();
+			const t = Date.now();
+			const now = vi.spyOn(Date, "now");
+			try {
+				now.mockReturnValue(t);
+				const x = fastEdit(t, FAST);
+				await pushOnly(user, [x]);
+				now.mockReturnValue(t + 70_000);
+				const gone = {
+					type: "entry",
+					id: x.id,
+					hlc: stampAt(t + 70_000, 0, "bbbbbbbbbbbbbbbb"),
+					deleted: true,
+				};
+				await pushOnly(user, [gone]);
+				expect(await memory()).toEqual({ [FAST]: x.hlc });
+				now.mockReturnValue(t + 80_000);
+				const retry = await post(user, { cursor: 0, changes: [x] });
+				expect(retry.body.ignored).toEqual([refOf(x)]);
+				expect(retry.body.changes).toEqual([expect.objectContaining({ deleted: true })]);
+			} finally {
+				now.mockRestore();
+			}
+		});
 	});
 });

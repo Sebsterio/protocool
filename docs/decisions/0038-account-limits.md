@@ -1,0 +1,43 @@
+# 0038. Limits on what one account can use
+
+- Date: 2026-12-23
+- Status: Accepted (the numbers are provisional)
+- Builds on: [0020](0020-sync-per-record.md) and [0021](0021-database-mongodb.md) (sync and its data),
+  [0023](0023-express-5-zod-contract.md) (errors), [0024](0024-auth-better-auth.md) (Better Auth's own limits)
+
+## Context
+Better Auth limits only its own routes. Before the public deploy, one account could fill the 512 MB of the free database
+with records or published copies, or take over the public library ([#134](https://github.com/Sebsterio/protocool/issues/134)).
+
+## Decision
+The numbers are in `server/limits.ts`.
+
+| What | Limit per account | Answer beyond it |
+|---|---|---|
+| Synced data | 20 MB | 400 that names the changes that don't fit |
+| Published copies | 10 in 24 hours, 50 in total | 429, 403 |
+| Requests to our endpoints that need a session | 300 per minute | 429 |
+
+- **Synced data is limited in bytes, not in records.** An entry takes about 100 bytes to several kB, so a number of
+  records that suits real use would allow far more data. Ten entries a day for five years take about half of 20 MB.
+- **What counts:** a record's data, its memory of clamped stamps (0021), and 300 bytes for its other fields and its indexes.
+  So deleted and tiny records count too. The sum is kept in the user's `syncCounters` document, in the push's transaction.
+- **A change that doesn't make its record bigger always fits,** and deletions in a request are taken first. So a full
+  account can always be emptied.
+- **A change that doesn't fit is refused by name,** like an invalid one. The client keeps it on the device, sends the
+  others, and tries it again at its next start. When a full account deletes a record the server never stored, the deletion
+  is ignored.
+- **Rare cases, in a full account only, are accepted:** a device whose clock is more than a minute fast adds about 60 bytes
+  to a record with each edit, so an edit of the same size can be refused. An old edit can win over a newer one, or show on
+  some devices only, but that takes a further coincidence of clocks or of unsent edits (details in
+  [#309](https://github.com/Sebsterio/protocool/pull/309)).
+- **Publishing is counted after `lockOwner`,** so requests at the same time can't pass the limit together.
+- **Requests are counted in memory.** It costs no database write, but each server instance counts for itself and starts
+  over with it. What an account can store doesn't depend on it.
+
+## Consequences
+- 50 copies is a limit for good, because v1 has no unpublish ([P-31](../spec/protocols.md)).
+- The sync panel says that changes were refused, not that the storage is full.
+- A person with several accounts can use more: sign-up is limited only per IP address.
+- The library shows the 20 newest copies, so one account can still fill it within two days. That belongs to the hardened
+  public library on the roadmap.

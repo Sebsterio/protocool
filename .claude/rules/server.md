@@ -6,7 +6,9 @@ paths:
 # Server: layout, environment and running it
 
 - Layout: `server.ts` (entry: `.env`, MongoDB, listen); `app.ts` (`createApp`, imported by tests); `route()`
-  (`route.ts`) mounts `routes/`; also `sync/`, `models/`, `auth.ts` (Better Auth, `/api/auth/*`).
+  (`route.ts`) mounts `routes/`; also `sync/`, `models/`, `auth.ts` (Better Auth, `/api/auth/*`), `owner.ts`.
+- **Every write for an account** runs in a transaction that starts with `lockOwner` (`owner.ts`, #223). Otherwise it can
+  outlive the account's deletion.
 - Root `.env` needs `MONGO_URI`, `BETTER_AUTH_SECRET` (32+ characters) and `APP_URL` (optional: `PORT`, `NODE_ENV`,
   `LOG_LEVEL`, `TRUST_PROXY_HOPS`). Never read or print its values.
 - `npm run client-build` (to `client/dist`), then production mode in PowerShell: `$env:NODE_ENV='production'; npm start`.
