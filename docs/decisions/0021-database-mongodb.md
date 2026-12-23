@@ -116,3 +116,15 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
   - **`POST /api/library` gets the 256 kB limit,** like `/api/sync`: a program that syncs can be published.
 - **Step 11 (#97)** removed the old `Log`, `Program` (`legacyPrograms`) and `ProgramsList` models and the old public
   programs endpoint. The collections above are now the only ones the app writes, besides Better Auth's.
+
+## Addendum: the memory of clamped stamps is bounded (2026-12-23, M5, [#223](https://github.com/Sebsterio/protocool/issues/223))
+Step 9's `clamped` field kept one stamp per device for good, and a device gets a new node each time it is cleared. Code:
+`server/sync/replay.ts`.
+- **A stamp that isn't newer than the record's own is forgotten** at the record's next write. A retry of it loses by
+  itself: clamping never raises a stamp, and the record's never goes back.
+- **At most 32 devices per record.** Beyond that, the lowest stamp of another device goes. Then a retry from that device
+  could overwrite a newer edit again. That takes more than 32 nodes with fast clocks that wrote one record and are all
+  still ahead of it, plus a lost answer. The alternative, ignoring every change below a common limit, was rejected: it
+  could block edits from devices whose clocks are right.
+- **In one request,** when a record's newer change is clamped and ignored, an older one after it is ignored too. Before, it
+  could be accepted.
