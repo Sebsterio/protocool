@@ -24,7 +24,7 @@ import { saveProtocol } from "../unit/support/save-protocol.ts";
 import { renderAt } from "./render.jsx";
 import { startAccount, startGuest, target, user } from "./seed.js";
 import { server } from "./server.js";
-import { holdWrites } from "./writes.js";
+import { failWrites, holdWrites } from "./writes.js";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 // A sign-in or sign-up runs on after its visible effect (the sync, the starter protocol); a test must not end before the
@@ -281,6 +281,165 @@ describe("Delete account", () => {
 		]);
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMode()).toBe("account");
+	});
+
+	it("#223: says what will be deleted and what stays, before the password is asked for", async () => {
+		await signedInAccountPage();
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		expect(screen.getByText(/everything you published, on the server and on this/)).toBeVisible();
+		const stays = screen.getByText(/Two things stay/);
+		expect(stays).toHaveTextContent("Your other devices keep their copy until you clear it there");
+		expect(stays).toHaveTextContent("imported from you keep your name");
+	});
+
+	it("#223: when the device can't be cleared after the deletion, says so, and Clear this device does it", async () => {
+		await signedInAccountPage();
+		await userData();
+		server.use(
+			http.post("*/api/auth/delete-user", () => {
+				answerSession(null);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		const recover = failWrites(db.meta);
+
+		await openDeleteForm();
+
+		expect(await screen.findByText(/Your account was deleted, but this device/)).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+
+		recover();
+		await userEvent.click(await screen.findByRole("button", { name: "Clear this device" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Delete data" }));
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
+		expect(await getMeta("accountId")).toBeUndefined();
+	});
+
+	const LOST_ANSWERS = {
+		"the connection drops": () => HttpResponse.error(),
+		"the server answers 500": () => new HttpResponse(null, { status: 500 }),
+		"an earlier try had deleted it (401)": () => new HttpResponse(null, { status: 401 }),
+	};
+	for (const [name, answer] of Object.entries(LOST_ANSWERS)) {
+		it(`#223: ${name} and the session is gone: signed out, the data kept, and Clear this device offered`, async () => {
+			await signedInAccountPage();
+			await userData();
+			server.use(
+				http.post("*/api/auth/delete-user", () => {
+					answerSession(null);
+					return answer();
+				})
+			);
+			await openDeleteForm();
+			expect(await screen.findByText(/the server didn't confirm the deletion/)).toBeVisible();
+			expect(await screen.findByRole("button", { name: "Clear this device" })).toBeVisible();
+			expect(await db.protocols.get(P1)).toBeDefined();
+		});
+	}
+
+	it("#223: a failure while the session goes on: still signed in, nothing deleted", async () => {
+		await signedInAccountPage();
+		await userData();
+		answerSession(user);
+		server.use(http.post("*/api/auth/delete-user", () => new HttpResponse(null, { status: 500 })));
+		await openDeleteForm();
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(screen.getByRole("button", { name: "CLOSE ACCOUNT" })).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#223: when the server can't be reached at all, says that it isn't known, and stays signed in", async () => {
+		await signedInAccountPage();
+		await userData();
+		server.use(
+			http.post("*/api/auth/delete-user", () => HttpResponse.error()),
+			http.get("*/api/auth/get-session", () => HttpResponse.error())
+		);
+		await openDeleteForm();
+		expect(await screen.findByText(/may or may not be deleted/)).toBeVisible();
+		expect(screen.getByRole("button", { name: "CLOSE ACCOUNT" })).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+});
+
+describe("Clear this device", () => {
+	// The device holds the account's data and the session has ended
+	const signedOut = async () => {
+		await startAccount();
+		await userData();
+		await renderAt(Account, { url: "/account" });
+	};
+	const openDialog = async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "Clear this device" }));
+		return screen.findByRole("alertdialog", { name: "Clear this device?" });
+	};
+	const confirm = () => userEvent.click(screen.getByRole("button", { name: "Delete data" }));
+
+	it("#223: isn't offered to a visitor, a guest or a signed-in user", async () => {
+		await signedInAccountPage();
+		expect(screen.queryByRole("button", { name: "Clear this device" })).toBeNull();
+		await setMode("guest");
+		await setMeta("accountId", undefined);
+		await flushIo();
+		expect(screen.queryByRole("button", { name: "Clear this device" })).toBeNull();
+	});
+
+	it("#223: asks first, with the count of unsent changes; Cancel keeps everything", async () => {
+		await signedOut();
+		const unsent = await countPending();
+		expect(unsent).toBeGreaterThan(0);
+		expect(await openDialog()).toHaveTextContent(`Unsent changes: ${unsent}.`);
+		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#223: deletes the account's data after a reload, and the button goes", async () => {
+		await signedOut();
+		await openDialog();
+		await confirm();
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
+		expect(await getMeta("accountId")).toBeUndefined();
+		expect(await getMode()).toBeUndefined();
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "Clear this device" })).toBeNull()
+		);
+	});
+
+	it("#223: a failure shows the reason and keeps the data, and it can be tried again", async () => {
+		await signedOut();
+		await openDialog();
+		const recover = failWrites(db.meta);
+		await confirm();
+		expect(await screen.findByText(/disk full/)).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+		recover();
+		await confirm();
+		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
+	});
+
+	it("#223: deletes nothing when the user is signed in again by now", async () => {
+		await signedOut();
+		await openDialog();
+		answerSession(user);
+		await confirm();
+		expect(await screen.findByText(/you're signed in again/)).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#223: after a log out that couldn't clear the device, the data can still be cleared", async () => {
+		await signedInAccountPage();
+		await db.outbox.clear();
+		server.use(
+			http.post("*/api/auth/sign-out", () => {
+				answerSession(null);
+				return HttpResponse.json({ success: true });
+			})
+		);
+		failWrites(db.meta);
+		await logOut();
+		expect(await screen.findByText(/You're logged out, but this device/)).toBeVisible();
+		expect(await screen.findByRole("button", { name: "Clear this device" })).toBeVisible();
 	});
 });
 

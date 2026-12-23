@@ -2,7 +2,7 @@ import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
-import { useMode, usePendingCount } from "@/data/meta";
+import { useMode, useOwner, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
 import { useState } from "react";
 
@@ -11,8 +11,9 @@ import { AskDialog } from "@/containers/modal/components";
 import AccountPage from "./account.page";
 
 const AccountPageContainer = () => {
-	const { user, signOut, continueAsGuest } = useAuth();
+	const { user, signOut, continueAsGuest, clearDevice } = useAuth();
 	const mode = useMode();
+	const owner = useOwner();
 	const { showAlert, clearAlert } = useAlert();
 	const report = useReport();
 
@@ -21,25 +22,29 @@ const AccountPageContainer = () => {
 		report(continueAsGuest);
 	};
 
-	// The data the user is asked to give up, as it was when the confirmation opened. It has an owner when the device holds
+	const isGuest = mode === "guest";
+	// An account's data stays when its session ends, or when clearing the device failed (#223)
+	const canClearDevice = !user && !isGuest && !!owner;
+
+	// What the user is asked to delete, as it was when the confirmation opened. A guest's device has an owner when it holds
 	// an account's data too (its session expired)
-	const [leaving, setLeaving] = useState<Device | null>(null);
+	const [asking, setAsking] = useState<{ action: "leave" | "clear"; device: Device } | null>(null);
 	const { isPending, commit } = useCommit();
 	// Live: another tab may write while the confirmation is open
 	const unsent = usePendingCount() ?? 0;
-	// The confirmation no longer applies once the device has left guest mode in another tab
-	const isAsking = leaving !== null && mode === "guest";
+	// The confirmation no longer applies once another tab has changed what the device is used for
+	const isAsking = asking !== null && (asking.action === "leave" ? isGuest : canClearDevice);
 
-	// Leaving guest mode deletes everything but the device settings (A-9), so it asks first
-	const askToLeave = () => {
+	// Both delete everything but the device settings, so they ask first
+	const ask = (action: "leave" | "clear") => () => {
 		clearAlert();
-		report(async () => setLeaving(await readDevice()));
+		report(async () => setAsking({ action, device: await readDevice() }));
 	};
 
-	const leave = (device: Device) =>
+	const confirm = ({ action, device }: { action: "leave" | "clear"; device: Device }) =>
 		void commit(async () => {
-			await leaveGuestMode(device);
-			setLeaving(null);
+			await (action === "leave" ? leaveGuestMode(device) : clearDevice(device));
+			setAsking(null);
 		});
 
 	// Syncs, asks before dropping unsent changes, ends the session, clears the device. A failure stays signed in.
@@ -56,24 +61,31 @@ const AccountPageContainer = () => {
 		<>
 			<AccountPage
 				user={user}
-				isGuest={mode === "guest"}
+				isGuest={isGuest}
+				canClearDevice={canClearDevice}
 				logout={logout}
 				skipAuth={skipAuth}
-				leaveGuest={askToLeave}
+				leaveGuest={ask("leave")}
+				clearDevice={ask("clear")}
 				clearError={clearAlert}
 			/>
 			{isAsking && (
 				<AskDialog
-					title="Leave guest mode?"
-					onCancel={() => setLeaving(null)}
+					title={asking.action === "leave" ? "Leave guest mode?" : "Clear this device?"}
+					onCancel={() => setAsking(null)}
 					isPending={isPending}
-					choices={[{ label: "Delete data and leave", onChoose: () => leave(leaving) }]}
+					choices={[
+						{
+							label: asking.action === "leave" ? "Delete data and leave" : "Delete data",
+							onChoose: () => confirm(asking),
+						},
+					]}
 				>
 					<p>
 						All entries and protocols on this device will be deleted. This can't be undone. Your
 						theme, mode and cell size stay.
 					</p>
-					{leaving.owner ? (
+					{asking.device.owner ? (
 						<p>
 							This includes an account's data.{" "}
 							{unsent > 0

@@ -9,18 +9,23 @@ import type { AuthFormMode } from "./components/auth-form/auth-form";
 interface AccountPageProps {
 	user: SessionUser | null;
 	isGuest: boolean;
+	/** Signed out, with an account's data still on the device. */
+	canClearDevice: boolean;
 	logout: () => void;
 	skipAuth: () => void;
 	leaveGuest: () => void;
+	clearDevice: () => void;
 	clearError: () => void;
 }
 
 const AccountPage = ({
 	user,
 	isGuest,
+	canClearDevice,
 	logout,
 	skipAuth,
 	leaveGuest,
+	clearDevice,
 	clearError,
 }: AccountPageProps) => {
 	const [opened, setOpened] = useState<{ mode: AuthFormMode; userId: string | undefined } | null>(
@@ -61,6 +66,7 @@ const AccountPage = ({
 					) : (
 						<Button primary text="Continue as guest" handler={skipAuth} />
 					)}
+					{canClearDevice && <Button text="Clear this device" handler={clearDevice} />}
 				</Stack>
 			)}
 		</Page>

@@ -104,7 +104,14 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 		remove: (
 			<>
 				<Heading small text="Caution!" />
-				<Text>You're about to permanently remove all your data. This action cannot be undone.</Text>
+				<Text>
+					This deletes your account, your entries, your protocols and everything you published, on
+					the server and on this device. It can't be undone.
+				</Text>
+				<Text>
+					Two things stay. Your other devices keep their copy until you clear it there. Protocols
+					that other people imported from you keep your name.
+				</Text>
 				{passwordInput("Password")}
 				{submitButton("CLOSE ACCOUNT", remove)}
 			</>

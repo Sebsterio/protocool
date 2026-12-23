@@ -65,5 +65,7 @@ export const countRejected = (database: AppDatabase = db) =>
 
 /** `undefined` while loading, `null` before a mode was chosen. */
 export const useMode = () => useLiveQuery(async () => (await getMode()) ?? null);
+/** The account whose data the device holds, or null; undefined until it is read. */
+export const useOwner = () => useLiveQuery(async () => (await getMeta("accountId")) ?? null);
 export const useRejectedCount = () => useLiveQuery(() => countRejected());
 export const usePendingCount = () => useLiveQuery(() => countPending());
