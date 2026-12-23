@@ -161,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<SessionUser | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const userRef = useRef<SessionUser | null>(null);
-	const { showAlert } = useAlert();
+	const { showAlert, clearAlert } = useAlert();
 
 	// Counts what decides who the user is. A session lookup applies only if nothing has decided it since it started: an
 	// older answer that arrives late would undo a newer one
@@ -410,6 +410,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				const clear = async (device: Device, agreed: Unsent) => {
 					const isCleared = await clearAfter(LOGGED_OUT_NOT_CLEARED, id, device, agreed);
 					if (!isCleared) showAlert(CHANGES_KEPT);
+					// What the sync's lookup said on the way no longer holds. Any other alert is still news to the user
+					else
+						for (const old of [SESSION_EXPIRED, `${MAYBE_DELETED} ${CLEAR_AGAIN}`]) clearAlert(old);
 					return isCleared;
 				};
 				const device = await readDevice();
@@ -439,7 +442,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				await endSession();
 				return clear(device, unsent);
 			}),
-		[follow, forAccount, setSessionUser, showAlert]
+		[clearAlert, follow, forAccount, setSessionUser, showAlert]
 	);
 
 	// The server checks the password, then deletes the account and everything it owns, or nothing. Only the device's data is

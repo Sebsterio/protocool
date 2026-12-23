@@ -1173,6 +1173,29 @@ describe("another tab changes the device's data", () => {
 		db.madeGeneration = undefined; // not by this tab
 	};
 
+	it("#222: the alert about it stays when this tab's Log out finishes after it", async () => {
+		await signedInAccountPage();
+		await db.outbox.clear();
+		const reached = Promise.withResolvers();
+		const answer = Promise.withResolvers();
+		server.use(
+			http.post("*/api/auth/sign-out", async () => {
+				reached.resolve();
+				answerSession(null);
+				await answer.promise;
+				return HttpResponse.json({ success: true });
+			})
+		);
+		await logOut();
+		await reached.promise;
+		await clearedElsewhere();
+		expect(await screen.findByText(CLEARED)).toBeVisible();
+		answer.resolve();
+		await formClosed();
+		await flushIo();
+		expect(screen.getByText(CLEARED)).toBeVisible();
+	});
+
 	it("#222: when another user has signed in there, this tab becomes theirs and says what happened", async () => {
 		await signedInAccountPage();
 		answerSession(u2);

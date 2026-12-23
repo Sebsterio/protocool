@@ -52,8 +52,7 @@ const AccountPageContainer = () => {
 	const logout = async () => {
 		clearAlert();
 		try {
-			// What a sync said on the way (an expired session, a deletion) no longer holds once the device is cleared
-			if (await signOut()) clearAlert();
+			await signOut();
 		} catch (error) {
 			showAlert(errorMessage(error));
 		}
