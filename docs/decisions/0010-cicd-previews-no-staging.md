@@ -40,6 +40,7 @@ may carry several merges at once.
 - **Going back** is a release of the earlier commit. It needs the image, which is kept for 30 days, and the newest 10 for
   longer ([#327](https://github.com/Sebsterio/protocool/issues/327)).
 - **No deploy while a `security` issue is open,** previews included, except to fix that issue. The workflows don't check
-  this. The user does before approving a release, and an agent does before opening a pull request that gets a preview.
+  this. The user does before approving a release, and an agent does before opening, reopening or pushing to a pull
+  request that gets a preview.
 - **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
   none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.
