@@ -38,26 +38,9 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
 - **M4b: UI and design tokens**, closed 2026-12-14. Epic
   [#85](https://github.com/Sebsterio/protocool/issues/85) has its plan, decisions and PRs. The architecture is
   [ADR 0036](decisions/0036-theming-tokens-and-first-paint.md).
-
-## M5: CI/CD and hosting (outline)
-- A Dockerfile, deployed to Cloud Run for production ([ADR 0009](decisions/0009-hosting-cloud-run.md)).
-- PR previews as tagged revisions, each with a throwaway database ([ADR 0010](decisions/0010-cicd-previews-no-staging.md)).
-- GitHub Actions authenticating to Google Cloud via OIDC, with no stored keys.
-- No deploy, previews included, while an issue labelled
-  [`security`](https://github.com/Sebsterio/protocool/issues?q=is%3Aopen+label%3Asecurity) is open.
-- A $1 budget alert, Secret Manager, a health check, free-tier error tracking, and a backup plan.
-- Cache headers ([ADR 0031](decisions/0031-performance-no-ssr.md)): `/assets/*` gets `public, max-age=31536000,
-  immutable`; `index.html`, `manifest.json` and later `sw.js` get `no-cache`. An API test checks them.
-- A warn-only bundle-size report on each PR: a small Node script (`zlib`, no new package) that reports the gzipped size
-  of the initial JS.
-- Measure the cold start (time to first byte from a scaled-to-zero instance) and keep server startup lean.
-- Done early (before M4): the `e2e` job runs in Playwright's container image, so apt no longer stalls it, and docs-only
-  PRs skip the heavy jobs (`chore/ci-e2e-container`).
-
-**Done when:** a release that the user approves deploys `main` to production, every PR gets a preview URL that is
-cleaned up when it closes, and the bill is $0.
-
-**Mode:** an attended session for accounts and billing, then `/loop` for pipeline fixes.
+- **M5: CI/CD and hosting**, closed 2026-12-24. Epic [#29](https://github.com/Sebsterio/protocool/issues/29) has its
+  plan, decisions and PRs. The hosting is [ADR 0009](decisions/0009-hosting-cloud-run.md), releases and previews are
+  [ADR 0010](decisions/0010-cicd-previews-no-staging.md).
 
 ## M6: v1 features
 Epic: #30, which holds the plan.

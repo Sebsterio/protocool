@@ -1,7 +1,7 @@
 # 0010. CI/CD: PR checks, previews, auto-deploy, no staging
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-22 (see Amendment)
+- Status: Accepted, amended 2026-12-22 and 2026-12-24 (see the amendments)
 
 ## Context
 There is one developer, and the project needs feature branches, checks on every PR, and separate preview and
@@ -32,3 +32,14 @@ with [0011](0011-agent-autonomy.md) would have let Claude ship to production alo
 
 Consequences: production can lag behind `main` until the user releases. Every release must still be safe, as above, and
 may carry several merges at once.
+
+## Amendment (2026-12-24): as built in M5
+- **CI stores the image** that it tested for each commit of `main`, once `ci-pass` succeeds.
+- **A release** (`release.yml`) starts that image without visitors, tests it with reads only, and then switches them to it.
+  If something fails after that, they go back to the version before. The user has tried a release and a way back.
+- **Going back** is a release of the earlier commit. It needs the image, which is kept for 30 days, and the newest 10 for
+  longer ([#327](https://github.com/Sebsterio/protocool/issues/327)).
+- **No release while a `security` issue is open** is a rule for the user to check before approving, not a check in the
+  workflow: a release may be what fixes the issue.
+- **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
+  none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.

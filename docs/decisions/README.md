@@ -14,9 +14,9 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0006](0006-budget-free-tiers.md) | Budget: free tiers only | Accepted |
 | [0007](0007-claude-capacity.md) | Agent capacity: Claude Max 5x | Accepted |
 | [0008](0008-evolve-in-place-typescript.md) | Evolve in place, TypeScript first | Accepted (principle) |
-| [0009](0009-hosting-cloud-run.md) | Hosting direction: a container on Cloud Run | Accepted (direction) |
-| [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, auto-deploy, no staging | Accepted (amended 2026-12-22) |
-| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11, 2026-12-13, 2026-12-22) |
+| [0009](0009-hosting-cloud-run.md) | Hosting: a container on Cloud Run | Accepted (confirmed 2026-12-24) |
+| [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, releases on approval, no staging | Accepted (amended 2026-12-22, 2026-12-24) |
+| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11, 2026-12-13, 2026-12-22, 2026-12-24) |
 | [0012](0012-repo-housekeeping-and-secrets.md) | Repo housekeeping; rotate secrets, no history rewrite | Accepted |
 | [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
 | [0014](0014-local-dev-database.md) | Local dev database | Accepted |

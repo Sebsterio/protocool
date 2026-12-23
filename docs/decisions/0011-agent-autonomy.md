@@ -1,7 +1,7 @@
 # 0011. Agent autonomy and the low-risk merge policy
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-11, 2026-12-13 and 2026-12-22 (see the amendments)
+- Status: Accepted, amended 2026-12-11, 2026-12-13, 2026-12-22 and 2026-12-24 (see the amendments)
 
 ## Context
 The user wants to learn long-running agent work while keeping control of risky changes. Agents act through the user's
@@ -51,3 +51,8 @@ With Codex delegation ([0035](0035-codex-delegation.md)), the user also merges a
 The user confirmed the path-based merge rule above for M5 onwards. A merge no longer reaches production: releases need
 the user's approval ([0010](0010-cicd-previews-no-staging.md), amended the same day), and Claude never starts or
 approves one.
+
+## Amendment (2026-12-24): the guard covers releases
+The guard hook now blocks starting a release, rerunning one and approving one. It doesn't see the browser, so the rule is
+in `CLAUDE.md` too. The real gate is the `production` environment on GitHub: it needs the user's approval, only `main` can
+use it, and administrators can't bypass it.
