@@ -147,6 +147,7 @@ generate_secret() { # project, secret
 
 # The host has no @ after it: an unescaped one in the password would show part of the password as the host
 ADDRESS='^mongodb\+srv://[^:/@[:space:]]+:[^:/@[:space:]]+@([[:alnum:].-]+)(/[^@[:space:]]*)?$'
+BAD_ESCAPE='%(.?$|[^[:xdigit:]]|.[^[:xdigit:]])'
 PRODUCTION_HOST=""
 ask_secret() { # project, secret, question
 	local value host
@@ -164,6 +165,10 @@ ask_secret() { # project, secret, question
 			continue
 		fi
 		host=${BASH_REMATCH[1]}
+		if [[ $value =~ $BAD_ESCAPE ]]; then
+			echo "A % must be followed by two of 0-9 and A-F. In the password, write % as %25"
+			continue
+		fi
 		if [ "$1/$2" = "$PROD/mongo-uri" ] && [[ ! ${BASH_REMATCH[2]} =~ ^/[^?] ]]; then
 			echo "Add the database's name after the host: $host/protocool (before the ? if there is one)"
 			continue
@@ -217,6 +222,14 @@ create_backup() { # project
 	retry gcloud scheduler jobs "$action" http "$job" --project="$1" --location="$REGION" \
 		--schedule="30 3 * * *" --time-zone=Etc/UTC --uri="$uri" --http-method=POST \
 		--oauth-service-account-email="$account"
+	echo "Making the first backup"
+	if gcloud run jobs execute "$job" --project="$1" --region="$REGION" --wait; then
+		echo "Stored in gs://$1-backups"
+	else
+		echo "THE FIRST BACKUP FAILED. Before the first release that is expected, because the database is still empty."
+		echo "Otherwise, the job's log in the Google Cloud console has the reason. To try again:"
+		echo "  gcloud run jobs execute $job --project=$1 --region=$REGION --wait"
+	fi
 }
 
 # Google may give its default account the Editor role on a new project. Nothing here uses that account.
@@ -278,9 +291,6 @@ ask_secret "$PROD" mongo-uri-backup "Production database address, for the read-o
 
 step "Production: service"
 create_service "$PROD" releaser
-
-step "Production: daily backup"
-create_backup "$PROD"
 drop_default_editor "$PROD"
 
 # ----------------- Previews -----------------
@@ -322,6 +332,12 @@ grep -qx "$BUDGET" <<<"$budgets" ||
 	retry gcloud billing budgets create --billing-account="$BILLING" --billing-project="$PROD" \
 		--display-name="$BUDGET" --budget-amount=1 --calendar-period=month \
 		--threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
+
+# ------------------ Backup ------------------
+
+# Last, because building an image can fail, and everything above protects the projects or limits the cost
+step "Production: daily backup"
+create_backup "$PROD"
 
 step "Done. For the GitHub workflows (none of this is secret):"
 echo "$SUMMARY"

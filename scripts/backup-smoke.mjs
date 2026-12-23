@@ -1,6 +1,7 @@
 // Tests the backup image (CI's `image` job, on Linux) against an in-memory MongoDB and a stand-in for Google's servers:
-// it makes a backup, restores it into another database and compares the two. It also checks that a backup that fails
-// stores nothing, exits with an error and doesn't show the password.
+// it makes a backup, restores it into another database and compares the two. It also checks that nothing is stored, and
+// that it exits with an error, when the login is refused, the database is empty, or the dump breaks half-way, and that
+// the password isn't shown.
 //
 // Usage: docker build -t protocool-backup backup && node scripts/backup-smoke.mjs protocool-backup
 import { MongoClient, ObjectId } from "mongodb";
@@ -49,8 +50,9 @@ const google = createServer((req, res) => {
 await new Promise((resolve) => google.listen(0, "127.0.0.1", resolve));
 const GOOGLE = `http://127.0.0.1:${google.address().port}`;
 
-const backUp = (uri) =>
+const backUp = (uri, ...options) =>
 	docker(
+		...options,
 		`--env=MONGO_URI=${uri}`,
 		"--env=BUCKET=test-bucket",
 		`--env=METADATA_URL=${GOOGLE}`,
@@ -84,7 +86,7 @@ try {
 	assert.equal(stored.length, 1);
 	const [{ name, data }] = stored;
 	assert.match(name, /^protocool-\d{4}-\d\d-\d\dT[\d.-]+Z\.archive\.gz$/);
-	assert.match(backup.output, /"severity":"INFO"/);
+	assert.match(backup.output, /"severity":"INFO".*: 500 documents, 1 collections, /);
 
 	writeFileSync(join(folder, "backup"), data);
 	chmodSync(folder, 0o755); // the container has a user of its own
@@ -113,13 +115,37 @@ try {
 	);
 
 	const { host } = new URL(mongod.getUri());
-	const failed = await backUp(
-		`mongodb://someone:pass%2Fword@${host.split(",")[0]}/protocool?serverSelectionTimeoutMS=3000`
-	);
-	assert.notEqual(failed.code, 0, "A backup without access should fail");
-	assert.match(failed.output, /"severity":"ERROR"/);
-	assert.doesNotMatch(failed.output, /pass(%2F|\/)word/, "The password is in the output");
-	assert.equal(stored.length, 1, "A failed dump was stored");
+	const withPassword = `mongodb://someone:pass%2Fword@${host.split(",")[0]}/protocool?serverSelectionTimeoutMS=3000`;
+	const refused = await backUp(withPassword);
+
+	// Stands in for a mongodump that breaks half-way and shows the address, with and without the escapes
+	const broken = join(folder, "mongodump");
+	const script = `#!/bin/sh
+for arg; do
+	case "$arg" in
+	--archive=*) echo "half a dump" > "\${arg#*=}" ;;
+	--config=*) cat "\${arg#*=}" >&2 ;;
+	esac
+done
+echo "can't log in with pass/word" >&2
+exit 1
+`;
+	writeFileSync(broken, script);
+	chmodSync(broken, 0o755);
+	const halfWay = await backUp(withPassword, `--volume=${broken}:/usr/bin/mongodump:ro`);
+	assert.match(halfWay.output, /can't log in with \*\*\*/, "The stand-in didn't run");
+
+	await client.db("protocool").dropDatabase();
+	const empty = await backUp(mongod.getUri());
+	assert.match(empty.output, /The database is empty/);
+
+	for (const failed of [refused, halfWay, empty]) {
+		assert.notEqual(failed.code, 0, "It should have failed");
+		assert.match(failed.output, /"severity":"ERROR"/);
+		assert.doesNotMatch(failed.output, /pass(%2F|\/)word/, "The password is in the output");
+	}
+	assert.equal(stored.length, 1, "A failed backup was stored");
+	await db.collection("entries").insertMany(entries);
 
 	sizeOffset = -1;
 	const partial = await backUp(mongod.getUri("protocool"));

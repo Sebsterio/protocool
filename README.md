@@ -89,7 +89,7 @@ database. A comment on the pull request gives its URL. Both are removed when it 
 ### Backups
 A Cloud Run job dumps the production database every night into a private bucket, which keeps each backup for 30 days
 (`backup/`, set up by `scripts/setup-gcp.sh`). `scripts/restore-test.sh` restores one into a throwaway database, to show
-that it works, and says how to restore for real.
+that it works. Its header says how to restore for real.
 
 ### Checks
 

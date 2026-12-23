@@ -7,9 +7,17 @@
 #
 # Without a name it takes the newest backup. To list them: gcloud storage ls gs://<production project id>-backups
 #
-# To restore for real, with this same image: `mongorestore --archive=<file> --gzip --drop`, with the address of a user
-# that can write to the production database in a --config file. --drop replaces each collection that is in the backup, so
-# everything written since then is lost.
+# To restore for real, which replaces what production has now:
+# 1. Run this script with the backup's name. A damaged file would destroy data: collections are dropped before the
+#    backup's own data is read.
+# 2. Make a new backup of what is there now, unless it is empty: `gcloud run jobs execute backup`.
+# 3. Stop the app from writing, for example by taking away its database user's rights in Atlas. A write during the restore
+#    can leave a collection without its unique index.
+# 4. Run `mongorestore --archive=<file> --gzip --drop --stopOnError` with this same image, and the address of a user that
+#    can write to the database in a --config file. Without --stopOnError it reports success even when documents fail.
+# 5. Give the app its rights back, and check the numbers against those of step 1.
+# Everything written since the backup is lost on the server, and accounts deleted since then come back: delete them again.
+# Devices keep what they have, and may not send it again (A3-01 in docs/audits/2026-12-11/A3-backend.md).
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -25,7 +33,11 @@ NAME=${2:-}
 if [ -z "$NAME" ]; then
 	# The names hold the time, so the last one is the newest
 	NAME=$(gcloud storage ls "$BUCKET" --project="$PROJECT" | grep '\.archive\.gz$' | sort | tail -n 1) || true
-	[ -n "$NAME" ] || { echo "No backups in $BUCKET" >&2; exit 1; }
+	if [ -z "$NAME" ]; then
+		echo "No backups in $BUCKET yet. To make one:" >&2
+		echo "  gcloud run jobs execute backup --project=$PROJECT --region=europe-west1 --wait" >&2
+		exit 1
+	fi
 fi
 NAME=${NAME##*/}
 

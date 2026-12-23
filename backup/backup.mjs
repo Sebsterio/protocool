@@ -33,7 +33,11 @@ function redact(text) {
 		.reduce((result, secret) => result.replaceAll(secret, "***"), text);
 }
 
-/** Dumps to a file first: a dump that fails half-way must not be stored. On Cloud Run, files are kept in memory. */
+/**
+ * Dumps to a file first: a dump that fails half-way must not be stored. On Cloud Run, files are kept in memory.
+ * An empty database is a failure too. Otherwise, after an accident, the job would go on without a complaint until the
+ * last good backup is deleted.
+ */
 async function dump() {
 	const folder = await mkdtemp(join(tmpdir(), "backup-"));
 	const file = join(folder, "dump");
@@ -42,14 +46,13 @@ async function dump() {
 	await writeFile(config, `uri: ${JSON.stringify(MONGO_URI)}\n`, { mode: 0o600 });
 	// The address may leave out the database's name
 	const args = [`--config=${config}`, "--db=protocool", `--archive=${file}`, "--gzip"];
-	const failure = await promisify(execFile)("mongodump", args).then(
-		() => null,
-		(error) => error
-	);
+	const { code, stderr } = await promisify(execFile)("mongodump", args).catch((error) => error);
 	// Not the error itself: its message can quote the address
-	if (failure)
-		throw new Error(`mongodump failed: ${redact(failure.stderr || String(failure.code))}`);
-	return openAsBlob(file);
+	if (code !== undefined) throw new Error(`mongodump failed: ${redact(stderr || String(code))}`);
+	const counts = [...stderr.matchAll(/done dumping \S+ \((\d+) documents?\)/g)].map((m) => +m[1]);
+	const documents = counts.reduce((sum, n) => sum + n, 0);
+	if (documents === 0) throw new Error("The database is empty");
+	return { blob: await openAsBlob(file), collections: counts.length, documents };
 }
 
 async function store(name, blob) {
@@ -73,10 +76,17 @@ async function store(name, blob) {
 try {
 	if (!MONGO_URI || !BUCKET) throw new Error("MONGO_URI and BUCKET are required");
 	const name = `protocool-${new Date().toISOString().replaceAll(":", "-")}.archive.gz`;
-	const blob = await dump();
+	const { blob, collections, documents } = await dump();
 	await store(name, blob);
-	log("INFO", `Stored ${name} (${blob.size} bytes)`);
+	log(
+		"INFO",
+		`Stored ${name}: ${documents} documents, ${collections} collections, ${blob.size} bytes`
+	);
 } catch (error) {
-	log("ERROR", `Backup failed: ${error.message}`);
+	// fetch puts the reason in the cause
+	log(
+		"ERROR",
+		`Backup failed: ${[error.message, error.cause?.message].filter(Boolean).join(": ")}`
+	);
 	process.exitCode = 1;
 }
