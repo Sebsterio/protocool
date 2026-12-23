@@ -53,7 +53,8 @@ section below, and they can be developed separately.
 - **Records** what was done or is planned, in the target's metrics (sets, reps, kg…).
 - **Made of** lines, each a log (Done ticked) or a plan.
 - **Shown as** text in the cell; logs and plans in different font styles ([T-8](tracker.md)).
-- **Statistics:** its own set, from logs ([S-1](statistics.md)).
+- **Statistics:** volume and highest values from logs, and plans completed from all lines ([S-4 to
+  S-6](statistics.md)). A log also counts for the streak (S-3).
 - **Requirements:** M-4 to M-9, and M-21 for metrics added or removed later ([tracker.md](tracker.md)); metrics: P-27.
 
 ### Level
@@ -61,7 +62,7 @@ section below, and they can be developed separately.
 - **Made of** at most one level, planned or done (M-11).
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
-- **Statistics:** its own set, from done levels ([S-1](statistics.md)).
+- **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
 - **Requirements:** M-10 to M-16, M-21 and M-23 ([tracker.md](tracker.md)); Quick level, Q-1 to Q-5 *(later)*; levels:
   P-28.
 
@@ -123,7 +124,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and
   [ADR 0026](../decisions/0026-pwa-vite-plugin-pwa.md))*
-- **A-17** When a new version is ready, the app says so and offers **Reload**. It never reloads by itself, so no edit is
-  lost. *(derived from ADR 0026)*
-- **A-18** In guest mode, in a browser where the app isn't installed, the Account page suggests installing it and says
-  why: some browsers delete a site's data when it isn't used for a while. *(derived)*
+- **A-17** When a new version is ready, the app says so and offers **Reload**. No tab reloads until the user accepts in
+  that tab, so no edit is lost. When a sync fails, the app also looks for a new version. *(derived from ADR 0026)*
+- **A-18** In guest mode, the Account page says that the data is only on this device, that some browsers delete a site's
+  data when it isn't used for a while, and that an account keeps a copy. Where the browser lets the app offer it, there is
+  an **Install** button too. On an iPhone or iPad the page doesn't suggest installing to a guest: the installed app
+  has its own storage there and would open without the guest's data. *(derived)*

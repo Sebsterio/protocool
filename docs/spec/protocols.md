@@ -96,8 +96,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   hidden. Show restores it with its history (P-20).
 - **P-35** Deleting entries with their protocol or target (P-6, P-21) covers only what this device has seen when the
   user confirms. The app doesn't check the rest of the account first (user, 2026-12-12). An entry this device had
-  never seen is kept. For one it knew, the later of the deletion and the other device's change wins. Kept entries count
-  as an archived target's (P-21), unless a later edit of the protocol on another device brings the target back.
+  never seen is kept. For one it knew, the later of the deletion and the other device's change wins. Kept entries
+  stay stored but don't show, not even in the statistics (S-8), unless a later edit of the protocol on another device
+  brings the target back.
   *(everything after the second sentence is derived)*
 - **P-23** *(later)* Cleaning up or compacting entries whose target is in no protocol.
 
