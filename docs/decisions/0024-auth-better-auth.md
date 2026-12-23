@@ -61,7 +61,7 @@ Options considered:
   reset. There's no email verification at sign-up.
 - **Account deletion is built in M4** and asks for the password. `beforeDelete` clears our collections in one
   transaction, and Better Auth then deletes its own documents ([0021](0021-database-mongodb.md)). #39 moves from M6
-  to M4.
+  to M4. *How it deletes: superseded by the last addendum (#223).*
 - **The user record** is Better Auth's (name and email), with one additional field reserved for a plan or
   entitlements. It isn't built.
 - **Gating.** The feature check `can(user, feature)` (PRODUCT.md) sits beside the session middleware on the server.
@@ -126,7 +126,7 @@ Built in M4 step 8 (#94) with Better Auth 1.7.29. Code: `server/auth.ts`. The "t
     JSON 500.
   - `afterDelete` runs `deleteUserData` again, which catches a row another session wrote in between. If Better Auth's
     deletion fails after ours, the data is gone but the account stays; deleting again completes it. `afterDelete` is
-    best effort: its failure is logged, and the deletion still answers 200.
+    best effort: its failure is logged, and the deletion still answers 200. *Superseded by the last addendum (#223).*
   - Sign-out that fails (offline, server error) keeps the user signed in with an error. The httpOnly cookie can only
     be ended by the server.
 

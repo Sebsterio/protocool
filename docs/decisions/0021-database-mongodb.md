@@ -126,3 +126,5 @@ Step 9's `clamped` field kept one stamp per device for good, and a device gets a
   could overwrite a newer edit again. That takes more than 32 nodes with fast clocks that wrote one record and are all
   still ahead of it, plus a lost answer. The alternative, ignoring every change below a common limit, was rejected: it
   could block edits from devices whose clocks are right.
+- **In one request,** when a record's newer change is clamped and ignored, an older one after it is ignored too. Before, it
+  could be accepted.
