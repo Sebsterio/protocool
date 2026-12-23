@@ -18,6 +18,7 @@ import EntryRecord from "../models/entry-record.ts";
 import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
 import SyncCounter from "../models/sync-counter.ts";
+import { lockOwner } from "../owner.ts";
 
 // The three models share one schema shape; this types them as one.
 const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
@@ -27,12 +28,6 @@ const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
 };
 
 const TYPES = ["protocol", "entry", "settings"] as const satisfies Change["type"][];
-
-/** A new user's first pushes can race on the counter's upsert (E11000): the whole transaction is retried. */
-const MAX_ATTEMPTS = 3;
-
-const isDuplicateKey = (err: unknown): boolean =>
-	typeof err === "object" && err !== null && "code" in err && err.code === 11000;
 
 /** A live entry's id is its natural key, `<date>:<targetId>`. */
 function checkEntryIds(changes: Change[]): void {
@@ -56,19 +51,8 @@ export async function sync(
 	checkEntryIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
-	let accepted: ChangeRef[] = [];
-	let ignored: ChangeRef[] = [];
-	if (changes.length > 0) {
-		for (let attempt = 1; ; attempt++) {
-			try {
-				({ accepted, ignored } = await push(user, changes));
-				break;
-			} catch (err) {
-				if (!isDuplicateKey(err) || attempt >= MAX_ATTEMPTS) throw err;
-			}
-		}
-	}
-
+	const { accepted, ignored } =
+		changes.length > 0 ? await push(user, changes) : { accepted: [], ignored: [] };
 	const page = await pull(user, cursor);
 	return { accepted, ignored, ...page };
 }
@@ -93,7 +77,8 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	await mongoose.connection.transaction(async (session: ClientSession) => {
 		accepted.length = 0;
 		ignored.length = 0;
-		// The counter first: this write serializes a user's concurrent pushes.
+		// The account first: it must still exist, and this write serializes a user's concurrent pushes.
+		await lockOwner(user, session);
 		const counter = await SyncCounter.findOneAndUpdate(
 			{ userId: user },
 			{ $inc: { rev: changes.length } },
