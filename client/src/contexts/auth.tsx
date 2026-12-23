@@ -449,13 +449,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			forAccount(async (id) => {
 				const device = await readDevice();
 				if (device.owner !== id) throw new OtherAccount();
+				const unconfirmedBefore = unconfirmedDeletion.current;
 				unconfirmedDeletion.current = id;
 				try {
 					await authApi.deleteAccount(password, id);
 				} catch (error) {
 					const status = isApiError(error) ? error.status : undefined;
 					if (status !== undefined && status < 500 && status !== 401) {
-						unconfirmedDeletion.current = null; // refused
+						unconfirmedDeletion.current = unconfirmedBefore; // this try was refused
 						throw error;
 					}
 					// No answer, a server error or no session: the account may be deleted all the same, by this try or an earlier

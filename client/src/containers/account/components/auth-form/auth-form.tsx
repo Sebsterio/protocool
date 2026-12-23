@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Button, Heading, Input, Stack, Text } from "@/components";
+import { Button, Fieldset, Heading, Input, Stack, Text } from "@/components";
 
 export type AuthFormMode = "login" | "register" | "update" | "connect" | "remove";
 
@@ -69,7 +69,6 @@ const AuthForm = ({
 		<Button
 			primary={mode === "login" || mode === "register"}
 			text={label}
-			disabled={isPending}
 			handler={() => handler({ name, email, password, newPassword })}
 		/>
 	);
@@ -132,7 +131,7 @@ const AuthForm = ({
 
 	return (
 		<Stack compact>
-			{formFields[mode]}
+			<Fieldset disabled={isPending}>{formFields[mode]}</Fieldset>
 			<Button text="Back" handler={goBack} />
 		</Stack>
 	);
