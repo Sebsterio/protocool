@@ -3,6 +3,7 @@
 // development packages got in, and that on SIGTERM it answers the request under way and exits.
 //
 // Usage: docker build -t protocool . && node scripts/image-smoke.mjs protocool
+import { MongoClient } from "mongodb";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
@@ -35,7 +36,8 @@ try {
 		`--name=${CONTAINER}`,
 		"--network=host", // the database listens on this machine's 127.0.0.1
 		...env.map(([name, value]) => `--env=${name}=${value}`),
-		`--env=MONGO_URI=${mongod.getUri("smoke")}`,
+		`--env=MONGO_URI=${mongod.getUri("unused")}`,
+		"--env=MONGO_DB_NAME=smoke",
 		image
 	);
 
@@ -53,6 +55,13 @@ try {
 		env: { ...process.env, BASE_URL, APP_URL },
 		stdio: "inherit",
 	});
+
+	// Previews rely on it to stay out of each other's data
+	const client = await new MongoClient(mongod.getUri()).connect();
+	const { databases } = await client.db().admin().listDatabases({ nameOnly: true });
+	await client.close();
+	const names = databases.map(({ name }) => name);
+	assert(names.includes("smoke") && !names.includes("unused"), "MONGO_DB_NAME isn't used");
 
 	const page = await (await fetch(`${BASE_URL}/tracker`)).text();
 	const script = /<script type="module"[^>]* src="([^"]+)"/.exec(page)?.[1];

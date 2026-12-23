@@ -21,6 +21,7 @@ Copy-Item .env.example .env
 | File | Variable | Required | Meaning |
 |---|---|---|---|
 | `.env` | `MONGO_URI` | yes | MongoDB connection string |
+| `.env` | `MONGO_DB_NAME` | no | The database to use, instead of the one `MONGO_URI` names |
 | `.env` | `BETTER_AUTH_SECRET` | yes | Secret Better Auth uses to sign session cookies and encrypt its data; at least 32 random characters (see below) |
 | `.env` | `APP_URL` | yes | The origin the browser uses for the app: `http://localhost:3000` in development (the Vite dev server), the public `https://` address in production. The server accepts state-changing requests only from this origin, and marks the session cookie `Secure` when it starts with `https:` |
 | `.env` | `PORT` | no | API port, default `5000` |
@@ -80,6 +81,10 @@ mode.
 `docker build -t protocool .` makes one image with the API and the client build. It needs `MONGO_URI`,
 `BETTER_AUTH_SECRET` and `APP_URL` at run time, and listens on `PORT` (default 5000). CI builds it for every pull request
 with code changes and tests it with `node scripts/image-smoke.mjs protocool` (Linux only).
+
+### Previews
+Every pull request with code changes, except from a fork, gets its own copy of the app on Cloud Run with an empty
+database. A comment on the pull request gives its URL. Both are removed when it closes (`.github/workflows/preview.yml`).
 
 ### Checks
 
