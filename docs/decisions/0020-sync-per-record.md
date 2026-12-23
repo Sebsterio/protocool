@@ -71,6 +71,7 @@ about 8 s. Two devices, sharing one account:
   - It writes a change only if its stamp is strictly newer, so a duplicate or stale change is ignored.
   - A pull reads the counter and the records with snapshot read concern.
   - A new user's first push retries on a duplicate-key error from the counter upsert (seen in the spike).
+    *Superseded (#223): each push first locks the account ([0024](0024-auth-better-auth.md)), so pushes no longer race.*
 - **Last write wins per record, by stamp.** Programs are merged as whole programs in v1. Merging field by field waits
   for evidence that users need it.
 - **When sync runs:**

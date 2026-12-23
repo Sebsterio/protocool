@@ -163,14 +163,16 @@ A4-04). Code: `server/owner.ts`.
   (`lockOwner`, the field `ownerWrites`). MongoDB lets only one of two transactions that write one document commit. So a
   write commits before the deletion, which then deletes it, or finds no account and gets 401. **A new endpoint that
   writes for an account must do the same.**
-- **The deletion is one transaction** over Better Auth's `user`, `session` and `account` collections and ours. A failure
-  leaves everything in place, so there is no half-deleted account to resume.
-- **A session stored after the deletion,** by a sign-in that ran at the same time, is removed by a session hook, and the
-  sign-in gets 401.
+- **The deletion is one transaction** over Better Auth's `user`, `session` and `account` collections and ours. If it fails,
+  everything stays, so there is no half-deleted account to resume. After it has committed, the request can still fail (a lost
+  answer, or a step of Better Auth's own): the account is gone then, and the client has to find out.
+- **A sign-in at the same time:** a hook on new sessions writes to the `user` document too. So it waits for a deletion under
+  way, then removes the session and answers 401. If that check itself fails, the sign-in or sign-up stands.
 - **Sessions store no IP address and no user agent.** The app uses neither.
 - **On the device:** the signed-out Account page offers **Clear this device** while the device holds an account's data.
-  This is the retry when clearing fails, and it clears the other devices of a deleted account. When the answer to a deletion
-  is lost, the app looks the session up and says what it knows. It never clears the data by itself then, because the session
-  may only have expired.
+  This is the retry when clearing fails, and it clears the other devices of a deleted account. Like Log out (#36), it does
+  nothing until the server confirms that the session is over: a session that goes on would bring the data back. When the
+  answer to a deletion is lost, the app looks the session up and says what it knows. It never clears the data by itself
+  then, because the session may only have expired.
 - Look at `owner.ts` again when bumping Better Auth: it names its collections, and relies on its deletion accepting that
   they are already empty.
