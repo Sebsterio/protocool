@@ -300,7 +300,7 @@ describe("request logging", () => {
 	it("#223: an error of the JavaScript engine doesn't bring the query string into the log", async () => {
 		const cap = capturedLogger();
 		const routes = (app) =>
-			app.get("/api/test/url", (req) => void new URL(`http://x:99999${req.originalUrl}`));
+			app.get("/api/test/url", (req) => void new Request(`http://x:99999${req.originalUrl}`));
 		const app = createApp({ logger: cap.logger, routes });
 		const res = await request(app).get("/api/test/url?token=query-token");
 		expect(res.status).toBe(500);
@@ -316,7 +316,10 @@ describe("request logging", () => {
 		["a Host with an impossible port", { Host: "x:99999" }],
 		["a Host with a login", { Host: "someone:secret@example.test" }],
 		["a Host that isn't a name", { Host: "a b" }],
+		["a Host with the path of an endpoint we don't use", { Host: "x/api/auth/callback/google?" }],
 		["an X-Forwarded-Proto that isn't a protocol", { "X-Forwarded-Proto": "1 2" }],
+		["an X-Forwarded-Proto for something else than the web", { "X-Forwarded-Proto": "foo" }],
+		["an X-Forwarded-Proto with a path", { "X-Forwarded-Proto": "http://x/api/auth/ok?" }],
 	])("#307: %s is the client's mistake: 400, and no error in the log", async (_, headers) => {
 		const cap = capturedLogger();
 		const app = createApp({ logger: cap.logger });
@@ -331,6 +334,14 @@ describe("request logging", () => {
 			expect(res.body).toEqual({ error: { code: "bad_request", message: "Bad request" } });
 		}
 		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
+	});
+
+	it.each([
+		["https behind a proxy", { Host: "app.example.test", "X-Forwarded-Proto": "https" }],
+		["an IPv6 address with a port", { Host: "[::1]:5000" }],
+	])("#307: %s is fine", async (_, headers) => {
+		const res = await api().get("/api/auth/get-session?x=1").set(headers);
+		expect(res.status).toBe(200);
 	});
 
 	it("#223: a request whose client went away is logged without a status", async () => {

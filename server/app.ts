@@ -7,7 +7,7 @@
 import { SYNC_LIMITS, endpoints, sync as syncEndpoint } from "@app/shared";
 import { toNodeHandler } from "better-auth/node";
 import compression from "compression";
-import express, { type Express } from "express";
+import express, { type Express, type Request } from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
@@ -69,6 +69,22 @@ export interface AppOptions {
 	/** The folder of the client build to serve; default client/dist in production, and none otherwise. */
 	clientDist?: string;
 	routes?: (app: Express) => void;
+}
+
+/**
+ * Whether Better Auth will see the URL that Express saw (#307). Its handler builds one from these headers, which the
+ * client can write, and routes on that. A `Host` such as `x/api/auth/verify-password?` would reach an endpoint that is not
+ * in AUTH_PATHS, and one that makes no URL would end in a 500.
+ */
+function hasUsableUrl(req: Request): boolean {
+	const protocol = req.get("x-forwarded-proto") || "http";
+	try {
+		// A Request refuses more than a URL does, such as a login in the address
+		const { url } = new globalThis.Request(`${protocol}://${req.headers.host}${req.originalUrl}`);
+		return new URL(url).pathname === req.path && /^https?:/.test(url);
+	} catch {
+		return false;
+	}
 }
 
 /**
@@ -137,13 +153,7 @@ export function createApp({
 		if (hasBody && !req.is("application/json")) {
 			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));
 		}
-		// Better Auth's handler makes a Request of these, and what it can't use is the client's mistake, not ours (#307)
-		try {
-			const protocol = req.get("x-forwarded-proto") || "http";
-			new Request(`${protocol}://${req.headers.host}${req.originalUrl}`);
-		} catch {
-			return next(new HttpError(400, "bad_request", "Bad request"));
-		}
+		if (!hasUsableUrl(req)) return next(new HttpError(400, "bad_request", "Bad request"));
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);
 			// This runs in the body parser's callback, outside Express's own try: an error thrown here (getAuth() before
