@@ -1,0 +1,12 @@
+@use "@/style/library" as *;
+
+.mini-spinner {
+	&__icon {
+		filter: var(--filter-icon);
+		opacity: 0.6;
+
+		&--spinning {
+			@include animation(spin);
+		}
+	}
+}
