@@ -335,9 +335,14 @@ describe("request logging", () => {
 			expect(serializeError(a)).toMatchObject({ message: "a", cause: { message: "b" } });
 		});
 
-		it("copes with an error without a constructor", () => {
-			const error = Object.assign(new Error("x"), { constructor: undefined });
-			expect(serializeError(error)).toMatchObject({ type: "Error" });
+		it.each([
+			["no constructor", Object.assign(new Error("my knee hurts"), { constructor: undefined })],
+			["a class without a name", new (class extends Error {})("my knee hurts")],
+			["a stack that isn't text", Object.assign(new Error("my knee hurts"), { stack: [] })],
+		])("leaves out the message of an error with %s", (_, error) => {
+			const logged = serializeError(error);
+			expect(logged).toMatchObject({ type: "UnknownError" });
+			expect(JSON.stringify(logged)).not.toContain("knee");
 		});
 
 		it("doesn't take a line of the message for a stack frame", () => {
@@ -353,8 +358,10 @@ describe("request logging", () => {
 			const error = new MongoServerError("my knee hurts");
 			cap.logger.error(error);
 			cap.logger.error({ err: error });
+			cap.logger.error({ err: error }, undefined);
 			cap.logger.error({ err: error }, "Saving failed");
 			expect(cap.lines().map((l) => l.msg)).toEqual([
+				"Unexpected error",
 				"Unexpected error",
 				"Unexpected error",
 				"Saving failed",

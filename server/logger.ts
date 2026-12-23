@@ -43,6 +43,9 @@ const SAFE_MESSAGES = new Set([
 	"MongooseServerSelectionError",
 ]);
 
+/** The type of an error that has no class name. Not in the list above, so its message is left out. */
+const UNKNOWN_TYPE = "UnknownError";
+
 /** How many causes are followed: a chain can be circular, and logging must not throw. */
 const MAX_CAUSES = 5;
 
@@ -59,13 +62,20 @@ interface LoggedError {
  * What an error leaves in the log (#223): its type, its codes, where it was thrown and its cause. The message only for
  * the types above, and never its other properties, which can hold the document that was being written.
  */
-export const serializeError = (error: unknown): LoggedError => describeError(error, MAX_CAUSES);
+export function serializeError(error: unknown): LoggedError {
+	try {
+		return describeError(error, MAX_CAUSES);
+	} catch {
+		// An error with odd properties, e.g. a stack that isn't text. Logging must not throw.
+		return { type: UNKNOWN_TYPE };
+	}
+}
 
 function describeError(error: unknown, causesLeft: number): LoggedError {
 	if (!(error instanceof Error)) return { type: typeof error };
-	// Missing when the prototype was replaced
+	// It can be missing, and a class can have no name
 	const constructor: { name?: string } | undefined = error.constructor;
-	const type = constructor?.name || "Error";
+	const type = constructor?.name || UNKNOWN_TYPE;
 	const message = SAFE_MESSAGES.has(type) ? error.message : undefined;
 	const code: unknown = "code" in error ? error.code : undefined;
 	const codeName: unknown = "codeName" in error ? error.codeName : undefined;
@@ -104,7 +114,7 @@ export function createLogger({
 					const isError =
 						first instanceof Error ||
 						(typeof first === "object" && first !== null && "err" in first);
-					if (isError && rest.length === 0) return method.call(this, first, "Unexpected error");
+					if (isError && rest[0] === undefined) return method.call(this, first, "Unexpected error");
 					return method.apply(this, args);
 				},
 			},
