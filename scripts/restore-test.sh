@@ -10,12 +10,14 @@
 # To restore for real, which replaces what production has now:
 # 1. Run this script with the backup's name. A damaged file would destroy data: collections are dropped before the
 #    backup's own data is read.
-# 2. Make a new backup of what is there now, unless it is empty: `gcloud run jobs execute backup`.
-# 3. Stop the app from writing, for example by taking away its database user's rights in Atlas. A write during the restore
-#    can leave a collection without its unique index.
-# 4. Run `mongorestore --archive=<file> --gzip --drop --stopOnError` with this same image, and the address of a user that
-#    can write to the database in a --config file. Without --stopOnError it reports success even when documents fail.
-# 5. Give the app its rights back, and check the numbers against those of step 1.
+# 2. Stop the app from writing: in Atlas, make its database user read-only. A write during the restore can leave a
+#    collection without its unique index.
+# 3. Make a backup of what is there now, unless the database is empty, and wait until it has succeeded:
+#    `gcloud run jobs execute backup --project=<production project id> --region=europe-west1 --wait`
+# 4. In Atlas, make a temporary user with `readWrite` on `protocool`. With this same image, run
+#    `mongorestore --archive=<file> --gzip --drop --stopOnError`, with that user's address in a --config file. Without
+#    --stopOnError it reports success even when documents fail.
+# 5. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
 # Everything written since the backup is lost on the server, and accounts deleted since then come back: delete them again.
 # Devices keep what they have, and may not send it again (A3-01 in docs/audits/2026-12-11/A3-backend.md).
 set -euo pipefail

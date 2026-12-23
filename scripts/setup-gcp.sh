@@ -150,7 +150,7 @@ ADDRESS='^mongodb\+srv://[^:/@[:space:]]+:[^:/@[:space:]]+@([[:alnum:].-]+)(/[^@
 BAD_ESCAPE='%(.?$|[^[:xdigit:]]|.[^[:xdigit:]])'
 PRODUCTION_HOST=""
 ask_secret() { # project, secret, question
-	local value host
+	local value host path
 	has_value "$1" "$2" && return
 	while true; do
 		read -rsp "$3 (not shown; Enter to skip for now): " value
@@ -164,12 +164,12 @@ ask_secret() { # project, secret, question
 			echo "In the password, write @ as %40, / as %2F and : as %3A"
 			continue
 		fi
-		host=${BASH_REMATCH[1]}
+		host=${BASH_REMATCH[1]} path=${BASH_REMATCH[2]}
 		if [[ $value =~ $BAD_ESCAPE ]]; then
 			echo "A % must be followed by two of 0-9 and A-F. In the password, write % as %25"
 			continue
 		fi
-		if [ "$1/$2" = "$PROD/mongo-uri" ] && [[ ! ${BASH_REMATCH[2]} =~ ^/[^?] ]]; then
+		if [ "$1/$2" = "$PROD/mongo-uri" ] && [[ ! $path =~ ^/[^?] ]]; then
 			echo "Add the database's name after the host: $host/protocool (before the ? if there is one)"
 			continue
 		fi
@@ -226,8 +226,8 @@ create_backup() { # project
 	if gcloud run jobs execute "$job" --project="$1" --region="$REGION" --wait; then
 		echo "Stored in gs://$1-backups"
 	else
-		echo "THE FIRST BACKUP FAILED. Before the first release that is expected, because the database is still empty."
-		echo "Otherwise, the job's log in the Google Cloud console has the reason. To try again:"
+		echo "THE FIRST BACKUP FAILED. The job's log in the Google Cloud console has the reason. It is expected only if that"
+		echo "is 'The database is empty', which it is until someone has signed up. To try again:"
 		echo "  gcloud run jobs execute $job --project=$1 --region=$REGION --wait"
 	fi
 }
