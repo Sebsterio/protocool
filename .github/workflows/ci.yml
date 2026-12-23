@@ -87,6 +87,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # For the bundle size: HEAD^1 is the base branch, as in the changes job
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -96,6 +99,23 @@ jobs:
         run: npm ci
       - name: Build client
         run: npm run client-build
+      # Warn-only (ADR 0031): a failure here never fails the job. The base is built with its own dependencies.
+      - name: Build the base branch's client
+        id: base
+        timeout-minutes: 2
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          cd "$RUNNER_TEMP/base"
+          npm ci
+          npm run client-build
+          echo "dist=$PWD/client/dist" >> "$GITHUB_OUTPUT"
+      - name: Report the bundle size
+        continue-on-error: true
+        env:
+          BASE_DIST: ${{ steps.base.outputs.dist }}
+        run: node scripts/bundle-size.mjs client/dist ${BASE_DIST:+"$BASE_DIST"}
 
   # Vitest: API characterization tests (in-memory MongoDB) and client unit tests.
   test:
