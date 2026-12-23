@@ -120,3 +120,10 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-14** In every theme and mode, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text), and so do the
   parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
+- **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
+  data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and
+  [ADR 0026](../decisions/0026-pwa-vite-plugin-pwa.md))*
+- **A-17** When a new version is ready, the app says so and offers **Reload**. It never reloads by itself, so no edit is
+  lost. *(derived from ADR 0026)*
+- **A-18** In guest mode, in a browser where the app isn't installed, the Account page suggests installing it and says
+  why: some browsers delete a site's data when it isn't used for a while. *(derived)*

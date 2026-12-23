@@ -52,7 +52,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a
   new id, so the import shares no history with another protocol (P-5; user, 2026-12-12). The new ids are derived from
   the published copy, so importing the same copy gives the same ids on every device, and their entries merge when they
-  sync (user, 2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)).
+  sync (user, 2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)). Saving one's own published protocol
+  works the same way and adds a second protocol. *(derived)*
 
 ## Sources
 - **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
@@ -129,6 +130,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   total. *(derived; the numbers are provisional)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
   imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
+- **P-36** *(later: v2)* The author can unpublish or update a published protocol. Copies that others saved are theirs:
+  they stay, and they don't follow the original. (user, 2026-12-24)
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
 
 ## Linking targets

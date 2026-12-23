@@ -29,7 +29,8 @@ Must have:
 - Guest mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
   local data by merging it into the account ([ADR 0020](decisions/0020-sync-per-record.md)).
 - A public protocol library: publishing requires sign-in; anyone can browse and download.
-- Basic statistics, such as per-target history and streaks, replacing the "Coming soon" page.
+- Basic statistics ([spec](spec/statistics.md)): a streak, plans completed, volume and highest values,
+  replacing the "Coming soon" page.
 - An installable PWA that works offline.
 - Three themes, each with a light and a dark mode, built on design tokens (see Theming).
 - Account deletion that removes everything the account owns on the server and clears the device used, and says what it
@@ -119,6 +120,5 @@ Start fresh. No user data from the 2020 database is migrated, and the old cluste
 rotated in M0.
 
 ## Open questions
-- Which statistics count as "basic" for v1? Decide in M6.
 - The domain name, decided in M7 (needs budget approval).
 - The monetization model, decided after v1 from usage data.

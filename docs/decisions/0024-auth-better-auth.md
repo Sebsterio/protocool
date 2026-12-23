@@ -65,7 +65,7 @@ Options considered:
 - **The user record** is Better Auth's (name and email), with one additional field reserved for a plan or
   entitlements. It isn't built.
 - **Gating.** The feature check `can(user, feature)` (PRODUCT.md) sits beside the session middleware on the server.
-  M6 builds it.
+  It is built with the first paid feature.
 - **On the client,** Better Auth's own client handles sign-in, sign-up and deletion, and reads the session. Those
   endpoints sit outside the `shared/` contract of [0023](0023-express-5-zod-contract.md). Local mode works without a
   session.
@@ -142,7 +142,7 @@ Decided by the user when planning M5
     they republish them.
 - Clearing other devices when they reconnect, and removing the name from copies, can be added later.
 
-[#223](https://github.com/Sebsterio/protocool/issues/223) builds this, including the text. The privacy policy (M6)
+[#223](https://github.com/Sebsterio/protocool/issues/223) builds this, including the text. The privacy policy (M7)
 must make the same promise.
 
 ## Addendum: sign-out and deletion are bound to their account (2026-12-22, M5, [#222](https://github.com/Sebsterio/protocool/issues/222))
@@ -182,3 +182,6 @@ Decided by the user when planning M6. Password reset and the email provider's ac
 domain: Resend, the candidate provider,
 [only sends to the account's own address](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain.md) until a
 domain is verified. Until then, a forgotten password can't be reset. The user expects no active users before v1.
+
+The privacy policy moves to M7 too (user, 2026-12-24), because it names the email provider. The feature check
+`can(user, feature)` waits for the first paid feature: until then nothing would use it (proposed by Claude).
