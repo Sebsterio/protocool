@@ -19,6 +19,23 @@
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. Moving between cells with the arrow keys
   comes later. (user, 2026-12-14; *the names and the focus are derived*)
+- **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
+  *(everything below is derived)* It says the first of these that applies:
+  - sync is off, in guest mode;
+  - nothing syncs, because the app can't confirm the session (it ended, the app started offline, or the server
+    turned a sync away). Sync now then looks the session up again;
+  - the server refused changes, and how many;
+  - changes aren't sent yet because the last sync failed, and how many;
+  - changes are being sent; the icon turns while they are;
+  - all changes are synced. The check for other devices' changes, every minute, doesn't show. When the last one failed,
+    only the panel says so.
+
+  While Sync now runs, it says that it is syncing instead, and the icon turns.
+
+  The button opens a small panel that explains the status and, except in guest mode, offers **Sync now**. Escape, a
+  click outside and moving the focus elsewhere close it. The button's name says the status, for assistive technology.
+  The grid can scroll its last row clear of the button. On a phone, the Undo toast (M-17) can cover the button while it
+  shows.
 
 ## Cells
 - **T-6** Every cell with a level has a background colour, which shows the level's state: the theme's done colour or

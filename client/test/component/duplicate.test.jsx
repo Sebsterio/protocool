@@ -89,6 +89,16 @@ describe("Duplicate", () => {
 		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
 	});
 
+	it("T-11, D-1: Escape in the sync status panel closes only the panel", async () => {
+		const { container, user } = await setupTracker([source]);
+		await startDuplicate(user, container);
+		const syncStatus = screen.getByRole("button", { name: /^Sync status/ });
+		await user.click(syncStatus);
+		await user.keyboard("{Escape}");
+		expect(syncStatus).toHaveAttribute("aria-expanded", "false");
+		expect(screen.getByText("Pick a day to copy to")).toBeVisible();
+	});
+
 	it("T-10: Continue then Cancel returns to the destination", async () => {
 		const { container, user } = await setupTracker([source, [PAST, SQUATS.id, { notes: "old" }]]);
 		await startDuplicate(user, container);

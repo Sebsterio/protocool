@@ -1,0 +1,68 @@
+@use "@/style/library" as *;
+
+// Over the grid's bottom corner, clear of its scrollbars. The grid can scroll its last row out from under the button
+// (tracker-table.scss)
+.sync-status {
+	position: absolute;
+	right: 1.5rem;
+	bottom: 1.5rem;
+	z-index: 999; // above the grid's target column, which has the same and comes first
+	display: flex;
+	flex-direction: column-reverse; // the panel comes after its button, for the keyboard
+	align-items: flex-end;
+	gap: $spacing-xs;
+	pointer-events: none; // the gap beside the panel belongs to the grid
+	outline: none; // it only holds the focus after a click on the panel's text
+
+	> * {
+		pointer-events: auto;
+	}
+
+	&__panel {
+		box-sizing: border-box;
+		width: 17rem;
+		max-width: calc(100vw - 3rem);
+		padding: $spacing-m;
+		color: var(--color-text);
+		background-color: var(--color-background);
+		box-shadow: var(--shadow-container);
+		border-radius: $radius-card;
+
+		.button {
+			margin-top: $spacing-s;
+		}
+	}
+
+	&__label {
+		margin-bottom: $spacing-xxs;
+		font-weight: bold;
+	}
+
+	&__toggle {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border: 1px solid var(--color-border);
+		border-radius: 50%;
+		background-color: var(--color-background);
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 3px solid var(--color-focus);
+			outline-offset: 2px;
+		}
+	}
+
+	&__icon {
+		filter: var(--filter-icon);
+
+		&--spinning {
+			@media (prefers-reduced-motion: no-preference) {
+				@include animation(spin);
+			}
+		}
+	}
+}
