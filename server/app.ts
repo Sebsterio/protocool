@@ -25,7 +25,7 @@ import {
 	serializeResponse,
 	traceFields,
 } from "./logger.ts";
-import { errorHandler, notFound } from "./middleware/errors.ts";
+import { HttpError, errorHandler, notFound } from "./middleware/errors.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
@@ -136,6 +136,13 @@ export function createApp({
 			req.headers["transfer-encoding"] !== undefined;
 		if (hasBody && !req.is("application/json")) {
 			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));
+		}
+		// Better Auth's handler makes a Request of these, and what it can't use is the client's mistake, not ours (#307)
+		try {
+			const protocol = req.get("x-forwarded-proto") || "http";
+			new Request(`${protocol}://${req.headers.host}${req.originalUrl}`);
+		} catch {
+			return next(new HttpError(400, "bad_request", "Bad request"));
 		}
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);
