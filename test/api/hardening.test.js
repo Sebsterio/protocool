@@ -419,6 +419,35 @@ describe("request logging", () => {
 			]);
 		});
 
+		it("a sign-in that Better Auth refuses is a warning, so that nobody can make the app send alerts", async () => {
+			const cap = capturedLogger();
+			const app = createApp({ logger: cap.logger });
+			const signIn = (headers, extra) =>
+				request(app)
+					.post("/api/auth/sign-in/email")
+					.set({ "x-forwarded-for": uniqueIp(), ...headers })
+					.send({ email: "a@example.test", password: "password-a", ...extra });
+			const elsewhere = "https://evil.example";
+			const answers = [
+				await signIn({ origin: elsewhere }),
+				await signIn({ origin: ORIGIN }, { callbackURL: elsewhere }),
+				await signIn({
+					origin: elsewhere,
+					"sec-fetch-site": "cross-site",
+					"sec-fetch-mode": "navigate",
+					"sec-fetch-dest": "document",
+				}),
+			];
+			expect(answers.map((res) => res.status)).toEqual([403, 403, 403]);
+			const refusals = cap.lines().filter((l) => l.component === "better-auth");
+			expect(refusals.map((l) => [l.severity, l.message.split(/[:(]/)[0].trim()])).toEqual([
+				["WARNING", "Invalid origin"],
+				["WARNING", "Invalid callbackURL"],
+				["WARNING", "Blocked cross-site navigation login attempt"],
+			]);
+			expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
+		});
+
 		it("names the request's trace once, when the project is known", async () => {
 			vi.stubEnv("GOOGLE_CLOUD_PROJECT", "some-project");
 			try {

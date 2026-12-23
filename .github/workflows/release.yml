@@ -101,7 +101,7 @@ jobs:
             --service-account="app-runtime@$PROJECT.iam.gserviceaccount.com" \
             --port=8080 --cpu=1 --memory=512Mi --concurrency=80 --timeout=60 --min-instances=0 --max-instances=1 \
             --cpu-throttling --cpu-boost \
-            --set-env-vars="APP_URL=$URL" \
+            --set-env-vars="APP_URL=$URL,GOOGLE_CLOUD_PROJECT=$PROJECT" \
             --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest" \
             --startup-probe="httpGet.path=/api/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=60"
       # Reads only: it has the production database. scripts/smoke.mjs, which writes, has tested the same image in CI.
