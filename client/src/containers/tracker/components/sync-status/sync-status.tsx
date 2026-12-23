@@ -12,7 +12,7 @@ import "./sync-status.scss";
 
 const icons: Record<SyncState["kind"], string> = {
 	off: syncDisabledIcon,
-	"signed-out": notSyncedIcon,
+	unconfirmed: notSyncedIcon,
 	refused: notSyncedIcon,
 	failed: notSyncedIcon,
 	sending: syncingIcon,
@@ -61,6 +61,10 @@ const SyncStatus = ({ state, onSync }: SyncStatusProps) => {
 		<div
 			className="sync-status"
 			ref={root}
+			onBlur={(e) => {
+				// The panel would hide the cell that has the focus now
+				if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setIsOpen(false);
+			}}
 			onKeyDown={(e) => {
 				if (e.key !== "Escape" || !isOpen) return;
 				e.stopPropagation(); // Duplicate's pick mode stays on
@@ -68,6 +72,17 @@ const SyncStatus = ({ state, onSync }: SyncStatusProps) => {
 				toggle.current?.focus();
 			}}
 		>
+			<button
+				type="button"
+				className="sync-status__toggle"
+				ref={toggle}
+				aria-label={`Sync status: ${label}`}
+				aria-expanded={isOpen}
+				aria-controls={isOpen ? panelId : undefined}
+				onClick={() => setIsOpen(!isOpen)}
+			>
+				<img src={isSpinning ? syncingIcon : icons[state.kind]} alt="" className={iconClass} />
+			</button>
 			{isOpen && (
 				<div className="sync-status__panel" id={panelId}>
 					<div role="status">
@@ -82,17 +97,6 @@ const SyncStatus = ({ state, onSync }: SyncStatusProps) => {
 					)}
 				</div>
 			)}
-			<button
-				type="button"
-				className="sync-status__toggle"
-				ref={toggle}
-				aria-label={`Sync status: ${label}`}
-				aria-expanded={isOpen}
-				aria-controls={isOpen ? panelId : undefined}
-				onClick={() => setIsOpen(!isOpen)}
-			>
-				<img src={isSpinning ? syncingIcon : icons[state.kind]} alt="" className={iconClass} />
-			</button>
 		</div>
 	);
 };

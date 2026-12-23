@@ -8,7 +8,7 @@
 	bottom: 1.5rem;
 	z-index: 200; // above a hovered or focused cell and the dates
 	display: flex;
-	flex-direction: column;
+	flex-direction: column-reverse; // the panel comes after its button, for the keyboard
 	align-items: flex-end;
 	gap: $spacing-xs;
 	pointer-events: none; // the gap beside the panel belongs to the grid

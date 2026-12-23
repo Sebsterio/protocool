@@ -124,6 +124,17 @@ test("Tracker page", async ({ page }) => {
 	expect(await violatedRules(page, "tracker")).toEqual([]);
 });
 
+test("T-11: Tracker page, sync status panel", async ({ page }) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.syncStatus.click();
+	await expect(tracker.syncStatus).toHaveAttribute("aria-expanded", "true");
+	expect(await violatedRules(page, "tracker-sync-status")).toEqual([]);
+});
+
 test("A-14: Tracker page with entries", async ({ page }) => {
 	const account = new AccountPage(page);
 	const days = new TrackerDays(page);

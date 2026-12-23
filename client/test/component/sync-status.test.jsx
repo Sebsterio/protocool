@@ -1,4 +1,4 @@
-// The sync status over the tracker's corner (T-11), on the Tracker page. Which state shows when: unit/sync-state.test.ts.
+// The sync status over the tracker's corner (T-11), on the Tracker page. Which state shows when: unit/sync-state.test.js.
 import { db } from "@/data/db.ts";
 import { pauseSync, resumeSync, startSync } from "@/sync/sync-service.ts";
 import { screen, waitFor } from "@testing-library/react";
@@ -81,6 +81,32 @@ describe("Sync status", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Sync now" }));
 		expect(await status("All changes synced")).toBeVisible();
+	});
+
+	it("T-11: after a 401 it doesn't claim to be sending, also when the session can't be looked up", async () => {
+		await startAccount();
+		server.use(http.post("*/api/sync", fake.handle));
+		const refused = { status: 401, body: { error: { code: "unauthorized", message: "Refused" } } };
+		fake.push(0, refused);
+		await renderTracker(user);
+		// As the app starts it, with a session lookup that fails: the user stays
+		stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+		expect(await status("Not syncing")).toBeVisible();
+	});
+
+	it("T-11: Tab goes from the button into the panel; moving on to the grid closes it", async () => {
+		await startGuest();
+		await db.meta.put({ key: "mode", value: "account" });
+		await renderTracker();
+		const button = await status("Not syncing");
+		await userEvent.click(button);
+		await userEvent.tab();
+		expect(screen.getByRole("button", { name: "Sync now" })).toHaveFocus();
+		expect(button).toHaveAttribute("aria-expanded", "true");
+		await userEvent.tab({ shift: true });
+		await userEvent.tab({ shift: true });
+		expect(button).not.toHaveFocus();
+		expect(button).toHaveAttribute("aria-expanded", "false");
 	});
 
 	it("T-11: Escape and a click outside close the panel; Escape returns the focus", async () => {

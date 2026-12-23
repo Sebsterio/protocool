@@ -8,18 +8,24 @@ import SyncStatus from "./sync-status";
 const SyncStatusContainer = () => {
 	const { user, isLoading, refresh } = useAuth();
 	const mode = useMode();
-	const { status, pending, rejected } = useSyncStatus();
-	// Until both are known, any state would be a guess
-	if (!mode || (isLoading && mode !== "guest")) return null;
+	const { status, isStopped, hasFailed, isLoaded, pending, rejected } = useSyncStatus();
+	// Until all is known, any state would be a guess
+	if (!mode || !isLoaded || (isLoading && mode !== "guest")) return null;
 	const state = syncState({
 		isGuest: mode === "guest",
 		isSignedIn: !!user,
-		status,
+		isStopped,
+		isRunning: status === "syncing",
+		hasFailed,
 		pending,
 		rejected,
 	});
-	// Without a user there is nobody to sync for: look the session up again, which also starts a sync when it finds one
-	return <SyncStatus state={state} onSync={user ? syncNow : refresh} />;
+	const sync = async () => {
+		// Without a user there is nobody to sync for: look the session up again first
+		if (!user) await refresh();
+		await syncNow();
+	};
+	return <SyncStatus state={state} onSync={sync} />;
 };
 
 export default SyncStatusContainer;

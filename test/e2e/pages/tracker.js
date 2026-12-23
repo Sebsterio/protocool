@@ -22,6 +22,10 @@ export class TrackerPage {
 		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
 	}
 
+	get syncStatus() {
+		return this.page.getByRole("button", { name: /^Sync status/ });
+	}
+
 	get showNames() {
 		return this.page.getByRole("button", { name: "Show target names" });
 	}
