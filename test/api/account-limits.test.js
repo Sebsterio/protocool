@@ -97,6 +97,14 @@ describe("#134: the storage limit of synced data", () => {
 		expect(await usedBytes()).toBeLessThan(MAX_SYNC_BYTES - 2);
 	});
 
+	it("an account over the limit (one that was lowered, say) can still shorten a record", async () => {
+		const user = await registerUser();
+		await push(user, [entry(0, { notes: 100 })]);
+		await leaveRoom(-1000);
+		expect((await push(user, [entry(0, { notes: 99, ms: 1 })])).body.accepted).toHaveLength(1);
+		expect(await usedBytes()).toBe(MAX_SYNC_BYTES + 998);
+	});
+
 	it("names at most 20 changes, and a client that leaves the named ones out gets to the end", async () => {
 		const user = await registerUser();
 		await push(user, [entry(0)]);

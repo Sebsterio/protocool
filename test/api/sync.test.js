@@ -736,7 +736,7 @@ describe("POST /api/sync: push and pull", () => {
 		expect(pulled[0]).not.toHaveProperty("data");
 	});
 
-	it("stores each record as { userId (ObjectId), id, hlc, rev, deleted, data } in its own collection, with no version key", async () => {
+	it("stores each record as { userId (ObjectId), id, hlc, rev, size, deleted, data } in its own collection, with no version key", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const p = randomUUID();
@@ -758,6 +758,7 @@ describe("POST /api/sync: push and pull", () => {
 			"hlc",
 			"id",
 			"rev",
+			"size",
 			"userId",
 		]);
 		expect(protocol.userId).toBeInstanceOf(mongoose.Types.ObjectId);
