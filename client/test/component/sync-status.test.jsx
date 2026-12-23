@@ -28,6 +28,16 @@ afterEach(async () => {
 const status = (name) => screen.findByRole("button", { name: `Sync status: ${name}` });
 const renderTracker = (session = null) => renderAt(Tracker, { url: "/", user: session });
 
+/**
+ * Starts the sync and waits for its first run. The sync's state outlives a test, so until then the page can still show
+ * the "Not syncing" of an earlier one.
+ */
+const startAndSync = async () => {
+	stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+	await pauseSync();
+	resumeSync();
+};
+
 describe("Sync status", () => {
 	it("T-11: in guest mode it says that sync is off and offers no Sync now", async () => {
 		await startGuest();
@@ -90,7 +100,7 @@ describe("Sync status", () => {
 		fake.push(0, refused);
 		await renderTracker(user);
 		// As the app starts it, with a session lookup that fails: the user stays
-		stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+		await startAndSync();
 		expect(await status("Not syncing")).toBeVisible();
 	});
 
@@ -101,7 +111,7 @@ describe("Sync status", () => {
 		const refused = { status: 401, body: { error: { code: "unauthorized", message: "Refused" } } };
 		fake.pull(0, refused);
 		await renderTracker(user);
-		stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+		await startAndSync();
 		const button = await status("Not syncing");
 		await userEvent.click(button);
 
