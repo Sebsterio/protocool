@@ -23,7 +23,8 @@ export const revealTrackerCell = (element: HTMLElement, offsetX = 0) => {
 	const side = table?.querySelector(".tracker-table__side");
 	if (!table || !side) return;
 
-	const cell = element.getBoundingClientRect();
+	// The button is a little smaller than its cell, and larger while the pointer is on it
+	const cell = (element.closest(".tracker-column__cell") ?? element).getBoundingClientRect();
 	const view = table.getBoundingClientRect();
 	const top = view.top + (parseFloat(getComputedStyle(element).scrollMarginTop) || 0);
 	const bottom =

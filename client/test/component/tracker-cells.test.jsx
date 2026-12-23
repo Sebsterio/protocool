@@ -1,12 +1,13 @@
 // The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8). Written before the code (#160); #162 built the cell
 // display.
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import {
 	FUTURE,
 	NOW,
 	PAST,
+	PROTOCOL_ID,
 	ROW,
 	SECRET,
 	SQUATS,
@@ -21,6 +22,7 @@ import {
 	scrollAhead,
 	setupTracker,
 } from "./entry-support.js";
+import { withProtocol } from "./seed.js";
 
 fixToday();
 
@@ -100,6 +102,34 @@ describe("Tracker rows", () => {
 		act(() => screen.getByRole("region", { name: "Tracker table" }).focus());
 		await user.keyboard("{ArrowRight}");
 		expect(globalThis.document.activeElement).toHaveAccessibleName(/^stretch, /);
+	});
+
+	it("T-12: after midnight the days stay in place while a cell is clicked, and move when the user comes back", async () => {
+		const { container } = await setupTracker();
+		const dates = () =>
+			[...container.querySelectorAll(".entry")].map((cell) => cell.id.slice(13, 23)).sort();
+		const before = dates();
+		vi.setSystemTime(new Date(2026, 11, 11, 7));
+		const clicked = cellButton(container, NOW, ROW.squats);
+		act(() => clicked.focus());
+		expect(dates()).toEqual(before);
+
+		act(() => globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange")));
+		expect(dates()).not.toEqual(before);
+		expect(cellButton(container, NOW, ROW.squats).id).toContain("2026-12-11");
+		expect(clicked).toHaveFocus();
+	});
+
+	it("A-7: Tab reaches the table itself when every target is hidden", async () => {
+		await setupTracker([], [SQUATS]);
+		const table = screen.getByRole("region", { name: "Tracker table" });
+		expect(table).toHaveAttribute("tabindex", "-1");
+		const targets = [{ ...SQUATS, hidden: true }];
+		await act(() =>
+			withProtocol(PROTOCOL_ID, { name: "Mine", sources: [], targets }, { current: true })
+		);
+		await waitFor(() => expect(table).toHaveAttribute("tabindex", "0"));
+		expect(screen.queryByRole("grid")).toBeNull();
 	});
 
 	it("T-12: assistive technology gets a grid with a row per target", async () => {

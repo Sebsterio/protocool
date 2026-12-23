@@ -5,13 +5,14 @@ import { DATA_LIMITS } from "@app/shared";
 import type { EntryData } from "@app/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import getDateInfo from "@/utils/date";
+import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
 import { Day, Side, TrackerTable } from "./components";
 import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
 import { useGridFocus } from "./use-grid-focus";
+import { useToday } from "./use-today";
 
 // No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
 // every recovery that reaches into the table.
@@ -67,8 +68,10 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 	// The protocol and the entries of the days on screen (and the days before them, for the recovery display), read
 	// from the local database; a write there updates the table.
 	const protocol = useCurrentProtocol();
-	const fromDate = getDateInfo(new Date(), firstDayRendered - MAX_RECOVERY_DAYS).date;
-	const toDate = getDateInfo(new Date(), firstDayRendered + Math.max(cols, 1) - 1).date;
+	const today = useToday();
+	const dateOf = (day: number) => getDateInfo(fromLocalDate(today), day).date;
+	const fromDate = dateOf(firstDayRendered - MAX_RECOVERY_DAYS);
+	const toDate = dateOf(firstDayRendered + Math.max(cols, 1) - 1);
 	const loaded = useEntries(fromDate, toDate);
 	// While the range changes (scrolling) keep showing the last result instead of an empty table
 	const lastLoaded = useRef<EntryData[]>([]);
@@ -89,15 +92,13 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 	// Rows are the protocol's targets in order, except hidden ones (T-4, P-22)
 	const targets = useMemo(() => visibleTargets(protocol), [protocol]);
 
-	const dates = Array.from(
-		{ length: cols },
-		(_, i) => getDateInfo(new Date(), firstDayRendered + i).date
-	);
+	const dates = Array.from({ length: cols }, (_, i) => dateOf(firstDayRendered + i));
 	const { tabStop, onCellFocus, tableHandlers } = useGridFocus({
 		cellSize,
 		dates,
 		targetIds: targets.map((target) => target.id),
 		inView,
+		today,
 	});
 
 	return (
@@ -112,10 +113,11 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 				<Side protocol={protocol} isExpanded={targetsExpanded} isPickingDate={isPickingDate} />
 			}
 		>
-			{dates.map((date, i) => (
+			{dates.map((date) => (
 				<Day
-					day={firstDayRendered + i}
-					// Not the offset: when a render after midnight moves the days, a cell keeps its date, and the focus
+					date={date}
+					isToday={date === today}
+					// Not the offset from today: when the days move after midnight, a cell keeps its date, and the focus
 					key={date}
 					targets={targets}
 					byCell={byCell}

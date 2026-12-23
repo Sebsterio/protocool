@@ -74,6 +74,48 @@ for (const viewport of [
 	});
 }
 
+test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the days", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.tabTo(tracker.todayCell("cardio"));
+
+	let day = 0;
+	for (const [key, step, times] of [
+		["ArrowRight", 1, 9],
+		["ArrowLeft", -1, 20],
+	]) {
+		for (let i = 0; i < times; i++) {
+			await page.keyboard.press(key);
+			await tracker.nextFrame();
+		}
+		day += step * times;
+		await expect.poll(() => tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+		await page.keyboard.press("Tab");
+		await expect(tracker.syncStatus).toBeFocused();
+		await page.keyboard.press("Shift+Tab");
+		expect(await tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+	}
+});
+
+test("T-12: the first click after midnight opens the cell that was clicked", async ({ page }) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const modal = new EntryModal(page);
+	await page.clock.setFixedTime(new Date("2026-12-08T23:50:00Z"));
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await page.clock.setFixedTime(new Date("2026-12-09T07:00:00Z"));
+	await tracker.todayCell("cardio").click();
+	await modal.expectOpen("Add entry");
+	await expect(modal.dialog).toContainText("Tue Dec 08 2026");
+});
+
 test("T-12: after scrolling the focused cell away, an arrow key goes to a cell in view", async ({
 	page,
 }) => {

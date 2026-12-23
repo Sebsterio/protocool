@@ -3,7 +3,7 @@ import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
 
-import getDateInfo from "@/utils/date";
+import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
 import { Column, Entry } from "../index";
@@ -11,8 +11,9 @@ import { Column, Entry } from "../index";
 // `byCell` holds the entries on screen by id (`<date>:<targetId>`), `byTarget` the same by target.
 interface DayProps {
 	targets: Target[];
-	/** Days from today. */
-	day: number;
+	/** Local date, `YYYY-MM-DD`. */
+	date: string;
+	isToday: boolean;
 	byCell: Map<string, EntryData>;
 	byTarget: Map<string, EntryData[]>;
 	openCell: (cell: CellRef) => void;
@@ -24,7 +25,8 @@ interface DayProps {
 
 const Day = ({
 	targets,
-	day,
+	date,
+	isToday,
 	byCell,
 	byTarget,
 	openCell,
@@ -32,11 +34,11 @@ const Day = ({
 	tabStopTargetId,
 	onCellFocus,
 }: DayProps) => {
-	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
+	const { weekDay, monthDay } = getDateInfo(fromLocalDate(date), 0);
 
 	return (
 		<Column
-			isToday={day === 0}
+			isToday={isToday}
 			head={[weekDay, monthDay]}
 			gridCellIds={targets.map((target) => trackerGridCellId(date, target.id))}
 			body={targets.map((target) => {
