@@ -67,8 +67,8 @@ export interface AppOptions {
 
 /**
  * Builds the app. The options are for tests: `logger` to capture log output, `trustProxyHops` to override
- * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, `maxRequestsPerMinute` for the rate limit, and `routes(app)` to mount extra routes ahead of the 404 and
- * error handlers.
+ * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, `maxRequestsPerMinute` for the rate limit, `clientDist` to serve a
+ * stand-in for the client build, and `routes(app)` to mount extra routes ahead of the 404 and error handlers.
  */
 export function createApp({
 	logger = createLogger(),
@@ -181,7 +181,9 @@ export function createApp({
 		app.use(express.static(clientDist, { setHeaders: (res) => void res.set(revalidate) }));
 		app.get("/{*splat}", (_req, res, next) => {
 			// A missing build is a server fault (500, logged at error level), not the 404 sendFile's ENOENT would give.
-			res.sendFile(path.join(clientDist, "index.html"), { headers: revalidate }, (err) => {
+			// No ranges: every sendFile error becomes a 500 here, and an impossible range is the client's mistake.
+			const options = { headers: revalidate, acceptRanges: false };
+			res.sendFile(path.join(clientDist, "index.html"), options, (err) => {
 				if (err) next(new Error(`Cannot serve the client build: ${err.message}`));
 			});
 		});

@@ -87,5 +87,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 	// handler doesn't log it again.
 	if (status >= 500) Object.assign(res, { err });
 	if (res.headersSent) return void req.socket.destroy();
+	// The failed answer can already have its own caching header: a file in /assets that couldn't be read would leave its
+	// error in the browser for a year (ADR 0031).
+	res.set("Cache-Control", "no-store");
 	res.status(status).json({ error: fields ? { code, message, fields } : { code, message } });
 }

@@ -45,7 +45,19 @@ describe("cache headers of the client build (ADR 0031)", () => {
 	it("ADR 0031: a missing file in /assets is a 404 that isn't kept, and not the page", async () => {
 		const res = await request(app).get("/assets/index-old.js");
 		expect(res.status).toBe(404);
-		expect(res.headers["cache-control"]).toBeUndefined();
+		expect(res.headers["cache-control"]).toBe("no-store");
 		expect(res.text).not.toContain(PAGE);
+	});
+
+	it("ADR 0031: an error for a file that does exist in /assets isn't kept", async () => {
+		const res = await request(app).get("/assets/index-abc123.js").set("Range", "bytes=99999-");
+		expect(res.status).toBe(416);
+		expect(res.headers["cache-control"]).toBe("no-store");
+	});
+
+	it("ADR 0031: a page address ignores a range, so an impossible one isn't a server fault", async () => {
+		const res = await request(app).get("/protocols/some-id").set("Range", "bytes=99999-");
+		expect(res.status).toBe(200);
+		expect(res.text).toBe(PAGE);
 	});
 });
