@@ -107,5 +107,8 @@ Tabs share one database, so a tab can still show, or be about to save, what anot
   data was replaced, it clears nothing. If another change is waiting by then, the app asks again. The starter protocol
   is written back in the same transaction.
 - **Joining an account is one transaction,** so two tabs that sign in at once can't mix two accounts' data.
+- **A tab follows the device's owner.** When another tab changes the owner, this tab drops its user at once, so that nothing
+  new is saved as theirs, and looks the session up until the server answers. If the session goes on although the device
+  was cleared, the tab joins it, as a reload would.
 - **Sync** checks the generation and the owner in the transactions that read the outbox and apply an answer, so a late
   answer can't reach data that was cleared and joined again.
