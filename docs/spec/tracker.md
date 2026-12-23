@@ -17,8 +17,17 @@
   nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
-  header that opened it, or to the grid if that cell is no longer drawn. Moving between cells with the arrow keys
-  comes later. (user, 2026-12-14; *the names and the focus are derived*)
+  header that opened it, or to the grid if that cell is no longer drawn. (user, 2026-12-14; *the names and the focus
+  are derived*)
+- **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the cells
+  and the sync status. The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up and
+  down between row headers, in all four directions between cells. A cell that is out of view, or partly, scrolls into
+  view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is
+  derived)* At the first and the last row the focus stays. Tab returns to the row header or cell that had the focus
+  last. When that cell's day isn't in full view, Tab goes to the same row on today or, when today isn't either, on the
+  first day that is. When the focused cell is scrolled so far away that it is no longer drawn, the grid takes the
+  focus, and an arrow key goes to the cell that Tab would. For assistive technology, the row headers are a toolbar and
+  the cells a grid with a row per target.
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;

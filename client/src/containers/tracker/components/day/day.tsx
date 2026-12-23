@@ -4,6 +4,7 @@ import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
 
 import getDateInfo from "@/utils/date";
+import { trackerGridCellId } from "@/utils/tracker-cell";
 
 import { Column, Entry } from "../index";
 
@@ -16,16 +17,28 @@ interface DayProps {
 	byTarget: Map<string, EntryData[]>;
 	openCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
-	isTabStop: boolean;
+	/** The target whose cell on this day is the grid's Tab stop. */
+	tabStopTargetId: string | null;
+	onCellFocus: (cell: CellRef) => void;
 }
 
-const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate, isTabStop }: DayProps) => {
+const Day = ({
+	targets,
+	day,
+	byCell,
+	byTarget,
+	openCell,
+	isPickingDate,
+	tabStopTargetId,
+	onCellFocus,
+}: DayProps) => {
 	const { weekDay, monthDay, date } = getDateInfo(new Date(), day);
 
 	return (
 		<Column
 			isToday={day === 0}
 			head={[weekDay, monthDay]}
+			gridCellIds={targets.map((target) => trackerGridCellId(date, target.id))}
 			body={targets.map((target) => {
 				const targetEntries = byTarget.get(target.id) ?? [];
 				const entry = byCell.get(`${date}:${target.id}`);
@@ -37,7 +50,8 @@ const Day = ({ targets, day, byCell, byTarget, openCell, isPickingDate, isTabSto
 						entry={entry}
 						openCell={openCell}
 						isPickingDate={isPickingDate}
-						isTabStop={isTabStop}
+						isTabStop={target.id === tabStopTargetId}
+						onFocus={onCellFocus}
 						recoveryLevel={getRecoveryLevel(
 							date,
 							targetEntries,

@@ -20,3 +20,8 @@ export const fromLocalDate = (localDate: string): Date => {
 	const [year = 0, month = 1, day = 1] = localDate.split("-").map(Number);
 	return new Date(year, month - 1, day);
 };
+
+/** Whole days from one `YYYY-MM-DD` date to another; negative when the second is earlier. */
+export const daysBetween = (from: string, to: string): number =>
+	// Rounded: a day on which the clocks change is an hour longer or shorter
+	Math.round((fromLocalDate(to).getTime() - fromLocalDate(from).getTime()) / 86_400_000);
