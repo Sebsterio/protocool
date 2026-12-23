@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# A new push stops the run for the last one. Not on main, where every commit gets its image (`publish`).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -215,7 +216,7 @@ jobs:
           retention-days: 7
 
   # The Docker images, the app's and the daily backup's: builds them and tests them against an in-memory MongoDB
-  # (scripts/image-smoke.mjs, scripts/backup-smoke.mjs). Nothing is pushed.
+  # (scripts/image-smoke.mjs, scripts/backup-smoke.mjs). On main, `publish` then stores the app's.
   image:
     name: image
     needs: changes
@@ -255,6 +256,18 @@ jobs:
         run: docker build -t protocool-backup backup
       - name: Test the backup image
         run: node scripts/backup-smoke.mjs protocool-backup
+      - name: Hand the image to the publish job
+        if: github.event_name == 'push'
+        run: |
+          set -o pipefail
+          docker save protocool | gzip > "$RUNNER_TEMP/image.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar.gz
+          compression-level: 0
+          retention-days: 1
 
   # Every linter, through the root `lint` script, whose exit code reflects each one (unlike the client's own script).
   lint:
@@ -347,9 +360,9 @@ jobs:
           node --test .claude/hooks/guard.test.mjs
           node --test .claude/skills/codex/run.test.mjs
 
-  # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. A job counts as passed
-  # when it succeeded, or when it was skipped because the changes job found a docs-only pull request. Any failure,
-  # cancellation, or other skip fails.
+  # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. The exception is `publish`,
+  # which comes after it. A job counts as passed when it succeeded, or when it was skipped because the changes job found
+  # a docs-only pull request. Any failure, cancellation, or other skip fails.
   ci-pass:
     name: ci-pass
     if: always()
@@ -373,3 +386,32 @@ jobs:
             [ "$ok" = yes ] || fail=1
           done
           exit $fail
+
+  # Stores the image that the `image` job tested, under its commit, once everything has passed. This doesn't release it:
+  # release.yml does, and it looks for this job's success by name. Google accepts the sign-in only for a push to main.
+  publish:
+    name: publish
+    needs: ci-pass
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    env:
+      IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+          path: ${{ runner.temp }}
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/870187025335/locations/global/workloadIdentityPools/main-builds/providers/github
+          service_account: image-builder@protocool-production.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Push the image
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker load --input "$RUNNER_TEMP/image.tar.gz"
+          docker tag protocool "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"

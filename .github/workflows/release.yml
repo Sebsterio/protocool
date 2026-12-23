@@ -1,0 +1,141 @@
+name: Release
+
+# Puts a commit of `main` into production, once the user has approved it (ADR 0010). CI has already tested its image and
+# stored it (ci.yml, `publish`). The new version starts next to the old one and gets the visitors only when it works. If
+# something fails after that, they go back to the old one. Agents never start or approve one (.claude/hooks/guard.mjs).
+#
+# To go back, release an earlier commit. The summary of each release names the one before it. This works for commits of
+# the last 30 days and for the newest 10: older images are deleted (scripts/setup-gcp.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit of main to release (empty: the newest)"
+        type: string
+
+run-name: Release ${{ inputs.commit || github.sha }}
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: protocool-production
+  REGION: europe-west1
+  SERVICE: protocool
+  IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
+
+jobs:
+  # Before the approval, so that its summary shows what would be released
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the commit
+        id: commit
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          commit=$(git rev-parse --verify --quiet --end-of-options "$COMMIT^{commit}") || fail "No such commit"
+          git merge-base --is-ancestor "$commit" origin/main || fail "$commit isn't on main"
+          # `publish` runs only after every other job of CI has passed
+          published=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=publish" \
+            --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')
+          [ "$published" -gt 0 ] || fail "$commit has no image: its CI on main hasn't passed, or it is older than the release workflow"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          {
+            echo "### To release: $(git rev-parse --short "$commit")"
+            echo '```'
+            git log -1 --format='%s%n%cd' "$commit"
+            echo '```'
+            echo "Newer commits on main that stay out: $(git rev-list --count "$commit..origin/main")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: release
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits for the user's approval. Google accepts the sign-in below only from this environment.
+    environment: production
+    concurrency: release
+    permissions:
+      id-token: write # to sign in to Google
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/870187025335/locations/global/workloadIdentityPools/releases/providers/github
+          service_account: releaser@protocool-production.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Look up the live version
+        run: |
+          service=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
+          url=$(jq -er .status.url <<< "$service")
+          {
+            echo "URL=$url"
+            echo "CANDIDATE_URL=https://candidate---${url#https://}"
+            echo "REVISION=$SERVICE-${COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            # As update-traffic takes it: <revision>=<percent>,...
+            echo "BEFORE_TRAFFIC=$(jq -r '[.status.traffic[] | select((.percent // 0) > 0) | "\(.revisionName)=\(.percent)"] | join(",")' <<< "$service")"
+            echo "BEFORE=$(jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | join(", ")' <<< "$service")"
+          } >> "$GITHUB_ENV"
+      # Every setting is named, because Cloud Run takes one that isn't from the last deploy. The probe makes the deploy
+      # fail when the server doesn't start or can't reach its database; the server gives up after 30 seconds. One
+      # instance at most, because the rate limits are counted in its memory (ADR 0038).
+      - name: Start the new version, without visitors
+        run: |
+          gcloud run deploy "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet \
+            --image="$IMAGE:$COMMIT" --no-traffic --tag=candidate --revision-suffix="${REVISION#"$SERVICE-"}" \
+            --service-account="app-runtime@$PROJECT.iam.gserviceaccount.com" \
+            --port=8080 --cpu=1 --memory=512Mi --concurrency=80 --timeout=60 --min-instances=0 --max-instances=1 \
+            --cpu-throttling --cpu-boost \
+            --set-env-vars="APP_URL=$URL" \
+            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest" \
+            --startup-probe="httpGet.path=/api/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=60"
+      # Reads only: it has the production database. scripts/smoke.mjs, which writes, has tested the same image in CI.
+      - name: Test the new version
+        run: |
+          for path in /api/health /api/library /; do
+            curl -fsS --max-time 30 --retry 3 -o /dev/null -w "%{http_code} $path\n" "$CANDIDATE_URL$path"
+          done
+      - name: Switch the visitors to it
+        id: switch
+        run: |
+          gcloud run services update-traffic "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet \
+            --to-revisions="$REVISION=100"
+      - name: Test the live version
+        run: |
+          for path in /api/health /api/library /; do
+            curl -fsS --max-time 30 --retry 3 -o /dev/null -w "%{http_code} $path\n" "$URL$path"
+          done
+      - name: Switch back
+        if: (failure() || cancelled()) && contains(fromJSON('["success", "failure", "cancelled"]'), steps.switch.outcome)
+        run: |
+          gcloud run services update-traffic "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet \
+            --to-revisions="$BEFORE_TRAFFIC"
+      - name: Summary
+        if: always()
+        run: |
+          live=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json |
+            jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | join(", ")')
+          {
+            echo "### Live now: ${live:-unknown}"
+            echo "Before this release: ${BEFORE:-unknown}"
+            echo
+            echo "A revision's name is \`$SERVICE-<commit>-<run>-<attempt>\`. To go back, run this workflow with the earlier commit."
+            echo "That works for commits of the last 30 days and for the newest 10."
+            echo
+            echo "$URL"
+          } >> "$GITHUB_STEP_SUMMARY"

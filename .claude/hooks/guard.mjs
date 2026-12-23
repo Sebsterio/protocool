@@ -11,6 +11,9 @@
 //   - no changed file is one the user merges (userMerges: .claude/**, .github/**, .codex/**, .agents/**, any CLAUDE.md
 //     or AGENTS.md, docs/spec/**, docs/decisions/**, and the agent and secret-scan config).
 //   When the PR can't be read, the merge is blocked.
+// - Releases to production are the user's to start and approve (ADR 0010): `gh workflow run` works for preview.yml only,
+//   and `gh run rerun` not for a run of the Release workflow, or one that can't be looked up. An approval is a gh api
+//   write, so it is blocked too.
 // - Also blocked: gh api writes (except creating or editing a milestone) and GraphQL mutations, retargeting a PR to
 //   main, gh aliases and extensions, repo/secret/variable/auth/ruleset/workflow admin, printing the token, git
 //   credential, and calling api.github.com with curl or Invoke-RestMethod.
@@ -22,11 +25,13 @@
 //   through .claude/skills/codex/run.mjs, which sets the sandbox and keeps the user's Codex config out.
 // If the hook itself fails, the call is blocked (fail closed).
 //
-// Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files } instead of calling gh.
+// Tests set GUARD_MERGE_FIXTURE to a JSON file with { pr, files }, and GUARD_RUN_FIXTURE to one with { workflowName },
+// instead of calling gh.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const TAIL = "Don't retry in another form; if it's needed, ask the user.";
+const RETRY = "Retrying like that is fine";
 const SECRETS = ".env files hold secrets and stay unread and unchanged; refer to variables by name";
 
 // ---- Parsing shell commands ----
@@ -447,6 +452,39 @@ function checkApi(args) {
 		: `gh api ${effective} calls are not allowed; use a gh subcommand (pr, issue, label, run)`;
 }
 
+// `gh run rerun [<run>] [--job <job>] [--failed] [--debug]`. The run's workflow decides.
+function checkRerun(words, cwd) {
+	const RELEASE = "a release to production is the user's to start (ADR 0010)";
+	const target = [];
+	// A redirect isn't an argument: `2>&1`, `2>$null`, or `2> out`, whose target is a word of its own
+	const args = words.filter(
+		(w, i) => !/^(\d*|&)[<>]/.test(w) && !/^(\d*|&)[<>]+$/.test(words[i - 1] ?? "")
+	);
+	if (args.some((a) => /[$`]/.test(a)))
+		return `write the run's number itself, not a variable or $(…), so that the guard can look it up. ${RETRY}`;
+	for (let i = 0; i < args.length; i++) {
+		const [flag, inline] = /^-[Rj]./.test(args[i])
+			? [args[i].slice(0, 2), args[i].slice(2)]
+			: splitFlag(args[i]);
+		if (["-R", "--repo", "-j", "--job"].includes(flag))
+			target.push(flag, inline ?? args[++i] ?? "");
+		else if (!flag.startsWith("-")) target.push(flag);
+		else if (!["--failed", "--debug", "-d"].includes(flag))
+			return `can't tell which run ${flag} means; ${RELEASE}`;
+	}
+	let workflow;
+	try {
+		workflow = JSON.parse(
+			process.env.GUARD_RUN_FIXTURE
+				? readFileSync(process.env.GUARD_RUN_FIXTURE, "utf8")
+				: gh(["run", "view", ...target, "--json", "workflowName"], cwd)
+		).workflowName;
+	} catch (e) {
+		return `couldn't look up the run (${String(e.message || e).split("\n")[0]}); ${RELEASE}`;
+	}
+	return !workflow || /release/i.test(workflow) ? RELEASE : "";
+}
+
 const BLOCKED_SUBCOMMANDS = {
 	repo: ["edit", "delete", "rename", "archive", "unarchive"],
 	secret: ["set", "delete", "remove"],
@@ -462,15 +500,17 @@ const BLOCKED_SUBCOMMANDS = {
 function checkGh(tokens, cwd, alone) {
 	const g = tokens.findIndex((t) => exeName(t) === "gh");
 	if (g < 0) return "";
-	// Skip gh's own leading flags such as `-R owner/repo`.
+	// Skip the flags before the command and before its subcommand, such as `-R owner/repo` (`gh -R o/r pr -R o/r merge`).
 	let rest = tokens.slice(g + 1);
 	const lead = [];
-	while (rest[0]?.startsWith("-")) {
-		const n = ["-R", "--repo"].includes(rest[0]) ? 2 : 1;
-		lead.push(...rest.slice(0, n));
-		rest = rest.slice(n);
-	}
-	const [cmd, sub, ...args] = rest;
+	const skipFlags = () => {
+		while (rest[0]?.startsWith("-"))
+			lead.push(...rest.splice(0, /^(-R|--repo)$/.test(rest[0]) ? 2 : 1));
+	};
+	skipFlags();
+	const cmd = rest.shift();
+	if (cmd !== "api") skipFlags(); // it has no subcommand, and checkApi reads its flags
+	const [sub, ...args] = rest;
 	if (cmd === "pr" && sub === "merge") {
 		if (!alone) return "run gh pr merge on its own, with nothing chained before or after it";
 		return checkMerge(lead.concat(args), cwd);
@@ -492,6 +532,9 @@ function checkGh(tokens, cwd, alone) {
 	}
 	if (cmd === "auth" && sub === "status" && args.some((a) => a === "--show-token" || a === "-t"))
 		return "printing the GitHub token is not allowed";
+	if (cmd === "workflow" && sub === "run" && args[0] !== "preview.yml")
+		return "gh workflow run works for preview.yml only (name it first): a release to production is the user's to start (ADR 0010)";
+	if (cmd === "run" && sub === "rerun") return checkRerun(lead.concat(args), cwd);
 	if (cmd === "api") return checkApi([sub, ...args].filter((x) => x !== undefined));
 	if (BLOCKED_SUBCOMMANDS[cmd]?.includes(sub))
 		return `gh ${cmd} ${sub} changes repo, account or gh settings; the user does that`;
@@ -772,7 +815,7 @@ async function main() {
 			}
 			for (const tokens of segs) {
 				const reason = checkGh(tokens, cwd, segs.length === 1) || checkOther(tokens);
-				if (reason) block(`${reason}. ${TAIL}`);
+				if (reason) block(reason.endsWith(RETRY) ? `${reason}.` : `${reason}. ${TAIL}`);
 			}
 			const codex = checkCodex(command);
 			if (codex) block(`${codex}.`);

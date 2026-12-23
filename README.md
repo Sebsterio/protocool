@@ -86,6 +86,13 @@ with code changes and tests it with `node scripts/image-smoke.mjs protocool` (Li
 Every pull request with code changes, except from a fork, gets its own copy of the app on Cloud Run with an empty
 database. A comment on the pull request gives its URL. Both are removed when it closes (`.github/workflows/preview.yml`).
 
+### Releases
+A merge to `main` doesn't change production. CI stores the image of every commit of `main` that passes. To release one,
+the owner runs the `Release` workflow on GitHub (Actions, Release, Run workflow) and approves it; an empty commit field
+means the newest. The new version gets the visitors only once it works. To go back, release the earlier commit: the
+summary of each release names the version before it (`.github/workflows/release.yml`). That works for commits of the last
+30 days and for the newest 10, because older images are deleted.
+
 ### Backups
 A Cloud Run job dumps the production database every night into a private bucket, which keeps each backup for 30 days
 (`backup/`, set up by `scripts/setup-gcp.sh`). `scripts/restore-test.sh` restores one into a throwaway database, to show
