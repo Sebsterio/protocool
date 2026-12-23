@@ -6,12 +6,13 @@
 	position: absolute;
 	right: 1.5rem;
 	bottom: 1.5rem;
-	z-index: 200; // above a hovered or focused cell and the dates
+	z-index: 999; // above the grid's target column, which has the same and comes first
 	display: flex;
 	flex-direction: column-reverse; // the panel comes after its button, for the keyboard
 	align-items: flex-end;
 	gap: $spacing-xs;
 	pointer-events: none; // the gap beside the panel belongs to the grid
+	outline: none; // it only holds the focus after a click on the panel's text
 
 	> * {
 		pointer-events: auto;

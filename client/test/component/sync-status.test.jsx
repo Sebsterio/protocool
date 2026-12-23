@@ -10,7 +10,7 @@ import Tracker from "@/containers/tracker";
 
 import { scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 
-import { renderAt } from "./render.jsx";
+import { renderAt, renderShell } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
 
@@ -106,6 +106,17 @@ describe("Sync status", () => {
 		await userEvent.tab({ shift: true });
 		await userEvent.tab({ shift: true });
 		expect(button).not.toHaveFocus();
+		expect(button).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("T-11: a click on the panel's text keeps it open, and Escape still closes it", async () => {
+		await startGuest();
+		await renderShell("/"); // with <main>, which takes the focus of a click on plain text
+		const button = await status("Sync is off");
+		await userEvent.click(button);
+		await userEvent.click(screen.getByText("In guest mode your data stays on this device."));
+		expect(button).toHaveAttribute("aria-expanded", "true");
+		await userEvent.keyboard("{Escape}");
 		expect(button).toHaveAttribute("aria-expanded", "false");
 	});
 

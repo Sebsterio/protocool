@@ -52,7 +52,10 @@ const SyncStatus = ({ state, onSync }: SyncStatusProps) => {
 		}
 	};
 
-	const { label, detail } = describe(state);
+	// Not the state meanwhile: Sync now changes it before the outcome is known
+	const { label, detail } = isSyncing
+		? { label: "Syncing", detail: "Sending your changes and checking for others." }
+		: describe(state);
 	const isSpinning = isSyncing || (state.kind === "sending" && state.isRunning);
 	let iconClass = "sync-status__icon";
 	if (isSpinning) iconClass += " sync-status__icon--spinning";
@@ -61,6 +64,7 @@ const SyncStatus = ({ state, onSync }: SyncStatusProps) => {
 		<div
 			className="sync-status"
 			ref={root}
+			tabIndex={-1} // a click on the panel's text keeps the focus here, not in <main>
 			onBlur={(e) => {
 				// The panel would hide the cell that has the focus now
 				if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setIsOpen(false);

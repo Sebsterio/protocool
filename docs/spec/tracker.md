@@ -26,7 +26,7 @@
     turned a sync away). Sync now then looks the session up again;
   - the server refused changes, and how many;
   - changes aren't sent yet because the last sync failed, and how many;
-  - changes are being sent; the icon turns while they are;
+  - changes are being sent; the icon turns while they are, and while Sync now runs;
   - all changes are synced. The check for other devices' changes, every minute, doesn't show. When the last one failed,
     only the panel says so.
 
