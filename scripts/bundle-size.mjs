@@ -28,9 +28,13 @@ const size = initialJs(dist);
 let report = `Initial JS: ${kB(size)} gzipped`;
 let growth = 0;
 if (baseDist) {
-	const base = initialJs(baseDist);
-	growth = size - base;
-	report += ` (${growth < 0 ? "-" : "+"}${kB(Math.abs(growth))}; the base has ${kB(base)})`;
+	try {
+		const base = initialJs(baseDist);
+		growth = size - base;
+		report += ` (${growth < 0 ? "-" : "+"}${kB(Math.abs(growth))}; the base has ${kB(base)})`;
+	} catch (error) {
+		report += ` (no comparison: ${error.message})`;
+	}
 }
 
 console.log(report);

@@ -102,7 +102,7 @@ jobs:
       # Warn-only (ADR 0031): a failure here never fails the job. The base is built with its own dependencies.
       - name: Build the base branch's client
         id: base
-        timeout-minutes: 4
+        timeout-minutes: 2
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
