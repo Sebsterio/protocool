@@ -73,8 +73,6 @@ describe("before MongoDB has connected", () => {
 		expect(output()).toContain("MongoDB connection failed");
 	}, 60_000);
 
-	// Final M4 review: Better Auth is built on first use and needs the connection. A sign-in with a body used to throw
-	// inside the body parser's callback, outside Express, and end the process.
 	it.each([
 		["missing", "", "MONGO_URI is required"],
 		["not a MongoDB address", "ann:my-password@db.example", "MONGO_URI must start with"],
@@ -91,6 +89,8 @@ describe("before MongoDB has connected", () => {
 		60_000
 	);
 
+	// Final M4 review: Better Auth is built on first use and needs the connection. A sign-in with a body used to throw
+	// inside the body parser's callback, outside Express, and end the process.
 	it("a sign-in with a body answers a JSON 503 and the server stays up", async () => {
 		// Nothing listens on port 1: the connection never succeeds while the test runs.
 		const { base, exited } = await startServer({

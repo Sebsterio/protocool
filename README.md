@@ -76,6 +76,11 @@ The API then serves the built client from `client/dist` at http://localhost:5000
 `Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
 mode.
 
+### Docker image
+`docker build -t protocool .` makes one image with the API and the client build. It needs `MONGO_URI`,
+`BETTER_AUTH_SECRET` and `APP_URL` at run time, and listens on `PORT` (default 5000). CI builds it for every pull request
+with code changes and tests it with `node scripts/image-smoke.mjs protocool` (Linux only).
+
 ### Checks
 
 ```powershell
