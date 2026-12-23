@@ -29,6 +29,8 @@ COPY --from=dependencies /app ./
 # Node runs the TypeScript sources itself, so there is no build step for the server
 COPY shared shared
 COPY server server
+# The page's ETag is its size and modification time. Don't set all times to one value (SOURCE_DATE_EPOCH with
+# rewrite-timestamp): browsers would keep an old page of the same size.
 COPY --from=client /app/client/dist client/dist
 USER node
 EXPOSE 5000

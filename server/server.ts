@@ -17,7 +17,8 @@ const logger = createLogger();
 const app = createApp({ logger });
 
 mongoose
-	.connect(parseMongoUri(process.env.MONGO_URI))
+	// Previews share one address, and each has a database of its own (.github/workflows/preview.yml)
+	.connect(parseMongoUri(process.env.MONGO_URI), { dbName: process.env.MONGO_DB_NAME || undefined })
 	.then(() => logger.info("MongoDB connected"))
 	.catch((err: unknown) => {
 		// Mongoose retries a connection it has lost, but not the first one. So the process ends, and the platform (or the

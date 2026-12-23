@@ -10,6 +10,6 @@ paths:
 - **Every write for an account** runs in a transaction that starts with `lockOwner` (`owner.ts`, #223). Otherwise it can
   outlive the account's deletion.
 - Root `.env` needs `MONGO_URI`, `BETTER_AUTH_SECRET` (32+ characters) and `APP_URL` (optional: `PORT`, `NODE_ENV`,
-  `LOG_LEVEL`, `TRUST_PROXY_HOPS`). Never read or print its values.
+  `LOG_LEVEL`, `TRUST_PROXY_HOPS`, `MONGO_DB_NAME`). Never read or print its values.
 - `npm run client-build` (to `client/dist`), then production mode in PowerShell: `$env:NODE_ENV='production'; npm start`.
 - `node scripts/smoke.mjs`: API smoke test against a running server (`BASE_URL`, default :5000); it cleans up after itself.

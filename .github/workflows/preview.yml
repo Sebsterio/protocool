@@ -1,0 +1,116 @@
+name: Preview
+
+# Every pull request with code changes gets its own copy of the app, at a URL of its own and with a database of its own
+# (ADR 0010): a tagged revision of the previews project's Cloud Run service (scripts/setup-gcp.sh). When the pull
+# request closes, both are removed. `ci-pass` doesn't wait for this workflow, so a broken preview never blocks a merge.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # Docs only, as in ci.yml's `changes` job
+    paths-ignore: ["**/*.md", "docs/**"]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push, or closing the pull request, stops the deploy under way
+concurrency:
+  group: preview-${{ github.event.pull_request.number || 'sweep' }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: protocool-previews
+  REGION: europe-west1
+  SERVICE: protocool
+
+jobs:
+  deploy:
+    name: deploy
+    # GitHub gives a fork's pull request no token to sign in to Google with
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # to sign in to Google
+      pull-requests: write # to post the URL
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      IMAGE: europe-west1-docker.pkg.dev/protocool-previews/app/protocool
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/1050620118738/locations/global/workloadIdentityPools/previews/providers/github
+          service_account: previewer@protocool-previews.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      # The cache is the last preview's image. Layers that didn't change, such as the dependencies, are stored only once,
+      # which keeps the registry small. Any pull request can write to it, so a production build must never use it.
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker build --cache-from "$IMAGE:cache" --cache-to type=inline -t "$IMAGE:pr-$PR" -t "$IMAGE:cache" .
+          docker push "$IMAGE:pr-$PR"
+          docker push "$IMAGE:cache"
+      # The probe makes a preview that can't reach its database fail here. The server gives up after 30 seconds.
+      - name: Deploy
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format="value(status.url)")
+          app_url="https://pr-$PR---${url#https://}"
+          gcloud run deploy "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet \
+            --image="$IMAGE:pr-$PR" --no-traffic --tag="pr-$PR" \
+            --revision-suffix="pr-$PR-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --max-instances=1 \
+            --set-env-vars="APP_URL=$app_url,MONGO_DB_NAME=pr-$PR" \
+            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest" \
+            --startup-probe="httpGet.path=/api/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=60"
+          echo "APP_URL=$app_url" >> "$GITHUB_ENV"
+      - name: Test the preview
+        run: BASE_URL="$APP_URL" node scripts/smoke.mjs
+      - name: Post the URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none \
+            --body "**Preview:** $APP_URL (at $SHA). It has its own database, and both are removed when this pull request closes."
+
+  # When a pull request closes, and every day for what that missed
+  clean:
+    name: clean
+    if: github.event_name != 'pull_request' || github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time. Each run removes everything that is left over, so a waiting one can be replaced by the next.
+    concurrency: preview-clean
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    steps:
+      # Not the pull request's own version
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install
+        run: npm ci --omit=dev -w server
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/1050620118738/locations/global/workloadIdentityPools/previews/providers/github
+          service_account: previewer@protocool-previews.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Remove the previews of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/clean-previews.mjs

@@ -273,6 +273,8 @@ allow_registry "$PREVIEWS" previewer roles/artifactregistry.writer
 step "Previews: secrets"
 create_secret "$PREVIEWS" better-auth-secret "$RUNTIME"
 create_secret "$PREVIEWS" mongo-uri "$RUNTIME"
+# To remove a closed pull request's database (scripts/clean-previews.mjs). A preview's own code can read it anyway.
+create_secret "$PREVIEWS" mongo-uri previewer
 generate_secret "$PREVIEWS" better-auth-secret
 ask_secret "$PREVIEWS" mongo-uri "Previews database address"
 
