@@ -155,3 +155,22 @@ must make the same promise.
 - **Log out always asks the server,** also when another tab has already cleared the device: that doesn't prove that the
   session has ended, and a session left behind would sign the user in again on the next load.
 - **On the device,** both clear only the data of the account they were started for ([0022](0022-state-dexie.md)).
+
+## Addendum: the order of writes and deletion (2026-12-23, M5, [#223](https://github.com/Sebsterio/protocool/issues/223))
+Replaces M4's `beforeDelete` and `afterDelete` pair, which a write admitted before the deletion could outlive (audit
+A4-04). Code: `server/owner.ts`.
+- **The account's `user` document is the guard.** Every transaction that writes something an account owns updates it first
+  (`lockOwner`, the field `ownerWrites`). MongoDB lets only one of two transactions that write one document commit. So a
+  write commits before the deletion, which then deletes it, or finds no account and gets 401. **A new endpoint that
+  writes for an account must do the same.**
+- **The deletion is one transaction** over Better Auth's `user`, `session` and `account` collections and ours. A failure
+  leaves everything in place, so there is no half-deleted account to resume.
+- **A session stored after the deletion,** by a sign-in that ran at the same time, is removed by a session hook, and the
+  sign-in gets 401.
+- **Sessions store no IP address and no user agent.** The app uses neither.
+- **On the device:** the signed-out Account page offers **Clear this device** while the device holds an account's data.
+  This is the retry when clearing fails, and it clears the other devices of a deleted account. When the answer to a deletion
+  is lost, the app looks the session up and says what it knows. It never clears the data by itself then, because the session
+  may only have expired.
+- Look at `owner.ts` again when bumping Better Auth: it names its collections, and relies on its deletion accepting that
+  they are already empty.

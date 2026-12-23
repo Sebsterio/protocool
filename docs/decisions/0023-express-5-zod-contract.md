@@ -125,3 +125,10 @@ Tabs share the session cookie, so after an account change in one tab, another ta
   session.
 - **On a 409** the client stops its automatic sync, keeps the outbox, and looks its session up again.
 - Sign-out and account deletion make the same check ([0024](0024-auth-better-auth.md)).
+
+## Addendum: what the log keeps (2026-12-23, M5, [#223](https://github.com/Sebsterio/protocool/issues/223))
+From the 2026-12-11 audit (A5-05). Code: `server/logger.ts`.
+- **A request:** its id, method and path. No headers, no client IP, no query string. **An answer:** its status.
+- **An error:** its type, codes, stack frames and cause. Its message is kept only for types whose messages don't quote
+  data (our own errors, the JavaScript engine's, failed connections). A MongoDB or Mongoose message can quote the record.
+- Redaction stays, as a second net.
