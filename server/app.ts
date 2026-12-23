@@ -19,12 +19,14 @@ import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
 import { createLogger, serializeError, serializeRequest, serializeResponse } from "./logger.ts";
-import { apiNotFound, errorHandler } from "./middleware/errors.ts";
+import { errorHandler, notFound } from "./middleware/errors.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
 import * as library from "./routes/library.ts";
 import * as syncRoute from "./routes/sync.ts";
+
+const CLIENT_DIST = path.join(import.meta.dirname, "..", "client", "dist");
 
 // Request bodies are JSON. POST /api/sync has its own, larger limit (SYNC_LIMITS.serverBodyLimitBytes; ADR 0020 addendum).
 export const JSON_BODY_LIMIT = "100kb";
@@ -58,6 +60,8 @@ export interface AppOptions {
 	authSecret?: string;
 	/** Per account; default MAX_REQUESTS_PER_MINUTE. */
 	maxRequestsPerMinute?: number;
+	/** The folder of the client build to serve; default client/dist in production, and none otherwise. */
+	clientDist?: string;
 	routes?: (app: Express) => void;
 }
 
@@ -72,6 +76,7 @@ export function createApp({
 	appOrigin = parseAppUrl(process.env.APP_URL),
 	authSecret = parseAuthSecret(process.env.BETTER_AUTH_SECRET),
 	maxRequestsPerMinute = MAX_REQUESTS_PER_MINUTE,
+	clientDist = process.env.NODE_ENV === "production" ? CLIENT_DIST : undefined,
 	routes,
 }: AppOptions = {}): Express {
 	const app = express();
@@ -159,15 +164,24 @@ export function createApp({
 	});
 	for (const area of [health, library, syncRoute]) area.register(route);
 	routes?.(app);
-	app.use("/api", apiNotFound);
+	app.use("/api", notFound);
 
-	// Serve static assets in production
-	if (process.env.NODE_ENV === "production") {
-		const dist = path.join(import.meta.dirname, "..", "client", "dist");
-		app.use(express.static(dist));
+	// The client build. A browser keeps the files in /assets for good, because Vite puts a hash of the content in their
+	// names. It asks again for all the others (`no-cache`; a 304 when nothing changed), so a deploy reaches everyone at
+	// the next load (ADR 0031).
+	if (clientDist) {
+		const assets = express.static(path.join(clientDist, "assets"), {
+			index: false,
+			maxAge: "1y",
+			immutable: true,
+		});
+		// A missing one is a 404, not the page: an old tab would run that as its script
+		app.use("/assets", assets, notFound);
+		const revalidate = { "Cache-Control": "no-cache" };
+		app.use(express.static(clientDist, { setHeaders: (res) => void res.set(revalidate) }));
 		app.get("/{*splat}", (_req, res, next) => {
 			// A missing build is a server fault (500, logged at error level), not the 404 sendFile's ENOENT would give.
-			res.sendFile(path.join(dist, "index.html"), (err) => {
+			res.sendFile(path.join(clientDist, "index.html"), { headers: revalidate }, (err) => {
 				if (err) next(new Error(`Cannot serve the client build: ${err.message}`));
 			});
 		});

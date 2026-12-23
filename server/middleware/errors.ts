@@ -75,8 +75,8 @@ function describe(err: unknown): Described {
 	return INTERNAL;
 }
 
-/** The unknown-route handler for /api: registered after the API routes. */
-export function apiNotFound(_req: Request, _res: Response, next: NextFunction): void {
+/** For unknown paths under /api and missing files under /assets: registered after what does answer there. */
+export function notFound(_req: Request, _res: Response, next: NextFunction): void {
 	next(new HttpError(404, "not_found", "Not found"));
 }
 
