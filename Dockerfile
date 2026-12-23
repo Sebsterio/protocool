@@ -1,7 +1,7 @@
 # The app as one image: the Express API, which also serves the client build (ADR 0009). CI builds and tests it (the
 # `image` job, scripts/image-smoke.mjs). At run time it needs MONGO_URI, BETTER_AUTH_SECRET and APP_URL (README), and it
-# listens on PORT. Keep the Node version in line with .nvmrc and `engines`.
-FROM node:26.14.0-trixie-slim AS base
+# listens on PORT. The Node version is .nvmrc's: the newest 26, as in CI, so each build brings its security fixes.
+FROM node:26-trixie-slim AS base
 WORKDIR /app
 # npm ci needs the manifest of every workspace in the lockfile, the client's too
 COPY package.json package-lock.json ./
@@ -19,9 +19,10 @@ COPY client client
 RUN npm run client-build
 
 FROM base AS dependencies
-RUN npm ci --omit=dev -w server -w shared
+# Without "optional" too: Vitest, with Vite and TypeScript, is an optional peer dependency of better-auth
+RUN npm ci --omit=dev --omit=optional -w server -w shared
 
-FROM node:26.14.0-trixie-slim
+FROM node:26-trixie-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=dependencies /app ./

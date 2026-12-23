@@ -37,6 +37,10 @@ const server = app.listen(Number(port), (err?: Error) => {
 // answers first. As a container's main process, Node would otherwise ignore the signal.
 process.once("SIGTERM", () => {
 	logger.info("Stopping");
+	// A connection that is kept alive after its last answer would hold the server up for seconds
+	setInterval(() => server.closeIdleConnections(), 250).unref();
+	// A request that never ends, or a database that can't be reached, would hold it up for longer than it has
+	setTimeout(() => process.exit(1), 8_000).unref();
 	server.close(() => {
 		mongoose
 			.disconnect()

@@ -1,12 +1,15 @@
 // Tests the Docker image (CI's `image` job, on Linux): starts it against an in-memory MongoDB, runs scripts/smoke.mjs
-// against it, asks for the page, and checks that it runs without root, holds no .env and stops cleanly.
+// against it, and loads the page and its script. It checks that the server runs without root, that no local files or
+// development packages got in, and that on SIGTERM it answers the request under way and exits.
 //
 // Usage: docker build -t protocool . && node scripts/image-smoke.mjs protocool
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
 
 const image = process.argv[2];
 assert(image, "Usage: node scripts/image-smoke.mjs <image>");
@@ -51,25 +54,59 @@ try {
 		stdio: "inherit",
 	});
 
-	const page = await fetch(`${BASE_URL}/tracker`);
-	assert.equal(page.status, 200);
-	assert.match(await page.text(), /<div id="root">/);
+	const page = await (await fetch(`${BASE_URL}/tracker`)).text();
+	const script = /<script type="module"[^>]* src="([^"]+)"/.exec(page)?.[1];
+	assert(script, "The page has no script");
+	// A missing file would answer 200 with the page
+	const { status, headers } = await fetch(BASE_URL + script);
+	assert.equal(status, 200);
+	assert.match(headers.get("content-type"), /javascript/);
 
 	assert.notEqual(docker("exec", CONTAINER, "id", "-u"), "0", "The server runs as root");
-	const secrets = docker(
+	const isLocal = ["-name", "*.env*", "-o", "-name", "*.local*", "-o", "-name", "*.log"];
+	const local = docker(
 		"exec",
 		CONTAINER,
 		"find",
 		"/app",
 		"-name",
-		".env*",
-		"-not",
-		"-path",
-		"*/node_modules/*"
+		"node_modules",
+		"-prune",
+		"-o",
+		"(",
+		...isLocal,
+		")",
+		"-print"
 	);
-	assert.equal(secrets, "", "The image holds an .env file");
+	assert.equal(local, "", "Local files are in the image");
+	const packages = docker("exec", CONTAINER, "ls", "/app/node_modules").split("\n");
+	assert(packages.includes("express"));
+	for (const name of ["vitest", "vite", "typescript", "mongodb-memory-server"])
+		assert(!packages.includes(name), `${name} is in the image`);
 
-	docker("stop", "-t", "10", CONTAINER);
+	// Stop it while a request is half sent
+	const body = JSON.stringify({ protocol: {}, allowRepublish: true });
+	const answered = Promise.withResolvers();
+	const publish = request(
+		`${BASE_URL}/api/library`,
+		{
+			method: "POST",
+			headers: {
+				origin: APP_URL,
+				"content-type": "application/json",
+				"content-length": body.length,
+			},
+		},
+		(res) => answered.resolve(res.resume().statusCode)
+	);
+	publish.on("error", answered.reject);
+	publish.write(body.slice(0, 5));
+	await sleep(500);
+	const stopped = promisify(execFile)("docker", ["stop", "-t", "10", CONTAINER]);
+	await sleep(1000);
+	publish.end(body.slice(5));
+	assert.equal(await answered.promise, 401, "The request under way got no answer");
+	await stopped;
 	const exitCode = docker("inspect", "--format={{.State.ExitCode}}", CONTAINER);
 	assert.equal(exitCode, "0", "The server didn't stop by itself on SIGTERM");
 

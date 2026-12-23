@@ -11,6 +11,10 @@
 !client/src
 !server
 !shared
+shared/test
 **/node_modules
 **/.env*
+**/*.env
 **/*.local
+**/*.local.*
+**/*.log

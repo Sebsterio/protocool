@@ -223,6 +223,9 @@ jobs:
           key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
       - name: Install
         run: npm ci
+      # Files that must not get into the image, for the test to look for: a clean checkout has none
+      - name: Add decoys
+        run: touch server/.env client/src/.env server/prod.env server/debug.log server/notes.local.md
       - name: Build the image
         run: docker build -t protocool .
       - name: Test the image
