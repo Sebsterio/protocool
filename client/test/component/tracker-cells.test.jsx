@@ -1,12 +1,13 @@
 // The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8). Written before the code (#160); #162 built the cell
 // display.
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import {
 	FUTURE,
 	NOW,
 	PAST,
+	PROTOCOL_ID,
 	ROW,
 	SECRET,
 	SQUATS,
@@ -18,8 +19,10 @@ import {
 	entryLevel,
 	fixToday,
 	line,
+	scrollAhead,
 	setupTracker,
 } from "./entry-support.js";
+import { withProtocol } from "./seed.js";
 
 fixToday();
 
@@ -35,10 +38,7 @@ describe("Tracker rows", () => {
 		"T-10: %s opens a named row header and cell and Escape restores focus",
 		async (key) => {
 			const { user } = await setupTracker();
-			const table = screen.getByRole("region", { name: "Tracker table" });
-			table.focus();
-			await user.tab();
-			expect(screen.getByRole("button", { name: "Show target names" })).toHaveFocus();
+			act(() => screen.getByRole("button", { name: "Show target names" }).focus());
 			await user.tab();
 			const header = screen.getByRole("button", { name: "Edit squats" });
 			expect(header).toHaveFocus();
@@ -47,7 +47,8 @@ describe("Tracker rows", () => {
 			await user.keyboard("{Escape}");
 			expect(header).toHaveFocus();
 			const cell = screen.getByRole("button", { name: "squats, Tue Dec 08 2026, empty" });
-			for (let i = 0; i < 5; i++) await user.tab();
+			await user.tab();
+			await user.keyboard("{ArrowLeft}{ArrowLeft}");
 			expect(cell).toHaveFocus();
 			await user.keyboard(key);
 			await screen.findByRole("heading", { name: "Add entry" });
@@ -55,6 +56,94 @@ describe("Tracker rows", () => {
 			expect(cell).toHaveFocus();
 		}
 	);
+
+	it("T-12: Tab stops once at the row headers and once at the cells, and returns to the last one", async () => {
+		const { container, user } = await setupTracker();
+		const toggle = screen.getByRole("button", { name: "Show target names" });
+		const header = (name) => screen.getByRole("button", { name: `Edit ${name}` });
+		act(() => toggle.focus());
+		await user.tab();
+		expect(header("squats")).toHaveFocus();
+		await user.keyboard("{ArrowUp}");
+		expect(header("squats")).toHaveFocus();
+		await user.keyboard("{ArrowDown}{ArrowDown}");
+		expect(header("yoga")).toHaveFocus();
+
+		await user.tab();
+		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
+		await user.keyboard("{ArrowUp}");
+		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
+		await user.keyboard("{ArrowDown}{ArrowRight}");
+		expect(cellButton(container, FUTURE, ROW.stretch)).toHaveFocus();
+		await user.tab();
+		expect(screen.getByRole("button", { name: /^Sync status/ })).toHaveFocus();
+
+		await user.tab({ shift: true });
+		expect(cellButton(container, FUTURE, ROW.stretch)).toHaveFocus();
+		await user.tab({ shift: true });
+		expect(header("yoga")).toHaveFocus();
+		await user.tab({ shift: true });
+		expect(toggle).toHaveFocus();
+	});
+
+	it("T-12: an arrow with a modifier stays a shortcut of the browser", async () => {
+		const { container, user } = await setupTracker();
+		const cell = cellButton(container, NOW, ROW.squats);
+		act(() => cell.focus());
+		await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+		expect(cell).toHaveFocus();
+	});
+
+	it("T-12: an arrow key goes from the table back to its cells after the focused one is gone", async () => {
+		const { container, user } = await setupTracker();
+		act(() => cellButton(container, NOW, ROW.stretch).focus());
+		scrollAhead(container, ROW.stretch);
+		// The app moves the lost focus here (utils/focus.ts)
+		act(() => screen.getByRole("region", { name: "Tracker table" }).focus());
+		await user.keyboard("{ArrowRight}");
+		expect(globalThis.document.activeElement).toHaveAccessibleName(/^stretch, /);
+	});
+
+	it("T-2: after midnight the days stay in place while a cell is clicked, and move when the user comes back", async () => {
+		const { container } = await setupTracker();
+		const dates = () =>
+			[...container.querySelectorAll(".entry")].map((cell) => cell.id.slice(13, 23)).sort();
+		const before = dates();
+		vi.setSystemTime(new Date(2026, 11, 11, 7));
+		const clicked = cellButton(container, NOW, ROW.squats);
+		act(() => clicked.focus());
+		expect(dates()).toEqual(before);
+
+		act(() => globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange")));
+		expect(dates()).not.toEqual(before);
+		expect(cellButton(container, NOW, ROW.squats).id).toContain("2026-12-11");
+		expect(clicked).toHaveFocus();
+	});
+
+	it("A-7: Tab reaches the table itself when every target is hidden", async () => {
+		await setupTracker([], [SQUATS]);
+		const table = screen.getByRole("region", { name: "Tracker table" });
+		expect(table).toHaveAttribute("tabindex", "-1");
+		const targets = [{ ...SQUATS, hidden: true }];
+		await act(() =>
+			withProtocol(PROTOCOL_ID, { name: "Mine", sources: [], targets }, { current: true })
+		);
+		await waitFor(() => expect(table).toHaveAttribute("tabindex", "0"));
+		expect(screen.queryByRole("grid")).toBeNull();
+	});
+
+	it("T-12: assistive technology gets a grid with a row per target", async () => {
+		await setupTracker();
+		const rows = within(screen.getByRole("grid", { name: "Entries by day" })).getAllByRole("row");
+		expect(rows).toHaveLength(5);
+		const cells = rows[1].getAttribute("aria-owns").split(" ");
+		expect(cells).toHaveLength(5);
+		for (const id of cells) {
+			const cell = globalThis.document.getElementById(id);
+			expect(cell).toHaveAttribute("role", "gridcell");
+			expect(within(cell).getByRole("button")).toHaveAccessibleName(/^stretch, /);
+		}
+	});
 
 	it("T-4: rows are the visible targets in protocol order, icon and name", async () => {
 		// The protocol lists squats, secret (hidden), stretch, yoga, plain, twins
@@ -236,5 +325,18 @@ describe("Tracker cells: details and level are independent", () => {
 		const planUnderDone = cellWrapper(container, NOW, ROW.stretch);
 		expect(attrOf(planUnderDone, "data-level")).toBe("done");
 		expect(lines(planUnderDone).map((l) => l.getAttribute("data-line"))).toEqual(["plan"]);
+	});
+});
+
+describe("Tracker at midnight", () => {
+	fixToday({ also: ["setInterval", "clearInterval"] });
+
+	it("T-2: the next day becomes today within a minute", async () => {
+		const { container } = await setupTracker();
+		const marked = () => container.querySelector(".tracker-column--today .entry").id;
+		expect(marked()).toContain("2026-12-10");
+		vi.setSystemTime(new Date(2026, 11, 11, 0, 0, 1));
+		act(() => vi.advanceTimersByTime(60_000));
+		expect(marked()).toContain("2026-12-11");
 	});
 });

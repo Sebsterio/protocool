@@ -15,6 +15,9 @@ export interface TrackerTargetProps {
 	openModal: (menu: PageMenu) => void;
 	/** Duplicate's pick mode is on: the header does nothing (T-5). */
 	isPickingDate: boolean;
+	/** Tab reaches this header; the arrow keys reach the others (T-12). */
+	isTabStop: boolean;
+	onFocus: () => void;
 }
 
 export const TrackerTarget = ({
@@ -23,6 +26,8 @@ export const TrackerTarget = ({
 	isExpanded,
 	openModal,
 	isPickingDate,
+	isTabStop,
+	onFocus,
 }: TrackerTargetProps) => {
 	const { id, icon, name } = target;
 
@@ -38,6 +43,8 @@ export const TrackerTarget = ({
 			aria-label={`Edit ${name}`}
 			aria-disabled={isPickingDate || undefined}
 			className={buttonClass}
+			tabIndex={isTabStop ? 0 : -1}
+			onFocus={onFocus}
 			onClick={
 				isPickingDate
 					? undefined

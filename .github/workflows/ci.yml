@@ -42,7 +42,7 @@ jobs:
         run: ./gitleaks git --redact --no-banner --verbose .
 
   # Decides whether the heavy jobs run, and reads the Playwright version for the e2e job's container image. A pull
-  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, lint and typecheck; pushes to
+  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, image, lint and typecheck; pushes to
   # main run them all.
   changes:
     name: changes
@@ -70,7 +70,7 @@ jobs:
           if [ -z "$files" ] || [ -n "$other" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; echo "code changed: run everything"
           else
-            echo "code=false" >> "$GITHUB_OUTPUT"; echo "docs only: skip install-build, test and e2e"
+            echo "code=false" >> "$GITHUB_OUTPUT"; echo "docs only: skip the jobs that need code"
           fi
       - name: Read the Playwright version
         id: versions
@@ -194,6 +194,43 @@ jobs:
             test-results/
           retention-days: 7
 
+  # The Docker image: builds it and tests it against an in-memory MongoDB (scripts/image-smoke.mjs). Nothing is pushed.
+  image:
+    name: image
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # The same cache as the test job's
+      - name: Read the pinned MongoDB version
+        id: mongo
+        run: |
+          echo "version=$(node -p "require('./package.json').config.mongodbMemoryServer.version")" >> "$GITHUB_OUTPUT"
+          echo "mms=$(node -p "require('./package-lock.json').packages['node_modules/mongodb-memory-server'].version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
+      - name: Cache the MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
+      - name: Install
+        run: npm ci
+      # Files that must not get into the image, for the test to look for: a clean checkout has none
+      - name: Add decoys
+        run: touch server/.env server/prod.env server/debug.log server/notes.local.md
+      - name: Build the image
+        run: docker build -t protocool .
+      - name: Test the image
+        run: node scripts/image-smoke.mjs protocool
+
   # Every linter, through the root `lint` script, whose exit code reflects each one (unlike the client's own script).
   lint:
     name: lint
@@ -291,7 +328,7 @@ jobs:
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [changes, gitleaks, install-build, test, e2e, lint, typecheck, test-guard, hooks]
+    needs: [changes, gitleaks, install-build, test, e2e, image, lint, typecheck, test-guard, hooks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -306,7 +343,7 @@ jobs:
             r=$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')
             ok=no
             [ "$r" = "success" ] && ok=yes
-            case "$job" in install-build|test|e2e|lint|typecheck) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;; esac
+            case "$job" in install-build|test|e2e|image|lint|typecheck) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;; esac
             echo "$job: $r ($ok)"
             [ "$ok" = yes ] || fail=1
           done

@@ -249,7 +249,7 @@ test.describe("Guest", () => {
 
 	test("#85: keyboard focus on a tracker cell", async ({ page }) => {
 		const tracker = new TrackerPage(page);
-		await tracker.tabTo(tracker.todayCell("arms"));
+		await tracker.keyToToday("arms");
 		await new App(page).capture("focus-cell");
 	});
 

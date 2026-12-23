@@ -4,22 +4,133 @@ import { EntryModal } from "./pages/entry-modal.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-test("T-10: Tab reaches today without moving the days, then leaves the table", async ({ page }) => {
+test("T-12: Tab goes to the corner, the row headers, today and the sync status, without moving the days", async ({
+	page,
+}) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 
-	await tracker.tabTo(tracker.table);
+	await tracker.tabTo(tracker.showNames);
 	const before = await tracker.scrollPosition();
-	let reachedToday = false;
-	for (let i = 0; i < 200 && (await tracker.hasFocus()); i++) {
+	const stops = [tracker.target("cardio"), tracker.todayCell("cardio"), tracker.syncStatus];
+	for (const stop of stops) {
 		await page.keyboard.press("Tab");
-		reachedToday ||= await tracker.isFocused(tracker.todayCell("arms"));
+		await expect(stop).toBeFocused();
 	}
-	expect(reachedToday).toBe(true);
-	expect(await tracker.hasFocus()).toBe(false);
+	for (const stop of [stops[1], stops[0], tracker.showNames]) {
+		await page.keyboard.press("Shift+Tab");
+		await expect(stop).toBeFocused();
+	}
+	expect(await tracker.scrollPosition()).toBe(before);
+});
+
+for (const viewport of [
+	{ width: 1280, height: 800 },
+	{ width: 375, height: 667 },
+]) {
+	test(`T-12, T-3: arrow keys move between cells and scroll each into view (${viewport.width} px)`, async ({
+		page,
+	}) => {
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize(viewport);
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.showNames.click();
+		await expect(tracker.hideNames).toBeVisible();
+		await tracker.tabTo(tracker.todayCell("cardio"));
+
+		for (let day = 1; day <= 20; day++) {
+			await page.keyboard.press("ArrowRight");
+			await expect.poll(() => tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+		}
+		for (let day = 19; day >= -20; day--) {
+			await page.keyboard.press("ArrowLeft");
+			await expect.poll(() => tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+		}
+
+		// A held key: one step per frame, which is faster than keyboards repeat
+		for (let i = 0; i < 60; i++) {
+			await page.keyboard.down("ArrowRight");
+			await tracker.nextFrame();
+		}
+		await page.keyboard.up("ArrowRight");
+		await expect
+			.poll(() => tracker.focusedCell())
+			.toEqual({ target: "cardio", day: 40, hidden: 0 });
+
+		// Down to the last row, where the focus stays, and up again
+		for (const key of ["ArrowDown", "ArrowUp"]) {
+			for (let i = 0; i < 12; i++) {
+				await page.keyboard.press(key);
+				await expect.poll(async () => (await tracker.focusedCell()).hidden).toBe(0);
+			}
+		}
+		expect(await tracker.focusedCell()).toEqual({ target: "cardio", day: 40, hidden: 0 });
+	});
+}
+
+test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the days", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.tabTo(tracker.todayCell("cardio"));
+
+	let day = 0;
+	for (const [key, step, times] of [
+		["ArrowRight", 1, 9],
+		["ArrowLeft", -1, 20],
+	]) {
+		for (let i = 0; i < times; i++) {
+			await page.keyboard.press(key);
+			await tracker.nextFrame();
+		}
+		day += step * times;
+		await expect.poll(() => tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+		await page.keyboard.press("Tab");
+		await expect(tracker.syncStatus).toBeFocused();
+		await page.keyboard.press("Shift+Tab");
+		expect(await tracker.focusedCell()).toEqual({ target: "cardio", day, hidden: 0 });
+	}
+});
+
+test("T-2: the first click after midnight opens the cell that was clicked", async ({ page }) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const modal = new EntryModal(page);
+	await page.clock.setFixedTime(new Date("2026-12-08T23:50:00Z"));
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await page.clock.setFixedTime(new Date("2026-12-09T07:00:00Z"));
+	await tracker.todayCell("cardio").click();
+	await modal.expectOpen("Add entry");
+	await expect(modal.dialog).toContainText("Tue Dec 08 2026");
+});
+
+test("T-12: after scrolling the focused cell away, an arrow key goes to a cell in view", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.tabTo(tracker.todayCell("cardio"));
+
+	expect(await tracker.scrollToGaps(20, 200)).toEqual([]);
+	await expect(tracker.table).toBeFocused();
+	const before = await tracker.scrollPosition();
+	await page.keyboard.press("ArrowRight");
+	expect((await tracker.focusedCell()).hidden).toBe(0);
 	expect(await tracker.scrollPosition()).toBe(before);
 });
 
@@ -37,12 +148,13 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	const today = days.cell("arms", 0);
 	const yesterday = days.cell("arms", -1);
 	const press = (key) => page.keyboard.press(key);
-	const activate = async (control, key = "Enter", direction = "Tab") => {
-		await tracker.tabTo(control, direction);
+	const activate = async (control, key = "Enter") => {
+		await tracker.tabTo(control);
 		await press(key);
 	};
 
-	await activate(today);
+	await tracker.keyToToday("arms");
+	await press("Enter");
 	await modal.expectOpen("Add entry");
 	await activate(modal.level("Medium"), "Space");
 	await expect(today).toBeFocused();
@@ -65,7 +177,9 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	};
 
 	await startPick();
-	await activate(yesterday, "Enter", "Shift+Tab");
+	await press("ArrowLeft");
+	await expect(yesterday).toBeFocused();
+	await press("Enter");
 	await modal.expectOpen("Add entry");
 	await expect(modal.notes).toHaveValue("First session");
 	await tracker.tabTo(modal.notes);
@@ -76,9 +190,12 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(yesterday).toBeFocused();
 	await days.expectLevel("arms", -1, "done");
 
-	await tracker.tabTo(today);
+	await press("ArrowRight");
+	await expect(today).toBeFocused();
 	await startPick();
-	await activate(yesterday, "Space", "Shift+Tab");
+	await press("ArrowLeft");
+	await expect(yesterday).toBeFocused();
+	await press("Space");
 	await expect(modal.confirmCancelButton).toBeFocused();
 	await press("Enter");
 	await modal.expectPicking(true);
@@ -96,9 +213,11 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await press("Escape");
 	await expect(yesterday).toBeFocused();
 
-	await tracker.tabTo(today);
+	await press("ArrowRight");
+	await expect(today).toBeFocused();
 	await startPick();
-	await tracker.tabTo(yesterday, "Shift+Tab");
+	await press("ArrowLeft");
+	await expect(yesterday).toBeFocused();
 	await press("Escape");
 	await modal.expectOpen("Edit entry");
 	await activate(modal.cancelButton);

@@ -1,0 +1,20 @@
+# Only what the Dockerfile copies goes to Docker, so .env, .git and local files can't end up in an image.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!client/package.json
+!client/index.html
+!client/vite.config.js
+!client/tsconfig.json
+!client/public
+!client/src
+!server
+!shared
+shared/test
+**/node_modules
+**/.env*
+**/*.env
+**/*.local
+**/*.local.*
+**/*.log
