@@ -1,5 +1,5 @@
-// Account deletion (M4 step 8, ADR 0024, #39): POST /api/auth/delete-user asks for the password, clears our own
-// collections in one transaction (beforeDelete), then Better Auth deletes the user, its sessions and its accounts.
+// Account deletion (M4 step 8, ADR 0024, #39): POST /api/auth/delete-user asks for the password, then deletes the
+// account and everything it owns in one transaction (server/owner.ts), which the account's own writes can't outlive (#223).
 import { ACCOUNT_HEADER } from "@app/shared";
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
@@ -7,10 +7,10 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
-import { deleteUserData } from "../../server/auth.ts";
 import { createLogger } from "../../server/logger.ts";
 import PublicProtocol from "../../server/models/public-protocol.ts";
 import SyncCounter from "../../server/models/sync-counter.ts";
+import { deleteAccount } from "../../server/owner.ts";
 
 import {
 	ORIGIN,
@@ -24,6 +24,7 @@ import {
 } from "./helpers.js";
 import {
 	LIBRARY,
+	SYNC,
 	createDevice,
 	day,
 	entryChange,
@@ -386,121 +387,172 @@ describe("POST /api/auth/delete-user", () => {
 	});
 });
 
-describe("afterDelete (a row written between our deletion and Better Auth's)", () => {
-	// Best effort (review of #123): the account is already gone when afterDelete runs, so its failure is logged and the
-	// deletion still answers 200 (with the cookie-clearing Set-Cookie), not a 500 that looks like a failed deletion.
-	it("a failing second pass is logged through pino, and the deletion still answers 200", async () => {
+// The order of a deletion and the account's own writes (#223). Each writer here was admitted (its session was checked)
+// before the deletion, and is held at a chosen point.
+describe("#223: writes that race the deletion", () => {
+	const remove = (user) =>
+		authed("post", DELETE, user.token)
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ password: user.password });
+	const NOT_SIGNED_IN = { error: { code: "unauthorized", message: "Not signed in" } };
+
+	/** The two endpoints that write what an account owns, and the last model call in each one's transaction to hold. */
+	const WRITERS = {
+		"a push": {
+			send: (user) => {
+				const device = createDevice(user);
+				return authed("post", SYNC, user.token).send({
+					cursor: 0,
+					changes: [entryChange(day(0), "standard-arms", device.stamp())],
+				});
+			},
+			model: SyncCounter,
+			method: "findOneAndUpdate",
+			status: 200,
+		},
+		"a publish": {
+			send: (user) => authed("post", LIBRARY, user.token).send(publishBody(protocolData())),
+			model: PublicProtocol,
+			method: "create",
+			status: 201,
+		},
+	};
+
+	/** Holds the first call of `object[method]`: `reached` resolves when it is made, and it goes on after `release()`. */
+	function holdFirst(object, method) {
+		const reached = Promise.withResolvers();
+		const gate = Promise.withResolvers();
+		const original = object[method].bind(object);
+		const spy = vi.spyOn(object, method).mockImplementationOnce(async (...args) => {
+			reached.resolve();
+			await gate.promise;
+			return original(...args);
+		});
+		return {
+			reached: reached.promise,
+			release: gate.resolve,
+			restore: () => {
+				gate.resolve();
+				spy.mockRestore();
+			},
+		};
+	}
+
+	for (const [name, { send, model, method, status }] of Object.entries(WRITERS)) {
+		it(`${name} that commits only after the deletion is refused with 401 and leaves nothing`, async () => {
+			const user = await registerUser();
+			// Held after the session check, before its transaction starts
+			const held = holdFirst(mongoose.connection, "transaction");
+			try {
+				const writing = send(user).then((res) => res);
+				await held.reached;
+				expect((await remove(user)).status).toBe(200);
+				held.release();
+				const res = await writing;
+				expect(res.status).toBe(401);
+				expect(res.body).toEqual(NOT_SIGNED_IN);
+			} finally {
+				held.restore();
+			}
+			expect(await leftovers(user)).toEqual({});
+		});
+
+		it(`${name} in progress makes the deletion wait, and is then deleted with the rest`, async () => {
+			const user = await registerUser();
+			// Held inside its transaction, after it has locked the account
+			const held = holdFirst(model, method);
+			try {
+				const order = [];
+				const writing = send(user).then((res) => {
+					order.push("write");
+					return res;
+				});
+				await held.reached;
+				const deletion = vi.spyOn(mongoose.connection, "transaction");
+				const deleting = remove(user).then((res) => {
+					order.push("deletion");
+					return res;
+				});
+				await vi.waitFor(() => expect(deletion).toHaveBeenCalled());
+				held.release();
+				const [written, deleted] = await Promise.all([writing, deleting]);
+				expect(written.status).toBe(status);
+				expect(deleted.status).toBe(200);
+				expect(order).toEqual(["write", "deletion"]);
+			} finally {
+				held.restore();
+				vi.restoreAllMocks();
+			}
+			expect(await leftovers(user)).toEqual({});
+		});
+	}
+
+	it("a sign-in whose session is stored after the deletion is refused, and the session is removed", async () => {
+		const user = await registerUser();
+		const userId = oid(user.id);
+		// Better Auth stores the session through the driver, so the deletion runs just before that insert
+		const { Collection } = mongoose.mongo;
+		const insertOne = Collection.prototype.insertOne;
+		let deleted;
+		const spy = vi.spyOn(Collection.prototype, "insertOne").mockImplementation(async function (
+			doc,
+			...rest
+		) {
+			if (this.collectionName === "session" && !deleted) {
+				deleted = remove(user).then((res) => res);
+				expect((await deleted).status).toBe(200);
+			}
+			return insertOne.call(this, doc, ...rest);
+		});
+		try {
+			const res = await api()
+				.post("/api/auth/sign-in/email")
+				.set("X-Forwarded-For", uniqueIp())
+				.send({ email: user.email, password: user.password });
+			expect(deleted).toBeDefined();
+			expect(res.status).toBe(401);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(await collection("session").countDocuments({ userId })).toBe(0);
+		expect(await leftovers(user)).toEqual({});
+	});
+
+	it("a deletion that failed leaves the account whole and can be tried again", async () => {
 		const user = await registerUser();
 		await seed(user);
-		const cap = capturedLogger();
-		const app = createApp({ logger: cap.logger });
-		const original = mongoose.connection.transaction.bind(mongoose.connection);
-		let calls = 0;
-		const spy = vi
-			.spyOn(mongoose.connection, "transaction")
-			.mockImplementation(async (fn, options) => {
-				calls += 1;
-				if (calls === 2) throw new Error("boom: second pass");
-				return original(fn, options);
-			});
+		const spy = vi.spyOn(PublicProtocol, "deleteMany").mockRejectedValueOnce(new Error("boom"));
 		try {
-			const res = await request(app)
-				.post(DELETE)
-				.set("Origin", ORIGIN)
-				.set("Cookie", user.token)
-				.set(ACCOUNT_HEADER, user.id)
-				.set("X-Forwarded-For", uniqueIp())
-				.send({ password: user.password });
-			expect(res.status).toBe(200);
-			expect(String(res.headers["set-cookie"])).toMatch(/session_token=;/);
-			expect(calls).toBe(2);
-			const logged = cap
-				.lines()
-				.filter((l) => l.level === 50 && String(l.err?.message).includes("boom: second pass"));
-			expect(logged).toHaveLength(1);
+			expect((await remove(user)).status).toBe(500);
 		} finally {
 			spy.mockRestore();
 		}
+		expect(await holdings(user)).toEqual(FULL);
+		// Still a working account: it can write
+		expect((await WRITERS["a push"].send(user)).status).toBe(200);
+		expect((await remove(user)).status).toBe(200);
 		expect(await leftovers(user)).toEqual({});
 	});
 
-	// The race, staged deterministically: the first deleteUserData transaction (beforeDelete) commits, and then, before
-	// Better Auth deletes the user, "another session" writes records for the user. Only the second run, in afterDelete,
-	// can remove them.
-	it("removes a sync record another session wrote after the first deletion", async () => {
-		const user = await registerUser();
-		const original = mongoose.connection.transaction.bind(mongoose.connection);
-		let calls = 0;
-		const spy = vi
-			.spyOn(mongoose.connection, "transaction")
-			.mockImplementation(async (fn, options) => {
-				calls += 1;
-				const result = await original(fn, options);
-				// Written directly: going through /api/sync would run a transaction of its own, and the spy counts those.
-				if (calls === 1) {
-					const userId = oid(user.id);
-					const stamp = "001796358870123:00000:00000000000000aa";
-					await collection("protocols").insertOne({
-						userId,
-						id: "raced",
-						hlc: stamp,
-						rev: 1,
-						deleted: false,
-						data: {},
-					});
-					await collection("syncCounters").insertOne({ userId, rev: 1 });
-					await collection("publicProtocols").insertOne({
-						id: randomUUID(),
-						authorId: userId,
-						author: "Raced",
-						name: "R",
-						description: "",
-						targets: [],
-						sources: [],
-						allowRepublish: true,
-						publishedAt: new Date(),
-					});
-				}
-				return result;
-			});
-		try {
-			const res = await authed("post", DELETE, user.token)
-				.set("X-Forwarded-For", uniqueIp())
-				.send({ password: user.password });
-			expect(res.status).toBe(200);
-			expect(calls).toBe(2);
-		} finally {
-			spy.mockRestore();
-		}
-		expect(await syncHoldings(user)).toEqual({
-			protocols: 0,
-			entries: 0,
-			settings: 0,
-			syncCounters: 0,
-			publicProtocols: 0,
-		});
-		expect(await leftovers(user)).toEqual({});
-	});
-
-	it("deleteUserData is idempotent: a second call, or one for a user with nothing, does not fail and leaves others alone", async () => {
+	it("deleteAccount for an account that is already gone does not fail and leaves others alone", async () => {
 		const user = await registerUser();
 		const other = await registerUser();
 		await seed(user);
 		await seed(other);
-		await deleteUserData(user.id);
-		expect(await syncHoldings(user)).toEqual({
-			protocols: 0,
-			entries: 0,
-			settings: 0,
-			syncCounters: 0,
-			publicProtocols: 0,
-		});
-		await expect(deleteUserData(user.id)).resolves.toBeUndefined();
-		await expect(
-			deleteUserData(oid(String(new mongoose.Types.ObjectId())).toString())
-		).resolves.toBeUndefined();
-		// Our collections only: the account itself is Better Auth's to delete.
-		expect(await holdings(user)).toMatchObject({ user: 1, accounts: 1, protocols: 0, entries: 0 });
+		await deleteAccount(user.id);
+		expect(await holdings(user)).toEqual(GONE);
+		await expect(deleteAccount(user.id)).resolves.toBeUndefined();
 		expect(await holdings(other)).toEqual(FULL);
+	});
+
+	it("the field the lock writes on the user never reaches the client", async () => {
+		const user = await registerUser();
+		expect((await WRITERS["a push"].send(user)).status).toBe(200);
+		expect(await collection("user").findOne({ _id: oid(user.id) })).toMatchObject({
+			ownerWrites: 1,
+		});
+		const res = await api().get("/api/auth/get-session").set("Cookie", user.token);
+		expect(res.body.user.id).toBe(user.id);
+		expect(JSON.stringify(res.body)).not.toContain("ownerWrites");
 	});
 });

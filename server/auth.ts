@@ -1,6 +1,6 @@
 // Better Auth (ADR 0024): email and password, cookie sessions stored in MongoDB, rate limits stored in MongoDB, and
-// account deletion that clears our own collections first. Everything auth-specific lives in this module, so swapping
-// the library later stays local.
+// account deletion, which owner.ts does in one transaction. Everything specific to Better Auth lives in this module, so
+// swapping the library later stays local (owner.ts names its collections).
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
@@ -14,11 +14,7 @@ import mongoose from "mongoose";
 import type { Logger } from "pino";
 
 import { HttpError } from "./middleware/errors.ts";
-import EntryRecord from "./models/entry-record.ts";
-import ProtocolRecord from "./models/protocol-record.ts";
-import PublicProtocol from "./models/public-protocol.ts";
-import SettingsRecord from "./models/settings-record.ts";
-import SyncCounter from "./models/sync-counter.ts";
+import { accountExists, deleteAccount } from "./owner.ts";
 
 /**
  * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
@@ -90,22 +86,6 @@ export function accountProblem(expected: string | undefined | null, userId: stri
 	return undefined;
 }
 
-/**
- * Deletes everything our own collections hold for a user, in one transaction (#39). It runs before Better Auth deletes
- * its own documents (user, sessions, accounts) and again after, which catches a row another session wrote in between.
- * If Better Auth's deletion fails, the data is gone but the account stays, and deleting again completes it.
- */
-export async function deleteUserData(userId: string): Promise<void> {
-	await mongoose.connection.transaction(async (session) => {
-		// Step 9's collections key the user by ObjectId; published copies by authorId (#122: deleted with the account).
-		const id = new mongoose.Types.ObjectId(userId);
-		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, SyncCounter]) {
-			await Model.deleteMany({ userId: id }, { session });
-		}
-		await PublicProtocol.deleteMany({ authorId: id }, { session });
-	});
-}
-
 function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 	const db = mongoose.connection.db;
 	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
@@ -123,17 +103,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		user: {
 			deleteUser: {
 				enabled: true,
-				beforeDelete: async (user) => deleteUserData(user.id),
-				// Best effort: the account is already gone here, so a failure is logged instead of failing the request (the
-				// client would show a failed deletion and lose the cookie-clearing answer).
-				afterDelete: async (user) => {
-					await deleteUserData(user.id).catch((err: unknown) =>
-						logger.error(
-							{ err, component: "better-auth" },
-							"afterDelete: clearing user data again failed"
-						)
-					);
-				},
+				// Deletes everything, Better Auth's own documents included, in one transaction. What Better Auth deletes next
+				// is already gone, except for a session that a concurrent sign-in created meanwhile.
+				beforeDelete: async (user) => deleteAccount(user.id),
 			},
 		},
 		rateLimit: {
@@ -152,6 +124,19 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			disableOriginCheck: false,
 			// Secure exactly when the app is served over https (not by NODE_ENV: e2e runs production on http).
 			useSecureCookies: appOrigin.startsWith("https:"),
+		},
+		databaseHooks: {
+			session: {
+				create: {
+					// A sign-in that checked the password before the account was deleted can store its session after it. Better
+					// Auth removes the user's sessions once more after our deletion; this catches one stored later still (#223).
+					after: async (session) => {
+						if (await accountExists(session.userId)) return;
+						await mongoose.connection.collection("session").deleteOne({ token: session.token });
+						throw new APIError("UNAUTHORIZED", { message: "This account no longer exists" });
+					},
+				},
+			},
 		},
 		hooks: {
 			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
