@@ -73,7 +73,7 @@ Options considered:
 ## Consequences
 - **Removed:** `jsonwebtoken`, `bcryptjs`, the `x-auth-token` header, the custom auth middleware and routes, and the
   token in client storage.
-- **Fixed in M4:** #36's token and rate-limit parts, #37 for sign-in, and #39. Password reset meets #37 in M6.
+- **Fixed in M4:** #36's token and rate-limit parts, #37 for sign-in, and #39. Password reset meets #37 in M7.
 - **Account enumeration.** Sign-up with an email that's already taken can only be answered without revealing that
   through email verification, which v1 doesn't have. So sign-up is the one exception to PRODUCT.md's "never reveal
   which accounts exist", softened by the rate limits. The close-out updates PRODUCT.md to match.
@@ -81,7 +81,7 @@ Options considered:
 - **To verify in M4:**
   - that Better Auth creates its MongoDB collections without `migrate`;
   - that rate-limit database storage works on MongoDB.
-- **An external account.** The email provider needs one, which the user creates and approves in M6
+- **An external account.** The email provider needs one, which the user creates and approves in M7
   ([0006](0006-budget-free-tiers.md)). Its tests use a sender that logs the email instead of sending it.
 - **Version risk.** Better Auth is young and fast-moving: the lockfile pins it, and the auth setup lives in one
   server module, so swapping it later stays local.

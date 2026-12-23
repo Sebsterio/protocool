@@ -106,7 +106,8 @@ exceeded.
 - CHANGELOG and a v1.0.0 tag.
 - A portfolio case study.
 
-**Done when:** the public URL is live, the demo link works, and v1.0.0 is tagged.
+**Done when:** the public URL is live, the demo link works, password reset's acceptance tests pass in CI, and
+v1.0.0 is tagged.
 
 ## Later
 - **M8: Theme editor and user themes.** Salvage from `archive/theme-js-2024` (see PRODUCT.md, Theming).
