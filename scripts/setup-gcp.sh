@@ -50,7 +50,7 @@ query() { # prints the command's answer
 		echo "   not ready yet (attempt $attempt of 6), waiting 20 seconds" >&2
 		sleep 20
 	done
-	echo "Failed: ${*:1:5} ..." >&2
+	echo "Failed: ${*:1:5} ... If the reason above looks temporary, run the script again" >&2
 	return 1
 }
 retry() { query "$@" >/dev/null; }
@@ -78,6 +78,7 @@ trust_github() { # project, pool, condition, service account's name
 	local project=$1 pool=$2 condition=$3 name=$4 number rules
 	number=$(query gcloud projects describe "$project" --format="value(projectNumber)")
 	rules=(
+		--issuer-uri="https://token.actions.githubusercontent.com"
 		--attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id"
 		--attribute-condition="assertion.repository_id == '$GITHUB_REPO_ID'$condition"
 	)
@@ -87,7 +88,6 @@ trust_github() { # project, pool, condition, service account's name
 		--workload-identity-pool="$pool" ||
 		retry gcloud iam workload-identity-pools providers create-oidc github --project="$project" --location=global \
 			--workload-identity-pool="$pool" \
-			--issuer-uri="https://token.actions.githubusercontent.com" \
 			"${rules[@]}"
 	# A rerun brings the rules of an existing one up to date
 	retry gcloud iam workload-identity-pools providers update-oidc github --project="$project" --location=global \
@@ -133,8 +133,10 @@ create_secret() { # project, secret, the service account that reads it
 has_value() { # project, secret
 	local states
 	# `exit`, because a failed question must not count as "no value"
-	states=$(query gcloud secrets versions list "$2" --project="$1" --format="value(state)") || exit 1
-	grep -qi enabled <<<"$states"
+	states=$(query gcloud secrets versions list "$2" --project="$1" --format="value(name,state)") || exit 1
+	[ -n "$states" ] || return 1
+	grep -qiE 'enabled|disabled|destroyed' <<<"$states" || die "Can't tell whether $2 in $1 has a value"
+	grep -qiw enabled <<<"$states"
 }
 
 generate_secret() { # project, secret
@@ -142,6 +144,8 @@ generate_secret() { # project, secret
 		openssl rand -base64 32 | tr -d '\n' | gcloud secrets versions add "$2" --project="$1" --data-file=- >/dev/null
 }
 
+# The host has no @ after it: an unescaped one in the password would show part of the password as the host
+ADDRESS='^mongodb\+srv://[^:/@[:space:]]+:[^:/@[:space:]]+@([[:alnum:].-]+)(/[^@[:space:]]*)?$'
 PRODUCTION_HOST=""
 ask_secret() { # project, secret, question
 	local value host
@@ -153,11 +157,16 @@ ask_secret() { # project, secret, question
 			MISSING+="  $2 in $1"$'\n'
 			return
 		fi
-		if [[ ! $value =~ ^mongodb\+srv://[^:/@[:space:]]+:[^/@[:space:]]+@([^/@?[:space:]]+)[^[:space:]]*$ || $value == *[\<\>]* ]]; then
-			echo "It must look like mongodb+srv://user:password@host/database, with the real password in it"
+		if [[ ! $value =~ $ADDRESS || $value == *[\<\>]* ]]; then
+			echo "It must look like mongodb+srv://user:password@host/database, with the real password in it."
+			echo "In the password, write @ as %40, / as %2F and : as %3A"
 			continue
 		fi
 		host=${BASH_REMATCH[1]}
+		if [ "$1/$2" = "$PROD/mongo-uri" ] && [[ ! ${BASH_REMATCH[2]} =~ ^/[^?] ]]; then
+			echo "Add the database's name after the host: $host/protocool (before the ? if there is one)"
+			continue
+		fi
 		if [ "$1" = "$PREVIEWS" ] && [ "$host" = "$PRODUCTION_HOST" ]; then
 			echo "That is the production database ($host): previews run code that nobody has reviewed"
 			continue
@@ -286,13 +295,13 @@ grep -qx "$BUDGET" <<<"$budgets" ||
 step "Done. For the GitHub workflows (none of this is secret):"
 echo "$SUMMARY"
 for project in "$PROD" "$PREVIEWS"; do
-	gcloud run services describe "$SERVICE" --project="$project" --region="$REGION" --format="value(status.url)"
+	query gcloud run services describe "$SERVICE" --project="$project" --region="$REGION" --format="value(status.url)"
 done
 cat <<TEXT
 
 Before any workflow deploys:
-- On GitHub, create the environment "production" with yourself as required reviewer, for the branch main only. Without
-  it, a release needs no approval.
+- On GitHub, create the environment "production" with yourself as required reviewer, for the branch main only,
+  and don't let administrators bypass it. Without it, a release needs no approval.
 - In the Google Cloud console, set a spend cap on Cloud Run for both projects. It is the only real limit on the cost.
 TEXT
 if [ -n "$MISSING" ]; then
