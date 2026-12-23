@@ -1,0 +1,35 @@
+# The app as one image: the Express API, which also serves the client build (ADR 0009). CI builds and tests it (the
+# `image` job, scripts/image-smoke.mjs). At run time it needs MONGO_URI, BETTER_AUTH_SECRET and APP_URL (README), and it
+# listens on PORT. Keep the Node version in line with .nvmrc and `engines`.
+FROM node:26.14.0-trixie-slim AS base
+WORKDIR /app
+# npm ci needs the manifest of every workspace in the lockfile, the client's too
+COPY package.json package-lock.json ./
+COPY client/package.json client/
+COPY server/package.json server/
+COPY shared/package.json shared/
+
+FROM base AS client
+# The tests' MongoDB isn't needed here
+ENV MONGOMS_DISABLE_POSTINSTALL=1
+RUN npm ci
+COPY tsconfig.base.json ./
+COPY shared shared
+COPY client client
+RUN npm run client-build
+
+FROM base AS dependencies
+RUN npm ci --omit=dev -w server -w shared
+
+FROM node:26.14.0-trixie-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=dependencies /app ./
+# Node runs the TypeScript sources itself, so there is no build step for the server
+COPY shared shared
+COPY server server
+COPY --from=client /app/client/dist client/dist
+USER node
+EXPOSE 5000
+# Not `npm start`: npm would be the container's main process and get its stop signal
+CMD ["node", "server/server.ts"]

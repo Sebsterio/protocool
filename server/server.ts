@@ -27,7 +27,19 @@ mongoose
 
 const port = process.env.PORT || 5000;
 
-app.listen(Number(port), (err?: Error) => {
+const server = app.listen(Number(port), (err?: Error) => {
 	if (err) throw err;
 	logger.info({ port: Number(port) }, `Server started on port ${port}`);
+});
+
+// The platform stops a container with SIGTERM and kills it 10 seconds later (Cloud Run). Requests under way get their
+// answers first. As a container's main process, Node would otherwise ignore the signal.
+process.once("SIGTERM", () => {
+	logger.info("Stopping");
+	server.close(() => {
+		mongoose
+			.disconnect()
+			.catch((err: unknown) => logger.error({ err }, "MongoDB didn't disconnect"))
+			.finally(() => process.exit(0));
+	});
 });
