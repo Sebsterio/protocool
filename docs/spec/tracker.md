@@ -148,8 +148,8 @@ Buttons:
 ## Duplicate
 - **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the
   destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the
-  source's modal returns. Leaving the Tracker also cancels pick mode, and then the source's modal doesn't return (user,
-  2026-12-12; the source's edits are already saved, D-5). Row headers do nothing in pick mode (T-5).
+  source's modal returns. Leaving the Tracker also cancels pick mode (user, 2026-12-12), and then the source's modal
+  doesn't return. *(derived: the source's edits are already saved, D-5)* Row headers do nothing in pick mode (T-5).
 - **D-2** The modal reopens on the destination, prefilled with a copy of the source's lines, level (with its state) and
   notes. Nothing is written until Save; Cancel leaves the destination as it was. In another target's row, each value goes
   to the destination's metric with the same label (case-insensitive) and type, and values with no such metric are
