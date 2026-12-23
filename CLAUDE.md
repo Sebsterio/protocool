@@ -26,7 +26,7 @@ Claude orchestrates: planning, architecture, reasoning, review and merges.
 - You may squash-merge a PR into `main` yourself (`gh pr merge <n> --squash --match-head-commit <sha>`) once `ci-pass`
   is green and the reviewer approves, unless it touches `.claude/**`, `.github/**`, `.codex/**`, `.agents/**`, any
   `CLAUDE.md` or `AGENTS.md`, `docs/spec/**` or `docs/decisions/**` (or the agent and secret-scan config): the user
-  merges those. The guard checks.
+  merges those. The guard checks. Never start, rerun or approve a `Release` (production), in the browser either.
 - Add the `manual merge` label to an open PR (`gh pr edit <n> --add-label "manual merge"`) as soon as you determine
   you cannot merge it, decide to leave the merge to the user, or attempt to merge it and fail. In the handoff, link
   the PR and explain why the user needs to merge it.
