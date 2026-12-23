@@ -780,11 +780,19 @@ describe("POST /api/sync: push and pull", () => {
 			data: { currentProtocolId: p },
 		});
 		const tomb = await find("protocols", dead);
-		expect(Object.keys(tomb).sort()).toEqual(["_id", "deleted", "hlc", "id", "rev", "userId"]);
+		expect(Object.keys(tomb).sort()).toEqual([
+			"_id",
+			"deleted",
+			"hlc",
+			"id",
+			"rev",
+			"size",
+			"userId",
+		]);
 		expect(tomb).toMatchObject({ rev: 4, deleted: true });
 
 		const counter = await raw("syncCounters").findOne({});
-		expect(Object.keys(counter).sort()).toEqual(["_id", "rev", "userId"]);
+		expect(Object.keys(counter).sort()).toEqual(["_id", "bytes", "rev", "userId"]);
 		expect(counter.userId.toString()).toBe(user.id);
 		expect(counter.rev).toBe(4);
 	});
