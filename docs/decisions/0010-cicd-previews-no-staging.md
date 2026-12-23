@@ -1,4 +1,4 @@
-# 0010. CI/CD: PR checks, previews, auto-deploy, no staging
+# 0010. CI/CD: PR checks, previews, releases on approval, no staging
 
 - Date: 2026-12-02
 - Status: Accepted, amended 2026-12-22 and 2026-12-24 (see the amendments)
@@ -39,7 +39,7 @@ may carry several merges at once.
   If something fails after that, they go back to the version before. The user has tried a release and a way back.
 - **Going back** is a release of the earlier commit. It needs the image, which is kept for 30 days, and the newest 10 for
   longer ([#327](https://github.com/Sebsterio/protocool/issues/327)).
-- **No release while a `security` issue is open** is a rule for the user to check before approving, not a check in the
-  workflow: a release may be what fixes the issue.
+- **No deploy while a `security` issue is open,** previews included, except to fix that issue. The workflows don't check
+  this. The user does before approving a release, and an agent does before opening a pull request that gets a preview.
 - **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
   none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.

@@ -1,4 +1,4 @@
-# 0009. Hosting direction: a container on Cloud Run
+# 0009. Hosting: a container on Cloud Run
 
 - Date: 2026-12-02
 - Status: Accepted, confirmed 2026-12-24 (see Amendment)
@@ -33,8 +33,10 @@ The app runs on Cloud Run in `europe-west1`, with MongoDB Atlas free clusters in
 - **Two Google projects,** production and previews, each with its own cluster: preview code runs before it is reviewed.
   `scripts/setup-gcp.sh` creates everything in them, and the user runs it in Cloud Shell. No agent has Google credentials.
 - **One instance at most,** because the rate limits are counted in its memory ([0038](0038-account-limits.md)).
-- **Cost:** a $1 budget alert, and spend caps on Cloud Run set by the user. The bucket for backups and an image store over
-  0.5 GB cost cents.
+- **Cost:** a budget alert at 1 a month in the billing account's currency, and spend caps on Cloud Run set by the user
+  (£10 a month for production, £5 for previews). The bucket for backups and an image store over 0.5 GB cost cents.
+- **The Google trial ends** around 2027-03-23. Without an upgrade before then, everything on Google Cloud stops and is
+  deleted later ([#331](https://github.com/Sebsterio/protocool/issues/331)).
 - **Cold start:** 4.6 s to the first byte of `/api/health` after 18 idle minutes, and 0.25 s once warm. That is one reading,
   taken from the user's PC on 2026-12-23 with version `2f94a69`. An instance that always runs would avoid it, but costs
   money.
@@ -43,5 +45,6 @@ The app runs on Cloud Run in `europe-west1`, with MongoDB Atlas free clusters in
   The user chose not to look into it until the app has real users, so **don't rely on them**.
 
 **It may move.** The user expects to change the cloud provider once there are real users. The image and the database carry
-over. Tied to Google are `scripts/setup-gcp.sh`, the release and preview workflows, CI's `publish` job, the upload in
-`backup/backup.mjs`, and the names of the log's fields (`server/logger.ts`). So keep new work on these small.
+over. Tied to Google are `setup-gcp.sh`, `restore-test.sh` and `clean-previews.mjs` in `scripts/`, the release and
+preview workflows, CI's `publish` job, the upload in `backup/backup.mjs`, and the names of the log's fields
+(`server/logger.ts`). So keep new work on these small.
