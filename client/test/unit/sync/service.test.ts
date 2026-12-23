@@ -281,8 +281,10 @@ describe("failures", () => {
 			fake.push(0, { status, body: { error: { code, message: "Refused" } } });
 			const onUnauthorized = vi.fn();
 			vi.useFakeTimers({ toFake: FAKED });
+			const { result } = renderHook(() => useSyncStatus());
 			harness.start({ onUnauthorized, debounceMs: 30, intervalMs: 40 });
 			await until(() => onUnauthorized.mock.calls.length === 1); // the run on start gets the 401
+			await until(() => result.current.isStopped);
 			await saveProtocol(ID_B, protocolData("B")); // a write would schedule a sync…
 			window.dispatchEvent(new Event("online")); // …and so would this
 			await vi.advanceTimersByTimeAsync(10_000); // many intervals and debounces
@@ -296,6 +298,7 @@ describe("failures", () => {
 			await syncNow();
 			expect(fake.pushes()[1]!.changes.map((c) => c.id)).toEqual([ID_A, ID_B]);
 			expect(await countPending()).toBe(0);
+			await until(() => !result.current.isStopped);
 		}
 	);
 });
@@ -338,13 +341,23 @@ describe("the status", () => {
 		harness.start();
 		await syncNow();
 		await waitFor(() =>
-			expect(result.current).toEqual({ status: "error", pending: 1, rejected: 0 })
+			expect(result.current).toMatchObject({
+				status: "error",
+				hasFailed: true,
+				pending: 1,
+				rejected: 0,
+			})
 		);
 		fake.push(0, storedFrom(1));
 		fake.pull(1, page([], 1));
 		await syncNow();
 		await waitFor(() =>
-			expect(result.current).toEqual({ status: "idle", pending: 0, rejected: 0 })
+			expect(result.current).toMatchObject({
+				status: "idle",
+				hasFailed: false,
+				pending: 0,
+				rejected: 0,
+			})
 		);
 	});
 });

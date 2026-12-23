@@ -41,30 +41,48 @@ export interface SyncOptions {
 
 // --- Status for the UI ---------------------------------------------------------------------------------------------
 
-let status: SyncStatus = "idle";
+interface Progress {
+	status: SyncStatus;
+	/** The last run that ended had failed. Unlike the status, this stays while the next one runs. */
+	hasFailed: boolean;
+	/** A 401 or a 409 stopped the automatic triggers (they would only fail again). An explicit `syncNow` clears it. */
+	isStopped: boolean;
+}
+
+let progress: Progress = { status: "idle", hasFailed: false, isStopped: false };
 const listeners = new Set<() => void>();
-function setStatus(next: SyncStatus) {
-	if (next === status) return;
-	status = next;
+function setProgress(next: Partial<Progress>) {
+	const { status, hasFailed, isStopped } = { ...progress, ...next };
+	if (
+		status === progress.status &&
+		hasFailed === progress.hasFailed &&
+		isStopped === progress.isStopped
+	)
+		return;
+	progress = { status, hasFailed, isStopped };
 	listeners.forEach((listener) => listener());
 }
 
-export const getSyncStatus = (): SyncStatus => status;
+export const getSyncStatus = (): SyncStatus => progress.status;
 
-/** The status of the last run, the number of unsent changes and the number of records the server refused. */
+/** How the sync is doing, the number of unsent changes and the number of records the server refused. */
 export function useSyncStatus() {
+	const pending = usePendingCount();
+	const rejected = useRejectedCount();
 	const current = useSyncExternalStore(
 		(listener) => {
 			listeners.add(listener);
 			return () => void listeners.delete(listener);
 		},
-		() => status
+		() => progress
 	);
 	return {
-		status: current,
-		pending: usePendingCount() ?? 0,
+		...current,
+		/** The counts below are read; until then they are 0. */
+		isLoaded: pending !== undefined && rejected !== undefined,
+		pending: pending ?? 0,
 		/** Changes the server refused: kept on the device, counted in `pending`, not sent. */
-		rejected: useRejectedCount() ?? 0,
+		rejected: rejected ?? 0,
 	};
 }
 
@@ -75,8 +93,6 @@ type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, 
 let config: Config | null = null;
 /** Resolves when the refused marks of the latest start are cleared; every run waits for it. */
 let ready: Promise<void> = Promise.resolve();
-/** Set by a 401 or a 409: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
-let unauthorized = false;
 /** Set while the device's data is being cleared: no run starts (see `pauseSync`). */
 let paused = false;
 let running: Promise<void> | null = null;
@@ -96,9 +112,9 @@ export function startSync(options: SyncOptions): () => void {
 	// Once per start every refused change gets another try (a fixed client or server); the server marks it again if it
 	// still refuses it.
 	ready = clearRejectedMarks().catch(() => undefined);
-	unauthorized = false;
+	setProgress({ isStopped: false });
 	const automatic = () => {
-		if (config === started && !unauthorized) void request();
+		if (config === started && !progress.isStopped) void request();
 	};
 	window.addEventListener("online", automatic);
 	const interval = setInterval(automatic, started.intervalMs);
@@ -117,14 +133,14 @@ function scheduleSync() {
 	if (!scheduled) return;
 	clearTimeout(debounceTimer);
 	debounceTimer = setTimeout(() => {
-		if (config === scheduled && !unauthorized) void request();
+		if (config === scheduled && !progress.isStopped) void request();
 	}, scheduled.debounceMs);
 }
 
 /** Runs one sync now (or queues one behind the running one). Never rejects; failures set the status. */
 export function syncNow(): Promise<void> {
 	if (!config) return Promise.resolve();
-	unauthorized = false;
+	setProgress({ isStopped: false });
 	return request();
 }
 
@@ -170,7 +186,7 @@ function request(): Promise<void> {
 	if (paused) return Promise.resolve();
 	if (!running) {
 		const run: Promise<void> = runOnce()
-			.catch(() => setStatus("error"))
+			.catch(() => setProgress({ status: "error", hasFailed: true }))
 			.finally(() => {
 				if (running === run) running = null;
 			});
@@ -193,7 +209,7 @@ async function runOnce() {
 	// Only the account whose data this device holds
 	const device = await readDevice();
 	if (device.owner !== userId) return;
-	setStatus("syncing");
+	setProgress({ status: "syncing" });
 	const run: Run = {
 		device,
 		accountId: userId,
@@ -203,17 +219,16 @@ async function runOnce() {
 	try {
 		await push(run);
 		await pull(run);
-		setStatus("idle");
+		setProgress({ status: "idle", hasFailed: false });
 	} catch (error) {
 		if (error instanceof AccountChanged) {
-			setStatus("idle");
+			setProgress({ status: "idle" });
 		} else if (isApiError(error) && (error.status === 401 || error.status === 409)) {
-			unauthorized = true;
-			setStatus("idle");
+			setProgress({ status: "idle", isStopped: true });
 			current.onUnauthorized?.();
 		} else {
 			// Network error or a 5xx: everything unsent stays in the outbox; the next trigger tries again.
-			setStatus("error");
+			setProgress({ status: "error", hasFailed: true });
 		}
 	}
 }

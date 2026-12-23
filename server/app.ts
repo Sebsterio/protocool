@@ -17,7 +17,7 @@ import { pinoHttp } from "pino-http";
 
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
-import { createLogger, serializeRequest } from "./logger.ts";
+import { createLogger, serializeError, serializeRequest, serializeResponse } from "./logger.ts";
 import { apiNotFound, errorHandler } from "./middleware/errors.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
@@ -89,7 +89,9 @@ export function createApp({
 		pinoHttp({
 			logger,
 			genReqId: () => randomUUID(),
-			serializers: { req: serializeRequest },
+			// Ours get the objects themselves, not pino's copies with the headers and the client's address
+			wrapSerializers: false,
+			serializers: { req: serializeRequest, res: serializeResponse, err: serializeError },
 			// A server fault at error level, everything else (4xx included) at info.
 			customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
 		})
