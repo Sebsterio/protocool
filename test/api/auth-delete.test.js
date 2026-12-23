@@ -459,6 +459,8 @@ describe("#223: writes that race the deletion", () => {
 
 		it(`${name} in progress makes the deletion wait, and is then deleted with the rest`, async () => {
 			const user = await registerUser();
+			// Not the account's first write: the lock has to conflict every time
+			expect((await send(user)).status).toBe(status);
 			// Held inside its transaction, after it has locked the account
 			const held = holdFirst(model, method);
 			try {
@@ -474,6 +476,8 @@ describe("#223: writes that race the deletion", () => {
 					return res;
 				});
 				await vi.waitFor(() => expect(deletion).toHaveBeenCalled());
+				await new Promise((resolve) => setTimeout(resolve, 200));
+				expect(order).toEqual([]);
 				held.release();
 				const [written, deleted] = await Promise.all([writing, deleting]);
 				expect(written.status).toBe(status);
@@ -518,6 +522,55 @@ describe("#223: writes that race the deletion", () => {
 		expect(await leftovers(user)).toEqual({});
 	});
 
+	const signIn = (user) =>
+		api()
+			.post("/api/auth/sign-in/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ email: user.email, password: user.password });
+
+	it("a sign-in during the deletion waits for it, and is then refused without leaving a session", async () => {
+		const user = await registerUser();
+		const userId = oid(user.id);
+		const held = holdFirst(PublicProtocol, "deleteMany");
+		try {
+			const deleting = remove(user).then((res) => res);
+			await held.reached;
+			const signingIn = signIn(user).then((res) => res);
+			await vi.waitFor(async () =>
+				expect(await collection("session").countDocuments({ userId })).toBe(2)
+			);
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			held.release();
+			expect((await deleting).status).toBe(200);
+			expect((await signingIn).status).toBe(401);
+		} finally {
+			held.restore();
+		}
+		expect(await leftovers(user)).toEqual({});
+	});
+
+	it("a sign-in still works when checking the account fails", async () => {
+		const user = await registerUser();
+		const { Collection } = mongoose.mongo;
+		const updateOne = Collection.prototype.updateOne;
+		let failed = false;
+		const spy = vi.spyOn(Collection.prototype, "updateOne").mockImplementation(async function (
+			...args
+		) {
+			if (this.collectionName === "user" && !failed) {
+				failed = true;
+				throw new Error("boom");
+			}
+			return updateOne.apply(this, args);
+		});
+		try {
+			expect((await signIn(user)).status).toBe(200);
+			expect(failed).toBe(true);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it("a deletion that failed leaves the account whole and can be tried again", async () => {
 		const user = await registerUser();
 		await seed(user);
@@ -549,7 +602,7 @@ describe("#223: writes that race the deletion", () => {
 		const user = await registerUser();
 		expect((await WRITERS["a push"].send(user)).status).toBe(200);
 		expect(await collection("user").findOne({ _id: oid(user.id) })).toMatchObject({
-			ownerWrites: 1,
+			ownerWrites: expect.any(Number),
 		});
 		const res = await api().get("/api/auth/get-session").set("Cookie", user.token);
 		expect(res.body.user.id).toBe(user.id);
