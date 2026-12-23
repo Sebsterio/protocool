@@ -3,9 +3,12 @@
 // session lookup goes to MSW: `user` is who the session belongs to (null: nobody is signed in).
 import { AlertProvider } from "@/contexts/alert";
 import { AuthProvider, useAuth } from "@/contexts/auth";
+import { DeviceBoundary } from "@/contexts/device";
 import { ModalProvider } from "@/contexts/modal";
+import { getMode } from "@/data/meta.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { HttpResponse, http } from "msw";
 import { useEffect } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -25,30 +28,42 @@ const LocationProbe = () => {
 };
 export const getPath = () => probe.path;
 
-// Calls `loaded` once the auth provider has finished its first session lookup (and the joining it starts)
+// Calls `loaded` once the auth provider has finished its first session lookup (and the joining it starts) and the start
+// guard has read the mode. This reads the mode too, and is rendered after the guard, so the guard's read ends first. A test
+// can make that read fail: that is for the page to show.
 const AuthLoaded = ({ loaded }) => {
 	const { isLoading } = useAuth();
+	const hasMode = useLiveQuery(() =>
+		getMode().then(
+			() => true,
+			() => true
+		)
+	);
+	const isReady = !isLoading && !!hasMode;
 	useEffect(() => {
-		if (!isLoading) loaded();
-	}, [isLoading, loaded]);
+		if (isReady) loaded();
+	}, [isReady, loaded]);
 	return null;
 };
 
-const wrap = (url, children, loaded, { bare = false } = {}) => {
+const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return (
 		<QueryClientProvider client={queryClient}>
 			<AlertProvider>
 				<AuthProvider>
-					<AuthLoaded loaded={loaded} />
-					<ModalProvider>
-						<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
-							{!bare && <Alert />}
-							{children}
-							{!bare && <Modal />}
-							<LocationProbe />
-						</MemoryRouter>
-					</ModalProvider>
+					<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
+						<Startup />
+						<DeviceBoundary>
+							<ModalProvider>
+								{!bare && <Alert />}
+								{children}
+								{!bare && <Modal />}
+								<LocationProbe />
+							</ModalProvider>
+							<AuthLoaded loaded={loaded} />
+						</DeviceBoundary>
+					</MemoryRouter>
 				</AuthProvider>
 			</AlertProvider>
 		</QueryClientProvider>
@@ -69,7 +84,8 @@ const answerSession = (user) => {
 };
 
 // Waits for the session lookup, and for the auth provider to finish what it starts from it, so a test starts from a
-// rendered app. The first database reads of the page are the test's own to wait for (findBy...).
+// rendered app. The start guard's read of the mode gets time to finish; the page's own reads are the test's to wait for
+// (findBy...).
 const settle = async (answered, loaded) => {
 	await answered;
 	await loaded;
@@ -97,8 +113,9 @@ export const renderShell = async (url = "/", { user = null } = {}) => {
 };
 
 // Renders one component `ui` (a component function) at `url`, mounted on the route pattern `path` (default: the
-// url itself), without the guards.
-export const renderAt = async (ui, { url = "/", path = url, user = null } = {}) => {
+// url itself), without the guards. `Startup` is a component beside it that renders nothing, for what the app starts once
+// and keeps when the device's data is replaced.
+export const renderAt = async (ui, { url = "/", path = url, user = null, Startup } = {}) => {
 	const Ui = ui;
 	const answered = answerSession(user);
 	const { promise: loaded, resolve } = Promise.withResolvers();
@@ -108,7 +125,8 @@ export const renderAt = async (ui, { url = "/", path = url, user = null } = {}) 
 			<Routes>
 				<Route path={path} element={<Ui />} />
 			</Routes>,
-			resolve
+			resolve,
+			{ Startup }
 		)
 	);
 	await settle(answered, loaded);

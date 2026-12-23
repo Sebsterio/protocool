@@ -1,6 +1,5 @@
 import { AlertProvider } from "@/contexts/alert";
 import { AuthProvider } from "@/contexts/auth";
-import { ModalProvider } from "@/contexts/modal";
 import { startAppearance } from "@/data/appearance";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -24,11 +23,9 @@ createRoot(document.getElementById("root")!).render(
 		<QueryClientProvider client={queryClient}>
 			<AlertProvider>
 				<AuthProvider>
-					<ModalProvider>
-						<BrowserRouter useTransitions={false}>
-							<AppContainer />
-						</BrowserRouter>
-					</ModalProvider>
+					<BrowserRouter useTransitions={false}>
+						<AppContainer />
+					</BrowserRouter>
 				</AuthProvider>
 			</AlertProvider>
 		</QueryClientProvider>

@@ -5,19 +5,27 @@ import { isNewer, mergeHlc } from "@app/shared";
 import type { Change, ChangeRef, PulledChange, SyncResponse } from "@app/shared";
 
 import { db, outboxKey } from "./db.ts";
+import { isStill } from "./device.ts";
+import type { Device } from "./device.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
 
 // `write.ts` is private to `data/` (ADR 0034), so the sync service sets its callback from here.
 export { setAfterWrite } from "./write.ts";
 
-/** The account's data was cleared or replaced while a sync ran: nothing of that run may be written. */
+/** The account's data was cleared or replaced while a sync ran: nothing of that run may be sent or written. */
 export class AccountChanged extends Error {}
 
 /**
  * The outbox as changes, built from the current records: the outbox holds only keys and stamps. An entry whose record
- * is gone (the data was cleared) is dropped.
+ * is gone is dropped. One transaction, which first checks that the device still holds the data the sync runs for.
  */
-export async function pendingChanges(): Promise<Change[]> {
+export const pendingChanges = (device: Device): Promise<Change[]> =>
+	db.transaction("rw", db.allTables, async () => {
+		if (!(await isStill(device, db))) throw new AccountChanged();
+		return changesIn();
+	});
+
+async function changesIn(): Promise<Change[]> {
 	const changes: Change[] = [];
 	for (const entry of await db.outbox.orderBy("key").toArray()) {
 		if (entry.rejected) continue; // refused by the server; tried again at the next start
@@ -54,16 +62,13 @@ export async function clearRejectedMarks() {
 
 /**
  * Applies one response in one transaction: clears the pushed changes from the outbox, applies the pulled changes and
- * stores the cursor. The transaction first checks that the device still holds the data of the account the sync ran for
- * (the data may have been cleared or replaced meanwhile, here or in another tab) and writes nothing if not.
+ * stores the cursor. The transaction first checks that the device still holds the data the sync ran for (it may
+ * have been cleared or replaced meanwhile, here or in another tab) and writes nothing if not. The same account's data
+ * counts as other data once it was cleared: this answer's cursor would skip everything before it.
  */
-export async function applyResponse(
-	accountId: string,
-	response: SyncResponse,
-	pushed: ChangeRef[]
-) {
+export async function applyResponse(device: Device, response: SyncResponse, pushed: ChangeRef[]) {
 	await db.transaction("rw", db.allTables, async () => {
-		if ((await getMeta("accountId", db)) !== accountId) throw new AccountChanged();
+		if (!(await isStill(device, db))) throw new AccountChanged();
 
 		for (const { type, id, hlc } of pushed) {
 			// Only if the entry still holds the stamp that was pushed. An edit made during the push replaced the entry
