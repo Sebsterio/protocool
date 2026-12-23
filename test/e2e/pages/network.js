@@ -105,3 +105,35 @@ export class ApiLog {
 		return this.entries.map((e) => `${e.method} ${e.path} ${e.status}`).join(", ");
 	}
 }
+
+// Follows the sync requests of the page's current document, to tell when a sync run has ended. A run pushes what is
+// unsent and then pulls until nothing is left, so its last request carries no changes and is answered with `more: false`.
+export class SyncWatch {
+	constructor(page) {
+		this.reset();
+		page.on("request", (request) => {
+			// A page load drops the old document's requests; a route change in the app loads nothing
+			if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.reset();
+			else if (new URL(request.url()).pathname === "/api/sync") {
+				this.open.add(request);
+				this.endedAt = null;
+			}
+		});
+		page.on("requestfailed", (request) => this.open.delete(request));
+		page.on("response", async (response) => {
+			const request = response.request();
+			if (!this.open.has(request)) return;
+			const answer = response.ok() ? await response.json().catch(() => null) : null;
+			// Gone meanwhile when the page was loaded again
+			if (!this.open.delete(request) || this.open.size) return;
+			const isLast = answer?.more === false && request.postDataJSON().changes.length === 0;
+			this.endedAt = isLast ? answer.cursor : null;
+		});
+	}
+
+	reset() {
+		this.open = new Set();
+		/** The cursor that the last run ended with; null before the first one ended, and during one. */
+		this.endedAt = null;
+	}
+}

@@ -47,6 +47,19 @@ const TrackerTable = ({
 	// ------------------------- View ----------------------------
 
 	const side = useRef<HTMLDivElement>(null);
+	const sideWidth = useRef<number>(null);
+
+	// The day in the middle stays there when the side column gets wider or narrower (T-4)
+	const keepMiddle = () => {
+		if (!tableRef.current || !side.current) return;
+		const width = side.current.offsetWidth;
+		const lastWidth = sideWidth.current ?? width;
+		const shift = Math.trunc((width - lastWidth) / 2);
+		// Even a write that changes nothing would stop a scroll in progress
+		if (shift) tableRef.current.scrollLeft += shift;
+		sideWidth.current = lastWidth + 2 * shift; // an odd pixel counts the next time
+	};
+
 	const updateInView = () => {
 		const table = tableRef.current;
 		if (!table || !side.current) return;
@@ -60,9 +73,13 @@ const TrackerTable = ({
 
 	// After every render, because each can move the columns, and on a resize, which may render nothing
 	useLayoutEffect(() => {
-		updateInView();
-		window.addEventListener("resize", updateInView);
-		return () => window.removeEventListener("resize", updateInView);
+		const update = () => {
+			keepMiddle();
+			updateInView();
+		};
+		update();
+		window.addEventListener("resize", update);
+		return () => window.removeEventListener("resize", update);
 	});
 
 	// ------------------------- Scroll --------------------------

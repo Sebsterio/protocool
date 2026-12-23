@@ -1,5 +1,8 @@
 @use "@/style/library" as *;
 
+// The width of a row header in the narrow column
+$icon-cell: calc(max(50px, #{$side-width}) - 4px);
+
 .tracker-target {
 	border: 0;
 	padding: 0;
@@ -31,11 +34,38 @@
 		}
 	}
 
-	&:is(:hover, :focus-visible) &__icon {
+	&:not(&--expanded):is(:hover, :focus-visible) &__icon {
 		transform: scale(0.75);
 	}
 
-	&:is(:hover, :focus-visible) &__name {
+	&:not(&--expanded):is(:hover, :focus-visible) &__name {
 		max-height: $sizing-s;
+	}
+
+	// The icon has 70% of its size in the narrow column. Its width and not its scale, so the name gets the room it frees
+	&--expanded {
+		flex-direction: row;
+		justify-content: flex-start;
+		gap: calc(#{$icon-cell} * 0.125);
+		padding-inline: calc(#{$icon-cell} * 0.125);
+		box-sizing: border-box;
+	}
+
+	&--expanded &__icon {
+		flex: 0 0 auto;
+		width: calc(#{$icon-cell} * 0.75 * 0.7);
+	}
+
+	// A long name wraps, and is cut where the row ends
+	&--expanded &__name {
+		min-width: 0;
+		max-height: 100%;
+		text-align: left;
+		font-size: $sizing-s;
+		line-height: 1.2;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
 	}
 }

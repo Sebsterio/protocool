@@ -70,8 +70,23 @@ $gap: 4px; // $spacing-xxs;
 		background: inherit;
 	}
 
+	// As wide as the longest name, up to a limit (T-4)
+	&--expanded {
+		width: max-content;
+		max-width: min(30vw, 250px);
+	}
+
 	&--side &__head {
 		width: 100%;
+		box-sizing: border-box;
+		padding-right: $gap;
+	}
+
+	// The toggle fills the corner
+	&--side &__head-item {
+		flex: 1;
+		align-self: stretch;
+		padding: 0;
 	}
 
 	&--side &__body {

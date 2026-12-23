@@ -47,14 +47,14 @@ test("#85: signed-in account and synced tracker", async ({ page }) => {
 	});
 	await tracker.expectVisible();
 	expect((await api.waitForPush((change) => change.type === "protocol")).status).toBe(200);
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	await app.goTo("Account");
 	await account.expectWelcome(name);
 	await app.capture("account-signed-in");
 
 	await app.goTo("Tracker");
 	await tracker.expectVisible();
-	await tracker.expectSync("synced");
+	await account.expectSynced();
 	await expect(tracker.todayCell("arms")).toBeInViewport();
 	await app.capture("tracker-synced");
 });
@@ -144,7 +144,6 @@ test.describe("Guest", () => {
 		await new AccountPage(page).continueAsGuest();
 		const tracker = new TrackerPage(page);
 		await tracker.expectVisible();
-		await tracker.expectSync("disabled");
 		await expect(tracker.todayCell("arms")).toBeInViewport();
 	});
 

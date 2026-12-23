@@ -1,18 +1,21 @@
 import type { SavedProtocol } from "@/data/protocols";
 
 import { visibleTargets } from "../../tracker.utils";
-import { Column, MiniSpinner, TrackerTarget } from "../index";
+import { Column, SideToggle, TrackerTarget } from "../index";
 
 interface SideProps {
 	protocol: SavedProtocol | null | undefined;
+	/** The names show next to the icons (T-4). */
+	isExpanded: boolean;
 	isPickingDate: boolean;
 }
 
-const Side = ({ protocol, isPickingDate }: SideProps) => {
+const Side = ({ protocol, isExpanded, isPickingDate }: SideProps) => {
 	return (
 		<Column
 			isSide
-			head={[<MiniSpinner key="spinner" />]}
+			isExpanded={isExpanded}
+			head={[<SideToggle key="toggle" isExpanded={isExpanded} />]}
 			body={
 				protocol
 					? visibleTargets(protocol).map((target) => (
@@ -20,6 +23,7 @@ const Side = ({ protocol, isPickingDate }: SideProps) => {
 								key={target.id}
 								protocolId={protocol.id}
 								target={target}
+								isExpanded={isExpanded}
 								isPickingDate={isPickingDate}
 							/>
 						))

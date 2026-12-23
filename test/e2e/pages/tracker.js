@@ -7,7 +7,6 @@ export class TrackerPage {
 	constructor(page) {
 		this.page = page;
 		this.table = page.getByRole("region", { name: "Tracker table" });
-		this.syncIcon = page.locator(".mini-spinner img");
 		this.modalTitle = page.getByRole("heading", { name: /^(Add|Edit) entry$/ });
 	}
 
@@ -21,6 +20,58 @@ export class TrackerPage {
 
 	target(name) {
 		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
+	}
+
+	get showNames() {
+		return this.page.getByRole("button", { name: "Show target names" });
+	}
+
+	get hideNames() {
+		return this.page.getByRole("button", { name: "Hide target names" });
+	}
+
+	iconWidth(name) {
+		return this.target(name).evaluate(
+			(header) => header.querySelector(".tracker-target__icon").getBoundingClientRect().width
+		);
+	}
+
+	// Scrolls the days smoothly, and returns how many pixels they really moved
+	async smoothScroll(pixels) {
+		return this.table.evaluate(async (table, left) => {
+			// The scrollend of the first centering may still be due
+			const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+			for (let i = 0; i < 2; i++) await frame();
+			const before = table.querySelector(".tracker-column--today").getBoundingClientRect().left;
+			const ended = new Promise((resolve) =>
+				table.addEventListener("scrollend", resolve, { once: true })
+			);
+			table.scrollBy({ left, behavior: "smooth" });
+			await ended;
+			return before - table.querySelector(".tracker-column--today").getBoundingClientRect().left;
+		}, pixels);
+	}
+
+	sideWidth() {
+		return this.table.evaluate(
+			(table) => table.querySelector(".tracker-table__side").getBoundingClientRect().width
+		);
+	}
+
+	// Whether the name is drawn in full, inside its row header (T-4)
+	async expectNameShown(name, shown) {
+		const isShown = () =>
+			this.target(name).evaluate((header) => {
+				const text = header.querySelector(".tracker-target__name");
+				const [inner, outer] = [text.getBoundingClientRect(), header.getBoundingClientRect()];
+				return (
+					inner.height > 0 &&
+					text.scrollWidth <= text.clientWidth &&
+					inner.left >= outer.left &&
+					inner.right <= outer.right
+				);
+			});
+		await expect.poll(isShown).toBe(shown);
 	}
 
 	todayCell(target) {
@@ -122,19 +173,5 @@ export class TrackerPage {
 	// Number of cells with an exercise logged, across all rendered days
 	activityCount() {
 		return this.page.locator(".entry--activity");
-	}
-
-	async expectSync(state) {
-		const alt = {
-			disabled: "Sync disabled",
-			synced: "Log synced",
-			syncing: "Log syncing",
-			notSynced: "Log not synced",
-		}[state];
-		await expect(this.syncIcon).toHaveAttribute("alt", alt);
-	}
-
-	syncState() {
-		return this.syncIcon.getAttribute("alt");
 	}
 }

@@ -40,7 +40,7 @@ spec; before it, the code said program, field, param and log entry).
 | Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` *(from M4b)* |
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` *(from M4b)* |
 | Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
-| Device settings | Theme, mode and cell size: saved on the device, not in the account ([A-13](#app-wide)). | `appearance` *(from M4b)* |
+| Device settings | Theme, mode, cell size and whether the tracker's target column is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` *(from M4b)* |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -112,7 +112,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   2026-12-14)
 - **A-13** Theme, mode and cell size apply at once, without a Save button, and are saved on the device. They survive a
   reload, signing out and Leave guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses
-  them: the wrong colours never flash. *(applying at once is derived)*
+  them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of the tracker's
+  target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme and mode, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text), and so do the
   parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
