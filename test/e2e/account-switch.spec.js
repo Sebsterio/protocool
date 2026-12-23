@@ -128,7 +128,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		const bob = await createUser(request, baseURL, "Bob");
 		await first.account.signUp("Ann");
 		await first.tracker.addEntry({ target: "chest", level: "Light" });
-		await first.tracker.expectSync("synced");
+		await first.account.expectSynced();
 
 		const other = await context.newPage();
 		watch(other);
@@ -169,7 +169,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		await accountB.goto();
 		await accountB.login(bob);
 		await trackerB.expectVisible();
-		await trackerB.expectSync("synced");
+		await accountB.expectSynced();
 		expect(await accountB.localCounts()).toMatchObject({ entries: 0, protocols: 1 });
 	};
 
