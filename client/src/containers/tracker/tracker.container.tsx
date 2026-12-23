@@ -2,7 +2,7 @@ import { useModal } from "@/contexts/modal";
 import { useAppearance } from "@/data/appearance";
 import { memo, useLayoutEffect } from "react";
 
-import { PickBanner, ReplaceConfirm } from "./components";
+import { PickBanner, ReplaceConfirm, SyncStatus } from "./components";
 import TrackerPage from "./tracker.page";
 import { useDuplicate } from "./use-duplicate";
 
@@ -25,6 +25,7 @@ const TrackerPageContainer = () => {
 				openCell={handleCell}
 				isPickingDate={!!pick}
 			/>
+			<SyncStatus />
 			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} isPending={isUndoing} />}
 			{pick?.mode === "confirming" && (
 				<ReplaceConfirm
