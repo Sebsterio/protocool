@@ -44,3 +44,15 @@ export function parseAuthSecret(value: string | undefined): string {
 	if (value.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 	return value;
 }
+
+/**
+ * Checks MONGO_URI, the database's connection string. Throws, naming only the variable, when it is missing or not a
+ * MongoDB address. The driver's own message for that isn't logged (logger.ts), as it could quote the address, which
+ * holds a password.
+ */
+export function parseMongoUri(value: string | undefined): string {
+	if (!value) throw new Error("MONGO_URI is required: the MongoDB connection string");
+	if (!/^mongodb(\+srv)?:\/\//.test(value))
+		throw new Error("MONGO_URI must start with mongodb:// or mongodb+srv://");
+	return value;
+}
