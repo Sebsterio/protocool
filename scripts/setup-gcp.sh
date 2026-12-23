@@ -232,6 +232,39 @@ create_backup() { # project
 	fi
 }
 
+# The address that gets the alerts: the one that runs this script
+email_channel() { # project
+	local email channels
+	email=$(query gcloud config get-value account)
+	channels=$(query gcloud beta monitoring channels list --project="$1" \
+		--filter="type=\"email\" AND labels.email_address=\"$email\"" --format="value(name)")
+	[ -n "$channels" ] ||
+		channels=$(query gcloud beta monitoring channels create --project="$1" --type=email \
+			--display-name="$email" --channel-labels="email_address=$email" --format="value(name)")
+	head -n 1 <<<"$channels"
+}
+
+# Sends an email when a line that matches the filter is logged, at most once an hour. An alert that exists is left as it
+# is: to change one, delete it in the Google Cloud console and run the script again.
+create_alert() { # project, channel, name, filter with its quotes escaped for JSON, what to do
+	local alerts policy
+	alerts=$(query gcloud monitoring policies list --project="$1" --format="value(displayName)")
+	grep -qxF "$3" <<<"$alerts" && return
+	policy=$(mktemp)
+	cat >"$policy" <<-JSON
+		{
+			"displayName": "$3",
+			"documentation": {"mimeType": "text/markdown", "content": "$5"},
+			"combiner": "OR",
+			"conditions": [{"displayName": "An error was logged", "conditionMatchedLog": {"filter": "$4"}}],
+			"alertStrategy": {"notificationRateLimit": {"period": "3600s"}, "autoClose": "86400s"},
+			"notificationChannels": ["$2"]
+		}
+	JSON
+	retry gcloud monitoring policies create --project="$1" --policy-from-file="$policy"
+	rm "$policy"
+}
+
 # Google may give its default account the Editor role on a new project. Nothing here uses that account.
 drop_default_editor() { # project
 	local editors member
@@ -252,7 +285,8 @@ create_project "$PREVIEWS" previews
 # ---------------- Production ----------------
 
 step "Production: APIs"
-retry gcloud services enable --project="$PROD" "${APIS[@]}" storage.googleapis.com cloudscheduler.googleapis.com billingbudgets.googleapis.com
+retry gcloud services enable --project="$PROD" "${APIS[@]}" storage.googleapis.com cloudscheduler.googleapis.com billingbudgets.googleapis.com \
+	monitoring.googleapis.com clouderrorreporting.googleapis.com
 
 step "Production: identities"
 create_account "$PROD" "$RUNTIME" "Runs the app"
@@ -332,6 +366,19 @@ grep -qx "$BUDGET" <<<"$budgets" ||
 	retry gcloud billing budgets create --billing-account="$BILLING" --billing-project="$PROD" \
 		--display-name="$BUDGET" --budget-amount=1 --calendar-period=month \
 		--threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
+
+# ------------------ Alerts ------------------
+
+# Only for production: a preview may fail. Error Reporting, in the console, groups the same errors.
+step "Production: alerts by email"
+CHANNEL=$(email_channel "$PROD")
+create_alert "$PROD" "$CHANNEL" "Protocool: the app has an error" \
+	'resource.type=\"cloud_run_revision\" AND severity>=ERROR' \
+	"The app logged an error, answered with a 5xx, or didn't start. Look at Error Reporting and the logs of the service."
+# The second type is the schedule that starts the job
+create_alert "$PROD" "$CHANNEL" "Protocool: a backup failed" \
+	'(resource.type=\"cloud_run_job\" OR resource.type=\"cloud_scheduler_job\") AND severity>=ERROR' \
+	"The daily backup failed or didn't start. Backups are deleted after 30 days, so don't leave it. The reason is in the logs of the Cloud Run job backup."
 
 # ------------------ Backup ------------------
 

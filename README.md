@@ -98,6 +98,12 @@ A Cloud Run job dumps the production database every night into a private bucket,
 (`backup/`, set up by `scripts/setup-gcp.sh`). `scripts/restore-test.sh` restores one into a throwaway database, to show
 that it works. Its header says how to restore for real.
 
+### Alerts
+`scripts/setup-gcp.sh` also creates two alerts for production, sent by email at most once an hour each: the app has an
+error, and a backup failed. Nothing notices a backup schedule that is paused or deleted. To test an alert, run the backup
+without its bucket, which fails and stores nothing:
+`gcloud run jobs execute backup --project=<production project id> --region=europe-west1 --update-env-vars=BUCKET=`
+
 ### Checks
 
 ```powershell
