@@ -455,8 +455,17 @@ function checkApi(args) {
 function checkRerun(args, cwd) {
 	const RELEASE = "a release to production is the user's to start (ADR 0010)";
 	const target = [];
+	if (args.some((a) => /[$`]/.test(a)))
+		return "write the run's number itself, not a variable or $(…), so that the guard can look it up; retrying like that is fine";
 	for (let i = 0; i < args.length; i++) {
-		const [flag, inline] = args[i].startsWith("--") ? splitFlag(args[i]) : [args[i]];
+		// A redirect isn't an argument: `2>&1`, `>out`, or `2> out`, whose target is a token of its own
+		if (/^(\d*|&)[<>]/.test(args[i])) {
+			if (/[<>]$/.test(args[i])) i++;
+			continue;
+		}
+		const [flag, inline] = /^-[Rj]./.test(args[i])
+			? [args[i].slice(0, 2), args[i].slice(2)]
+			: splitFlag(args[i]);
 		if (["-R", "--repo", "-j", "--job"].includes(flag))
 			target.push(flag, inline ?? args[++i] ?? "");
 		else if (!flag.startsWith("-")) target.push(flag);
@@ -491,15 +500,17 @@ const BLOCKED_SUBCOMMANDS = {
 function checkGh(tokens, cwd, alone) {
 	const g = tokens.findIndex((t) => exeName(t) === "gh");
 	if (g < 0) return "";
-	// Skip gh's own leading flags such as `-R owner/repo`.
+	// Skip the flags before the command and before its subcommand, such as `-R owner/repo` (`gh -R o/r pr -R o/r merge`).
 	let rest = tokens.slice(g + 1);
 	const lead = [];
-	while (rest[0]?.startsWith("-")) {
-		const n = ["-R", "--repo"].includes(rest[0]) ? 2 : 1;
-		lead.push(...rest.slice(0, n));
-		rest = rest.slice(n);
-	}
-	const [cmd, sub, ...args] = rest;
+	const skipFlags = () => {
+		while (rest[0]?.startsWith("-"))
+			lead.push(...rest.splice(0, /^(-R|--repo)$/.test(rest[0]) ? 2 : 1));
+	};
+	skipFlags();
+	const cmd = rest.shift();
+	if (cmd !== "api") skipFlags(); // it has no subcommand, and checkApi reads its flags
+	const [sub, ...args] = rest;
 	if (cmd === "pr" && sub === "merge") {
 		if (!alone) return "run gh pr merge on its own, with nothing chained before or after it";
 		return checkMerge(lead.concat(args), cwd);

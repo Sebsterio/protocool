@@ -90,7 +90,8 @@ database. A comment on the pull request gives its URL. Both are removed when it 
 A merge to `main` doesn't change production. CI stores the image of every commit of `main` that passes. To release one,
 the owner runs the `Release` workflow on GitHub (Actions, Release, Run workflow) and approves it; an empty commit field
 means the newest. The new version gets the visitors only once it works. To go back, release the earlier commit: the
-summary of each release names the version before it (`.github/workflows/release.yml`).
+summary of each release names the version before it (`.github/workflows/release.yml`). That works for commits of the last
+30 days and for the newest 10, because older images are deleted.
 
 ### Checks
 

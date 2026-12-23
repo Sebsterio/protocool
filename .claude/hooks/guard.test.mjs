@@ -164,6 +164,7 @@ test("merge: bypasses are blocked", () => {
 			"x=$(gh pr merge 8 --admin --merge)",
 			"echo $(gh pr merge 8 --squash)",
 			"gh pr merge 7 --disable-auto & gh pr merge 8 --admin --merge",
+			"gh pr -R o/r merge 7 --admin --squash",
 			`gh pr merge 7 --squash --match-head-commit ${SHA} & gh pr merge 8 --squash`,
 		],
 		fixture()
@@ -192,6 +193,8 @@ test("release: starting, rerunning and approving one is blocked", () => {
 		"gh workflow run",
 		"gh workflow run --ref main release.yml",
 		"gh -R o/r workflow run release.yml",
+		"gh workflow -R o/r run release.yml",
+		"gh workflow --repo=o/r run release.yml",
 		"bash -c 'gh workflow run release.yml'",
 		"cd x && gh workflow run release.yml --ref main",
 		"gh api -X POST repos/o/r/actions/workflows/release.yml/dispatches -f ref=main",
@@ -203,12 +206,24 @@ test("release: starting, rerunning and approving one is blocked", () => {
 		"gh run rerun 123 --failed",
 		"gh run rerun --job 456",
 		"gh run rerun --job=456 -R o/r --debug",
+		"gh run -R o/r rerun 123",
+		"gh run rerun 123 -Ro/r",
+		"gh run rerun 123 --failed 2>&1 | tail -3",
+		"gh run rerun 123 2>/dev/null",
+		"gh run rerun 123 2> /dev/null && gh run watch 123",
 	];
 	blocks(reruns, workflow("Release"));
 	blocks(reruns, workflow(""));
 	blocks(reruns, missing);
 	allows(reruns, workflow("CI"));
-	blocks(["gh run rerun 123 --unknown"], workflow("CI"));
+	blocks(
+		[
+			"gh run rerun 123 --unknown",
+			"RUN=123; gh run rerun $RUN --failed",
+			"gh run rerun $(gh run list --limit 1 --json databaseId -q '.[0].databaseId')",
+		],
+		workflow("CI")
+	);
 	allows(
 		[
 			"gh workflow run preview.yml",
@@ -234,6 +249,7 @@ test("admin: blocks repo-admin commands and API writes, allows reads", () => {
 		"gh api graphql -F query=@q.graphql",
 		'gh api graphql -f query="$(cat m.gql)"',
 		"gh repo edit --enable-auto-merge",
+		"gh secret -R o/r set X",
 		"gh secret set X",
 		"gh variable set X",
 		"gh auth token",
