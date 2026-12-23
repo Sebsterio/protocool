@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { Button, Heading, Input, Stack, Text } from "@/components";
+import { Button, Fieldset, Heading, Input, Stack, Text } from "@/components";
 
 export type AuthFormMode = "login" | "register" | "update" | "connect" | "remove";
 
@@ -17,6 +17,8 @@ type Submit = (data: AuthFormData) => void;
 export interface AuthFormProps {
 	mode: AuthFormMode;
 	goBack: () => void;
+	/** An action is under way: it can't be sent again. */
+	isPending: boolean;
 	login: Submit;
 	register: Submit;
 	update: Submit;
@@ -24,7 +26,16 @@ export interface AuthFormProps {
 	remove: Submit;
 }
 
-const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: AuthFormProps) => {
+const AuthForm = ({
+	mode,
+	goBack,
+	isPending,
+	login,
+	register,
+	update,
+	connect,
+	remove,
+}: AuthFormProps) => {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -104,7 +115,14 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 		remove: (
 			<>
 				<Heading small text="Caution!" />
-				<Text>You're about to permanently remove all your data. This action cannot be undone.</Text>
+				<Text>
+					This deletes your account, your entries, your protocols and everything you published, on
+					the server and on this device. It can't be undone.
+				</Text>
+				<Text>
+					Two things stay. Your other devices keep their copy until you clear it there. Protocols
+					that other people imported from you keep your name.
+				</Text>
 				{passwordInput("Password")}
 				{submitButton("CLOSE ACCOUNT", remove)}
 			</>
@@ -113,7 +131,7 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 
 	return (
 		<Stack compact>
-			{formFields[mode]}
+			<Fieldset disabled={isPending}>{formFields[mode]}</Fieldset>
 			<Button text="Back" handler={goBack} />
 		</Stack>
 	);

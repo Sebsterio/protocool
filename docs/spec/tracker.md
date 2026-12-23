@@ -7,11 +7,11 @@
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
   the target's icon and name. *(derived)* The column has two states: narrow, the default, where a target with an icon
   shows its name only on hover, and expanded, where every name shows next to its icon. The corner cell above the row
-  headers holds the button that switches between them; for now its text is `<>` (expand) or `><` (collapse), until it
-  gets an icon. The state is kept on the device (A-13). An expanded column is at most 30% of the screen's width or
-  250 px, whichever is lower, and its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider
-  than its longest name needs; a longer name wraps, and is cut after three lines. The day in the middle stays there when
-  the column changes. *(the last two sentences are derived)*
+  headers holds the button that switches between them; its icon is two chevrons that point apart (expand) or at each
+  other (collapse) (user, 2026-12-23). The state is kept on the device (A-13). An expanded column is at most 30% of the
+  screen's width or 250 px, whichever is lower, and its icons have 70% of their size in the narrow one. (user,
+  2026-12-22) It is no wider than its longest name needs; a longer name wraps, and is cut after three lines. The day in
+  the middle stays there when the column changes. *(the last two sentences are derived)*
   Assistive technology always gets the name (user, 2026-12-14).
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
   nothing (user, 2026-12-12).

@@ -5,8 +5,9 @@
 	padding: 0;
 	width: 100%;
 	height: 100%;
-	font: inherit;
-	font-size: $sizing-s;
+	display: flex;
+	justify-content: center;
+	align-items: center;
 	color: inherit;
 	background: transparent;
 	cursor: pointer;
@@ -18,5 +19,13 @@
 	&:focus-visible {
 		outline: 3px solid currentcolor;
 		outline-offset: -3px;
+	}
+
+	&__icon {
+		width: 1.5rem;
+		height: 1.5rem;
+		fill: none;
+		stroke: currentcolor;
+		stroke-width: 2;
 	}
 }

@@ -46,12 +46,14 @@ describe("Tracker page", () => {
 		expectExpanded(false);
 
 		const show = screen.getByRole("button", { name: "Show target names" });
-		expect(show).toHaveTextContent("<>");
+		// Chevrons that point apart
+		expect(show.querySelector("path")).toHaveAttribute("d", "M9 7l-5 5 5 5M15 7l5 5-5 5");
 		await userEvent.click(show);
 		expectExpanded(true);
 
 		const hide = screen.getByRole("button", { name: "Hide target names" });
-		expect(hide).toHaveTextContent("><");
+		// Chevrons that point at each other
+		expect(hide.querySelector("path")).toHaveAttribute("d", "M4 7l5 5-5 5M20 7l-5 5 5 5");
 		expect(hide).toHaveFocus();
 		await userEvent.click(hide);
 		expectExpanded(false);

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 
 import PublicProtocol from "../models/public-protocol.ts";
+import { lockOwner } from "../owner.ts";
 import type { Route } from "../route.ts";
 
 const LIBRARY_PAGE = 20;
@@ -43,16 +44,25 @@ export function register(route: Route): void {
 		const targets = protocol.targets
 			.filter((target) => !target.hidden)
 			.map(({ hidden: _hidden, ...target }) => target);
-		await PublicProtocol.create({
-			id,
-			authorId: new mongoose.Types.ObjectId(user.id),
-			author: user.name,
-			name: protocol.name,
-			description: protocol.description,
-			targets,
-			sources: protocol.sources,
-			allowRepublish,
-			publishedAt: new Date(),
+		const authorId = new mongoose.Types.ObjectId(user.id);
+		await mongoose.connection.transaction(async (session) => {
+			await lockOwner(authorId, session);
+			await PublicProtocol.create(
+				[
+					{
+						id,
+						authorId,
+						author: user.name,
+						name: protocol.name,
+						description: protocol.description,
+						targets,
+						sources: protocol.sources,
+						allowRepublish,
+						publishedAt: new Date(),
+					},
+				],
+				{ session }
+			);
 		});
 		return { id };
 	});
