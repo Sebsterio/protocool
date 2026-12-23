@@ -1,5 +1,9 @@
 // The pino logger: JSON lines on stdout. The serializers name what is logged of a request, an answer and an error, so
 // headers and bodies never reach the log. The redaction is a second net, for anything logged another way.
+//
+// On Cloud Run, Google reads these lines. `severity`, `message` and the trace are fields that it knows
+// (https://docs.cloud.google.com/logging/docs/structured-logging), and Error Reporting takes an error from
+// `stack_trace` (https://docs.cloud.google.com/error-reporting/docs/formatting-error-messages).
 import type { Request, Response } from "express";
 import pino, { type DestinationStream } from "pino";
 
@@ -97,6 +101,31 @@ function framesOf({ stack = "", message }: Error): string[] {
 	return frames.split("\n").filter((line) => /^\s+at /.test(line));
 }
 
+/** Google's names for pino's levels. */
+const SEVERITIES: Record<string, string> = {
+	trace: "DEBUG",
+	debug: "DEBUG",
+	info: "INFO",
+	warn: "WARNING",
+	error: "ERROR",
+	fatal: "CRITICAL",
+};
+
+/**
+ * Ties a request's lines to Cloud Run's own line for it, which has the time and the size. `header` is the request's
+ * X-Cloud-Trace-Context: `<trace>/<span>;o=<options>`. Without the project's name (GOOGLE_CLOUD_PROJECT) there is no tie.
+ */
+export function traceFields(
+	header: string | undefined,
+	project = process.env.GOOGLE_CLOUD_PROJECT
+): Record<string, string> {
+	// A client can send this header too, so only what looks like a trace gets into the log
+	const trace = /^[0-9a-f]{32}(?=\/|$)/i.exec(header ?? "")?.[0];
+	return project && trace
+		? { "logging.googleapis.com/trace": `projects/${project}/traces/${trace}` }
+		: {};
+}
+
 /** Creates a logger. `stream` is for tests that capture the output; the default is stdout. */
 export function createLogger({
 	level = process.env.LOG_LEVEL || "info",
@@ -107,6 +136,15 @@ export function createLogger({
 			level,
 			redact: { paths: REDACT_PATHS, censor: "[Redacted]" },
 			serializers: { err: serializeError },
+			messageKey: "message",
+			formatters: {
+				level: (label, level) => ({ severity: SEVERITIES[label] ?? "DEFAULT", level }),
+			},
+			// Next to `err`, because Error Reporting doesn't look inside it when there is a `message`
+			mixin: (line, level) =>
+				level >= pino.levels.values.error && "err" in line
+					? { stack_trace: serializeError(line.err).stack }
+					: {},
 			hooks: {
 				// Without a text of its own, pino copies the error's message into the line
 				logMethod(args, method) {

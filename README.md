@@ -27,6 +27,7 @@ Copy-Item .env.example .env
 | `.env` | `PORT` | no | API port, default `5000` |
 | `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
 | `.env` | `LOG_LEVEL` | no | pino log level for the server's JSON logs, default `info` (`silent` turns them off) |
+| `.env` | `GOOGLE_CLOUD_PROJECT` | no | on Cloud Run only: the project's id, so that Google can tie the log lines of a request together |
 | `.env` | `TRUST_PROXY_HOPS` | no | Number of proxies in front of the app, default `1`; the server won't start with an invalid value |
 
 Make a `BETTER_AUTH_SECRET` with either of these, and paste the output into `.env` (never commit it or share it):
@@ -92,6 +93,11 @@ the owner runs the `Release` workflow on GitHub (Actions, Release, Run workflow)
 means the newest. The new version gets the visitors only once it works. To go back, release the earlier commit: the
 summary of each release names the version before it (`.github/workflows/release.yml`). That works for commits of the last
 30 days and for the newest 10, because older images are deleted.
+
+### Backups
+A Cloud Run job dumps the production database every night into a private bucket, which keeps each backup for 30 days
+(`backup/`, set up by `scripts/setup-gcp.sh`). `scripts/restore-test.sh` restores one into a throwaway database, to show
+that it works. Its header says how to restore for real.
 
 ### Checks
 

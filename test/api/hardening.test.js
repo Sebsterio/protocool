@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
-import { createLogger, serializeError } from "../../server/logger.ts";
+import { createLogger, serializeError, traceFields } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
 
 import {
@@ -360,13 +360,88 @@ describe("request logging", () => {
 			cap.logger.error({ err: error });
 			cap.logger.error({ err: error }, undefined);
 			cap.logger.error({ err: error }, "Saving failed");
-			expect(cap.lines().map((l) => l.msg)).toEqual([
+			expect(cap.lines().map((l) => l.message)).toEqual([
 				"Unexpected error",
 				"Unexpected error",
 				"Unexpected error",
 				"Saving failed",
 			]);
 			expect(cap.text()).not.toContain("knee");
+		});
+	});
+
+	describe("#29: what Google reads", () => {
+		const TRACE = "105445aa7843bc8bf206b12000100000";
+		const FIELD = "logging.googleapis.com/trace";
+		const routes = (app) =>
+			app.get("/api/test/throw", () => {
+				class MongoServerError extends Error {}
+				throw new MongoServerError("my knee hurts");
+			});
+
+		it("gives each level its severity", () => {
+			const cap = capturedLogger("trace");
+			for (const level of ["trace", "debug", "info", "warn", "error", "fatal"])
+				cap.logger[level](level);
+			expect(cap.lines().map((l) => [l.message, l.severity])).toEqual([
+				["trace", "DEBUG"],
+				["debug", "DEBUG"],
+				["info", "INFO"],
+				["warn", "WARNING"],
+				["error", "ERROR"],
+				["fatal", "CRITICAL"],
+			]);
+		});
+
+		it("puts a server fault's stack where Error Reporting looks, without the error's message", async () => {
+			const cap = capturedLogger();
+			await request(createApp({ logger: cap.logger, routes })).get("/api/test/throw");
+			const [line, ...others] = cap.lines().filter((l) => l.stack_trace);
+			expect(others).toEqual([]);
+			expect(line).toMatchObject({ severity: "ERROR", message: expect.any(String) });
+			expect(line.stack_trace).toMatch(/^MongoServerError\n\s+at /);
+			expect(cap.text()).not.toContain("knee");
+		});
+
+		it("does so for an error logged by itself, and not for a warning or a client's mistake", async () => {
+			const cap = capturedLogger();
+			cap.logger.error(new Error("boom"));
+			cap.logger.fatal({ err: new Error("boom") }, "It ended");
+			cap.logger.warn({ err: new Error("boom") }, "It went on");
+			cap.logger.error("No error object");
+			await request(createApp({ logger: cap.logger })).get("/api/nope");
+			expect(cap.lines().map((l) => /^Error: boom\n\s+at /.test(l.stack_trace))).toEqual([
+				true,
+				true,
+				false,
+				false,
+				false,
+			]);
+		});
+
+		it("names the request's trace once, when the project is known", async () => {
+			vi.stubEnv("GOOGLE_CLOUD_PROJECT", "some-project");
+			try {
+				const cap = capturedLogger();
+				const app = createApp({ logger: cap.logger, routes });
+				await request(app).get("/api/nope").set("x-cloud-trace-context", `${TRACE}/123;o=1`);
+				await request(app).get("/api/nope");
+				const [traced, untraced] = cap.lines();
+				expect(traced[FIELD]).toBe(`projects/some-project/traces/${TRACE}`);
+				expect(cap.text().split(FIELD)).toHaveLength(2);
+				expect(untraced).not.toHaveProperty([FIELD]);
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
+
+		it.each([
+			["no header", undefined, "p"],
+			["no project", `${TRACE}/1`, ""],
+			["a header that isn't a trace", "my knee hurts", "p"],
+			["a longer id", `${TRACE}0/1`, "p"],
+		])("names no trace with %s", (_, header, project) => {
+			expect(traceFields(header, project)).toEqual({});
 		});
 	});
 
