@@ -736,7 +736,7 @@ describe("POST /api/sync: push and pull", () => {
 		expect(pulled[0]).not.toHaveProperty("data");
 	});
 
-	it("stores each record as { userId (ObjectId), id, hlc, rev, deleted, data } in its own collection, with no version key", async () => {
+	it("stores each record as { userId (ObjectId), id, hlc, rev, size, deleted, data } in its own collection, with no version key", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const p = randomUUID();
@@ -758,6 +758,7 @@ describe("POST /api/sync: push and pull", () => {
 			"hlc",
 			"id",
 			"rev",
+			"size",
 			"userId",
 		]);
 		expect(protocol.userId).toBeInstanceOf(mongoose.Types.ObjectId);
@@ -779,11 +780,19 @@ describe("POST /api/sync: push and pull", () => {
 			data: { currentProtocolId: p },
 		});
 		const tomb = await find("protocols", dead);
-		expect(Object.keys(tomb).sort()).toEqual(["_id", "deleted", "hlc", "id", "rev", "userId"]);
+		expect(Object.keys(tomb).sort()).toEqual([
+			"_id",
+			"deleted",
+			"hlc",
+			"id",
+			"rev",
+			"size",
+			"userId",
+		]);
 		expect(tomb).toMatchObject({ rev: 4, deleted: true });
 
 		const counter = await raw("syncCounters").findOne({});
-		expect(Object.keys(counter).sort()).toEqual(["_id", "rev", "userId"]);
+		expect(Object.keys(counter).sort()).toEqual(["_id", "bytes", "rev", "userId"]);
 		expect(counter.userId.toString()).toBe(user.id);
 		expect(counter.rev).toBe(4);
 	});
