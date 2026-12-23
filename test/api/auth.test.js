@@ -91,6 +91,7 @@ describe("POST /api/auth/sign-up/email", () => {
 			"email",
 			"emailVerified",
 			"name",
+			"ownerWrites", // the server's own (owner.ts)
 			"updatedAt",
 		]);
 		expect(String(raw._id)).not.toMatch(/^00000000000000000000000[12]$/);

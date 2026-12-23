@@ -19,29 +19,33 @@ const USERS = "user";
 const OWNED_BY_USER = ["session", "account"];
 
 /**
- * The first step of every transaction that writes something the account owns. Throws 401 when the account is gone. The
- * update must change the document each time: MongoDB skips one that doesn't, and then there is no conflict. Better Auth
- * ignores the field.
+ * Writes to the account's `user` document, so that this conflicts with a deletion under way. Resolves false when the
+ * account is gone. The write must change the document each time: MongoDB skips one that doesn't, and then there is no
+ * conflict. Better Auth ignores the field.
  */
+export async function touchOwner(
+	userId: mongoose.Types.ObjectId,
+	session?: ClientSession
+): Promise<boolean> {
+	const { matchedCount } = await mongoose.connection
+		.collection(USERS)
+		.updateOne({ _id: userId }, { $inc: { ownerWrites: 1 } }, { session });
+	return matchedCount > 0;
+}
+
+/** The first step of every transaction that writes something the account owns. Throws 401 when the account is gone. */
 export async function lockOwner(
 	userId: mongoose.Types.ObjectId,
 	session: ClientSession
 ): Promise<void> {
-	const { matchedCount } = await mongoose.connection
-		.collection(USERS)
-		.updateOne({ _id: userId }, { $inc: { ownerWrites: 1 } }, { session });
-	if (matchedCount === 0) throw new HttpError(401, "unauthorized", "Not signed in");
+	if (!(await touchOwner(userId, session)))
+		throw new HttpError(401, "unauthorized", "Not signed in");
 }
 
-/** Whether the account still exists. */
-export const accountExists = async (userId: string): Promise<boolean> =>
-	(await mongoose.connection
-		.collection(USERS)
-		.countDocuments({ _id: new mongoose.Types.ObjectId(userId) })) > 0;
-
 /**
- * Deletes the account and everything it owns, in one transaction (#39): all of it is gone, or none of it. There is no
- * half-deleted account to resume; after a failure, deleting again starts from the beginning.
+ * Deletes the account and everything it owns, in one transaction (#39): all of it is gone, or none of it, so there is
+ * never a half-deleted account to resume. When this throws, everything is still there and deleting again starts over. A
+ * request can still fail after this has succeeded (Better Auth has steps of its own, and an answer can get lost).
  */
 export async function deleteAccount(userId: string): Promise<void> {
 	const id = new mongoose.Types.ObjectId(userId);

@@ -14,7 +14,7 @@ import mongoose from "mongoose";
 import type { Logger } from "pino";
 
 import { HttpError } from "./middleware/errors.ts";
-import { accountExists, deleteAccount } from "./owner.ts";
+import { deleteAccount, touchOwner } from "./owner.ts";
 
 /**
  * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
@@ -130,10 +130,22 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				create: {
 					// The app uses neither, so they aren't kept (#223). The rate limits have their own record of the IP.
 					before: () => Promise.resolve({ data: { ipAddress: "", userAgent: "" } }),
-					// A sign-in that checked the password before the account was deleted can store its session after it. Better
-					// Auth removes the user's sessions once more after our deletion; this catches one stored later still (#223).
+					// A sign-in that checked the password before the account was deleted can store its session during or after
+					// the deletion. This waits for a deletion under way, and then removes the session (#223).
 					after: async (session) => {
-						if (await accountExists(session.userId)) return;
+						const userId = new mongoose.Types.ObjectId(session.userId);
+						// The session is stored already, and maybe a new account too. When the check itself fails, they stay
+						const isGone = await touchOwner(userId).then(
+							(exists) => !exists,
+							(err: unknown) => {
+								logger.error(
+									{ err, component: "better-auth" },
+									"Checking a new session's account failed"
+								);
+								return false;
+							}
+						);
+						if (!isGone) return;
 						await mongoose.connection.collection("session").deleteOne({ token: session.token });
 						throw new APIError("UNAUTHORIZED", { message: "This account no longer exists" });
 					},
