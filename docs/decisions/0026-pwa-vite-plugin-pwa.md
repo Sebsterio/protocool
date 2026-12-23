@@ -1,7 +1,7 @@
 # 0026. PWA: vite-plugin-pwa for the app shell
 
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted, amended 2026-12-24 (see Amendment)
 
 ## Context
 PRODUCT.md asks for an installable PWA that works offline after the first visit. Today:
@@ -41,3 +41,8 @@ Facts checked on 2026-12-03:
   appear.
 - **Follow vite-pwa#933,** and plan the swap when the successor packages ship.
 - The build-time audit advisories are dev-only. Each dependency digest notes them.
+
+## Amendment (2026-12-24): installing doesn't protect a guest's data on iOS
+The Context gives Safari's eviction as a reason to make installing easy. On an iPhone or iPad the installed app has its own
+storage, so a guest who installs it starts without their data. So the app suggests an account to guests instead
+([A-18](../spec/general.md)). *(From general knowledge of iOS, not tested; check it on a device when this is built.)*

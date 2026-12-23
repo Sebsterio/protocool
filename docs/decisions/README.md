@@ -29,9 +29,9 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted (superseded in part by 0032 and 0033) |
 | [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted (superseded in part by 0032) |
 | [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
-| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22) |
+| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22, 2026-12-23) |
 | [0025](0025-react-router-8.md) | Router: React Router 8 in declarative mode | Accepted |
-| [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted |
+| [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted (amended 2026-12-24) |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
 | [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030, then retired |
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
@@ -44,3 +44,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0036](0036-theming-tokens-and-first-paint.md) | Design tokens, themes and modes, and how they reach the first paint | Accepted |
 | [0037](0037-rename-to-protocool.md) | The app is named Protocool; workspace packages use the neutral `@app` scope | Accepted |
 | [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional) |
+| [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |

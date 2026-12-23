@@ -1,7 +1,7 @@
 # 0024. Auth: Better Auth with cookie sessions, and password reset by email
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-22 (see Amendment)
+- Status: Accepted, amended 2026-12-22 and 2026-12-23 (see the amendments)
 
 ## Context
 Today's auth (M2 survey and issues):
@@ -58,14 +58,14 @@ Options considered:
   - each preview's tagged URL in M5.
 - **Password reset by email is in v1**, through Better Auth's reset flow and a free email provider. It's built in
   **M6**, together with the email provider (user decision, 2026-12-03). So M5's first deploys have no password
-  reset. There's no email verification at sign-up.
+  reset. There's no email verification at sign-up. *(Reset moved to M7: see the 2026-12-23 amendment.)*
 - **Account deletion is built in M4** and asks for the password. `beforeDelete` clears our collections in one
   transaction, and Better Auth then deletes its own documents ([0021](0021-database-mongodb.md)). #39 moves from M6
   to M4. *How it deletes: superseded by the last addendum (#223).*
 - **The user record** is Better Auth's (name and email), with one additional field reserved for a plan or
   entitlements. It isn't built.
 - **Gating.** The feature check `can(user, feature)` (PRODUCT.md) sits beside the session middleware on the server.
-  M6 builds it.
+  It is built with the first paid feature.
 - **On the client,** Better Auth's own client handles sign-in, sign-up and deletion, and reads the session. Those
   endpoints sit outside the `shared/` contract of [0023](0023-express-5-zod-contract.md). Local mode works without a
   session.
@@ -73,7 +73,7 @@ Options considered:
 ## Consequences
 - **Removed:** `jsonwebtoken`, `bcryptjs`, the `x-auth-token` header, the custom auth middleware and routes, and the
   token in client storage.
-- **Fixed in M4:** #36's token and rate-limit parts, #37 for sign-in, and #39. Password reset meets #37 in M6.
+- **Fixed in M4:** #36's token and rate-limit parts, #37 for sign-in, and #39. Password reset meets #37 in M7.
 - **Account enumeration.** Sign-up with an email that's already taken can only be answered without revealing that
   through email verification, which v1 doesn't have. So sign-up is the one exception to PRODUCT.md's "never reveal
   which accounts exist", softened by the rate limits. The close-out updates PRODUCT.md to match.
@@ -81,7 +81,7 @@ Options considered:
 - **To verify in M4:**
   - that Better Auth creates its MongoDB collections without `migrate`;
   - that rate-limit database storage works on MongoDB.
-- **An external account.** The email provider needs one, which the user creates and approves in M6
+- **An external account.** The email provider needs one, which the user creates and approves in M7
   ([0006](0006-budget-free-tiers.md)). Its tests use a sender that logs the email instead of sending it.
 - **Version risk.** Better Auth is young and fast-moving: the lockfile pins it, and the auth setup lives in one
   server module, so swapping it later stays local.
@@ -142,7 +142,7 @@ Decided by the user when planning M5
     they republish them.
 - Clearing other devices when they reconnect, and removing the name from copies, can be added later.
 
-[#223](https://github.com/Sebsterio/protocool/issues/223) builds this, including the text. The privacy policy (M6)
+[#223](https://github.com/Sebsterio/protocool/issues/223) builds this, including the text. The privacy policy (M7)
 must make the same promise.
 
 ## Addendum: sign-out and deletion are bound to their account (2026-12-22, M5, [#222](https://github.com/Sebsterio/protocool/issues/222))
@@ -176,3 +176,12 @@ A4-04). Code: `server/owner.ts`.
   then, because the session may only have expired.
 - Look at `owner.ts` again when bumping Better Auth: it names its collections, and relies on its deletion accepting that
   they are already empty.
+
+## Amendment (2026-12-23): password reset moves to M7
+Decided by the user when planning M6. Password reset and the email provider's account move from M6 to M7, after the
+domain: Resend, the candidate provider,
+[only sends to the account's own address](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain.md) until a
+domain is verified. Until then, a forgotten password can't be reset. The user expects no active users before v1.
+
+The privacy policy moves to M7 too (user, 2026-12-24), because it names the email provider. The feature check
+`can(user, feature)` waits for the first paid feature: until then nothing would use it (proposed by Claude).

@@ -59,24 +59,27 @@ cleaned up when it closes, and the bill is $0.
 
 **Mode:** an attended session for accounts and billing, then `/loop` for pipeline fixes.
 
-## M6: v1 features (outline)
+## M6: v1 features
+Epic: #30, which holds the plan.
 - Multi-device sync correctness, with conflict tests.
-- Basic statistics. A chart library, if any, loads lazily with its route; aggregates are precomputed in Dexie.
-- A hardened public library. Decide what saving your own public protocol should do: today it adds a second private
-  row with the same name (found in M2). The list query gets a MongoDB index, `.lean()` reads and pagination.
-  From the spec: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
-  the publisher sets "Allow others to republish" (P-32). M4a stores the fields.
 - An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
   that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
   ([ADR 0031](decisions/0031-performance-no-ssr.md)).
-- Password reset by email, with a free email provider that the user sets up
-  ([ADR 0024](decisions/0024-auth-better-auth.md)). Account deletion moved to M4.
-- A privacy policy.
-- Monetization seams ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)).
+- Basic statistics ([spec](spec/statistics.md)), without a chart library. They are calculated from the entries when the
+  page opens; precompute them only if that proves slow.
+- The public library: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
+  the publisher sets "Allow others to republish" (P-32). M4a stores the fields.
 
 **Done when:** each feature's acceptance tests pass in CI.
 
-**Mode:** one issue per feature, in parallel worktrees or cloud sessions, with the reviewer agent on each PR.
+**Mode:** one PR per step, with the reviewer agent on each.
+
+## M6a: UX, design and accessibility (outline)
+Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI.
+- Tell planned and done cells apart without relying on colour (#273).
+- The rest of the scope is agreed when it is planned; the epic lists candidates.
+
+**Done when:** set when it is planned.
 
 ## M6b: Performance pass (outline)
 Epic: #153. After the features and the final UI exist, so the measurements are real
@@ -94,17 +97,23 @@ exceeded.
 
 ## M7: v1 release (outline)
 - Decide on a domain (needs budget approval).
+- Password reset by email, moved from M6 (user, 2026-12-23), with a free email provider that the user sets up
+  ([ADR 0024](decisions/0024-auth-better-auth.md)). After the domain, which the provider needs to send to users.
+- A privacy policy, moved from M6 (user, 2026-12-24), because it names the email provider.
 - README with a demo link and screenshots.
 - CHANGELOG and a v1.0.0 tag.
 - A portfolio case study.
 
-**Done when:** the public URL is live, the demo link works, and v1.0.0 is tagged.
+**Done when:** the public URL is live, the demo link works, password reset's acceptance tests pass in CI, and
+v1.0.0 is tagged.
 
 ## Later
 - **M8: Theme editor and user themes.** Salvage from `archive/theme-js-2024` (see PRODUCT.md, Theming).
 - **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
   protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
-- **M9: Monetization.** Ads or paid sync, decided from usage data.
+- **Unpublish and update a published protocol** (P-36), in v2 (user, 2026-12-24).
+- **M9: Monetization.** Ads or paid sync, decided from usage data. The `can(user, feature)`
+  check ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)) is built with the first paid feature.
 - **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web
   Vitals through the M5 error tracker if its free tier covers it; build-time prerendering of public pages only if M7
   adds a landing page (no SSR, [ADR 0031](decisions/0031-performance-no-ssr.md)).

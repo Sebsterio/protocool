@@ -29,13 +29,14 @@ Must have:
 - Guest mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
   local data by merging it into the account ([ADR 0020](decisions/0020-sync-per-record.md)).
 - A public protocol library: publishing requires sign-in; anyone can browse and download.
-- Basic statistics, such as per-target history and streaks, replacing the "Coming soon" page.
+- Basic statistics ([spec](spec/statistics.md)): a streak, plans completed, volume and highest values,
+  replacing the "Coming soon" page.
 - An installable PWA that works offline.
 - Three themes, each with a light and a dark mode, built on design tokens (see Theming).
 - Account deletion that removes everything the account owns on the server and clears the device used, and says what it
   can't reach: other devices, and the author's name in copies others imported
   ([ADR 0024](decisions/0024-auth-better-auth.md), amended 2026-12-22).
-- Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M6).
+- Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M7).
 
 Out of scope for v1:
 - Trainer (PT) connection. A stub exists: "Connect with PT" on the account page and `mentors` on the User model.
@@ -119,6 +120,5 @@ Start fresh. No user data from the 2020 database is migrated, and the old cluste
 rotated in M0.
 
 ## Open questions
-- Which statistics count as "basic" for v1? Decide in M6.
 - The domain name, decided in M7 (needs budget approval).
 - The monetization model, decided after v1 from usage data.

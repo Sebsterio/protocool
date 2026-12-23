@@ -165,6 +165,8 @@ Buttons:
   An action with nothing to write never warns: a modal that opened empty and is still empty writes nothing, whatever
   the cell holds by now, and neither does an emptied one whose entry is already gone (M-22). *(everything after the
   first sentence is derived)*
+- **M-26** When two devices change the same cell before they sync, the later edit wins as a whole, and the other is lost
+  without a message. Accepted for v1. (user, 2026-12-23)
 - **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
   saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
   so such an entry can be deleted even when its cell shows no text. *(derived)*

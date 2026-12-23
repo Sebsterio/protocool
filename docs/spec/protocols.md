@@ -52,7 +52,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a
   new id, so the import shares no history with another protocol (P-5; user, 2026-12-12). The new ids are derived from
   the published copy, so importing the same copy gives the same ids on every device, and their entries merge when they
-  sync (user, 2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)).
+  sync (user, 2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)). Saving one's own published protocol
+  works the same way and adds a second protocol. *(derived)*
 
 ## Sources
 - **P-14** A protocol keeps a list of its sources: each protocol it was imported from, with that protocol's name and
@@ -95,8 +96,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   hidden. Show restores it with its history (P-20).
 - **P-35** Deleting entries with their protocol or target (P-6, P-21) covers only what this device has seen when the
   user confirms. The app doesn't check the rest of the account first (user, 2026-12-12). An entry this device had
-  never seen is kept. For one it knew, the later of the deletion and the other device's change wins. Kept entries count
-  as an archived target's (P-21), unless a later edit of the protocol on another device brings the target back.
+  never seen is kept. For one it knew, the later of the deletion and the other device's change wins. Kept entries
+  stay stored but don't show, not even in the statistics (S-8), unless a later edit of the protocol on another device
+  brings the target back.
   *(everything after the second sentence is derived)*
 - **P-23** *(later)* Cleaning up or compacting entries whose target is in no protocol.
 
@@ -129,6 +131,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   total. *(derived; the numbers are provisional)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
   imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
+- **P-36** *(later: v2)* The author can unpublish or update a published protocol. Copies that others saved are theirs:
+  they stay, and they don't follow the original. (user, 2026-12-24)
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
 
 ## Linking targets
