@@ -94,6 +94,30 @@ describe("Sync status", () => {
 		expect(await status("Not syncing")).toBeVisible();
 	});
 
+	it("T-11: Sync now never says that all is synced when the server turns it away again", async () => {
+		await startAccount();
+		await db.outbox.clear();
+		server.use(http.post("*/api/sync", fake.handle));
+		const refused = { status: 401, body: { error: { code: "unauthorized", message: "Refused" } } };
+		fake.pull(0, refused);
+		await renderTracker(user);
+		stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+		const button = await status("Not syncing");
+		await userEvent.click(button);
+
+		const names = [];
+		const observer = new globalThis.MutationObserver(() =>
+			names.push(button.getAttribute("aria-label"))
+		);
+		observer.observe(button, { attributeFilter: ["aria-label"] });
+		fake.pull(0, refused);
+		await userEvent.click(screen.getByRole("button", { name: "Sync now" }));
+		await waitFor(() => expect(fake.requests).toHaveLength(2));
+		await screen.findByRole("button", { name: "Sync now" });
+		observer.disconnect();
+		expect(names).toEqual(["Sync status: Syncing", "Sync status: Not syncing"]);
+	});
+
 	it("T-11: Tab goes from the button into the panel; moving on to the grid closes it", async () => {
 		await startGuest();
 		await db.meta.put({ key: "mode", value: "account" });
