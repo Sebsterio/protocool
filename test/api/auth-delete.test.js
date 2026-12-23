@@ -394,6 +394,8 @@ describe("#223: writes that race the deletion", () => {
 		authed("post", DELETE, user.token)
 			.set("X-Forwarded-For", uniqueIp())
 			.send({ password: user.password });
+	/** For what comes after a whole request, password hash included: the default second can pass on a busy machine. */
+	const WAIT = { timeout: 10_000 };
 	const NOT_SIGNED_IN = { error: { code: "unauthorized", message: "Not signed in" } };
 
 	/** The two endpoints that write what an account owns, and the last model call in each one's transaction to hold. */
@@ -475,7 +477,7 @@ describe("#223: writes that race the deletion", () => {
 					order.push("deletion");
 					return res;
 				});
-				await vi.waitFor(() => expect(deletion).toHaveBeenCalled());
+				await vi.waitFor(() => expect(deletion).toHaveBeenCalled(), WAIT);
 				await new Promise((resolve) => setTimeout(resolve, 200));
 				expect(order).toEqual([]);
 				held.release();
@@ -536,8 +538,9 @@ describe("#223: writes that race the deletion", () => {
 			const deleting = remove(user).then((res) => res);
 			await held.reached;
 			const signingIn = signIn(user).then((res) => res);
-			await vi.waitFor(async () =>
-				expect(await collection("session").countDocuments({ userId })).toBe(2)
+			await vi.waitFor(
+				async () => expect(await collection("session").countDocuments({ userId })).toBe(2),
+				WAIT
 			);
 			await new Promise((resolve) => setTimeout(resolve, 200));
 			held.release();
