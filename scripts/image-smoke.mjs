@@ -87,6 +87,8 @@ try {
 	// Stop it while a request is half sent
 	const body = JSON.stringify({ protocol: {}, allowRepublish: true });
 	const answered = Promise.withResolvers();
+	// It can fail before it is awaited below, which would end this script without the cleanup
+	answered.promise.catch(() => {});
 	const publish = request(
 		`${BASE_URL}/api/library`,
 		{
@@ -103,7 +105,10 @@ try {
 	publish.write(body.slice(0, 5));
 	await sleep(500);
 	const stopped = promisify(execFile)("docker", ["stop", "-t", "10", CONTAINER]);
-	await sleep(1000);
+	for (let tries = 0; !docker("logs", CONTAINER).includes("Stopping"); tries++) {
+		assert(tries < 25, "The server didn't notice SIGTERM within 5 seconds");
+		await sleep(200);
+	}
 	publish.end(body.slice(5));
 	assert.equal(await answered.promise, 401, "The request under way got no answer");
 	await stopped;
