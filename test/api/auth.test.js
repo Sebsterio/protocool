@@ -578,7 +578,6 @@ describe("the session cookie", () => {
 		);
 	});
 
-	// https://github.com/Sebsterio/protocool/issues/36
 	it("#223: a session keeps neither the client's IP address nor its user agent", async () => {
 		const user = await registerUser();
 		await api()
@@ -591,6 +590,7 @@ describe("the session cookie", () => {
 		for (const session of sessions) expect(session).toMatchObject({ ipAddress: "", userAgent: "" });
 	});
 
+	// https://github.com/Sebsterio/protocool/issues/36
 	it("#36: an expired session is refused, by the API and by the private routes", async () => {
 		const user = await registerUser();
 		await collection("session").updateMany(

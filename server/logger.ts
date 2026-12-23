@@ -25,22 +25,26 @@ export const serializeRequest = (req: Pick<Request, "id" | "method" | "originalU
 	url: req.originalUrl.split("?")[0],
 });
 
-export const serializeResponse = ({ statusCode }: Pick<Response, "statusCode">) => ({ statusCode });
+/** The status, or null when the client went away before there was an answer: until then Express says 200. */
+export const serializeResponse = (res: Pick<Response, "statusCode" | "headersSent">) => ({
+	statusCode: res.headersSent ? res.statusCode : null,
+});
 
 /**
- * Errors whose message is written by code, not made from data: ours, the JavaScript engine's, and a connection that
- * failed. Others can quote what was sent (a MongoDB duplicate key, a Mongoose validation error, a JSON syntax error).
+ * Errors whose message is logged: the ones our own code throws, and a connection that failed. Any other message can quote
+ * what was sent: a MongoDB duplicate key, a Mongoose validation error, and the JavaScript engine's too ("Failed to parse
+ * URL from …" is a TypeError). So don't put request data in the message of an `Error`.
  */
 const SAFE_MESSAGES = new Set([
 	"Error",
 	"HttpError",
-	"TypeError",
-	"RangeError",
-	"ReferenceError",
 	"MongoNetworkError",
 	"MongoServerSelectionError",
 	"MongooseServerSelectionError",
 ]);
+
+/** How many causes are followed: a chain can be circular, and logging must not throw. */
+const MAX_CAUSES = 5;
 
 interface LoggedError {
 	type: string;
@@ -55,22 +59,32 @@ interface LoggedError {
  * What an error leaves in the log (#223): its type, its codes, where it was thrown and its cause. The message only for
  * the types above, and never its other properties, which can hold the document that was being written.
  */
-export function serializeError(error: unknown): LoggedError {
+export const serializeError = (error: unknown): LoggedError => describeError(error, MAX_CAUSES);
+
+function describeError(error: unknown, causesLeft: number): LoggedError {
 	if (!(error instanceof Error)) return { type: typeof error };
-	const type = error.constructor.name;
+	// Missing when the prototype was replaced
+	const constructor: { name?: string } | undefined = error.constructor;
+	const type = constructor?.name || "Error";
 	const message = SAFE_MESSAGES.has(type) ? error.message : undefined;
 	const code: unknown = "code" in error ? error.code : undefined;
 	const codeName: unknown = "codeName" in error ? error.codeName : undefined;
-	// The frames only: the first lines of the stack repeat the message
-	const frames = (error.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
 	return {
 		type,
 		...(message !== undefined && { message }),
 		...((typeof code === "string" || typeof code === "number") && { code }),
 		...(typeof codeName === "string" && { codeName }),
-		stack: [message === undefined ? type : `${type}: ${message}`, ...frames].join("\n"),
-		...(error.cause instanceof Error && { cause: serializeError(error.cause) }),
+		stack: [message === undefined ? type : `${type}: ${message}`, ...framesOf(error)].join("\n"),
+		...(error.cause instanceof Error &&
+			causesLeft > 0 && { cause: describeError(error.cause, causesLeft - 1) }),
 	};
+}
+
+/** The stack's frames. The stack starts with the message, and a line of that can look like a frame, so it goes first. */
+function framesOf({ stack = "", message }: Error): string[] {
+	const start = stack.indexOf(message);
+	const frames = start === -1 ? stack : stack.slice(start + message.length);
+	return frames.split("\n").filter((line) => /^\s+at /.test(line));
 }
 
 /** Creates a logger. `stream` is for tests that capture the output; the default is stdout. */
@@ -83,6 +97,17 @@ export function createLogger({
 			level,
 			redact: { paths: REDACT_PATHS, censor: "[Redacted]" },
 			serializers: { err: serializeError },
+			hooks: {
+				// Without a text of its own, pino copies the error's message into the line
+				logMethod(args, method) {
+					const [first, ...rest]: unknown[] = args;
+					const isError =
+						first instanceof Error ||
+						(typeof first === "object" && first !== null && "err" in first);
+					if (isError && rest.length === 0) return method.call(this, first, "Unexpected error");
+					return method.apply(this, args);
+				},
+			},
 		},
 		stream
 	);

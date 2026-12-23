@@ -3,11 +3,11 @@
 import { ACCOUNT_HEADER } from "@app/shared";
 import { Writable } from "node:stream";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
-import { createLogger } from "../../server/logger.ts";
+import { createLogger, serializeError } from "../../server/logger.ts";
 import { HttpError } from "../../server/middleware/errors.ts";
 
 import {
@@ -294,6 +294,72 @@ describe("request logging", () => {
 			message: "Saving failed",
 			stack: expect.stringMatching(/^Error: Saving failed\n\s+at /),
 			cause: expect.objectContaining({ type: "MongoServerError", code: 11000 }),
+		});
+	});
+
+	it("#223: an error of the JavaScript engine doesn't bring the query string into the log", async () => {
+		const cap = capturedLogger();
+		// Better Auth's handler can't build a URL from this Host
+		const res = await request(createApp({ logger: cap.logger }))
+			.get("/api/auth/get-session?token=query-token")
+			.set("Host", "x:99999");
+		expect(res.status).toBe(500);
+		const logged = cap.lines().find((l) => l.err);
+		expect(logged.err).toMatchObject({
+			type: "TypeError",
+			stack: expect.stringMatching(/\n\s+at /),
+		});
+		expect(cap.text()).not.toContain("query-token");
+	});
+
+	it("#223: a request whose client went away is logged without a status", async () => {
+		const cap = capturedLogger();
+		const reached = Promise.withResolvers();
+		const app = createApp({
+			logger: cap.logger,
+			routes: (app) => void app.get("/api/test/slow", () => reached.resolve()),
+		});
+		const aborted = request(app).get("/api/test/slow");
+		aborted.end(() => {});
+		await reached.promise;
+		aborted.abort();
+		await vi.waitFor(() => expect(cap.lines()).toHaveLength(1), { timeout: 5000 });
+		expect(cap.lines()[0].res).toEqual({ statusCode: null });
+	});
+
+	describe("#223: serializeError", () => {
+		it("ends a circular chain of causes", () => {
+			const a = new Error("a");
+			const b = new Error("b", { cause: a });
+			a.cause = b;
+			expect(serializeError(a)).toMatchObject({ message: "a", cause: { message: "b" } });
+		});
+
+		it("copes with an error without a constructor", () => {
+			const error = Object.assign(new Error("x"), { constructor: undefined });
+			expect(serializeError(error)).toMatchObject({ type: "Error" });
+		});
+
+		it("doesn't take a line of the message for a stack frame", () => {
+			class MongoServerError extends Error {}
+			const { stack } = serializeError(new MongoServerError("day 1\n  at the gym my knee hurts"));
+			expect(stack).toMatch(/^MongoServerError\n\s+at /);
+			expect(stack).not.toContain("knee");
+		});
+
+		it("keeps an error's message out of the line's own text", () => {
+			class MongoServerError extends Error {}
+			const cap = capturedLogger();
+			const error = new MongoServerError("my knee hurts");
+			cap.logger.error(error);
+			cap.logger.error({ err: error });
+			cap.logger.error({ err: error }, "Saving failed");
+			expect(cap.lines().map((l) => l.msg)).toEqual([
+				"Unexpected error",
+				"Unexpected error",
+				"Saving failed",
+			]);
+			expect(cap.text()).not.toContain("knee");
 		});
 	});
 

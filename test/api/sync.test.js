@@ -1610,6 +1610,8 @@ describe("POST /api/sync: clamped stamps", () => {
 			expect(forward.body.changes).toEqual([
 				expect.objectContaining({ data: expect.objectContaining({ level: entryLevel(2) }) }),
 			]);
+			// The stored stamp never goes back: it is still the older edit's, with the larger counter
+			expect(forward.body.changes[0].hlc).toBe(stampAt(t + 60_000, 3, FAST));
 
 			const other = day(1);
 			const a = entryChange(other, TARGET, stampAt(t + 3_600_005, 0, FAST), {
