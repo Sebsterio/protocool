@@ -46,8 +46,9 @@ export async function startServer({ database, env = {}, waitForDatabase = true }
 		},
 		stdio: ["ignore", "pipe", "pipe"],
 	});
+	// "close", not "exit": only then has all of its output arrived
 	const exited = new Promise((resolve) =>
-		child.once("exit", (code, signal) => resolve({ code, signal }))
+		child.once("close", (code, signal) => resolve({ code, signal }))
 	);
 	child.stdout.on("data", (d) => (output += d));
 	child.stderr.on("data", (d) => (output += d));

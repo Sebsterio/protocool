@@ -9,6 +9,7 @@ dotenv.config({ path: path.join(import.meta.dirname, "..", ".env") });
 
 // Imported dynamically because static imports are hoisted above the dotenv call.
 const { createApp } = await import("./app.ts");
+const { parseMongoUri } = await import("./config.ts");
 const { createLogger } = await import("./logger.ts");
 
 // One pino logger for startup and requests, so Cloud Logging parses every line.
@@ -16,7 +17,7 @@ const logger = createLogger();
 const app = createApp({ logger });
 
 mongoose
-	.connect(process.env.MONGO_URI ?? "")
+	.connect(parseMongoUri(process.env.MONGO_URI))
 	.then(() => logger.info("MongoDB connected"))
 	.catch((err: unknown) => {
 		// Mongoose retries a connection it has lost, but not the first one. So the process ends, and the platform (or the
