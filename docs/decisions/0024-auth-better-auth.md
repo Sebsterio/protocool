@@ -1,7 +1,7 @@
 # 0024. Auth: Better Auth with cookie sessions, and password reset by email
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-22 (see Amendment)
+- Status: Accepted, amended 2026-12-22 and 2026-12-23 (see the amendments)
 
 ## Context
 Today's auth (M2 survey and issues):
@@ -58,7 +58,7 @@ Options considered:
   - each preview's tagged URL in M5.
 - **Password reset by email is in v1**, through Better Auth's reset flow and a free email provider. It's built in
   **M6**, together with the email provider (user decision, 2026-12-03). So M5's first deploys have no password
-  reset. There's no email verification at sign-up.
+  reset. There's no email verification at sign-up. *(Reset moved to M7: see the 2026-12-23 amendment.)*
 - **Account deletion is built in M4** and asks for the password. `beforeDelete` clears our collections in one
   transaction, and Better Auth then deletes its own documents ([0021](0021-database-mongodb.md)). #39 moves from M6
   to M4. *How it deletes: superseded by the last addendum (#223).*
@@ -176,3 +176,9 @@ A4-04). Code: `server/owner.ts`.
   then, because the session may only have expired.
 - Look at `owner.ts` again when bumping Better Auth: it names its collections, and relies on its deletion accepting that
   they are already empty.
+
+## Amendment (2026-12-23): password reset moves to M7
+Decided by the user when planning M6. Password reset and the email provider's account move from M6 to M7, after the
+domain: Resend, the candidate provider,
+[only sends to the account's own address](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain.md) until a
+domain is verified. Until then, a forgotten password can't be reset. The user expects no active users before v1.

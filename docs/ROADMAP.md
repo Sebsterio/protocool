@@ -64,19 +64,25 @@ cleaned up when it closes, and the bill is $0.
 - Basic statistics. A chart library, if any, loads lazily with its route; aggregates are precomputed in Dexie.
 - A hardened public library. Decide what saving your own public protocol should do: today it adds a second private
   row with the same name (found in M2). The list query gets a MongoDB index, `.lean()` reads and pagination.
+  An author can unpublish or update a published protocol; copies that others saved stay as they are (user, 2026-12-23).
   From the spec: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
   the publisher sets "Allow others to republish" (P-32). M4a stores the fields.
 - An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
   that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
   ([ADR 0031](decisions/0031-performance-no-ssr.md)).
-- Password reset by email, with a free email provider that the user sets up
-  ([ADR 0024](decisions/0024-auth-better-auth.md)). Account deletion moved to M4.
 - A privacy policy.
 - Monetization seams ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)).
 
 **Done when:** each feature's acceptance tests pass in CI.
 
 **Mode:** one issue per feature, in parallel worktrees or cloud sessions, with the reviewer agent on each PR.
+
+## M6a: UX, design and accessibility (outline)
+Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI.
+- Tell planned and done cells apart without relying on colour (#273).
+- The rest of the scope is agreed when it is planned; the epic lists candidates.
+
+**Done when:** set when it is planned.
 
 ## M6b: Performance pass (outline)
 Epic: #153. After the features and the final UI exist, so the measurements are real
@@ -94,6 +100,8 @@ exceeded.
 
 ## M7: v1 release (outline)
 - Decide on a domain (needs budget approval).
+- Password reset by email, moved from M6 (user, 2026-12-23), with a free email provider that the user sets up
+  ([ADR 0024](decisions/0024-auth-better-auth.md)). After the domain, which the provider needs to send to users.
 - README with a demo link and screenshots.
 - CHANGELOG and a v1.0.0 tag.
 - A portfolio case study.
