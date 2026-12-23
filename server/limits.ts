@@ -3,7 +3,7 @@
 /** Synced data per account, tombstones included. Ten entries a day for five years take about half of it. */
 export const MAX_SYNC_BYTES = 20_000_000;
 
-/** Counted for each record on top of its data: its other fields and its index entries. */
+/** Counted for each record on top of its data and its memory of clamped stamps: its other fields and its index entries. */
 export const RECORD_OVERHEAD_BYTES = 300;
 
 /** Published copies per account in any 24 hours, and in total (v1 has no unpublish, P-31). */

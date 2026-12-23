@@ -69,9 +69,22 @@ interface Current {
 	size: number;
 }
 
-/** What a change's record counts for in the storage limit. */
+const byteLength = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+/** What a change's record counts for in the storage limit, without its memory of clamped stamps. */
 const sizeOf = (change: Change) =>
-	RECORD_OVERHEAD_BYTES + (change.deleted ? 0 : Buffer.byteLength(JSON.stringify(change.data)));
+	RECORD_OVERHEAD_BYTES + (change.deleted ? 0 : byteLength(change.data));
+
+/** What a record's memory of clamped stamps counts for: with 32 devices it is far bigger than a small record. */
+const memorySize = (clamped: Clamped) =>
+	Object.keys(clamped).length > 0 ? byteLength(clamped) : 0;
+
+/**
+ * The changes with their place in the request, deletions first, so that the room they free is there for the others. Two
+ * changes to one record don't depend on this order: their stamps decide.
+ */
+const deletionsFirst = (changes: Change[]) =>
+	[...changes.entries()].sort(([, a], [, b]) => Number(b.deleted) - Number(a.deleted));
 
 /** At most this many paths fit in an error (ErrorBody.fields). The client sends the rest again and hears of the others. */
 const MAX_FIELDS = 20;
@@ -104,8 +117,16 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		let bytes = counter.bytes ?? 0;
 		/** The indexes of the changes that don't fit in the storage limit. */
 		const tooMuch: number[] = [];
+		/** Counts the record's new size, if it fits. One that doesn't grow always does, so a full account can be emptied. */
+		const resize = (record: Current, size: number): boolean => {
+			const grows = size - record.size;
+			if (grows > 0 && bytes + grows > MAX_SYNC_BYTES) return false;
+			bytes += grows;
+			record.size = size;
+			return true;
+		};
 
-		for (const [i, change] of changes.entries()) {
+		for (const [i, change] of deletionsFirst(changes)) {
 			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
 			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
@@ -128,7 +149,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 
 			const stamp = clampHlc(change.hlc, now);
 			const wasClamped = stamp !== change.hlc;
-			if (wasClamped) record.clamped = rememberClamped(record.clamped, change.hlc);
+			const remembered = wasClamped ? rememberClamped(record.clamped, change.hlc) : record.clamped;
 
 			// A second change to a record in one request: its order is the sent stamps' order. Clamped stamps can tie on
 			// the wall time, so the stored stamp never goes backwards.
@@ -137,26 +158,30 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 				sentEarlier === undefined ? isNewer(stamp, record.hlc) : change.hlc > sentEarlier;
 			if (!wins) {
 				// The record exists (it was stored, or written earlier in this request).
-				if (wasClamped)
-					await Record.updateOne(filter, { $set: { clamped: record.clamped } }, { session });
+				if (wasClamped) {
+					const size = record.size - memorySize(record.clamped) + memorySize(remembered);
+					if (!resize(record, size)) {
+						tooMuch.push(i);
+						continue;
+					}
+					record.clamped = remembered;
+					await Record.updateOne(filter, { $set: { clamped: remembered, size } }, { session });
+				}
 				ignored.push(ref);
 				continue;
 			}
 
-			// A change that takes no more room than its record does now always fits, so a full account can still be edited
-			// and emptied.
-			const size = sizeOf(change);
-			const grows = size - record.size;
-			if (grows > 0 && bytes + grows > MAX_SYNC_BYTES) {
-				tooMuch.push(i);
+			const hlc = isNewer(stamp, record.hlc) ? stamp : record.hlc!;
+			const clamped = forgetPassed(remembered, hlc);
+			const size = sizeOf(change) + memorySize(clamped);
+			if (!resize(record, size)) {
+				// There is nothing to delete for a record the server never had (one it refused earlier, say)
+				if (change.deleted && record.hlc === undefined) ignored.push(ref);
+				else tooMuch.push(i);
 				continue;
 			}
-			bytes += grows;
-			record.size = size;
-
-			const hlc = isNewer(stamp, record.hlc) ? stamp : record.hlc!;
 			record.hlc = hlc;
-			record.clamped = forgetPassed(record.clamped, hlc);
+			record.clamped = clamped;
 			written.set(key, change.hlc);
 
 			const rev = firstRev + i;

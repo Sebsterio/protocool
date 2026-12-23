@@ -86,7 +86,7 @@ export const ErrorBody = z.object({
 		code: ErrorCode,
 		message: z.string(),
 		/**
-		 * Validation failures only: the failing paths, dot-joined (`targets.2.name`, `query.limit`), at most 20. Paths
+		 * Validation failures, and changes that don't fit in the account's storage: the failing paths, dot-joined (`targets.2.name`, `query.limit`), at most 20. Paths
 		 * only, never the values that were sent.
 		 */
 		fields: z.array(z.string()).max(20).optional(),

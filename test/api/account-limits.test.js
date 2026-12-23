@@ -97,6 +97,48 @@ describe("#134: the storage limit of synced data", () => {
 		expect(await usedBytes()).toBeLessThan(MAX_SYNC_BYTES - 2);
 	});
 
+	it("room that a deletion frees is there for a change before it in the same request", async () => {
+		const user = await registerUser();
+		const old = entry(5, { notes: 500 });
+		await push(user, [old]);
+		await leaveRoom(0);
+		const changes = [entry(1), tombstone("entry", old.id, stampAt(T + 1))];
+		const res = await push(user, changes);
+		expect(res.status).toBe(200);
+		expect(res.body.accepted).toHaveLength(2);
+	});
+
+	it("a full account ignores the deletion of a record it never stored, so the client is done with it", async () => {
+		const user = await registerUser();
+		await push(user, [entry(0)]);
+		await leaveRoom(200);
+		const refused = entry(1);
+		expect((await push(user, [refused])).status).toBe(400);
+		const deletion = tombstone("entry", refused.id, stampAt(T + 1));
+		const res = await push(user, [deletion]);
+		expect(res.status).toBe(200);
+		expect(res.body.ignored).toEqual([refOf(deletion)]);
+		expect(await raw("entries").countDocuments()).toBe(1);
+	});
+
+	it("counts the memory of clamped stamps, of changes that lose too, and refuses it when full", async () => {
+		const user = await registerUser();
+		const { id } = entry(0);
+		const ahead = (n) =>
+			tombstone("entry", id, stampAt(Date.now() + 3_600_000 - n, 0, `00000000000000${10 + n}`));
+		await push(user, [ahead(0)]);
+		const one = await usedBytes();
+		expect(one).toBeGreaterThan(RECORD_OVERHEAD_BYTES);
+		await push(user, [ahead(1), ahead(2), ahead(3)]);
+		const [record] = await raw("entries").find({}).toArray();
+		expect(Object.keys(record.clamped)).toHaveLength(4);
+		expect(await usedBytes()).toBe(
+			RECORD_OVERHEAD_BYTES + Buffer.byteLength(JSON.stringify(record.clamped))
+		);
+		await leaveRoom(0);
+		expect((await push(user, [ahead(4)])).body.error.fields).toEqual(["changes.0"]);
+	});
+
 	it("an account over the limit (one that was lowered, say) can still shorten a record", async () => {
 		const user = await registerUser();
 		await push(user, [entry(0, { notes: 100 })]);
