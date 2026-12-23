@@ -42,9 +42,12 @@ export async function ensureStarterIn(database: AppDatabase) {
 	await putSettings(database, { currentProtocolId: STARTER_PROTOCOL_ID }, { isDefault: true });
 }
 
-/** First start, or after the local data was cleared: writes the starter protocol. Does nothing otherwise. */
+/**
+ * First start, or an account without a protocol: writes the starter protocol. Does nothing otherwise, so it fits
+ * whatever data the device holds.
+ */
 export const ensureStarter = (database: AppDatabase = db) =>
-	write(database, () => ensureStarterIn(database));
+	write(database, () => ensureStarterIn(database), null);
 
 /**
  * Writes every entry of the given targets as a tombstone (P-6, P-21). A target belongs to one protocol (ADR 0033), so no
@@ -147,8 +150,9 @@ const importedIds = (protocol: PublicProtocol) =>
  * protocol: edits change it in place, and saving it again adds nothing and keeps those edits (P-13).
  */
 export async function saveLibraryProtocol(protocol: PublicProtocol, database: AppDatabase = db) {
+	const generation = database.heldGeneration;
 	const ids = await importedIds(protocol);
-	return write(database, () => importIn(database, protocol, ids));
+	return write(database, () => importIn(database, protocol, ids), generation);
 }
 
 /** Saves a library protocol as above, if needed, and makes it current (P-12): both or neither, in one transaction. */
@@ -156,11 +160,16 @@ export async function activateLibraryProtocol(
 	protocol: PublicProtocol,
 	database: AppDatabase = db
 ) {
+	const generation = database.heldGeneration;
 	const ids = await importedIds(protocol);
-	return write(database, async () => {
-		await importIn(database, protocol, ids);
-		await putSettings(database, { currentProtocolId: protocol.id });
-	});
+	return write(
+		database,
+		async () => {
+			await importIn(database, protocol, ids);
+			await putSettings(database, { currentProtocolId: protocol.id });
+		},
+		generation
+	);
 }
 
 /** The saved protocols: the current one first, the rest by name. */

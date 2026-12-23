@@ -1,0 +1,100 @@
+// Whose data the device holds, and which copy of it (#222). All tabs of a browser share one database, and any of them can
+// empty it for another account. What a tab still has open then belongs to data that is gone, so every write and clear
+// first checks, in its own transaction, that the database still holds the data it is meant for.
+//
+// The node id names that copy, its "generation": it is random, every clear removes it, and nothing else changes it.
+// Signing in with a guest's data keeps it, so what is open stays valid.
+import { liveQuery } from "dexie";
+
+import { db } from "./db.ts";
+import type { AppDatabase } from "./db.ts";
+import { OtherAccount, getMeta, nodeIn } from "./meta.ts";
+
+export interface Device {
+	generation: string;
+	/** The account whose data it is; undefined for a guest's. */
+	owner: string | undefined;
+}
+
+/** The device as it is now; names the data on first use. */
+export const readDevice = (database: AppDatabase = db): Promise<Device> =>
+	database.transaction("rw", database.meta, async () => ({
+		generation: await nodeIn(database),
+		owner: await getMeta("accountId", database),
+	}));
+
+/**
+ * The device, for an action on the data this tab shows: throws `OtherAccount` when the database holds other data by now.
+ */
+export async function readShownDevice(database: AppDatabase = db): Promise<Device> {
+	const shown = database.heldGeneration;
+	const device = await readDevice(database);
+	if (shown && device.generation !== shown) throw new OtherAccount();
+	return device;
+}
+
+/** Whether the database still holds this data, for this owner. Inside the transaction that depends on it. */
+export const isStill = async (device: Device, database: AppDatabase) =>
+	(await getMeta("node", database)) === device.generation &&
+	(await getMeta("accountId", database)) === device.owner;
+
+/**
+ * Sets the generation this tab's UI shows; `write` refuses to write into another one. Only `DeviceBoundary` calls it, so
+ * that it always matches what is mounted. Undefined: nothing is on screen yet, and nothing is checked.
+ */
+export function holdGeneration(generation: string | undefined, database: AppDatabase = db) {
+	database.heldGeneration = generation;
+}
+
+/** Whether this tab itself made this generation, by emptying the database. */
+export const isMadeHere = (generation: string, database: AppDatabase = db) =>
+	database.madeGeneration === generation;
+
+/** The device, without naming its data: null where there is nothing yet. */
+export interface SeenDevice {
+	generation: string | null;
+	owner: string | null;
+}
+
+/** How long `watchDevice` waits before it reads again after a failure. */
+export const WATCH_RETRY_MS = 2000;
+
+/**
+ * Calls `next` with the device now and after every change, in any tab. When the database can't be read it calls `onError`
+ * and tries again until it can. Returns the function that stops it.
+ */
+export function watchDevice(
+	next: (device: SeenDevice) => void,
+	onError: (error: unknown) => void,
+	database: AppDatabase = db
+): () => void {
+	let stop = () => {};
+	const start = () => {
+		// The failure is a value here: a live query says nothing about a database that couldn't be opened, and after any
+		// failure it doesn't run again
+		const subscription = liveQuery(async () => {
+			try {
+				return {
+					device: {
+						generation: (await getMeta("node", database)) ?? null,
+						owner: (await getMeta("accountId", database)) ?? null,
+					},
+				};
+			} catch (error) {
+				return { error };
+			}
+		}).subscribe((seen) => {
+			if (seen.device) {
+				next(seen.device);
+				return;
+			}
+			subscription.unsubscribe();
+			const retry = setTimeout(start, WATCH_RETRY_MS);
+			stop = () => clearTimeout(retry);
+			onError(seen.error);
+		});
+		stop = () => subscription.unsubscribe();
+	};
+	start();
+	return () => stop();
+}

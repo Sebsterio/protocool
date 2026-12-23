@@ -15,5 +15,7 @@ together. In short:
 - **Drafts:** live in the editor, which is keyed by what it edits.
 - **Local commit first:** await the `data/` write before closing, navigating or advancing; on failure keep the draft.
   The editor is blocked meanwhile. `useReport` is only for writes that nothing waits on. Never wait for sync.
+- **Bound to an account (#222):** a server request for the signed-in user goes through `forAccount` (`contexts/auth.tsx`),
+  and an action on local data that awaits something first captures its device or generation before that.
 - **Failures:** throw a readable `Error` for the alert; return a typed result when the spec gives the outcome its own
   dialog or toast.
