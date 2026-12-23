@@ -102,6 +102,8 @@ describe("Sync status", () => {
 		fake.pull(0, refused);
 		await renderTracker(user);
 		stop = startSync({ userId: () => user.id, debounceMs: 60_000, intervalMs: 60_000 });
+		// The status is the module's: until this run, it can still say so from the test before
+		await waitFor(() => expect(fake.requests).toHaveLength(1));
 		const button = await status("Not syncing");
 		await userEvent.click(button);
 
