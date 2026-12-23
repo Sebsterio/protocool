@@ -447,12 +447,18 @@ describe("Delete account", () => {
 		await screen.findByText(/may or may not be deleted/);
 		// It had worked: from here on there is no session
 		answerSession(null);
+		const answer = Promise.withResolvers();
 		server.use(
 			http.post("*/api/sync", () => new HttpResponse(null, { status: 401 })),
-			http.post("*/api/auth/sign-out", () => new HttpResponse(null, { status: 401 }))
+			http.post("*/api/auth/sign-out", async () => {
+				await answer.promise;
+				return new HttpResponse(null, { status: 401 });
+			})
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 		await logOut();
+		await screen.findByText(/didn't confirm the deletion/); // from the refused sync
+		answer.resolve();
 		await waitFor(async () => expect(await getMeta("accountId")).toBeUndefined());
 		await formClosed();
 		await waitFor(() => expect(screen.queryByText(/didn't confirm the deletion/)).toBeNull());
