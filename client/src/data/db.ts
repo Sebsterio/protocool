@@ -69,6 +69,10 @@ export class AppDatabase extends Dexie {
 	settings!: Table<SettingsRecord, string>;
 	outbox!: Table<OutboxEntry, string>;
 	meta!: Table<MetaRow, MetaKey>;
+	/** The generation of the data this tab's UI shows (`device.ts`). */
+	heldGeneration?: string;
+	/** The generation this tab made by emptying the database (`device.ts`). */
+	madeGeneration?: string;
 
 	constructor(name: string) {
 		super(name);

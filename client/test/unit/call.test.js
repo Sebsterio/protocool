@@ -1,5 +1,5 @@
 import { ApiError, call, isApiError } from "@/api/call";
-import { endpoint, endpoints, sync } from "@app/shared";
+import { ACCOUNT_HEADER, endpoint, endpoints, sync } from "@app/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("call", () => {
 	it("encodes path params", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(deleteThing, { params: { id: "a/b c" } });
+		await call(deleteThing, { account: "u1", params: { id: "a/b c" } });
 		expect(fn.mock.calls[0][0]).toBe("/api/things/a%2Fb%20c");
 		expect(fn.mock.calls[0][1].method).toBe("DELETE");
 	});
@@ -32,7 +32,7 @@ describe("call", () => {
 		"refuses the path param %j, which would collapse the URL to another endpoint",
 		async (id) => {
 			const fn = stub(new Response(null, { status: 200 }));
-			await expect(call(deleteThing, { params: { id } })).rejects.toThrow(
+			await expect(call(deleteThing, { account: "u1", params: { id } })).rejects.toThrow(
 				/Invalid path parameter "id"/
 			);
 			expect(fn).not.toHaveBeenCalled();
@@ -41,13 +41,15 @@ describe("call", () => {
 
 	it("throws when a path param is missing", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await expect(call(deleteThing, {})).rejects.toThrow(/Missing path parameter "id"/);
+		await expect(call(deleteThing, { account: "u1" })).rejects.toThrow(
+			/Missing path parameter "id"/
+		);
 		expect(fn).not.toHaveBeenCalled();
 	});
 
 	it("sends a JSON body with the content-type header and same-origin credentials", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(sync, { body: { cursor: 0, changes: [] } });
+		await call(sync, { account: "u1", body: { cursor: 0, changes: [] } });
 		const [url, init] = fn.mock.calls[0];
 		expect(url).toBe("/api/sync");
 		expect(init.method).toBe("POST");
@@ -66,8 +68,16 @@ describe("call", () => {
 
 	it("sends no x-auth-token: the session is a cookie", async () => {
 		const fn = stub(new Response(null, { status: 200 }));
-		await call(deleteThing, { params: { id: "1" }, token: "tok" });
+		await call(deleteThing, { account: "u1", params: { id: "1" }, token: "tok" });
 		expect(fn.mock.calls[0][1].headers["x-auth-token"]).toBeUndefined();
+	});
+
+	it("#222: names the account a request is meant for, and none on a public endpoint", async () => {
+		const fn = stub(new Response(null, { status: 200 }));
+		await call(sync, { account: "u1", body: { cursor: 0, changes: [] } });
+		await call(endpoints.health);
+		expect(fn.mock.calls[0][1].headers[ACCOUNT_HEADER]).toBe("u1");
+		expect(fn.mock.calls[1][1].headers[ACCOUNT_HEADER]).toBeUndefined();
 	});
 
 	it("appends a query string when one is given", async () => {
@@ -78,7 +88,7 @@ describe("call", () => {
 
 	it("returns undefined for 204", async () => {
 		stub(new Response(null, { status: 204 }));
-		expect(await call(sync, { body: { cursor: 0, changes: [] } })).toBeUndefined();
+		expect(await call(sync, { account: "u1", body: { cursor: 0, changes: [] } })).toBeUndefined();
 	});
 
 	it("returns undefined for an empty 200", async () => {

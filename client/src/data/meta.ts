@@ -1,7 +1,14 @@
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
-import type { AppDatabase, MetaKey, MetaValues } from "./db.ts";
+import type { AppDatabase, MetaKey, MetaValues, OutboxEntry } from "./db.ts";
+
+/** What the user asked for was meant for another account than the one the device or the browser's session holds (#222). */
+export class OtherAccount extends Error {
+	constructor(options?: ErrorOptions) {
+		super("Nothing was done: the account in this browser changed in another tab.", options);
+	}
+}
 
 export async function getMeta<K extends MetaKey>(
 	key: K,
@@ -49,6 +56,10 @@ export const setMode = (mode: MetaValues["mode"], database: AppDatabase = db) =>
 	setMeta("mode", mode, database);
 /** Everything unsent, including the changes the server refused (they are not sent, but they are not saved either). */
 export const countPending = (database: AppDatabase = db) => database.outbox.count();
+/** Those changes, to name the ones a user agreed to lose (`clearLocalData`). */
+export type Unsent = OutboxEntry[];
+export const listPending = (database: AppDatabase = db): Promise<Unsent> =>
+	database.outbox.toArray();
 export const countRejected = (database: AppDatabase = db) =>
 	database.outbox.filter((entry) => entry.rejected === true).count();
 

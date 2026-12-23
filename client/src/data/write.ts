@@ -135,11 +135,26 @@ export function setAfterWrite(callback: () => void) {
 	afterWrite = callback;
 }
 
-/** Runs `fn` as one write transaction, then calls the `setAfterWrite` callback and asks for persistent storage. */
-export async function write<T>(database: AppDatabase, fn: () => Promise<T>): Promise<T> {
+/**
+ * Runs `fn` as one write transaction, then calls the `setAfterWrite` callback and asks for persistent storage.
+ *
+ * What the user edits belongs to the data this tab shows. When another tab has replaced that data since, `write` throws
+ * and writes nothing, so an old draft or Undo can't reach the next account (#222). `generation` is the data the write
+ * is meant for: the one held when `write` is called. A caller that awaits something first passes the one it started
+ * with; null is for a write that fits any data.
+ */
+export async function write<T>(
+	database: AppDatabase,
+	fn: () => Promise<T>,
+	generation: string | null | undefined = database.heldGeneration
+): Promise<T> {
 	// `async () => fn()`, not `fn`: Dexie commits early when the scope function returns a native promise without being
 	// an async function itself (PrematureCommitError), and callers pass plain arrows.
-	const result = await database.transaction("rw", database.allTables, async () => fn());
+	const result = await database.transaction("rw", database.allTables, async () => {
+		if (generation && (await getMeta("node", database)) !== generation)
+			throw new Error("Nothing was saved: the data on this device was cleared in another tab.");
+		return fn();
+	});
 	afterWrite?.();
 	// Best effort and not awaited: it must neither delay nor fail the write.
 	void askForPersistentStorage(database).catch(() => undefined);

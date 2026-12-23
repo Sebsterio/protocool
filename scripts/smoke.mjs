@@ -70,6 +70,8 @@ const changes = [
 
 // The session cookie ("name=value"), kept from the last response that set one and sent on every request.
 let cookie = null;
+// The signed-in user's id: every request that acts on the account names it (ACCOUNT_HEADER in shared/src/contract.ts).
+let accountId = null;
 let signedUp = false;
 
 // expected: one status code or an array of allowed codes.
@@ -80,6 +82,7 @@ async function call(method, path, body, expected) {
 		"X-Forwarded-For": CLIENT_IP,
 	};
 	if (cookie) headers.Cookie = cookie;
+	if (accountId) headers["x-protocool-account"] = accountId;
 	const res = await fetch(BASE_URL + path, {
 		method,
 		headers,
@@ -149,7 +152,8 @@ try {
 	// Reachability only.
 	await step("GET /api/health", () => call("GET", "/api/health", undefined, 200));
 
-	await step("sign up", () => call("POST", "/api/auth/sign-up/email", user, 200));
+	const created = await step("sign up", () => call("POST", "/api/auth/sign-up/email", user, 200));
+	accountId = created.user.id;
 	signedUp = true;
 	if (!cookie) throw new Error("sign up: no session cookie set");
 

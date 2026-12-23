@@ -4,6 +4,7 @@
 // server framework, change `api()` here and the tests stay as they are.
 //
 // The app and the tests both import Mongoose through the same module, so they share one Mongoose instance.
+import { ACCOUNT_HEADER } from "@app/shared";
 import mongoose from "mongoose";
 import { METHODS as HTTP_METHODS } from "node:http";
 import request from "supertest";
@@ -113,11 +114,23 @@ export async function registerUser(overrides = {}) {
 		.send(user);
 	if (res.status !== 200)
 		throw new Error(`registerUser: ${res.status} ${JSON.stringify(res.body)}`);
-	return { ...user, id: res.body.user.id, token: cookieHeader(res) };
+	const token = cookieHeader(res);
+	accountOf.set(token, res.body.user.id);
+	return { ...user, id: res.body.user.id, token };
 }
 
-/** A request carrying the session cookie `token`, e.g. `authed("post", "/api/sync", user.token).send({})`. */
-export const authed = (method, path, token) => api()[method](path).set("Cookie", token);
+/** The user id of each session cookie that `registerUser` returned. */
+const accountOf = new Map();
+
+/**
+ * A request carrying the session cookie `token`, e.g. `authed("post", "/api/sync", user.token).send({})`. Like the
+ * client, it names the account it is meant for (ACCOUNT_HEADER, #222): the token's own user, unless `account` says
+ * otherwise (null: no header).
+ */
+export function authed(method, path, token, account = accountOf.get(token)) {
+	const req = api()[method](path).set("Cookie", token);
+	return account ? req.set(ACCOUNT_HEADER, account) : req;
+}
 
 /** Registers the two session cases (no cookie, forged cookie) for a private endpoint. Call inside its `describe`. */
 export function authGuardTests(method, path) {

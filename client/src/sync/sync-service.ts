@@ -7,9 +7,12 @@
 // must never push or pull into another account's data). It never runs twice at once: a request made during a sync
 // queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
-import { emptyTables, resetGuestDevice } from "@/data/empty-tables.ts";
-import { getCursor, getMeta, getMode, usePendingCount, useRejectedCount } from "@/data/meta.ts";
-import { ensureStarter } from "@/data/protocols.ts";
+import { readDevice } from "@/data/device.ts";
+import type { Device } from "@/data/device.ts";
+import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
+import type { ClearResult } from "@/data/empty-tables.ts";
+import { getCursor, getMode, usePendingCount, useRejectedCount } from "@/data/meta.ts";
+import type { Unsent } from "@/data/meta.ts";
 import {
 	AccountChanged,
 	applyResponse,
@@ -27,7 +30,7 @@ export type SyncStatus = "idle" | "syncing" | "error";
 export interface SyncOptions {
 	/** The id of the signed-in user, or null. Asked at every trigger, so a sign-in after the start needs no restart. */
 	userId: () => string | null;
-	/** Called once when the server answers 401 (the session ended). */
+	/** Called once when the server answers 401 (the session ended) or 409 (it is another account's by now, #222). */
 	onUnauthorized?: () => void;
 	/** Wait after the last write before syncing. */
 	debounceMs?: number;
@@ -72,7 +75,7 @@ type Config = Required<Omit<SyncOptions, "onUnauthorized">> & Pick<SyncOptions, 
 let config: Config | null = null;
 /** Resolves when the refused marks of the latest start are cleared; every run waits for it. */
 let ready: Promise<void> = Promise.resolve();
-/** Set by a 401: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
+/** Set by a 401 or a 409: the automatic triggers stop (they would only fail again). An explicit `syncNow` clears it. */
 let unauthorized = false;
 /** Set while the device's data is being cleared: no run starts (see `pauseSync`). */
 let paused = false;
@@ -140,28 +143,24 @@ export function resumeSync() {
 }
 
 /**
- * Logout, account deletion and another user's sign-in: empties the device, then writes the starter protocol again. Only
- * `sync/` clears the device (ADR 0034): a sync in flight would write the old account's data back, so it stops the
- * triggers and waits for that sync first. Leaving guest mode has its own function below.
+ * Logout, account deletion and another user's sign-in: empties the device and writes the starter protocol again, if it
+ * still holds this data and no unsent change beyond the `agreed` ones (`resetDevice`). Only `sync/` clears the device
+ * (ADR 0034): it stops the triggers and waits for a sync in flight first. Leaving guest mode has its own function below.
  */
-export async function clearLocalData(): Promise<void> {
+export async function clearLocalData(device: Device, agreed: Unsent | "all"): Promise<ClearResult> {
 	await pauseSync();
 	try {
-		await emptyTables();
-		await ensureStarter();
+		return await resetDevice(device, agreed);
 	} finally {
 		resumeSync();
 	}
 }
 
-/**
- * Leave guest mode (A-9): as `clearLocalData`, but atomic, and only while the device is still in guest mode with the
- * owner the user was told about.
- */
-export async function leaveGuestMode(owner: string | undefined): Promise<void> {
+/** Leave guest mode (A-9): as `clearLocalData`, but only in guest mode; it throws when it deletes nothing. */
+export async function leaveGuestMode(device: Device): Promise<void> {
 	await pauseSync();
 	try {
-		await resetGuestDevice(owner);
+		await resetGuestDevice(device);
 	} finally {
 		resumeSync();
 	}
@@ -192,9 +191,11 @@ async function runOnce() {
 	const userId = current?.userId();
 	if (!current || !userId || (await getMode()) === "guest") return;
 	// Only the account whose data this device holds
-	if ((await getMeta("accountId")) !== userId) return;
+	const device = await readDevice();
+	if (device.owner !== userId) return;
 	setStatus("syncing");
 	const run: Run = {
+		device,
 		accountId: userId,
 		userId: current.userId,
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
@@ -206,7 +207,7 @@ async function runOnce() {
 	} catch (error) {
 		if (error instanceof AccountChanged) {
 			setStatus("idle");
-		} else if (isApiError(error) && error.status === 401) {
+		} else if (isApiError(error) && (error.status === 401 || error.status === 409)) {
 			unauthorized = true;
 			setStatus("idle");
 			current.onUnauthorized?.();
@@ -246,8 +247,9 @@ function batch(changes: Change[], cursor: number): Change[][] {
 	return batches;
 }
 
-/** What one run knows: the account it syncs for, and a fresh timeout for each request. */
+/** What one run knows: the data and the account it syncs for, and a fresh timeout for each request. */
 interface Run {
+	device: Device;
 	accountId: string;
 	/** Asked before every request: the session may have changed during the run. */
 	userId: () => string | null;
@@ -255,7 +257,7 @@ interface Run {
 }
 
 async function push(run: Run) {
-	const changes = await pendingChanges();
+	const changes = await pendingChanges(run.device);
 	for (const changesOfRequest of batch(changes, await getCursor()))
 		await send(run, changesOfRequest);
 }
@@ -275,10 +277,14 @@ function namedChanges(error: unknown, count: number): Set<number> {
 	return found;
 }
 
-/** Stops the run when the account changed since it started (here, or in another tab). */
+/**
+ * Stops the run when the account changed since it started (here, or in another tab). The session cookie can change before
+ * either of these does, so each request also names its account, and the server refuses another one's session (#222).
+ */
 async function assertAccount(run: Run) {
-	if (run.userId() !== run.accountId || (await getMeta("accountId")) !== run.accountId)
-		throw new AccountChanged();
+	const { generation, owner } = await readDevice();
+	const isSame = generation === run.device.generation && owner === run.device.owner;
+	if (run.userId() !== run.accountId || !isSame) throw new AccountChanged();
 }
 
 /**
@@ -292,11 +298,12 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 	await assertAccount(run);
 	try {
 		const response = await call(sync, {
+			account: run.accountId,
 			body: { cursor: await getCursor(), changes },
 			signal: run.signal(),
 		});
 		// Accepted and ignored changes are both done. The response also carries the pull for this cursor.
-		await applyResponse(run.accountId, response, [...response.accepted, ...response.ignored]);
+		await applyResponse(run.device, response, [...response.accepted, ...response.ignored]);
 	} catch (error) {
 		const named = namedChanges(error, changes.length);
 		if (named.size === 0) throw error;
@@ -314,10 +321,11 @@ async function pull(run: Run) {
 	for (;;) {
 		await assertAccount(run);
 		const response = await call(sync, {
+			account: run.accountId,
 			body: { cursor: await getCursor(), changes: [] },
 			signal: run.signal(),
 		});
-		await applyResponse(run.accountId, response, []);
+		await applyResponse(run.device, response, []);
 		if (!response.more) return;
 	}
 }

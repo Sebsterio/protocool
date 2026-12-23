@@ -23,16 +23,21 @@ const AccountPage = ({
 	leaveGuest,
 	clearError,
 }: AccountPageProps) => {
-	const [form, setForm] = useState<AuthFormMode | null>(null);
+	const [opened, setOpened] = useState<{ mode: AuthFormMode; userId: string | undefined } | null>(
+		null
+	);
+	// A signed-in user's form is for their account only. When the tab becomes another user's, it closes: a second click on
+	// a refused Delete account would delete that user's account (#222)
+	const form = opened && (!opened.userId || opened.userId === user?.id) ? opened.mode : null;
 
 	const openForm = (mode: AuthFormMode) => {
 		clearError();
-		setForm(mode);
+		setOpened({ mode, userId: user?.id });
 	};
 
 	const closeForm = () => {
 		clearError();
-		setForm(null);
+		setOpened(null);
 	};
 
 	return (

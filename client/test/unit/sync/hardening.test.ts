@@ -13,16 +13,12 @@
 // The server's answers are scripted (support/fake-sync-server.ts); which changes the real server refuses, ignores and
 // sends back is tested in test/api/sync.test.js. `harness.start()` then `await syncNow()` is two runs.
 import { db } from "@/data/db.ts";
-import { enqueueAll } from "@/data/local-data.ts";
-import { countPending, getCursor, setMeta, setMode } from "@/data/meta.ts";
+import { readDevice } from "@/data/device.ts";
+import { enqueueAll, joinDevice } from "@/data/local-data.ts";
+import { countPending, getCursor, getNode, setCursor, setMeta, setMode } from "@/data/meta.ts";
 import { ensureStarter, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
-import {
-	clearLocalData,
-	getSyncStatus,
-	leaveGuestMode,
-	syncNow,
-	useSyncStatus,
-} from "@/sync/sync-service.ts";
+import { AccountChanged, pendingChanges } from "@/data/sync-store.ts";
+import { getSyncStatus, leaveGuestMode, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import type { Hlc, PulledChange } from "@app/shared";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +33,7 @@ import {
 	remoteStamp,
 	shiftStamp,
 } from "../support/builders.ts";
+import { clearDevice } from "../support/clear-device.ts";
 import { saveEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import type { Failure } from "../support/fake-sync-server.ts";
@@ -212,6 +209,33 @@ describe("only the account the device holds is synced", () => {
 	});
 });
 
+describe("the device's data is replaced while a request is out (#222)", () => {
+	it("#222: an answer for the same account, cleared and joined again meanwhile, writes nothing", async () => {
+		await setCursor(40);
+		fake.pull(40, async () => {
+			// Another tab: logged out and signed in again as the same user
+			await db.transaction("rw", db.allTables, async () => {
+				for (const table of db.allTables) await table.clear();
+				await getNode();
+			});
+			await joinDevice(USER);
+			return page([live(41, ID_A, "Late", remoteStamp())], 41);
+		});
+		harness.start();
+		await until(() => fake.requests.length === 1 && getSyncStatus() === "idle");
+		// The cursor would skip the 40 changes before it, which the device doesn't have any more
+		expect(await getCursor()).toBe(0);
+		expect(await getProtocol(ID_A)).toBeUndefined();
+	});
+
+	it("#222: the outbox is read only from the data the sync runs for", async () => {
+		await saveProtocol(ID_A, protocolData("A"));
+		const device = await readDevice();
+		await setMeta("accountId", "another-account");
+		await expect(pendingChanges(device)).rejects.toBeInstanceOf(AccountChanged);
+	});
+});
+
 describe("the account is checked before every request", () => {
 	it("the user changing between two pulled pages stops the run: the second page is never requested", async () => {
 		let user = USER;
@@ -239,7 +263,7 @@ describe("clearing the local data during a sync", () => {
 		await until(() => fake.requests.length === 1);
 
 		let cleared = false;
-		const clearing = clearLocalData().then(() => (cleared = true));
+		const clearing = clearDevice().then(() => (cleared = true));
 		await flushIo(); // nothing to wait for: the clear is held behind the open request
 		expect(cleared).toBe(false); // waits for the sync in flight
 		gate.resolve();
@@ -264,7 +288,7 @@ describe("clearing the local data during a sync", () => {
 		await setMode("guest"); // chosen while the request is out
 
 		let left = false;
-		const leaving = leaveGuestMode(USER).then(() => (left = true));
+		const leaving = leaveGuestMode(await readDevice()).then(() => (left = true));
 		await flushIo();
 		expect(left).toBe(false);
 		gate.resolve();
@@ -283,7 +307,7 @@ describe("clearing the local data during a sync", () => {
 		await until(() => fake.requests.length === 1);
 		const queued = syncNow();
 
-		const clearing = clearLocalData();
+		const clearing = clearDevice();
 		const during = syncNow();
 		window.dispatchEvent(new Event("online"));
 		gate.resolve();
@@ -304,7 +328,7 @@ describe("clearing the local data during a sync", () => {
 	it("ADR 0034: when clearing fails, the data is kept and sync works again", async () => {
 		await saveProtocol(ID_A, protocolData("Kept"));
 		vi.spyOn(db.meta, "clear").mockRejectedValueOnce(new Error("disk"));
-		await expect(clearLocalData()).rejects.toThrow("disk");
+		await expect(clearDevice()).rejects.toThrow("disk");
 		expect((await listSavedProtocols()).map((p) => p.id)).toEqual([ID_A]);
 
 		fake.push(0, storedFrom(1));

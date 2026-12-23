@@ -1,5 +1,6 @@
 // #38: a failing route handler used to take the whole server down. This runs the real server/server.ts in a child process,
 // the way production does.
+import { ACCOUNT_HEADER } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import { startServer, useChildServer } from "./child-server.js";
@@ -24,9 +25,15 @@ async function sendBadSync(base) {
 	});
 	expect(reg.status).toBe(200);
 	const cookie = cookieHeader(reg);
+	const { user } = await reg.json();
 	return fetch(`${base}/api/sync`, {
 		method: "POST",
-		headers: { "content-type": "application/json", origin: process.env.APP_URL, cookie },
+		headers: {
+			"content-type": "application/json",
+			origin: process.env.APP_URL,
+			cookie,
+			[ACCOUNT_HEADER]: user.id,
+		},
 		body: JSON.stringify({}),
 		signal: AbortSignal.timeout(10_000),
 	});

@@ -1,6 +1,7 @@
 // Better Auth (M4 step 8, ADR 0024): sign-up, sign-in, the session, sign-out, the cookie, #33, #36 (sessions) and #37.
 // It replaces the M2 tests of the JWT endpoints (GET /api/auth, POST /api/auth/register|login|delete), which are gone.
 // Rate limits are in auth-rate-limit.test.js and account deletion (#39) in auth-delete.test.js.
+import { ACCOUNT_HEADER } from "@app/shared";
 import { fromNodeHeaders } from "better-auth/node";
 import pino from "pino";
 import request from "supertest";
@@ -652,13 +653,14 @@ describe("Better Auth's origin check (a real server, NODE_ENV=development)", () 
 			env: { NODE_ENV: "development" },
 		});
 		const appOrigin = process.env.APP_URL;
-		const post = (path, origin, body = {}, cookie) =>
+		const post = (path, origin, body = {}, cookie, account) =>
 			fetch(`${base}${path}`, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
 					...(origin ? { origin } : {}),
 					...(cookie ? { cookie } : {}),
+					...(account ? { [ACCOUNT_HEADER]: account } : {}),
 				},
 				body: JSON.stringify(body),
 			});
@@ -667,6 +669,7 @@ describe("Better Auth's origin check (a real server, NODE_ENV=development)", () 
 		const up = await post("/api/auth/sign-up/email", appOrigin, { name: "Ann", ...credentials });
 		expect(up.status).toBe(200);
 		const cookie = cookieHeader(up);
+		const { id } = (await up.json()).user;
 
 		for (const path of ["/api/auth/sign-up/email", "/api/auth/sign-in/email"]) {
 			const other = await post(path, "https://evil.example", {
@@ -681,12 +684,12 @@ describe("Better Auth's origin check (a real server, NODE_ENV=development)", () 
 		expect(missing.status).toBe(403);
 		expect(await missing.json()).toMatchObject({ code: "MISSING_OR_NULL_ORIGIN" });
 
-		const evil = await post("/api/auth/sign-out", "https://evil.example", {}, cookie);
+		const evil = await post("/api/auth/sign-out", "https://evil.example", {}, cookie, id);
 		expect(evil.status).toBe(403);
 		const still = await fetch(`${base}/api/auth/get-session`, { headers: { cookie } });
 		expect((await still.json()).user.email).toBe("ann@example.test");
 
-		expect((await post("/api/auth/sign-out", appOrigin, {}, cookie)).status).toBe(200);
+		expect((await post("/api/auth/sign-out", appOrigin, {}, cookie, id)).status).toBe(200);
 	}, 60_000);
 });
 
