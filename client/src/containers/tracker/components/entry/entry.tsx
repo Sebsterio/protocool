@@ -21,11 +21,9 @@ export interface EntryProps {
 	/** Opens the cell, or picks it as Duplicate's destination; its entry is read then. */
 	openCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
-	/**
-	 * Its day is in full view. Tab skips the others: focusing one would scroll the days, which draws more of them, so Tab
-	 * would jump away from today and might never leave the table.
-	 */
+	/** Tab reaches this cell; the arrow keys reach the others (T-12). */
 	isTabStop: boolean;
+	onFocus: (cell: CellRef) => void;
 }
 
 // One cell of the tracker (T-6 to T-9). Its markers: `data-level` (planned or done) and `data-intensity` (the level
@@ -39,6 +37,7 @@ const Entry = ({
 	openCell,
 	isPickingDate,
 	isTabStop,
+	onFocus,
 }: EntryProps) => {
 	const level = entry?.level ?? null;
 	const state = levelState(level);
@@ -60,9 +59,10 @@ const Entry = ({
 		<button
 			type="button"
 			id={trackerCellId(date, target.id)}
-			tabIndex={isTabStop ? undefined : -1}
+			tabIndex={isTabStop ? 0 : -1}
 			className={entryClass}
 			style={entryStyles}
+			onFocus={() => onFocus({ date, targetId: target.id })}
 			onClick={() => openCell({ date, targetId: target.id })}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}

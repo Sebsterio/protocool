@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 import "./column.scss";
 
@@ -9,9 +9,20 @@ interface ColumnProps {
 	isSide?: boolean;
 	/** The side column is wide enough for the targets' names (T-4). */
 	isExpanded?: boolean;
+	/** Makes the cells grid cells with these ids. */
+	gridCellIds?: string[];
+	bodyProps?: HTMLAttributes<HTMLElement>;
 }
 
-const Column = ({ head, body, isToday, isSide, isExpanded }: ColumnProps) => {
+const Column = ({
+	head,
+	body,
+	isToday,
+	isSide,
+	isExpanded,
+	gridCellIds,
+	bodyProps,
+}: ColumnProps) => {
 	let classes = "tracker-column";
 	if (isToday) classes += " tracker-column--today";
 	if (isSide) classes += " tracker-column--side";
@@ -27,9 +38,13 @@ const Column = ({ head, body, isToday, isSide, isExpanded }: ColumnProps) => {
 				))}
 			</div>
 
-			<div className="tracker-column__body">
+			<div className="tracker-column__body" {...bodyProps}>
 				{body.map((cell, i) => (
-					<div className="tracker-column__cell" key={i}>
+					<div
+						className="tracker-column__cell"
+						key={i}
+						{...(gridCellIds && { role: "gridcell", id: gridCellIds[i] })}
+					>
 						{cell}
 					</div>
 				))}

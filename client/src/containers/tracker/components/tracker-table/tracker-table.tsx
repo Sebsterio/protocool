@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import type { Dispatch, HTMLAttributes, ReactNode, RefObject, SetStateAction } from "react";
+import { flushSync } from "react-dom";
 
 import { columnsInView } from "../../tracker.utils";
 import type { ColumnRange } from "../../tracker.utils";
@@ -18,6 +19,10 @@ interface TrackerTableProps {
 	/** Told which columns are in full view, whenever that may have changed. */
 	setInView: Dispatch<SetStateAction<ColumnRange | null>>;
 	cellSize: number;
+	/** There is a cell for the keyboard to go to. */
+	hasCells: boolean;
+	/** The keyboard's way around the cells. */
+	handlers: Pick<HTMLAttributes<HTMLElement>, "onFocus" | "onBlur" | "onKeyDown">;
 }
 
 const TrackerTable = ({
@@ -27,6 +32,8 @@ const TrackerTable = ({
 	setFirstDayRendered,
 	setInView,
 	cellSize,
+	hasCells,
+	handlers,
 }: TrackerTableProps) => {
 	const TABLE_X_PADDING = 15 * cellSize;
 	const SCROLL_X_THRESHOLD = cellSize;
@@ -84,47 +91,47 @@ const TrackerTable = ({
 
 	// ------------------------- Scroll --------------------------
 
-	// "Shift" cols by as many as fill the space &&
-	// jump-scroll by their width to appear static in relation cols
-	const fakeScroll = (sign: number, space: number) => {
-		const stepsToShift = sign * Math.abs(Math.ceil(space / cellSize));
-		setFirstDayRendered((firstDayRendered) => firstDayRendered + stepsToShift * 1);
-		if (tableRef.current) tableRef.current.scrollLeft -= stepsToShift * cellSize;
-	};
-
-	// "Shift" cols by a number of steps &&
-	// adjust fakePadding to keep tableContent within visible part of table
-	const moveContent = (sign: number, buffer: number) => {
-		const stepsToShift = sign * (Math.abs(Math.ceil(buffer / cellSize)) + 1);
-		setFirstDayRendered((firstDayRendered) => firstDayRendered + stepsToShift);
-		setPaddingLeft(paddingLeft + stepsToShift * cellSize);
-		setPaddingRight(paddingRight - stepsToShift * cellSize);
-	};
-
 	const handleScroll = () => {
-		if (!tableRef.current) return;
+		const table = tableRef.current;
+		if (!table) return;
 		updateInView();
-		const { scrollLeft, offsetWidth, scrollWidth } = tableRef.current;
-		const scrollRight = scrollWidth - offsetWidth - scrollLeft;
+		const scrollRange = table.scrollWidth - table.offsetWidth;
+		let days = 0; // how far the cols move, in the end
+		let paddingSteps = 0;
 
-		// Scrolling near table edge
-		if (scrollLeft < SCROLL_X_THRESHOLD_NEAR_EDGE) {
-			const surplusSpace = SCROLL_X_THRESHOLD_NEAR_EDGE - scrollLeft;
-			fakeScroll(-1, surplusSpace);
-		} else if (scrollRight < SCROLL_X_THRESHOLD_NEAR_EDGE) {
-			const surplusSpace = SCROLL_X_THRESHOLD_NEAR_EDGE - scrollRight;
-			fakeScroll(1, surplusSpace);
-		}
+		// Near the table's edge: "shift" cols by as many as fill the space &&
+		// jump-scroll by their width to appear static in relation to cols
+		const jump = (sign: number, space: number) => {
+			const steps = sign * Math.ceil(space / cellSize);
+			days += steps;
+			table.scrollLeft -= steps * cellSize;
+		};
+		const spaceRight = scrollRange - table.scrollLeft;
+		if (table.scrollLeft < SCROLL_X_THRESHOLD_NEAR_EDGE)
+			jump(-1, SCROLL_X_THRESHOLD_NEAR_EDGE - table.scrollLeft);
+		else if (spaceRight < SCROLL_X_THRESHOLD_NEAR_EDGE)
+			jump(1, SCROLL_X_THRESHOLD_NEAR_EDGE - spaceRight);
 
-		// Scrolling near tableContent edge (i.e. getting near fakePadding)
-		else {
-			// Width of tableContent sections that aren't visible on either side
-			const bufferLeft = scrollLeft - paddingLeft;
-			const bufferRight = scrollRight - paddingRight;
+		// Near the tableContent's edge (i.e. getting near fakePadding), also after a jump: "shift" cols by a number of steps &&
+		// adjust fakePadding to keep tableContent within visible part of table
+		const moveContent = (sign: number, buffer: number) => {
+			paddingSteps = sign * (Math.abs(Math.ceil(buffer / cellSize)) + 1);
+			days += paddingSteps;
+		};
+		// Width of tableContent sections that aren't visible on either side
+		const bufferLeft = table.scrollLeft - paddingLeft;
+		const bufferRight = scrollRange - table.scrollLeft - paddingRight;
+		if (bufferLeft < SCROLL_X_THRESHOLD) moveContent(-1, bufferLeft);
+		else if (bufferRight < SCROLL_X_THRESHOLD) moveContent(1, bufferRight);
 
-			if (bufferLeft < SCROLL_X_THRESHOLD) moveContent(-1, bufferLeft);
-			else if (bufferRight < SCROLL_X_THRESHOLD) moveContent(1, bufferRight);
-		}
+		if (!days && !paddingSteps) return;
+		// Drawn at once, and with every day in view: a key pressed before a later render would find the cells in the wrong
+		// place, and a focused cell that isn't drawn loses the focus
+		flushSync(() => {
+			setFirstDayRendered((firstDayRendered) => firstDayRendered + days);
+			setPaddingLeft(paddingLeft + paddingSteps * cellSize);
+			setPaddingRight(paddingRight - paddingSteps * cellSize);
+		});
 	};
 
 	// ------------------------- Render --------------------------
@@ -136,7 +143,9 @@ const TrackerTable = ({
 			onScroll={handleScroll}
 			role="region"
 			aria-label="Tracker table"
-			tabIndex={0}
+			// Tab goes to a cell instead, if there is one (A-7). The table still takes the focus of a cell that is gone
+			tabIndex={hasCells ? -1 : 0}
+			{...handlers}
 		>
 			<div className="tracker-table__side" ref={side}>
 				{sideColumn}

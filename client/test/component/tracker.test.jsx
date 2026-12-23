@@ -248,13 +248,13 @@ describe("Tracker page", () => {
 });
 
 describe("Tracker table keyboard access (#115)", () => {
-	it("A-7: exposes the scrollable table as a focusable, named region", async () => {
+	it("A-7, T-12: the scrollable table is a named region, and Tab goes to a cell in it", async () => {
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
 		const region = screen.getByRole("region", { name: "Tracker table" });
-		expect(region).toHaveAttribute("tabindex", "0");
-		region.focus();
-		expect(region).toHaveFocus();
+		expect(region).toHaveAttribute("tabindex", "-1");
+		const cells = await within(region).findAllByRole("button", { name: /, empty$/ });
+		expect(cells.filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
 	});
 });

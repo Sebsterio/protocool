@@ -130,6 +130,44 @@ export class TrackerPage {
 		);
 	}
 
+	// How far the cell sticks out of the part of the table that the target column, the dates and the edges leave free
+	hiddenPart(cell) {
+		return cell.evaluate((button) => {
+			const table = button.closest(".tracker-table");
+			const [box, view] = [button.getBoundingClientRect(), table.getBoundingClientRect()];
+			const left = table.querySelector(".tracker-table__side").getBoundingClientRect().right;
+			const top = button
+				.closest(".tracker-column")
+				.querySelector(".tracker-column__head")
+				.getBoundingClientRect().bottom;
+			return Math.max(
+				0,
+				left - box.left,
+				box.right - view.left - table.clientWidth,
+				top - box.top,
+				box.bottom - view.top - table.clientHeight
+			);
+		});
+	}
+
+	// The focused cell's target, its distance from today in days, and how much of it is hidden
+	async focusedCell() {
+		const cell = this.table.locator(".entry:focus");
+		const name = (await cell.textContent()).split(", ");
+		const today = await this.page.evaluate(() => new Date().toDateString());
+		return {
+			target: name[0],
+			day: Math.round((Date.parse(name[1]) - Date.parse(today)) / 86_400_000),
+			hidden: Math.floor(await this.hiddenPart(cell)),
+		};
+	}
+
+	nextFrame() {
+		return this.page.evaluate(
+			() => new Promise((resolve) => globalThis.requestAnimationFrame(() => resolve()))
+		);
+	}
+
 	scrollPosition() {
 		return this.table.evaluate((table) => table.scrollLeft);
 	}
@@ -159,6 +197,16 @@ export class TrackerPage {
 			await this.page.keyboard.press(key);
 		}
 		await expect(locator).toBeFocused();
+	}
+
+	// Focuses today's cell with the keyboard only (T-12). `tabTo` reaches just the one cell that is the Tab stop
+	async keyToToday(target) {
+		const cells = this.table.locator(".entry:focus");
+		for (let i = 0; i < 30 && !(await cells.count()); i++) await this.page.keyboard.press("Tab");
+		const today = this.todayCell(target);
+		for (let i = 0; i < 30 && !(await this.isFocused(today)); i++)
+			await this.page.keyboard.press("ArrowDown");
+		await expect(today).toBeFocused();
 	}
 
 	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
