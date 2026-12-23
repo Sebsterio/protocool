@@ -32,8 +32,10 @@ const AccountPage = ({
 		null
 	);
 	// A signed-in user's form is for their account only. When the tab becomes another user's, it closes: a second click on
-	// a refused Delete account would delete that user's account (#222)
-	const form = opened && (!opened.userId || opened.userId === user?.id) ? opened.mode : null;
+	// a refused Delete account would delete that user's account (#222). For good: it doesn't open again when they return
+	const isStale = !!opened?.userId && opened.userId !== user?.id;
+	if (isStale) setOpened(null);
+	const form = opened && !isStale ? opened.mode : null;
 
 	const openForm = (mode: AuthFormMode) => {
 		clearError();

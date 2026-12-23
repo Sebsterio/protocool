@@ -32,8 +32,9 @@ const AccountPageContainer = () => {
 	const { isPending, commit } = useCommit();
 	// Live: another tab may write while the confirmation is open
 	const unsent = usePendingCount() ?? 0;
-	// The confirmation no longer applies once another tab has changed what the device is used for
+	// The confirmation no longer applies once the device is used in another way: it closes for good
 	const isAsking = asking !== null && (asking.action === "leave" ? isGuest : canClearDevice);
+	if (asking && !isAsking) setAsking(null);
 
 	// Both delete everything but the device settings, so they ask first
 	const ask = (action: "leave" | "clear") => () => {
@@ -92,6 +93,8 @@ const AccountPageContainer = () => {
 								? `Unsent changes: ${unsent}. They can't be recovered.`
 								: "All its changes have been sent."}{" "}
 							To keep it on this device, cancel and log in to that account first.
+							{asking.action === "clear" &&
+								" If that account was deleted, this may be the last copy of its data."}
 						</p>
 					) : (
 						<p>To keep them, cancel and create an account or log in first.</p>

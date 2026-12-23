@@ -99,9 +99,16 @@ const SIGNED_OUT = "You're signed out. Sign in again first.";
 const CLEAR_AGAIN = 'To delete its data here, use "Clear this device".';
 const LOGGED_OUT_NOT_CLEARED = `You're logged out, but this device still holds your account's data. ${CLEAR_AGAIN}`;
 const DELETED_NOT_CLEARED = `Your account was deleted, but this device still holds its data. ${CLEAR_AGAIN}`;
-const MAYBE_DELETED = `Your session has ended, and the server didn't confirm the deletion. If you can't log in any more, your account is deleted. ${CLEAR_AGAIN}`;
+// Sent, but not confirmed: only the answer may have been lost
+const IF_NO_LOGIN = "If you can't log in any more, your account is deleted.";
+const MAYBE_DELETED = `Your session has ended, and the server didn't confirm the deletion. ${IF_NO_LOGIN}`;
+const MAYBE_DELETED_REPLACED = `This browser is signed in to another account now, and the server didn't confirm the deletion. ${IF_NO_LOGIN}`;
+const NOT_CONFIRMED =
+	"The server didn't confirm the deletion, and you're still logged in. Try again in a moment.";
 const UNKNOWN_IF_DELETED =
-	"The server couldn't be reached, so your account may or may not be deleted. Check your connection and try again.";
+	"The server didn't answer properly, so your account may or may not be deleted. Try again in a moment.";
+const SESSION_UNKNOWN =
+	"Nothing was deleted: couldn't check whether you're still logged in. Check your connection and try again.";
 const SIGNED_IN_AGAIN =
 	"Nothing was deleted: you're signed in again. Log out to clear this device.";
 const DEVICE_CHANGED = "Nothing was deleted: the data on this device changed meanwhile.";
@@ -160,6 +167,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// older answer that arrives late would undo a newer one
 	const decisions = useRef(0);
 
+	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
+	const unconfirmedDeletion = useRef<string | null>(null);
+
 	const setSessionUser = useCallback((next: SessionUser | null) => {
 		decisions.current++;
 		userRef.current = next;
@@ -205,7 +215,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				// outbox. When the data is gone too, there is nothing left to sync.
 				const previous = userRef.current;
 				if (previous && previous.id === owner && session?.id !== owner)
-					showAlert(session ? SESSION_REPLACED : SESSION_EXPIRED);
+					showAlert(
+						session
+							? SESSION_REPLACED
+							: unconfirmedDeletion.current === owner
+								? `${MAYBE_DELETED} ${CLEAR_AGAIN}`
+								: SESSION_EXPIRED
+					);
 				// A session of someone else than the account the device holds isn't ours to sync. In guest mode nothing syncs, so
 				// the tab mustn't look signed in
 				const next = session && session.id === owner && !isGuest ? session : null;
@@ -323,6 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const join = useCallback(
 		async (user: SessionUser) => {
+			unconfirmedDeletion.current = null; // the account they signed in to exists
 			try {
 				if (!(await joinAccount(user, () => setSessionUser(user)))) await abandon(user);
 			} catch (error) {
@@ -343,16 +360,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[join]
 	);
 
-	// Another tab may have signed in to the device's account again. Offline, or with a server that is slow to answer, this
-	// tab's user stays as they are
+	// Another tab may have signed in to the device's account again. Resolves false, with this tab's user as they were, when
+	// the server can't be reached or is slow to answer
 	const lookUpBriefly = useCallback(
-		() => Promise.race([lookUp(), new Promise((resolve) => setTimeout(resolve, BRIEF_LOOKUP_MS))]),
+		() =>
+			Promise.race([
+				lookUp(),
+				new Promise<false>((resolve) => setTimeout(resolve, BRIEF_LOOKUP_MS, false)),
+			]),
 		[lookUp]
 	);
 
 	const continueAsGuest = useCallback(async () => {
 		const device = await readShownDevice();
-		// Guest mode would stop the sync of an account that is signed in again. Without an owner there is nothing to ask about
+		// Guest mode would stop the sync of an account that is signed in again. Without an owner there is nothing to ask
+		// about. When the lookup gives no answer, the choice holds
 		if (device.owner) await lookUpBriefly();
 		if (userId() !== null) return;
 		setSessionUser(null); // an answer that is still on its way comes too late
@@ -427,31 +449,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			forAccount(async (id) => {
 				const device = await readDevice();
 				if (device.owner !== id) throw new OtherAccount();
+				unconfirmedDeletion.current = id;
 				try {
 					await authApi.deleteAccount(password, id);
 				} catch (error) {
 					const status = isApiError(error) ? error.status : undefined;
-					if (status !== undefined && status < 500 && status !== 401) throw error;
+					if (status !== undefined && status < 500 && status !== 401) {
+						unconfirmedDeletion.current = null; // refused
+						throw error;
+					}
 					// No answer, a server error or no session: the account may be deleted all the same, by this try or an earlier
-					// one. While its session goes on, it isn't. Without one it can also be an expired session, so the data is for
-					// the user to clear.
+					// one, or be deleted in a moment. The session goes with it, but it can also just have expired, so the data is
+					// for the user to clear.
+					const failure = (message: string) => new Error(message, { cause: error });
 					const session = await authApi.getSession().catch(() => undefined);
-					if (session === undefined) throw new Error(UNKNOWN_IF_DELETED, { cause: error });
-					if (session) throw error;
+					if (session === undefined) throw failure(UNKNOWN_IF_DELETED);
+					if (session?.id === id) throw failure(NOT_CONFIRMED);
+					if (session) {
+						await refresh();
+						throw failure(MAYBE_DELETED_REPLACED);
+					}
 					setSessionUser(null);
-					throw new Error(MAYBE_DELETED, { cause: error });
+					// Another tab may have cleared the device meanwhile
+					const isStillHere = (await readDevice()).owner === id;
+					throw failure(isStillHere ? `${MAYBE_DELETED} ${CLEAR_AGAIN}` : MAYBE_DELETED);
 				}
 				setSessionUser(null);
 				await clearAfter(DELETED_NOT_CLEARED, id, device, "all");
 			}),
-		[forAccount, setSessionUser]
+		[forAccount, refresh, setSessionUser]
 	);
 
 	const clearDevice = useCallback(
 		async (device: Device) => {
 			const agreed = await listPending();
-			await lookUpBriefly();
+			// A session that goes on would bring the data back on the next load, so not without an answer (as Log out, #36)
+			const isKnown = await lookUpBriefly();
 			if (userId() !== null) throw new Error(SIGNED_IN_AGAIN);
+			if (!isKnown) throw new Error(SESSION_UNKNOWN);
 			if ((await clearLocalData(device, agreed)) !== "cleared") throw new Error(DEVICE_CHANGED);
 		},
 		[lookUpBriefly, userId]

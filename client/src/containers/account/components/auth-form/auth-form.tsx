@@ -17,6 +17,8 @@ type Submit = (data: AuthFormData) => void;
 export interface AuthFormProps {
 	mode: AuthFormMode;
 	goBack: () => void;
+	/** An action is under way: it can't be sent again. */
+	isPending: boolean;
 	login: Submit;
 	register: Submit;
 	update: Submit;
@@ -24,7 +26,16 @@ export interface AuthFormProps {
 	remove: Submit;
 }
 
-const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: AuthFormProps) => {
+const AuthForm = ({
+	mode,
+	goBack,
+	isPending,
+	login,
+	register,
+	update,
+	connect,
+	remove,
+}: AuthFormProps) => {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -58,6 +69,7 @@ const AuthForm = ({ mode, goBack, login, register, update, connect, remove }: Au
 		<Button
 			primary={mode === "login" || mode === "register"}
 			text={label}
+			disabled={isPending}
 			handler={() => handler({ name, email, password, newPassword })}
 		/>
 	);
