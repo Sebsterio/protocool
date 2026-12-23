@@ -75,7 +75,7 @@ export const ErrorCode = z.enum([
 	"conflict", // 409: the session is another account's than the one the request names (ACCOUNT_HEADER)
 	"payload_too_large", // 413
 	"unsupported_media_type", // 415
-	"too_many_requests", // 429 (Better Auth's limiter, step 8)
+	"too_many_requests", // 429 (Better Auth's limiter, and an account's own limits: server/limits.ts)
 	"internal", // 500
 	"unavailable", // 503 (health)
 ]);

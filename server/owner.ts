@@ -54,8 +54,9 @@ export async function deleteAccount(userId: string): Promise<void> {
 		await mongoose.connection.collection(USERS).deleteOne({ _id: id }, { session });
 		for (const name of OWNED_BY_USER)
 			await mongoose.connection.collection(name).deleteMany({ userId: id }, { session });
-		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, SyncCounter])
+		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord])
 			await Model.deleteMany({ userId: id }, { session });
+		await SyncCounter.deleteMany({ userId: id }, { session });
 		// Published copies are deleted with their author's account (#122)
 		await PublicProtocol.deleteMany({ authorId: id }, { session });
 	});

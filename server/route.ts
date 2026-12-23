@@ -4,8 +4,9 @@
 //   2. the session check for `auth: "required"` (401 `unauthorized`);
 //   3. for the same endpoints, the account the request is meant for (ACCOUNT_HEADER) against the session's user (400
 //      `bad_request` when it is missing, 409 `conflict` when it is another one);
-//   4. Zod parsing of params, query and body (400 `bad_request` with `fields`);
-//   5. the handler, which gets only the parsed values and the session's user id, and returns the response body.
+//   4. for the same endpoints, the account's rate limit (429 `too_many_requests`, #134);
+//   5. Zod parsing of params, query and body (400 `bad_request` with `fields`);
+//   6. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
 import {
 	ACCOUNT_HEADER,
@@ -49,6 +50,8 @@ export interface RouteOptions {
 	checkResponses: boolean;
 	/** Better Auth, for the session. */
 	getAuth: () => Auth;
+	/** Counts a request of this account, and throws when it has made too many. */
+	limitRate: (userId: string) => void;
 }
 
 /** At most this many failing paths are named in a 400 (ErrorBody.fields). */
@@ -59,7 +62,7 @@ const MAX_SEGMENT = 40;
 /** Builds the route() for an app. */
 export function createRoute(
 	app: Express,
-	{ appOrigin, checkResponses, getAuth }: RouteOptions
+	{ appOrigin, checkResponses, getAuth, limitRate }: RouteOptions
 ): Route {
 	return (endpoint, handler) => {
 		const { method, path, auth, request, response } = endpoint;
@@ -77,7 +80,10 @@ export function createRoute(
 			const problem = user && accountProblem(req.get(ACCOUNT_HEADER), user.id);
 			if (problem) throw new HttpError(problem.status, problem.code, problem.message);
 
-			// 4. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
+			// 4. The rate limit
+			if (user) limitRate(user.id);
+
+			// 5. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
 			const issues: string[] = [];
 			const params = parse(request.params, req.params, "params", issues);
 			const query = parse(request.query, req.query, "query", issues);
@@ -86,7 +92,7 @@ export function createRoute(
 			else if (!isEmpty(req.body)) issues.push("body");
 			if (issues.length) throw badRequest(issues);
 
-			// 5. The handler.
+			// 6. The handler.
 			// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the parsed parts are `unknown` per endpoint; the schemas just validated them as this endpoint's input
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
 				typeof endpoint

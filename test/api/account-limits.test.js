@@ -1,0 +1,208 @@
+// #134: what one account may use: synced data, published copies and requests per minute (server/limits.ts).
+import { ACCOUNT_HEADER, SYNC_LIMITS } from "@app/shared";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { describe, expect, it, vi } from "vitest";
+
+import { createApp } from "../../server/app.ts";
+import {
+	MAX_PUBLISHED,
+	MAX_PUBLISHED_PER_DAY,
+	MAX_SYNC_BYTES,
+	RECORD_OVERHEAD_BYTES,
+} from "../../server/limits.ts";
+import { createLogger } from "../../server/logger.ts";
+import { createRateLimiter } from "../../server/rate-limit.ts";
+
+import { ORIGIN, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
+import {
+	LIBRARY,
+	day,
+	entryChange,
+	post,
+	publishBody,
+	refOf,
+	stampAt,
+	targetData,
+	tombstone,
+} from "./sync-helpers.js";
+
+useDatabase();
+
+const raw = (name) => mongoose.connection.db.collection(name);
+const TARGET = "standard-arms";
+const sizeOf = (change) => RECORD_OVERHEAD_BYTES + Buffer.byteLength(JSON.stringify(change.data));
+const T = Date.now() - 60_000;
+/** A new entry on its own day, with notes of this length. */
+const entry = (n, { notes = 0, ms = 0 } = {}) =>
+	entryChange(day(n), TARGET, stampAt(T + ms), notes ? { notes: "é".repeat(notes) } : {});
+const push = (user, changes) => post(user, { cursor: 0, changes });
+const usedBytes = async () => (await raw("syncCounters").findOne({})).bytes;
+/** Leaves this much room in the account's storage. The account must have pushed something. */
+const leaveRoom = (room) =>
+	raw("syncCounters").updateOne({}, { $set: { bytes: MAX_SYNC_BYTES - room } });
+
+describe("#134: the storage limit of synced data", () => {
+	it("counts each record once, at its present size in UTF-8 bytes", async () => {
+		const user = await registerUser();
+		const long = entry(0, { notes: 500 });
+		const other = entry(1);
+		await push(user, [long, other]);
+		expect(await usedBytes()).toBe(sizeOf(long) + sizeOf(other));
+		// The same request again changes nothing
+		await push(user, [long, other]);
+		expect(await usedBytes()).toBe(sizeOf(long) + sizeOf(other));
+
+		const short = entry(0, { ms: 1 });
+		await push(user, [short]);
+		expect(await usedBytes()).toBe(sizeOf(short) + sizeOf(other));
+		await push(user, [tombstone("entry", short.id, stampAt(T + 2))]);
+		expect(await usedBytes()).toBe(RECORD_OVERHEAD_BYTES + sizeOf(other));
+	});
+
+	it("names the changes that don't fit, stores nothing, and takes the others when they are sent again", async () => {
+		const user = await registerUser();
+		await push(user, [entry(0)]);
+		const [small, big, last] = [entry(1), entry(2, { notes: 900 }), entry(3)];
+		await leaveRoom(sizeOf(small) + sizeOf(last));
+
+		const res = await push(user, [small, big, last]);
+		expect(res.status).toBe(400);
+		expect(res.body.error).toEqual({
+			code: "bad_request",
+			message: "Your account's storage is full",
+			fields: ["changes.1"],
+		});
+		expect(await raw("entries").countDocuments()).toBe(1);
+
+		const again = await push(user, [small, last]);
+		expect(again.status).toBe(200);
+		expect(again.body.accepted).toEqual([small, last].map(refOf));
+		expect(await usedBytes()).toBe(MAX_SYNC_BYTES);
+	});
+
+	it("a full account can still shorten and delete, which makes room; it can't grow a record", async () => {
+		const user = await registerUser();
+		const kept = entry(0, { notes: 100 });
+		await push(user, [kept]);
+		await leaveRoom(0);
+
+		expect((await push(user, [entry(0, { notes: 101, ms: 1 })])).status).toBe(400);
+		expect((await push(user, [entry(1)])).status).toBe(400);
+		expect((await push(user, [entry(0, { notes: 99, ms: 2 })])).body.accepted).toHaveLength(1);
+		expect(await usedBytes()).toBe(MAX_SYNC_BYTES - 2);
+		expect(
+			(await push(user, [tombstone("entry", kept.id, stampAt(T + 3))])).body.accepted
+		).toHaveLength(1);
+		expect(await usedBytes()).toBeLessThan(MAX_SYNC_BYTES - 2);
+	});
+
+	it("names at most 20 changes, and a client that leaves the named ones out gets to the end", async () => {
+		const user = await registerUser();
+		await push(user, [entry(0)]);
+		await leaveRoom(0);
+		let changes = Array.from({ length: SYNC_LIMITS.pushMaxChanges }, (_, i) => entry(i + 1));
+		const refusals = [];
+		while (changes.length > 0) {
+			const { status, body } = await push(user, changes);
+			expect(status).toBe(400);
+			refusals.push(body.error.fields.length);
+			changes = changes.filter((_, i) => !body.error.fields.includes(`changes.${i}`));
+		}
+		expect(refusals).toEqual([20, 20, 20, 20, 20]);
+	});
+
+	it("is counted per account", async () => {
+		const [full, other] = [await registerUser(), await registerUser()];
+		await push(full, [entry(0)]);
+		await leaveRoom(0);
+		expect((await push(other, [entry(0)])).status).toBe(200);
+	});
+});
+
+describe("#134: the limits on publishing", () => {
+	const publish = (user) => authed("post", LIBRARY, user.token).send(publishBody());
+	/** Copies this account published this many hours ago. */
+	const addPublished = async (user, count, hoursAgo) => {
+		const { _id: authorId } = await raw("user").findOne({ email: user.email });
+		await raw("publicProtocols").insertMany(
+			Array.from({ length: count }, () => ({
+				id: randomUUID(),
+				authorId,
+				author: "Ann",
+				name: "Protocol",
+				description: "",
+				targets: [targetData(randomUUID())],
+				sources: [],
+				allowRepublish: true,
+				publishedAt: new Date(Date.now() - hoursAgo * 3_600_000),
+			}))
+		);
+	};
+
+	it("answers 429 beyond the daily limit, and only copies of the last 24 hours count", async () => {
+		const user = await registerUser();
+		await addPublished(user, MAX_PUBLISHED_PER_DAY, 25);
+		await addPublished(user, MAX_PUBLISHED_PER_DAY - 1, 23);
+		expect((await publish(user)).status).toBe(201);
+		const res = await publish(user);
+		expect(res.status).toBe(429);
+		expect(res.body.error.code).toBe("too_many_requests");
+		expect(await raw("publicProtocols").countDocuments()).toBe(2 * MAX_PUBLISHED_PER_DAY);
+	});
+
+	it("answers 403 beyond the total, and another account can still publish", async () => {
+		const [user, other] = [await registerUser(), await registerUser()];
+		await addPublished(user, MAX_PUBLISHED - 1, 48);
+		expect((await publish(user)).status).toBe(201);
+		const res = await publish(user);
+		expect(res.status).toBe(403);
+		expect(res.body.error.message).toContain(String(MAX_PUBLISHED));
+		expect((await publish(other)).status).toBe(201);
+	});
+
+	it("lets only one of several requests at once take the last place", async () => {
+		const user = await registerUser();
+		await addPublished(user, MAX_PUBLISHED_PER_DAY - 1, 1);
+		const answers = await Promise.all([publish(user), publish(user), publish(user)]);
+		expect(answers.map((res) => res.status).sort()).toEqual([201, 429, 429]);
+	});
+});
+
+describe("#134: the limit on requests", () => {
+	it("answers 429 beyond the limit, per account, and leaves public endpoints alone", async () => {
+		const [user, other] = [await registerUser(), await registerUser()];
+		const app = createApp({ logger: createLogger({ level: "silent" }), maxRequestsPerMinute: 2 });
+		// As authed() does, to this app
+		const send = ({ token, id }) =>
+			request(app)
+				.post("/api/sync")
+				.set({ Origin: ORIGIN, Cookie: token, [ACCOUNT_HEADER]: id })
+				.send({ cursor: 0, changes: [] });
+		expect((await send(user)).status).toBe(200);
+		expect((await send(user)).status).toBe(200);
+		const res = await send(user);
+		expect(res.status).toBe(429);
+		expect(res.body.error.code).toBe("too_many_requests");
+		expect((await send(other)).status).toBe(200);
+		expect((await request(app).get(LIBRARY)).status).toBe(200);
+	});
+
+	it("starts again after a minute, and when the clock was set back", () => {
+		const now = vi.spyOn(Date, "now");
+		try {
+			now.mockReturnValue(1_000_000);
+			const limit = createRateLimiter(1);
+			limit("a");
+			now.mockReturnValue(1_059_999);
+			expect(() => limit("a")).toThrow("Too many requests");
+			now.mockReturnValue(1_060_000);
+			expect(() => limit("a")).not.toThrow();
+			expect(() => limit("a")).toThrow("Too many requests");
+			now.mockReturnValue(500_000);
+			expect(() => limit("a")).not.toThrow();
+		} finally {
+			now.mockRestore();
+		}
+	});
+});

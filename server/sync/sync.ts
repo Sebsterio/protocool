@@ -14,6 +14,7 @@ import {
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
+import { MAX_SYNC_BYTES, RECORD_OVERHEAD_BYTES } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
 import EntryRecord from "../models/entry-record.ts";
 import ProtocolRecord from "../models/protocol-record.ts";
@@ -64,7 +65,16 @@ export async function sync(
 interface Current {
 	hlc: Hlc | undefined;
 	clamped: Clamped;
+	/** What it counts for in the storage limit; 0 when it isn't stored yet. */
+	size: number;
 }
+
+/** What a change's record counts for in the storage limit. */
+const sizeOf = (change: Change) =>
+	RECORD_OVERHEAD_BYTES + (change.deleted ? 0 : Buffer.byteLength(JSON.stringify(change.data)));
+
+/** At most this many paths fit in an error (ErrorBody.fields). The client sends the rest again and hears of the others. */
+const MAX_FIELDS = 20;
 
 /** The update that stores the memory of clamped stamps; an empty one is no field at all. */
 const storeClamped = (clamped: Clamped) =>
@@ -91,6 +101,9 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		const records = new Map<string, Current>();
 		// The stamp the client sent for the records already written by this request.
 		const written = new Map<string, Hlc>();
+		let bytes = counter.bytes ?? 0;
+		/** The indexes of the changes that don't fit in the storage limit. */
+		const tooMuch: number[] = [];
 
 		for (const [i, change] of changes.entries()) {
 			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
@@ -102,10 +115,10 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			if (!record) {
 				const found = await Record.findOne(
 					filter,
-					{ hlc: 1, clamped: 1 },
+					{ hlc: 1, clamped: 1, size: 1 },
 					{ session }
 				).lean<Partial<Current> | null>();
-				record = { hlc: found?.hlc, clamped: found?.clamped ?? {} };
+				record = { hlc: found?.hlc, clamped: found?.clamped ?? {}, size: found?.size ?? 0 };
 				records.set(key, record);
 			}
 			if (isReplay(record.clamped, change.hlc)) {
@@ -130,6 +143,17 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 				continue;
 			}
 
+			// A change that takes no more room than its record does now always fits, so a full account can still be edited
+			// and emptied.
+			const size = sizeOf(change);
+			const grows = size - record.size;
+			if (grows > 0 && bytes + grows > MAX_SYNC_BYTES) {
+				tooMuch.push(i);
+				continue;
+			}
+			bytes += grows;
+			record.size = size;
+
 			const hlc = isNewer(stamp, record.hlc) ? stamp : record.hlc!;
 			record.hlc = hlc;
 			record.clamped = forgetPassed(record.clamped, hlc);
@@ -141,17 +165,27 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 				filter,
 				change.deleted
 					? {
-							$set: { hlc, rev, deleted: true, ...memory.$set },
+							$set: { hlc, rev, size, deleted: true, ...memory.$set },
 							$unset: { data: 1, ...memory.$unset },
 						}
 					: {
-							$set: { hlc, rev, deleted: false, data: change.data, ...memory.$set },
+							$set: { hlc, rev, size, deleted: false, data: change.data, ...memory.$set },
 							$unset: memory.$unset,
 						},
 				{ upsert: true, session }
 			);
 			accepted.push(ref);
 		}
+		// Refused by name, like an invalid change: the client keeps those on the device and sends the others again. This
+		// undoes the whole request.
+		if (tooMuch.length > 0)
+			throw new HttpError(
+				400,
+				"bad_request",
+				"Your account's storage is full",
+				tooMuch.slice(0, MAX_FIELDS).map((i) => `changes.${i}`)
+			);
+		await SyncCounter.updateOne({ userId: user }, { $set: { bytes } }, { session });
 	});
 	return { accepted, ignored };
 }
