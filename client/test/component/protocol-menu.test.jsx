@@ -257,14 +257,16 @@ describe("Protocol editor, publishing (#121)", () => {
 			})
 		);
 		await renderEditor();
-		await setMeta("accountId", "u2"); // as another tab that joined another account would
 		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
+		// Another tab joins another account just before the click; this tab hasn't seen it
+		const release = await holdWrites(() => setMeta("accountId", "u2"));
 		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await release();
 
 		expect(await screen.findByText(CHANGED)).toBeVisible();
 		expect(sent).toBe(false);
-		// The tab has looked its session up again
-		expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
+		// This tab has no user any more
+		await waitFor(() => expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull());
 	});
 });
 
