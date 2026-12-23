@@ -1,5 +1,5 @@
 // Builds the Express app. Importing this file has no side effects beyond Mongoose's strictQuery setting: it doesn't
-// load .env, connect to MongoDB or listen. server/server.ts does those, and tests import the app directly.
+// load .env, connect to MongoDB or listen. server/server.ts does those, and tests build their own app.
 //
 // Order matters: the client-IP header, logging and security headers first, then Better Auth (which reads its own
 // request bodies, so it comes before express.json()), body parsing, the API routes, the JSON 404 for unknown /api
@@ -177,5 +177,3 @@ export function createApp({
 
 	return app;
 }
-
-export default createApp();

@@ -62,8 +62,35 @@ describe("POST /api/sync with an empty body", () => {
 });
 
 describe("before MongoDB has connected", () => {
+	it("#134: when the first connection fails, the server logs it and exits with an error", async () => {
+		const { exited, output } = await startServer({
+			database: "crash-no-db",
+			// Long enough for the server to listen first
+			env: { MONGO_URI: "mongodb://127.0.0.1:1/crash-no-db?serverSelectionTimeoutMS=3000" },
+			waitForDatabase: false,
+		});
+		expect(await exited).toEqual({ code: 1, signal: null });
+		expect(output()).toContain("MongoDB connection failed");
+	}, 60_000);
+
 	// Final M4 review: Better Auth is built on first use and needs the connection. A sign-in with a body used to throw
 	// inside the body parser's callback, outside Express, and end the process.
+	it.each([
+		["missing", "", "MONGO_URI is required"],
+		["not a MongoDB address", "ann:my-password@db.example", "MONGO_URI must start with"],
+	])(
+		"#134: a MONGO_URI that is %s stops the server with an error that names it, not its value",
+		async (_, uri, message) => {
+			const failure = await startServer({ database: "unused", env: { MONGO_URI: uri } }).catch(
+				String
+			);
+			expect(failure).toContain("server exited early");
+			expect(failure).toContain(message);
+			expect(failure).not.toContain("my-password");
+		},
+		60_000
+	);
+
 	it("a sign-in with a body answers a JSON 503 and the server stays up", async () => {
 		// Nothing listens on port 1: the connection never succeeds while the test runs.
 		const { base, exited } = await startServer({
