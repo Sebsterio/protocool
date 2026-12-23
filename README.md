@@ -27,6 +27,7 @@ Copy-Item .env.example .env
 | `.env` | `PORT` | no | API port, default `5000` |
 | `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
 | `.env` | `LOG_LEVEL` | no | pino log level for the server's JSON logs, default `info` (`silent` turns them off) |
+| `.env` | `GOOGLE_CLOUD_PROJECT` | no | on Cloud Run only: the project's id, so that Google can tie the log lines of a request together |
 | `.env` | `TRUST_PROXY_HOPS` | no | Number of proxies in front of the app, default `1`; the server won't start with an invalid value |
 
 Make a `BETTER_AUTH_SECRET` with either of these, and paste the output into `.env` (never commit it or share it):

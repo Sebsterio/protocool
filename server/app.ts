@@ -18,7 +18,13 @@ import { pinoHttp } from "pino-http";
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
-import { createLogger, serializeError, serializeRequest, serializeResponse } from "./logger.ts";
+import {
+	createLogger,
+	serializeError,
+	serializeRequest,
+	serializeResponse,
+	traceFields,
+} from "./logger.ts";
 import { errorHandler, notFound } from "./middleware/errors.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createRoute } from "./route.ts";
@@ -102,6 +108,7 @@ export function createApp({
 			// Ours get the objects themselves, not pino's copies with the headers and the client's address
 			wrapSerializers: false,
 			serializers: { req: serializeRequest, res: serializeResponse, err: serializeError },
+			customProps: (req) => traceFields(req.get("x-cloud-trace-context")),
 			// A server fault at error level, everything else (4xx included) at info.
 			customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
 		})
