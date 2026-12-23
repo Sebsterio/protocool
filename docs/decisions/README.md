@@ -31,7 +31,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
 | [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22, 2026-12-23) |
 | [0025](0025-react-router-8.md) | Router: React Router 8 in declarative mode | Accepted |
-| [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted |
+| [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted (amended 2026-12-24) |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
 | [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030, then retired |
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |

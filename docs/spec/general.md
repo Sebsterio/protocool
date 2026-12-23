@@ -25,7 +25,7 @@ spec; before it, the code said program, field, param and log entry).
 | Starter protocol | The built-in protocol (id `standard`) that the app saves on first start ([P-8](protocols.md)). | `starter-protocol.ts` |
 | Target | One item of a protocol, and of that protocol only ([P-5](protocols.md)), shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Target`, `targetId` |
 | Hidden target | A target kept in its protocol but not shown in the tracker, and restorable ([P-22](protocols.md)). | `hidden` |
-| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | none (not in the protocol) |
+| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | `archivedTarget` *(from M6)* |
 | Sources | The protocols a protocol was imported from, with their authors; not editable ([P-14](protocols.md)). | `sources` |
 | Metric | A measurable detail of a target, such as sets, reps, weight, duration or distance: a number or a checkbox, with a default value. | `Metric`, `metrics` |
 | Level | One of a target's intensity options: a label, an intensity, and the days of recovery it requires. | `levels` (`intensity`, `recovery`) |
@@ -125,7 +125,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and
   [ADR 0026](../decisions/0026-pwa-vite-plugin-pwa.md))*
 - **A-17** When a new version is ready, the app says so and offers **Reload**. No tab reloads until the user accepts in
-  that tab, so no edit is lost. When a sync fails, the app also looks for a new version. *(derived from ADR 0026)*
+  that tab, so no edit is lost, and a tab still on the old version keeps working,
+  pages it hasn't opened yet included. When a sync fails, the app also looks for a new version. *(derived from ADR 0026)*
 - **A-18** In guest mode, the Account page says that the data is only on this device, that some browsers delete a site's
   data when it isn't used for a while, and that an account keeps a copy. Where the browser lets the app offer it, there is
   an **Install** button too. On an iPhone or iPad the page doesn't suggest installing to a guest: the installed app

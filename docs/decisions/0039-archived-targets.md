@@ -20,7 +20,8 @@ Options considered:
   a mismatch, as for entries. Its data is the target as it was, plus the id and the name of its protocol. It syncs like
   the others: last write wins, with a tombstone.
 - **Written** in the same transaction as Archive or "Delete protocol, keep data", one record for each target, hidden
-  ones included. "Delete" with its data writes a tombstone when such a record exists, and nothing otherwise.
+  ones included. "Delete" with its data always writes a tombstone for each of its targets, also when
+  this device knows no such record: another device may have archived the target, and the later choice wins.
 - **A target counts as archived** when it has a live record and is in no saved protocol. The statistics list it only while
   it has entries. So a target that comes back (P-13, P-8) needs no clean-up, and neither does a target whose entries
   another device deleted.
@@ -29,8 +30,8 @@ Options considered:
   the protocol won.
 - **The local database** gets a new version that adds the table and keeps all data.
 - **Lists of record types that the compiler doesn't check** need the new type too: `TYPES` in `server/sync/sync.ts` (the
-  pull), `deleteAccount` in `server/owner.ts`, and `enqueueAll` in `client/src/data/local-data.ts` (a guest who signs
-  up). Each gets a test.
+  pull), `deleteAccount` in `server/owner.ts`, `enqueueAll` in `client/src/data/local-data.ts` (a guest who signs up), and
+  `allTables` in `client/src/data/db.ts` (write transactions, and clearing the device). Each gets a test.
 
 ## Consequences
 - Targets archived before this is built stay out of the statistics. The user expects no active users before v1.

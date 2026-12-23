@@ -14,6 +14,8 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
 - **S-8** Data the user chose to delete with its protocol or target (P-6, P-21) is gone from the statistics. Data the
   user chose to keep stays in them (user). An entry is left out when its target is neither in a saved protocol nor
   stored as archived ([ADR 0039](../decisions/0039-archived-targets.md)), such as one that P-35 kept. *(derived)*
+  Deleting a protocol with its data leaves the targets archived from it earlier alone: the user chose to keep those.
+  *(derived)*
 
 ## Streak
 - **S-3** A day counts when the protocol has at least one of these on it: a log, a done level, or a recovery day of an
