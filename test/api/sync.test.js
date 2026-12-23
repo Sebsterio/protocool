@@ -384,7 +384,7 @@ describe("spike A scenarios", () => {
 			expectAll40(c);
 		});
 
-		it("two first pushes of a new user race for the revision counter, and both succeed (the counter upsert is retried)", async () => {
+		it("two first pushes of a new user race for the revision counter, and both succeed", async () => {
 			for (let round = 0; round < 5; round++) {
 				const user = await registerUser();
 				const a = createDevice(user);
