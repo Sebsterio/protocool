@@ -27,6 +27,10 @@ The numbers are in `server/limits.ts`.
 - **A change that doesn't fit is refused by name,** like an invalid one. The client keeps it on the device, sends the
   others, and tries it again at its next start. When a full account deletes a record the server never stored, the deletion
   is ignored.
+- **Rare cases, in a full account only, are accepted:** a device whose clock is more than a minute fast adds about 60 bytes
+  to a record with each edit, so an edit of the same size can be refused. An old edit can win over a newer one, or show on
+  some devices only, but that takes a further coincidence of clocks or of unsent edits (details in
+  [#309](https://github.com/Sebsterio/protocool/pull/309)).
 - **Publishing is counted after `lockOwner`,** so requests at the same time can't pass the limit together.
 - **Requests are counted in memory.** It costs no database write, but each server instance counts for itself and starts
   over with it. What an account can store doesn't depend on it.
