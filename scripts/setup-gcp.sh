@@ -13,7 +13,8 @@
 # one, find its number with `gcloud secrets versions list <secret> --project=<project>`, remove it with
 # `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again.
 #
-# It also builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that.
+# It also creates the alerts, which go to the email address of the account that runs it. Use the same account each time.
+# And it builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that.
 #
 # Not here: the spend caps (Google Cloud console) and GitHub's `production` environment (#29, step 8).
 set -euo pipefail
@@ -235,12 +236,15 @@ create_backup() { # project
 # The address that gets the alerts: the one that runs this script
 email_channel() { # project
 	local email channels
-	email=$(query gcloud config get-value account)
+	# `exit`, because `set -e` doesn't hold inside the `$(...)` that this runs in
+	email=$(query gcloud config get-value account) || exit 1
+	[[ $email == *@* ]] || die "Can't tell which account runs this. Run: gcloud auth login"
 	channels=$(query gcloud beta monitoring channels list --project="$1" \
-		--filter="type=\"email\" AND labels.email_address=\"$email\"" --format="value(name)")
+		--filter="type=\"email\" AND labels.email_address=\"$email\"" --format="value(name)") || exit 1
 	[ -n "$channels" ] ||
 		channels=$(query gcloud beta monitoring channels create --project="$1" --type=email \
-			--display-name="$email" --channel-labels="email_address=$email" --format="value(name)")
+			--display-name="$email" --channel-labels="email_address=$email" --format="value(name)") || exit 1
+	[ -n "$channels" ] || die "The email channel for the alerts wasn't created"
 	head -n 1 <<<"$channels"
 }
 
