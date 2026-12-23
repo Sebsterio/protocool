@@ -29,14 +29,15 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check the commit
@@ -48,10 +49,23 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           commit=$(git rev-parse --verify --quiet --end-of-options "$COMMIT^{commit}") || fail "No such commit"
           git merge-base --is-ancestor "$commit" origin/main || fail "$commit isn't on main"
-          # `publish` runs only after every other job of CI has passed
-          published=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=publish" \
-            --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')
-          [ "$published" -gt 0 ] || fail "$commit has no image: its CI on main hasn't passed, or it is older than the release workflow"
+          # CI takes about 5 minutes after a merge, so wait for it. Its state is read before the image's: the other way
+          # round, a CI that ends in between would look like one without an image.
+          for ((try = 1; ; try++)); do
+            ci=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&event=push&branch=main&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.status // "missing") \(.html_url // "")"')
+            # `publish` runs only after every other job of CI has passed
+            published=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=publish" \
+              --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')
+            [ "$published" -eq 0 ] || break
+            case $ci in
+              completed*) fail "$commit has no image: its CI failed, or it is older than the release workflow. See ${ci#* }" ;;
+              missing*) fail "$commit has no image, and no CI run on main" ;;
+            esac
+            [ "$try" -lt 80 ] || fail "The CI of $commit is still running after 20 minutes. Release it when it has passed: ${ci#* }"
+            [ "$try" -gt 1 ] || echo "Waiting for CI to store the image: ${ci#* }"
+            sleep 15
+          done
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           {
             echo "### To release: $(git rev-parse --short "$commit")"
