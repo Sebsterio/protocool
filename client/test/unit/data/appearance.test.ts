@@ -1,6 +1,6 @@
 // The device settings (A-10, A-11, A-13, A-19, A-20; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
 // runs before the app's own script: every case runs both and compares <html>.
-// The tracker's settings aren't on <html>: only the app draws the tracker.
+// The other settings aren't on <html>: only the app draws what they change.
 import { readAppearance, saveAppearance, startAppearance } from "@/data/appearance.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";

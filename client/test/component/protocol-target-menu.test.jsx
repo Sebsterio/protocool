@@ -1,10 +1,13 @@
 // The "Edit Target" modal (opened from the tracker or the protocol editor; container: containers/protocol-target-menu).
 import { useCommit } from "@/contexts/alert";
-import { screen, waitFor } from "@testing-library/react";
+import { saveAppearance } from "@/data/appearance.ts";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
+
+import { getTargetIcon } from "@/assets/icons/target-icons";
 
 import { renderAt } from "./render.jsx";
 import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
@@ -52,6 +55,15 @@ describe("Edit Target modal", () => {
 		expect(arms).toHaveFocus();
 		await user.keyboard(" ");
 		expect(arms).toHaveAttribute("aria-pressed", "true");
+	});
+	it("P-26, A-26: the Icon tab shows the set that Settings chose", async () => {
+		onTestFinished(() => act(() => saveAppearance({ targetIcons: "male" })));
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
+		const image = screen.getByRole("img", { name: "chest" });
+		expect(image).toHaveAttribute("src", getTargetIcon("chest", "male").url);
+		act(() => saveAppearance({ targetIcons: "female" }));
+		expect(image).toHaveAttribute("src", getTargetIcon("chest", "female").url);
 	});
 	it("#221: names each level and metric control by row", async () => {
 		await renderMenu();
