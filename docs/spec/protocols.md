@@ -149,5 +149,4 @@ publishing. Everything here works in guest mode except publishing (P-31).
   combine them. Until then, each protocol's targets are separate (P-5).
 
 ## Open questions
-- P-8: the starter protocol's description.
 - Settled elsewhere: editing a target's metrics or levels leaves past entries as they were ([M-21](tracker.md)).

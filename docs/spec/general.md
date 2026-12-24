@@ -87,7 +87,7 @@ Decided by the user on 2026-12-05.
 
 ## App-wide
 Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (see the
-[README](README.md)).
+[README](README.md)), except what happens to the device's data (A-6, A-9, A-27).
 - **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)*
 - **A-2** An unknown URL shows a not-found view with a link home. So does a protocol URL whose id isn't saved, and a
   protocol list that doesn't exist. *(today)*
@@ -199,4 +199,5 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   ([#348](https://github.com/Sebsterio/protocool/issues/348)). The question says that all entries and protocols on the
   device go, including what was changed there as a guest, how many changes are unsent and how to keep them: by logging
   in to that account. Cancel deletes nothing and doesn't sign in; an account that was just created stays, and the app
-  says that it isn't used on this device. A guest's own data joins the account without a question. *(derived)*
+  says that it isn't used on this device. The same question comes at the start, when the browser's session is another
+  account's, except in guest mode (A-6). A guest's own data joins the account without a question. *(derived)*

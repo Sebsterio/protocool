@@ -97,7 +97,8 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 
 ## Amendment (2026-12-24): the tracker's settings since M6a
 - **Section 2, the cell size:** it is gone. The tracker scale and the cell height replaced it
-  ([A-19, A-20](../spec/general.md)). A stored cell size is ignored, and goes with the next save.
+  ([A-19, A-20](../spec/general.md)). A stored cell size is ignored, and goes with the next save. A new
+  scale or skin redraws the tracker with today in the middle; a new cell height doesn't.
 - **Section 2, the stored value:** it also holds the tracker's skin ([0040](0040-tracker-skins.md)), the target icons
   ([A-26](../spec/general.md)) and the presses (A-21). `public/appearance.js` sets only what is on `<html>`: the theme,
   the mode and the skin. Only React draws the rest.
