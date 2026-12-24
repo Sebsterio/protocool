@@ -15,8 +15,8 @@ T-23](../spec/tracker.md).
   It is on `<html>` as `data-tracker-skin`, next to the theme and the mode, and `public/appearance.js` sets it too.
 - **The same components draw both skins.** The markup already says what a cell holds (`data-level`, `data-intensity`,
   `data-tail`), so a skin is mostly CSS. The differences in TypeScript are the column's size, which comes from
-  `tracker.sizes.ts`, the month title over the grid, and one more marker on a pill that has lines and no level: whether
-  any of its lines isn't done, also a hidden one.
+  `tracker.sizes.ts`, the month title and the Today button over the grid, and one more marker on a pill that has lines
+  and no level: whether any of its lines isn't done, also a hidden one.
 - **One file for Vivid,** `client/src/containers/tracker/vivid.scss`, with every rule under
   `[data-tracker-skin="vivid"]`. Classic's rules stay in the components' own files, and know nothing of Vivid. To drop
   Vivid, delete that file and its setting; to drop Classic, move Vivid's rules into the components' files.

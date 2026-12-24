@@ -27,12 +27,12 @@
   the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
   count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
   and down between row headers, in all four directions between cells. A cell that is out of view, or partly, scrolls
-  into view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is
-  derived)* At the first and the last row the focus stays. Tab returns to the row header or cell that had the focus
-  last. When that cell's day isn't in full view, Tab goes to the same row on today or, when today isn't either, on the
-  first day that is. When the focused cell is scrolled so far away that it is no longer drawn, the grid takes the focus,
-  and an arrow key goes to the cell that Tab would. For assistive technology, the row headers are a toolbar and the
-  cells a grid with a row per target.
+  into view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23; *the Today button's
+  place is derived*) *(everything below is derived)* At the first and the last row the focus stays. Tab returns to the
+  row header or cell that had the focus last. When that cell's day isn't in full view, Tab goes to the same row on today
+  or, when today isn't either, on the first day that is. When the focused cell is scrolled so far away that it is no
+  longer drawn, the grid takes the focus, and an arrow key goes to the cell that Tab would. For assistive technology,
+  the row headers are a toolbar and the cells a grid with a row per target.
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;
