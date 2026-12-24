@@ -33,7 +33,8 @@ const isCoveredElsewhere = (node) =>
 				!data.bgColor &&
 				/\.snippet|Clear level/.test(node.target.join(" "))) ||
 			(data?.messageKey === "bgGradient" &&
-				(node.html.includes('class="entry__line') ||
+				(node.html.includes('class="pill__line') ||
+					node.html.includes('class="pill__more') ||
 					node.html.includes('class="level-button__'))) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);

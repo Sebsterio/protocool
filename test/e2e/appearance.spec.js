@@ -4,6 +4,7 @@ import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
 import { Appearance } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { SettingsPage } from "./pages/settings.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
@@ -31,7 +32,7 @@ for (const { name, saved, device, background } of [
 	{ name: "nothing saved", device: "dark", background: BACKGROUNDS.sky.dark },
 	{
 		name: "Mint, Dark",
-		saved: { theme: "mint", colorMode: "dark", cellSize: 120 },
+		saved: { theme: "mint", colorMode: "dark" },
 		device: "light",
 		background: BACKGROUNDS.mint.dark,
 	},
@@ -69,7 +70,6 @@ for (const { name, saved, device, background } of [
 		styles.release();
 		await app.requested;
 		await appearance.expectBackground(background);
-		await appearance.expectCellSize(saved?.cellSize ?? 90);
 		expect(await appearance.paintedColour()).toBe(background);
 		await appearance.expectAppNotStarted();
 
@@ -110,9 +110,11 @@ for (const guest of [true, false]) {
 		await appearance.expectBackground(BACKGROUNDS.ember.light);
 		await settings.radio("Dark").check();
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
-		await settings.cellSize.press("Home");
-		await appearance.expectCellSize(60);
+		await settings.trackerScale.press("Home");
+		await settings.setCellHeight(2);
 		await page.reload();
+		await expect(settings.trackerScale).toHaveValue("70");
+		await expect(settings.radio("2 lines")).toBeChecked();
 		await expect(settings.radio("Ember")).toBeChecked();
 		await expect(settings.radio("Dark")).toBeChecked();
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
@@ -120,7 +122,9 @@ for (const guest of [true, false]) {
 		await account.open("Account");
 		if (guest) {
 			await account.leaveGuestButton.click();
-			await expect(account.leaveDialog).toContainText("Your theme, mode and cell size stay.");
+			await expect(account.leaveDialog).toContainText(
+				"Your theme, mode and tracker settings stay."
+			);
 			await account.confirmLeaveButton.click();
 		} else {
 			await account.logOut();
@@ -129,8 +133,11 @@ for (const guest of [true, false]) {
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
 		await page.reload();
 		await account.expectChoices();
-		await appearance.expectCellSize(60);
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
+		await account.continueAsGuest();
+		await settings.open();
+		await expect(settings.trackerScale).toHaveValue("70");
+		await expect(settings.radio("2 lines")).toBeChecked();
 	});
 }
 
@@ -150,7 +157,7 @@ test("A-10: arrow keys change the choice within each group", async ({ page }) =>
 	await expect(settings.radio("Mint")).toBeChecked();
 });
 
-test("A-12, A-13, T-2: cell size survives reload and today opens centered at each size", async ({
+test("A-19, A-13, T-2: the tracker scale survives reload and today opens centered at each scale", async ({
 	page,
 }) => {
 	const account = new AccountPage(page);
@@ -158,24 +165,24 @@ test("A-12, A-13, T-2: cell size survives reload and today opens centered at eac
 	const tracker = new TrackerPage(page);
 	await account.goto();
 	await account.continueAsGuest();
-	for (const [size, keys] of [
-		[60, ["Home"]],
-		[120, ["End"]],
-		[90, ["ArrowLeft", "ArrowLeft", "ArrowLeft"]],
+	for (const [scale, width, keys] of [
+		[70, 63, ["Home"]],
+		[150, 135, ["End"]],
+		[100, 90, Array(5).fill("ArrowLeft")],
 	]) {
 		await settings.open();
-		for (const key of keys) await settings.cellSize.press(key);
-		await expect(settings.cellSize).toHaveValue(String(size));
+		for (const key of keys) await settings.trackerScale.press(key);
+		await expect(settings.trackerScale).toHaveValue(String(scale));
 		await new App(page).goTo("Tracker");
-		await tracker.expectCenteredToday(size);
-		if (size === 120) {
+		await tracker.expectCenteredToday(width);
+		if (scale === 150) {
 			await page.reload();
-			await tracker.expectCenteredToday(size);
+			await tracker.expectCenteredToday(width);
 		}
 	}
 });
 
-test("A-12, A-13, T-2: resizing in another tab centers today after sideways scrolling", async ({
+test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scrolling", async ({
 	page,
 	context,
 	watch,
@@ -190,11 +197,11 @@ test("A-12, A-13, T-2: resizing in another tab centers today after sideways scro
 	watch(second);
 	await second.goto("/settings");
 	const settings = new SettingsPage(second);
-	await settings.cellSize.press("End");
-	await tracker.expectCenteredToday(120);
+	await settings.trackerScale.press("End");
+	await tracker.expectCenteredToday(135);
 });
 
-test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
+test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", async ({ page }) => {
 	const account = new AccountPage(page);
 	const settings = new SettingsPage(page);
 	const days = new TrackerDays(page);
@@ -214,16 +221,21 @@ test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
 	}
 	await modal.save();
 	await modal.expectClosed();
-	await settings.open();
-	await settings.cellSize.press("Home");
-	for (let size = 60; size <= 120; size += 10) {
+	for (const lines of [1, 2, 3]) {
 		await settings.open();
-		if (size > 60) await settings.cellSize.press("ArrowRight");
-		await expect(settings.cellSize).toHaveValue(String(size));
-		await new App(page).goTo("Tracker");
-		await new TrackerPage(page).expectCenteredToday(size);
-		await days.expectLines("chest", 0, Array(3).fill(["log", "12-10-100"]));
-		await days.expectTextFits("chest", 0);
+		await settings.setCellHeight(lines);
+		await settings.trackerScale.press("Home");
+		for (let scale = 70; scale <= 150; scale += 20) {
+			await settings.open();
+			if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
+			await expect(settings.trackerScale).toHaveValue(String(scale));
+			await new App(page).goTo("Tracker");
+			await new TrackerPage(page).expectCenteredToday(scale * 0.9);
+			await days.expectLines("chest", 0, Array(lines).fill(["log", "12-10-100"]));
+			await days.expectHidden("chest", 0, 4 - lines);
+			await days.expectTextFits("chest", 0);
+			await days.expectSignsClear("chest", 0);
+		}
 	}
 
 	await days.open("chest", 0);
@@ -231,13 +243,23 @@ test("T-8, A-12: the cell's text fits at every size", async ({ page }) => {
 	await modal.save();
 	await modal.expectClosed();
 	await settings.open();
-	await settings.cellSize.press("Home");
+	await settings.trackerScale.press("Home");
 	await new App(page).goTo("Tracker");
-	await new TrackerPage(page).expectCenteredToday(60);
+	await new TrackerPage(page).expectCenteredToday(63);
 	await days.expectCutAtEnd("chest", 0, "999-999-999");
+	await days.expectSignsClear("chest", 0);
+
+	// A count of two digits, and a note
+	await days.open("chest", 0);
+	for (let i = 0; i < 10; i++) await modal.addLog();
+	await modal.notes.fill("A note");
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectHidden("chest", 0, 11);
+	await days.expectSignsClear("chest", 0);
 });
 
-test("A-12: on a phone the days reach both edges while scrolling, at the largest cell size", async ({
+test("A-19: on a phone the days reach both edges while scrolling, at the largest scale", async ({
 	page,
 }) => {
 	const account = new AccountPage(page);
@@ -247,9 +269,9 @@ test("A-12: on a phone the days reach both edges while scrolling, at the largest
 	await account.goto();
 	await account.continueAsGuest();
 	await settings.open();
-	await settings.cellSize.press("End");
+	await settings.trackerScale.press("End");
 	await new App(page).goTo("Tracker");
-	await tracker.expectCenteredToday(120);
+	await tracker.expectCenteredToday(135);
 	expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
 	expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
 });
@@ -282,6 +304,33 @@ for (const width of [1280, 360]) {
 		await tracker.expectNameShown("chest", false);
 	});
 }
+
+test("T-4, A-20: a long name in the wide sidebar is cut with an ellipsis at each cell height", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const tracker = new TrackerPage(page);
+	const editor = new ProtocolEditor(page);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await editor.goto("standard");
+	await editor.expectOpen();
+	await editor.editTarget("chest");
+	const name = "Hip mobility, ankles, shoulders and lower back";
+	await editor.targetName().fill(name);
+	await editor.saveTarget();
+	await new App(page).goTo("Tracker");
+	await tracker.showNames.click();
+	for (const lines of [1, 2, 3]) {
+		await settings.open();
+		await settings.setCellHeight(lines);
+		await new App(page).goTo("Tracker");
+		await tracker.expectNameLines(name, lines === 1 ? 2 : 3);
+	}
+});
 
 test("T-3, T-4: the target column's width correction doesn't stop a scroll in progress", async ({
 	page,

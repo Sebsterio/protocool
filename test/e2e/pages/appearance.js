@@ -38,10 +38,6 @@ export class Appearance {
 		await expect(this.page.locator('meta[name="theme-color"]')).toHaveAttribute("content", rgb);
 	}
 
-	async expectCellSize(size) {
-		await expect(this.root).toHaveCSS("--cell-size", `${size}px`);
-	}
-
 	// Whether the browser has drawn anything since the page was opened
 	async hasPainted() {
 		return this.page.evaluate(

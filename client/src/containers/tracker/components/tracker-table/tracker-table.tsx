@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Dispatch, HTMLAttributes, ReactNode, RefObject, SetStateAction } from "react";
 import { flushSync } from "react-dom";
 
+import { sizeStyles } from "../../tracker.sizes";
+import type { TrackerSizes } from "../../tracker.sizes";
 import { columnsInView } from "../../tracker.utils";
 import type { ColumnRange } from "../../tracker.utils";
 
@@ -18,7 +20,7 @@ interface TrackerTableProps {
 	setFirstDayRendered: Dispatch<SetStateAction<number>>;
 	/** Told which columns are in full view, whenever that may have changed. */
 	setInView: Dispatch<SetStateAction<ColumnRange | null>>;
-	cellSize: number;
+	sizes: TrackerSizes;
 	/** There is a cell for the keyboard to go to. */
 	hasCells: boolean;
 	/** The keyboard's way around the cells. */
@@ -31,12 +33,13 @@ const TrackerTable = ({
 	tableRef,
 	setFirstDayRendered,
 	setInView,
-	cellSize,
+	sizes,
 	hasCells,
 	handlers,
 }: TrackerTableProps) => {
-	const TABLE_X_PADDING = 15 * cellSize;
-	const SCROLL_X_THRESHOLD = cellSize;
+	const { cellWidth } = sizes;
+	const TABLE_X_PADDING = 15 * cellWidth;
+	const SCROLL_X_THRESHOLD = cellWidth;
 	const SCROLL_X_THRESHOLD_NEAR_EDGE = 300;
 
 	const [hasRendered, setHasRendered] = useState(false);
@@ -73,7 +76,7 @@ const TrackerTable = ({
 		const next = columnsInView(
 			paddingLeft - table.scrollLeft,
 			table.clientWidth - side.current.offsetWidth,
-			cellSize
+			cellWidth
 		);
 		setInView((last) => (last?.first === next?.first && last?.last === next?.last ? last : next));
 	};
@@ -102,9 +105,9 @@ const TrackerTable = ({
 		// Near the table's edge: "shift" cols by as many as fill the space &&
 		// jump-scroll by their width to appear static in relation to cols
 		const jump = (sign: number, space: number) => {
-			const steps = sign * Math.ceil(space / cellSize);
+			const steps = sign * Math.ceil(space / cellWidth);
 			days += steps;
-			table.scrollLeft -= steps * cellSize;
+			table.scrollLeft -= steps * cellWidth;
 		};
 		const spaceRight = scrollRange - table.scrollLeft;
 		if (table.scrollLeft < SCROLL_X_THRESHOLD_NEAR_EDGE)
@@ -115,7 +118,7 @@ const TrackerTable = ({
 		// Near the tableContent's edge (i.e. getting near fakePadding), also after a jump: "shift" cols by a number of steps &&
 		// adjust fakePadding to keep tableContent within visible part of table
 		const moveContent = (sign: number, buffer: number) => {
-			paddingSteps = sign * (Math.abs(Math.ceil(buffer / cellSize)) + 1);
+			paddingSteps = sign * (Math.abs(Math.ceil(buffer / cellWidth)) + 1);
 			days += paddingSteps;
 		};
 		// Width of tableContent sections that aren't visible on either side
@@ -129,8 +132,8 @@ const TrackerTable = ({
 		// place, and a focused cell that isn't drawn loses the focus
 		flushSync(() => {
 			setFirstDayRendered((firstDayRendered) => firstDayRendered + days);
-			setPaddingLeft(paddingLeft + paddingSteps * cellSize);
-			setPaddingRight(paddingRight - paddingSteps * cellSize);
+			setPaddingLeft(paddingLeft + paddingSteps * cellWidth);
+			setPaddingRight(paddingRight - paddingSteps * cellWidth);
 		});
 	};
 
@@ -139,6 +142,7 @@ const TrackerTable = ({
 	return (
 		<div
 			className="tracker-table"
+			style={sizeStyles(sizes)}
 			ref={tableRef}
 			onScroll={handleScroll}
 			role="region"

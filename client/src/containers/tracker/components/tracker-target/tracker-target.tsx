@@ -12,6 +12,8 @@ export interface TrackerTargetProps {
 	target: Target;
 	/** The name always shows, next to the icon (T-4). */
 	isExpanded: boolean;
+	/** The row has room for the icon alone (T-4, A-20). */
+	isLow: boolean;
 	openModal: (menu: PageMenu) => void;
 	/** Duplicate's pick mode is on: the header does nothing (T-5). */
 	isPickingDate: boolean;
@@ -24,6 +26,7 @@ export const TrackerTarget = ({
 	protocolId,
 	target,
 	isExpanded,
+	isLow,
 	openModal,
 	isPickingDate,
 	isTabStop,
@@ -36,6 +39,7 @@ export const TrackerTarget = ({
 
 	let buttonClass = "tracker-target";
 	if (isExpanded) buttonClass += " tracker-target--expanded";
+	else if (isLow && icon) buttonClass += " tracker-target--icon-only";
 
 	return (
 		<button

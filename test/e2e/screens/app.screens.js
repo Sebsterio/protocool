@@ -164,20 +164,24 @@ test.describe("Guest", () => {
 		await new App(page).capture("tracker");
 	});
 
-	test("A-12: tracker with entries at both ends of the cell size range", async ({ page }) => {
+	test("A-19, A-20: tracker with entries at both ends of the scale, and with the tallest cells", async ({
+		page,
+	}) => {
 		await addEntries(page);
 		const settings = new SettingsPage(page);
 		const app = new App(page);
-		for (const [size, key] of [
-			[60, "Home"],
-			[120, "End"],
+		for (const [name, width, key, lines] of [
+			["smallest", 63, "Home", 1],
+			["largest", 135, "End", 1],
+			["largest-3-lines", 135, "End", 3],
 		]) {
 			await settings.open();
-			await settings.cellSize.press(key);
+			await settings.trackerScale.press(key);
+			await settings.setCellHeight(lines);
 			await app.goTo("Tracker");
-			await new TrackerPage(page).expectCenteredToday(size);
+			await new TrackerPage(page).expectCenteredToday(width);
 			await new TrackerDays(page).expectLevel("chest", 0, "done");
-			await app.capture("tracker-" + size);
+			await app.capture("tracker-" + name);
 		}
 	});
 

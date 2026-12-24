@@ -120,6 +120,22 @@ export class TrackerPage {
 		await expect.poll(isShown).toBe(shown);
 	}
 
+	/** The name takes this many lines, all inside its row header, and the rest is cut (T-4). */
+	async expectNameLines(name, count) {
+		const { lines, isInside, isCut } = await this.target(name).evaluate((header) => {
+			const text = header.querySelector(".tracker-target__name");
+			const box = text.getBoundingClientRect();
+			const outer = header.getBoundingClientRect();
+			return {
+				lines: box.height / parseFloat(globalThis.getComputedStyle(text).lineHeight),
+				isInside: box.top >= outer.top && box.bottom <= outer.bottom,
+				isCut: text.scrollHeight > text.clientHeight,
+			};
+		});
+		expect(lines).toBeCloseTo(count, 1);
+		expect({ isInside, isCut }).toEqual({ isInside: true, isCut: true });
+	}
+
 	todayCell(target) {
 		return new TrackerDays(this.page).cell(target, 0);
 	}
@@ -190,7 +206,7 @@ export class TrackerPage {
 
 	// The focused cell's target, its distance from today in days, and how much of it is hidden
 	async focusedCell() {
-		const cell = this.table.locator(".entry:focus");
+		const cell = this.table.locator(".pill:focus");
 		const name = (await cell.textContent()).split(", ");
 		const today = await this.page.evaluate(() => new Date().toDateString());
 		return {
@@ -239,7 +255,7 @@ export class TrackerPage {
 
 	// Focuses today's cell with the keyboard only (T-12). `tabTo` reaches just the one cell that is the Tab stop
 	async keyToToday(target) {
-		const cells = this.table.locator(".entry:focus");
+		const cells = this.table.locator(".pill:focus");
 		for (let i = 0; i < 30 && !(await cells.count()); i++) await this.page.keyboard.press("Tab");
 		const today = this.todayCell(target);
 		for (let i = 0; i < 30 && !(await this.isFocused(today)); i++)
@@ -257,15 +273,15 @@ export class TrackerPage {
 	}
 
 	async expectEntry(target) {
-		await expect(this.todayCell(target)).toHaveClass(/entry--activity/);
+		await expect(this.todayCell(target)).toHaveClass(/pill--activity/);
 	}
 
 	async expectNoEntry(target) {
-		await expect(this.todayCell(target)).not.toHaveClass(/entry--activity/);
+		await expect(this.todayCell(target)).not.toHaveClass(/pill--activity/);
 	}
 
 	// Number of cells with an exercise logged, across all rendered days
 	activityCount() {
-		return this.page.locator(".entry--activity");
+		return this.page.locator(".pill--activity");
 	}
 }

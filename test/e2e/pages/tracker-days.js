@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 // Cells of the tracker grid in any day column, for the Entry modal journeys (#162). A day is an offset from today
 // (-2 is two days ago).
 // The cell element carries `data-level` ("planned" | "done") and `data-tail` (T-6, T-7); each text line is an element
-// with `data-line` ("log" | "plan"), at most 3, then an element with the text "…" (T-8). The markers are the brief's.
+// with `data-line` ("log" | "plan"), as many as the cell height allows, then a count of the rest, "+2" (T-8, A-20). The markers are the brief's.
 export class TrackerDays {
 	constructor(page) {
 		this.page = page;
@@ -56,11 +56,16 @@ export class TrackerDays {
 		}
 	}
 
-	// All the text, "…" included, is inside the cell, and no line is cut
+	/** The count of the lines that don't show (T-8). */
+	async expectHidden(target, offset, count) {
+		await expect(this.cell(target, offset).locator(".pill__more")).toHaveText("+" + count);
+	}
+
+	// All the text, the count included, is inside the cell, and no line is cut
 	async expectTextFits(target, offset) {
 		const cut = await this.cell(target, offset).evaluate((cell) => {
 			const box = cell.getBoundingClientRect();
-			return [...cell.querySelectorAll(".entry__line")]
+			return [...cell.querySelectorAll(".pill__line, .pill__more")]
 				.filter((line) => {
 					const { left, right, top, bottom } = line.getBoundingClientRect();
 					const isOutside =
@@ -72,18 +77,35 @@ export class TrackerDays {
 		expect(cut).toEqual([]);
 	}
 
+	/** No line runs under the count or the speech bubble (T-8, T-13). */
+	async expectSignsClear(target, offset) {
+		const covered = await this.cell(target, offset).evaluate((cell) => {
+			const signs = [...cell.querySelectorAll(".pill__more, .pill__note")].map((sign) =>
+				sign.getBoundingClientRect()
+			);
+			return [...cell.querySelectorAll(".pill__line")]
+				.filter((line) => {
+					const { right } = line.getBoundingClientRect();
+					return signs.some((sign) => right > sign.left + 0.5);
+				})
+				.map((line) => line.textContent);
+		});
+		expect(covered).toEqual([]);
+	}
+
 	// A line that is too long starts inside the cell and is trimmed at its end
 	async expectCutAtEnd(target, offset, text) {
 		const line = this.cell(target, offset).locator("[data-line]").first();
 		await expect(line).toHaveText(text);
 		await expect(line).toHaveCSS("overflow-x", "clip");
+		await expect(line).toHaveCSS("text-overflow", "ellipsis");
 		const { isCut, isStartShown } = await line.evaluate((el) => {
 			const range = globalThis.document.createRange();
 			range.selectNodeContents(el);
 			const start = range.getBoundingClientRect().left;
 			return {
 				isCut: el.scrollWidth > el.clientWidth,
-				isStartShown: start >= el.closest(".entry").getBoundingClientRect().left,
+				isStartShown: start >= el.closest(".pill").getBoundingClientRect().left,
 			};
 		});
 		expect({ isCut, isStartShown }).toEqual({ isCut: true, isStartShown: true });

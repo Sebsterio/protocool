@@ -1,7 +1,8 @@
 // The tracker's rows and cells (spec: tracker.md, T-4, T-6, T-8). Written before the code (#160); #162 built the cell
 // display.
+import { saveAppearance } from "@/data/appearance.ts";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	FUTURE,
@@ -25,6 +26,8 @@ import {
 import { withProtocol } from "./seed.js";
 
 fixToday();
+// The tallest cells, so that every line that can show does (A-20)
+beforeEach(() => saveAppearance({ cellHeight: 3 }));
 
 // The attribute of the cell, wherever the cell puts it (on the cell element or inside it)
 const attrOf = (wrapper, name) =>
@@ -107,7 +110,7 @@ describe("Tracker rows", () => {
 	it("T-2: after midnight the days stay in place while a cell is clicked, and move when the user comes back", async () => {
 		const { container } = await setupTracker();
 		const dates = () =>
-			[...container.querySelectorAll(".entry")].map((cell) => cell.id.slice(13, 23)).sort();
+			[...container.querySelectorAll(".pill")].map((cell) => cell.id.slice(13, 23)).sort();
 		const before = dates();
 		vi.setSystemTime(new Date(2026, 11, 11, 7));
 		const clicked = cellButton(container, NOW, ROW.squats);
@@ -251,27 +254,48 @@ describe("Tracker cells: text", () => {
 		]);
 	});
 
-	it("T-8: at most 3 lines show, then an ellipsis", async () => {
-		const five = [1, 2, 3, 4, 5].map((n) =>
-			line({ "m-sets": n, "m-reps": 10, "m-kg": 20 }, n % 2 === 1)
-		);
-		const three = five.slice(0, 3);
+	it.each([
+		[1, ["1-10-20"], "+4", "+2"],
+		[2, ["1-10-20", "2-10-20"], "+3", "+1"],
+		[3, ["1-10-20", "2-10-20", "3-10-20"], "+2", null],
+	])(
+		"T-8, A-20: at cell height %i the first lines show, then how many are hidden",
+		async (cellHeight, shown, hiddenOfFive, hiddenOfThree) => {
+			saveAppearance({ cellHeight });
+			const five = [1, 2, 3, 4, 5].map((n) =>
+				line({ "m-sets": n, "m-reps": 10, "m-kg": 20 }, n % 2 === 1)
+			);
+			const { container } = await setupTracker([
+				[NOW, SQUATS.id, { details: five }],
+				[PAST, SQUATS.id, { details: five.slice(0, 3) }],
+				[NOW, STRETCH.id, { details: [line({ "m-mins": 5, "m-warm": true })] }],
+			]);
+
+			const many = cellWrapper(container, NOW, ROW.squats);
+			expect(lines(many).map((l) => l.textContent)).toEqual(shown);
+			expect(lines(many).map((l) => l.getAttribute("data-line"))).toEqual(
+				["log", "plan", "log"].slice(0, cellHeight)
+			);
+			const signOf = (wrapper) => wrapper.querySelector(".pill__more")?.textContent ?? null;
+			expect(signOf(many)).toBe(hiddenOfFive);
+			expect(signOf(cellWrapper(container, PAST, ROW.squats))).toBe(hiddenOfThree);
+			expect(signOf(cellWrapper(container, NOW, ROW.stretch))).toBeNull();
+			// The name doesn't depend on the height (T-10)
+			expect(cellButton(container, NOW, ROW.squats)).toHaveAccessibleName(
+				"squats, Thu Dec 10 2026, log 1-10-20, plan 2-10-20, log 3-10-20, 2 more lines"
+			);
+		}
+	);
+
+	it("T-13: an entry with a note shows a speech bubble, also when it has nothing else", async () => {
 		const { container } = await setupTracker([
-			[NOW, SQUATS.id, { details: five }],
-			[NOW, STRETCH.id, { details: [line({ "m-mins": 5, "m-warm": true })] }],
-			[NOW, YOGA.id, { notes: "no lines at all" }],
-			[PAST, SQUATS.id, { details: three }],
+			[NOW, YOGA.id, { notes: "only a note" }],
+			[NOW, SQUATS.id, { details: [line({ "m-sets": 3 })] }],
 		]);
-
-		const many = cellWrapper(container, NOW, ROW.squats);
-		expect(lines(many).map((l) => l.textContent)).toEqual(["1-10-20", "2-10-20", "3-10-20"]);
-		expect(lines(many).map((l) => l.getAttribute("data-line"))).toEqual(["log", "plan", "log"]);
-		expect(within(many).getByText("…")).toBeVisible();
-
-		// Exactly 3 lines: no ellipsis
-		const exact = cellWrapper(container, PAST, ROW.squats);
-		expect(lines(exact)).toHaveLength(3);
-		expect(within(exact).queryByText("…")).toBeNull();
+		const hasSign = (row) => !!cellWrapper(container, NOW, row).querySelector(".pill__note");
+		expect(hasSign(ROW.yoga)).toBe(true);
+		expect(hasSign(ROW.squats)).toBe(false);
+		expect(hasSign(ROW.plain)).toBe(false);
 	});
 
 	it("T-8: an entry with no lines shows no text", async () => {
@@ -333,7 +357,7 @@ describe("Tracker at midnight", () => {
 
 	it("T-2: the next day becomes today within a minute", async () => {
 		const { container } = await setupTracker();
-		const marked = () => container.querySelector(".tracker-column--today .entry").id;
+		const marked = () => container.querySelector(".tracker-column--today .pill").id;
 		expect(marked()).toContain("2026-12-10");
 		vi.setSystemTime(new Date(2026, 11, 11, 0, 0, 1));
 		act(() => vi.advanceTimersByTime(60_000));

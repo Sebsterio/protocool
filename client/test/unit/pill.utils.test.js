@@ -4,7 +4,7 @@ import {
 	cellName,
 	getIntensity,
 	getRecoveryLevelStyles,
-} from "@/containers/tracker/components/entry/entry.utils";
+} from "@/containers/tracker/components/pill/pill.utils";
 
 describe("cellName", () => {
 	const target = { name: "arms", metrics: ["sets", "reps", "kg"].map((id) => ({ id })) };
@@ -42,7 +42,7 @@ describe("cellName", () => {
 	});
 });
 
-describe("entry.utils", () => {
+describe("pill.utils", () => {
 	it("getIntensity passes values below 3 through and caps the rest as the string '3'", () => {
 		expect(getIntensity(0)).toBe(0);
 		expect(getIntensity(2)).toBe(2);

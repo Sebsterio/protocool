@@ -1,19 +1,24 @@
-// The device settings (A-13, ADR 0036): theme, mode, cell size and the tracker's target column, as one JSON value in
-// localStorage. Nothing else reads or writes it, except public/appearance.js, which does the same as readAppearance()
-// and applyAppearance() before the first paint: the key, the allowed values and the defaults are repeated there. It
-// leaves out the target column, which only the app draws.
+// The device settings (A-13, ADR 0036): theme, mode, and the tracker's scale, cell height and sidebar, as one JSON value
+// in localStorage. Nothing else reads or writes it, except public/appearance.js, which sets the theme and the mode before
+// the first paint as applyAppearance() does: the key, the allowed values and the defaults are repeated there. The rest is
+// the tracker's, which only the app draws. The cell size that A-19 and A-20 replaced can still be stored; it is ignored.
 import { useSyncExternalStore } from "react";
 
 const KEY = "appearance";
 export const THEMES = ["sky", "mint", "ember"] as const;
 export const COLOR_MODES = ["system", "light", "dark"] as const;
 
-export const CELL_SIZE_MIN = 60;
-export const CELL_SIZE_MAX = 120;
-export const CELL_SIZE_STEP = 10;
+/** The tracker scale's range, in percent (A-19). */
+export const TRACKER_SCALE_MIN = 70;
+export const TRACKER_SCALE_MAX = 150;
+export const TRACKER_SCALE_STEP = 10;
+/** The cell heights: how many lines a cell has room for (A-20). */
+export const CELL_HEIGHTS = [1, 2, 3] as const;
 
 export interface Appearance {
-	cellSize: number;
+	/** In percent. */
+	trackerScale: number;
+	cellHeight: (typeof CELL_HEIGHTS)[number];
 	theme: (typeof THEMES)[number];
 	colorMode: (typeof COLOR_MODES)[number];
 	/** The tracker's target column shows the names next to the icons (T-4). */
@@ -23,7 +28,8 @@ export interface Appearance {
 const DEFAULTS: Appearance = {
 	theme: "sky",
 	colorMode: "system",
-	cellSize: 90,
+	trackerScale: 100,
+	cellHeight: 1,
 	targetsExpanded: false,
 };
 const listeners = new Set<() => void>();
@@ -40,15 +46,16 @@ function storedValue(): Record<string, unknown> {
 
 function loadAppearance(): Appearance {
 	const stored = storedValue();
-	const { cellSize } = stored;
+	const { trackerScale } = stored;
 	return {
-		cellSize:
-			typeof cellSize === "number" &&
-			cellSize >= CELL_SIZE_MIN &&
-			cellSize <= CELL_SIZE_MAX &&
-			(cellSize - CELL_SIZE_MIN) % CELL_SIZE_STEP === 0
-				? cellSize
-				: DEFAULTS.cellSize,
+		trackerScale:
+			typeof trackerScale === "number" &&
+			trackerScale >= TRACKER_SCALE_MIN &&
+			trackerScale <= TRACKER_SCALE_MAX &&
+			(trackerScale - TRACKER_SCALE_MIN) % TRACKER_SCALE_STEP === 0
+				? trackerScale
+				: DEFAULTS.trackerScale,
+		cellHeight: CELL_HEIGHTS.find((lines) => lines === stored.cellHeight) ?? DEFAULTS.cellHeight,
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
 		targetsExpanded: stored.targetsExpanded === true,
@@ -77,10 +84,9 @@ function updateThemeColor(): void {
 
 function applyAppearance(appearance: Appearance): void {
 	current = appearance;
-	const { dataset, style } = document.documentElement;
+	const { dataset } = document.documentElement;
 	dataset.theme = appearance.theme;
 	dataset.mode = appearance.colorMode;
-	style.setProperty("--cell-size", appearance.cellSize + "px");
 	updateThemeColor();
 	for (const listener of listeners) listener();
 }

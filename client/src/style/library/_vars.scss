@@ -43,10 +43,6 @@ $screen-xl: 1500px; // unused
 
 // ====================== Tracker ======================
 
-:root {
-	--cell-size: 90px;
-}
-
-$cell-size: var(--cell-size);
-$head-height: calc(var(--cell-size) / 3);
-$side-width: calc(var(--cell-size) / 2);
+// The custom properties come from tracker.sizes.ts and exist only inside the table
+$head-height: calc(30px * var(--tracker-scale));
+$side-width: calc(50px * var(--tracker-scale));

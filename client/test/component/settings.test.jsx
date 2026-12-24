@@ -30,7 +30,8 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "system",
-		cellSize: 90,
+		trackerScale: 100,
+		cellHeight: 1,
 		targetsExpanded: false,
 	});
 	await userEvent.click(mode.getByRole("radio", { name: "Dark" }));
@@ -38,7 +39,8 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "dark",
-		cellSize: 90,
+		trackerScale: 100,
+		cellHeight: 1,
 		targetsExpanded: false,
 	});
 	expect(theme.getByRole("radio", { name: "Mint" })).toBeChecked();
@@ -56,18 +58,28 @@ it("A-13: the checked choices follow a change in another tab", async () => {
 	expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
 });
 
-it("A-12, A-13: Cell size shows its range and applies and saves changes immediately", async () => {
+it("A-19, A-13: Tracker scale shows its range and applies and saves changes immediately", async () => {
 	await renderApp("/settings");
-	const slider = await screen.findByRole("slider", { name: "Cell size" });
-	expect(slider).toHaveAttribute("min", "60");
-	expect(slider).toHaveAttribute("max", "120");
+	const slider = await screen.findByRole("slider", { name: "Tracker scale" });
+	expect(slider).toHaveAttribute("min", "70");
+	expect(slider).toHaveAttribute("max", "150");
 	expect(slider).toHaveAttribute("step", "10");
-	expect(slider).toHaveValue("90");
-	expect(slider).toHaveAttribute("aria-valuetext", "90 px");
-	expect(screen.getByText("90 px")).toBeVisible();
-	fireEvent.input(slider, { target: { value: "110" } });
-	expect(slider).toHaveAttribute("aria-valuetext", "110 px");
-	expect(screen.getByText("110 px")).toBeVisible();
-	expect(globalThis.document.documentElement.style.getPropertyValue("--cell-size")).toBe("110px");
-	expect(JSON.parse(localStorage.getItem("appearance")).cellSize).toBe(110);
+	expect(slider).toHaveValue("100");
+	expect(slider).toHaveAttribute("aria-valuetext", "100%");
+	expect(screen.getByText("100%")).toBeVisible();
+	fireEvent.input(slider, { target: { value: "120" } });
+	expect(slider).toHaveAttribute("aria-valuetext", "120%");
+	expect(screen.getByText("120%")).toBeVisible();
+	expect(JSON.parse(localStorage.getItem("appearance")).trackerScale).toBe(120);
+	expect(screen.queryByRole("slider", { name: "Cell size" })).toBeNull();
+});
+
+it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {
+	await renderApp("/settings");
+	const height = within(await screen.findByRole("group", { name: "Cell height" }));
+	expect(height.getAllByRole("radio")).toHaveLength(3);
+	expect(height.getByRole("radio", { name: "1 line" })).toBeChecked();
+	await userEvent.click(height.getByRole("radio", { name: "3 lines" }));
+	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(3);
 });

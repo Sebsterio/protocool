@@ -1,0 +1,114 @@
+import type { CellRef } from "@/contexts/modal";
+import type { RecoveryLevel } from "@/data/entry-utils";
+import type { Target } from "@/data/protocol-targets";
+import type { EntryData } from "@app/shared";
+import type { CSSProperties } from "react";
+
+import { levelState } from "@/containers/entry-modal/entry-modal.utils";
+import { trackerCellId } from "@/utils/tracker-cell";
+
+import { cellName, getIntensity, getRecoveryLevelStyles, shownLines } from "./pill.utils";
+
+import "./pill.scss";
+
+export interface PillProps {
+	/** Local date, `YYYY-MM-DD`. */
+	date: string;
+	target: Target;
+	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
+	entry?: EntryData;
+	recoveryLevel: RecoveryLevel | null;
+	/** Opens the cell, or picks it as Duplicate's destination; its entry is read then. */
+	openCell: (cell: CellRef) => void;
+	isPickingDate: boolean;
+	/** How many lines there is room for (A-20). */
+	lineCount: number;
+	/** Tab reaches this cell; the arrow keys reach the others (T-12). */
+	isTabStop: boolean;
+	onFocus: (cell: CellRef) => void;
+}
+
+// The coloured box in a cell of the tracker, which shows the entry (T-6 to T-9, T-13). Its markers: `data-level`
+// (planned or done) and `data-intensity` (the level snapshot's) on a cell with a level, `data-tail` (planned or done) on
+// a cell a recovery tail shades, and `data-line` (log or plan) on each line of text. Everything is drawn from the entry's own snapshot, never from the protocol (M-21).
+const Pill = ({
+	date,
+	target,
+	entry,
+	recoveryLevel,
+	openCell,
+	isPickingDate,
+	lineCount,
+	isTabStop,
+	onFocus,
+}: PillProps) => {
+	const level = entry?.level ?? null;
+	const state = levelState(level);
+	// A cell with its own level shows no tail (T-9)
+	const tail = level ? null : recoveryLevel;
+
+	let pillClass = "pill";
+	let pillStyles: CSSProperties = {};
+	if (isPickingDate) pillClass += " pill--selecting";
+	if (state) pillClass += ` pill--activity pill--${state}`;
+	else if (tail) {
+		pillClass += ` pill--recovery pill--recovery-${tail.done ? "done" : "planned"}`;
+		pillStyles = getRecoveryLevelStyles(tail);
+	}
+
+	const lines = shownLines(target, entry, lineCount);
+	const hasNote = !!entry?.notes;
+	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {
+		"--count-digits": lines.more > 9 ? 2 : 1,
+	};
+
+	return (
+		<button
+			type="button"
+			id={trackerCellId(date, target.id)}
+			tabIndex={isTabStop ? 0 : -1}
+			className={pillClass}
+			style={pillStyles}
+			onFocus={() => onFocus({ date, targetId: target.id })}
+			onClick={() => openCell({ date, targetId: target.id })}
+			data-level={state ?? undefined}
+			data-intensity={level?.intensity}
+			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}
+		>
+			<span className="sr-only">{cellName(target, date, entry)}</span>
+
+			{/* Intensity marker */}
+			{level && (
+				<span
+					className={`pill__exercise pill__exercise--intensity-${getIntensity(level.intensity)}`}
+				/>
+			)}
+
+			{lines.shown.length > 0 && (
+				<span
+					className={`pill__details ${hasNote || lines.more ? "pill__details--signed" : ""}`}
+					style={detailsStyles}
+					aria-hidden="true"
+				>
+					{lines.shown.map((line, i) => (
+						<span key={i} className={`pill__line pill__line--${line.kind}`} data-line={line.kind}>
+							{line.text}
+						</span>
+					))}
+				</span>
+			)}
+			{hasNote && (
+				<svg className="pill__note" viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
+				</svg>
+			)}
+			{lines.more > 0 && (
+				<span className="pill__more" aria-hidden="true">
+					+{lines.more}
+				</span>
+			)}
+		</button>
+	);
+};
+
+export default Pill;
