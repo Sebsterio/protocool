@@ -3,8 +3,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-let status = "idle";
-vi.mock("@/sync/sync-service", () => ({ useSyncStatus: () => ({ status }) }));
+let sync;
+vi.mock("@/sync/sync-service", () => ({ useSyncStatus: () => sync }));
 
 const OFFER = "A new version of the app is ready.";
 
@@ -30,13 +30,19 @@ const start = async ({ controller = null, ...workers }) => {
 	reload = vi.fn();
 	const serviceWorker = await import("@/utils/service-worker");
 	await serviceWorker.startServiceWorker(reload);
-	const { default: AppUpdate } = await import("@/containers/app-update");
-	return { ...render(<AppUpdate />), serviceWorker, AppUpdate };
+	const { default: AppUpdate, UpdateCheck } = await import("@/containers/app-update");
+	const app = () => (
+		<>
+			<AppUpdate />
+			<UpdateCheck />
+		</>
+	);
+	return { ...render(app()), serviceWorker, app };
 };
 const change = () => act(() => container.dispatchEvent(new Event("controllerchange")));
 
 beforeEach(() => {
-	status = "idle";
+	sync = { status: "idle", rejected: 0 };
 	vi.resetModules();
 });
 afterEach(() => delete navigator.serviceWorker);
@@ -93,17 +99,26 @@ it("A-17: Later hides the offer", async () => {
 	expect(screen.queryByText(OFFER)).toBeNull();
 });
 
-it("A-17: looks for a new version whenever a sync fails, and when the user comes back to the app", async () => {
+it("A-17: looks for a new version whenever a sync fails or the server refuses changes, and when the user comes back", async () => {
 	const active = worker("activated");
-	const { rerender, AppUpdate } = await start({ controller: active, active });
+	const { rerender, app } = await start({ controller: active, active });
 	expect(registration.update).not.toHaveBeenCalled();
-	for (const next of ["syncing", "error", "syncing", "error"]) {
-		status = next;
-		rerender(<AppUpdate />);
-	}
-	expect(registration.update).toHaveBeenCalledTimes(2);
+	let looked = 0;
+	const syncIs = (status, rejected, looks) => {
+		sync = { status, rejected };
+		rerender(app());
+		looked += looks;
+		expect(registration.update).toHaveBeenCalledTimes(looked);
+	};
+	syncIs("syncing", 0, 0);
+	syncIs("error", 0, 1);
+	syncIs("syncing", 0, 0);
+	syncIs("error", 0, 1);
+	syncIs("idle", 0, 0);
+	syncIs("idle", 2, 1); // a sync that ended, but for two changes
+
 	globalThis.document.dispatchEvent(new Event("visibilitychange"));
-	expect(registration.update).toHaveBeenCalledTimes(3);
+	expect(registration.update).toHaveBeenCalledTimes(looked + 1);
 });
 
 it("A-16: a browser that refuses the service worker still runs the app", async () => {

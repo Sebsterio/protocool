@@ -50,8 +50,18 @@ test.describe("without a network", () => {
 		await app.goTo("Protocols");
 		await expect(new ProtocolsPage(page).row("Standard protocol")).toBeVisible();
 		await app.goTo("Tracker");
-		await new TrackerPage(page).expectVisible();
+		const tracker = new TrackerPage(page);
+		await tracker.expectVisible();
+		await tracker.expectIconsLoaded();
 	});
+});
+
+test("ADR 0026: an API address goes to the server, also when the service worker answers for the pages", async ({
+	page,
+}) => {
+	await openAsGuest(page);
+	const answer = await page.goto("/api/auth/get-session");
+	expect(await answer.json()).toBeNull();
 });
 
 test("A-17: a new version is offered in every tab, and opens only in the one where the user accepts", async ({
