@@ -127,3 +127,9 @@ save (A-8 in [general.md](../spec/general.md)). The known problem this leaves is
 Note, 2026-12-24: that exception ends with M6a2 ([#361](https://github.com/Sebsterio/protocool/issues/361)). Back and
 Forward then wait for a pending save too (A-22 in [general.md](../spec/general.md)), and section 4 applies without an
 exception. Until that is built, the code still has it.
+
+Note, 2026-12-24: the Entry modal saves by itself (M-24 and M-30 in [tracker.md](../spec/tracker.md)). This changes
+section 3 for it: a change from elsewhere shows in the parts of the open modal that hold no unsaved edit, and each save
+patches one part of the current record, as section 2 asks. Section 4 changes for it too: these saves don't block the
+modal, and only closing it, or starting pick mode, waits for them. In section 2, the modal's baseline is what each part
+held when its edit began, and Duplicate carries no draft any more. The other editors keep their drafts and Save.
