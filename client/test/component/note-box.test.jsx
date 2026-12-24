@@ -91,6 +91,14 @@ describe("The note in the quick bar", () => {
 		expect((await stored(NOW, SQUATS.id)).notes).toBe("Slow");
 	});
 
+	it("Q-13, T-19: the Enter that opened the note writes no lines while it is held", async () => {
+		const { user } = await setup(ENTRY);
+		expect(fireEvent.keyDown(box(), { key: "Enter", repeat: true })).toBe(false);
+		fireEvent.keyUp(box(), { key: "Enter" });
+		await user.keyboard("{Enter>3/}");
+		expect(box()).toHaveValue("Slow\n\n\n");
+	});
+
 	it("Q-13: × and Escape discard the change and bring the actions back", async () => {
 		const { user, cell } = await setup(ENTRY);
 		for (const leave of [() => user.click(discard()), () => user.keyboard("{Escape}")]) {
@@ -169,7 +177,7 @@ describe("The note in the quick bar", () => {
 		expect(await stored(NOW, SQUATS.id)).toMatchObject({ details: [LOG, LOG], notes: "Slower" });
 	});
 
-	it("Q-13, T-9: a write that fails keeps the box and its text", async () => {
+	it("ADR 0034: a write that fails keeps the box and its text", async () => {
 		const { user } = await setup(ENTRY);
 		await user.keyboard("er");
 		failWrites();

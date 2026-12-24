@@ -270,3 +270,28 @@ test("Q-13, T-22: a long press set to Note opens the note over the page's end, b
 	await page.keyboard.press("Shift+Enter");
 	await expect(tracker.noteBox).toHaveValue("Slow\nand steady");
 });
+
+test("Q-13, T-14: the note keeps the focus as the finger or the mouse button that opened it lifts", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	for (const options of [
+		{ hasTouch: true, isMobile: true, viewport: { width: 390, height: 667 } },
+		// So low that the grid scrolls under the held button
+		{ viewport: { width: 1280, height: 420 } },
+	]) {
+		const context = await browser.newContext({ baseURL, ...options });
+		const page = await context.newPage();
+		watch(page);
+		const tracker = new TrackerPage(page);
+		const cell = new TrackerDays(page).cell("calves", 0);
+		await new Appearance(page).saveBeforeLoad({ longPress: "note" });
+		await openAsGuest(page);
+		if (options.hasTouch) await tracker.longTouch(cell);
+		else await tracker.holdMouse(cell, 1200);
+		await page.waitForTimeout(400); // for the click that must not come
+		await expect(tracker.noteBox).toBeFocused();
+		await context.close();
+	}
+});

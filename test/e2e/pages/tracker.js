@@ -345,6 +345,14 @@ export class TrackerPage {
 		await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	}
 
+	/** Holds the mouse on the cell for `ms`. */
+	async holdMouse(cell, ms) {
+		await cell.hover();
+		await this.page.mouse.down();
+		await this.page.waitForTimeout(ms);
+		await this.page.mouse.up();
+	}
+
 	// ---------------- Quick bar (Q-6 to Q-13) ----------------
 
 	get quickBar() {

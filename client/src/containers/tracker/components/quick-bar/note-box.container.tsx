@@ -14,6 +14,8 @@ interface NoteBoxContainerProps {
 	/** The stored note as the box opens. */
 	note: string;
 	write: Commit;
+	/** Before a write. */
+	onSave: () => void;
 	/** The note was saved, or there was nothing to save. */
 	onSaved: (hasWritten: boolean) => void;
 	onBack: () => void;
@@ -32,6 +34,7 @@ export const NoteBoxContainer = ({
 	targetName,
 	note: opening,
 	write,
+	onSave,
 	onSaved,
 	onBack,
 }: NoteBoxContainerProps) => {
@@ -46,6 +49,7 @@ export const NoteBoxContainer = ({
 		const expected = warned ? warned.note : base;
 		const notes = text.trim() ? text : "";
 		if (notes === base && !warned) return onSaved(false); // nothing to write, so nothing to ask (M-24)
+		onSave();
 		void write.commit(async () => {
 			let newer: string | null = null;
 			const result = await updateEntry(cell.date, cell.targetId, (entry) => {
