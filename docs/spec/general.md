@@ -67,8 +67,8 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21 ([tracker.md](tracker.md)); levels:
-  P-28.
+- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21
+  ([tracker.md](tracker.md)); levels: P-28.
 
 ## Naming
 Decided by the user on 2026-12-05.
@@ -124,13 +124,15 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
 - **A-13** Theme, mode, tracker skin, tracker scale, cell height and the presses (A-21) apply at once, without a Save
   button, and are saved on the device. They survive a reload, signing out and Leave guest mode (A-9), and they don't
-  sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash. *(applying at once is
-  derived)* The same goes for the state of the tracker's target column ([T-4](tracker.md)), which is switched on the
-  tracker itself (user, 2026-12-22).
+  sync (user, 2026-12-14). When a default changes, a device that has saved settings keeps its own. *(derived)* The first
+  paint already uses them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of
+  the tracker's target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
   and so do the parts of controls needed to recognize them, and a planned pill's dashed border ([T-6](tracker.md))
   against its fill (3:1). *(derived from the WCAG 2.2 AA target)*
-- **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
+- **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has two
+  sections, whose titles stand out from those of the single settings: **Appearance**, and **Tracker presses** for A-21
+  (user, 2026-12-24; *the names are derived*).
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
   0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with
@@ -150,7 +152,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   90 px wide in the Classic skin ([T-23](tracker.md) has the widths in Vivid), a single value in the code. Everyone
   starts at 100%, whatever cell size they had. (user, 2026-12-24) The range is 70% to 150% in steps of 10. *(derived)*
 - **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
-  ([T-8](tracker.md)). The default is 1. (user, 2026-12-24)
+  ([T-8](tracker.md)). The default is 3 for now; it goes back to 1 once the starter protocol has enough targets to fill
+  a phone's screen ([#391](https://github.com/Sebsterio/protocool/issues/391)). (user, 2026-12-24)
 - **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
   that isn't selected and a long press on the selected cell. The choices and defaults are in [T-19](tracker.md). (user,
   2026-12-24) They are device settings (A-13), because a phone and a computer can need different ones. *(derived)*
@@ -177,10 +180,10 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   blank (P-17) doesn't either. Keep editing has the focus first, and Escape, a press outside and Back do the same as it.
   Save closes the question first. When it can't finish, because a value isn't valid or the write fails, the editor stays
   open with its edits and shows why.
-- **A-24** Settings offers two skins for the tracker's grid: **Classic**, the look before M6a3 and the default, and
-  **Vivid**. A skin changes only how the grid looks: both show the same entries and work in the same way, in every theme
-  and mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
-  [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names and the default are derived*) Skins for the rest
-  of the app are *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*.
+- **A-24** Settings offers two skins for the tracker's grid: **Vivid**, the default, and **Classic**, the look before
+  M6a3. A skin changes only how the grid looks: both show the same entries and work in the same way, in every theme and
+  mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
+  [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names are derived*) Skins for the rest of the app are
+  *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*.
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
   choice to Claude, 2026-12-24)*

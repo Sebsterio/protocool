@@ -83,36 +83,42 @@
 - **T-23** In the Vivid skin (A-24), the days' month shows as a bold title over the grid, with a **Today** button that
   brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with lines
   but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
-  circle. (user, 2026-12-24, who approved the drawing) *(everything below is derived)* The month is that of the day in
-  the middle, with the year when it isn't this year's. The columns are 102 px wide at 100%, and 146 px on a wide screen;
-  Classic keeps A-19's 90 px.
+  circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move (D-1),
+  every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because the
+  others can't be picked (D-8) *(derived)*. *(everything below is derived)* The month is that of the day in the middle,
+  with the year when it isn't this year's. The columns are 102 px wide at 100%, and 146 px on a wide screen; Classic
+  keeps A-19's 90 px.
 
 ## Selecting a cell
 - **T-14** A press on a cell that isn't selected selects it, also while another cell is selected. A press on the
   selected cell deselects it, unless Settings gives that press another function (T-19). At most one cell is selected.
-  (user, 2026-12-24) *(everything below is derived)* While the quick bar shows Level, the new line or the note, a press
-  on the selected cell first brings the quick actions back, as Escape does (Q-10). The second press can come at any
-  time, so selecting never waits for a double press. A press is long after half a second, and moving the finger to
-  scroll cancels it. A long press doesn't also count as a press.
-- **T-15** The selection ends with Escape, a press outside the grid, a press on the selected cell (T-14), and when the
-  Entry modal closes. While a cell is selected, the arrow keys select the cell they go to. Tab keeps the selection and
-  goes to the quick bar. (user, 2026-12-24) *(everything below is derived)* While no cell is selected, the arrow keys
-  move only the focus, so the grid can be crossed without the quick bar. While the selection moves, the quick bar stays
-  in place and only its content changes. A press on the dates or on the empty space beside the cells also ends the
-  selection, because on a phone the grid fills the page. A press on the quick bar, a toast or the sync status doesn't.
-  A press on a row header ends it and opens the target's editor (T-5). In Duplicate's or Move's pick mode a press picks
-  the destination at once and nothing is selected (D-1). Leaving the Tracker ends the selection. When the selection
-  changes or ends, what was typed in the quick bar and not confirmed is dropped.
-- **T-16** The selected cell's pill grows over part of its neighbours: to 1.5 times the cell's width and height, and
-  further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of the
-  screen. The 1.5 and the 25% are each one value in the code. (user, 2026-12-24) *(everything below is derived)* Where
-  25% of the screen is less than 1.5 times the cell, as for the width on a phone, the 1.5 wins. An entry with many
-  lines can cover all of the cell below it. What still doesn't fit is cut and signed as in T-8. The pill stays below
-  the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. Nothing
-  is animated when the device asks for reduced motion.
-- **T-17** The selected cell's row header grows in height, and its date in width, by the same 1.5, over part of their
-  neighbours. In the narrow sidebar, that row header shows the target's name under its icon at cell heights 2 and 3,
-  and at height 1 on hover. (user, 2026-12-24) What hover does, the keyboard's focus does too. *(today)*
+  (user, 2026-12-24) *(everything below is derived)* While the quick bar shows another view than the quick actions
+  (Q-6), a press on the selected cell first brings the quick actions back, as Escape does (Q-10). The second press can
+  come at any time, so selecting never waits for a double press. A press is long after half a second, and moving the
+  finger to scroll cancels it. A long press doesn't also count as a press.
+- **T-15** The selection ends with Escape, **Close** in the quick bar (Q-14), a press outside the grid, a press on the
+  selected cell (T-14), and when the Entry modal closes. While a cell is selected, the arrow keys select the cell they
+  go to. Tab keeps the selection and goes to the quick bar. (user, 2026-12-24) *(everything below is derived)* While no
+  cell is selected, the arrow keys move only the focus, so the grid can be crossed without the quick bar. While the
+  selection moves, the quick bar stays in place and only its content changes. A press on the dates or on the empty space
+  beside the cells also ends the selection, because on a phone the grid fills the page. A press on the quick bar, a
+  toast or the sync status doesn't. A press on a row header ends it and opens the target's editor (T-5). In Duplicate's
+  or Move's pick mode a press picks the destination at once and nothing is selected (D-1). Leaving the Tracker ends the
+  selection. When the selection changes or ends, what was typed in the quick bar and not confirmed is dropped.
+- **T-16** The selected cell's pill grows over part of its neighbours: to 1.25 times the cell's width and 1.33 times its
+  height, and further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of
+  the screen. In Vivid (A-24) at cell height 1, three lines fit inside the dashed border (T-6) without growing further;
+  Classic's lower rows have room for two. The 1.25, the 1.33 and the 25% are each one value in the code. (user,
+  2026-12-24; *the 1.25, the 1.33 and Classic's two lines are derived*) *(everything below is derived)* Where 25% of the
+  screen is less than 1.25 times the cell, as for the width on a phone, the 1.25 wins. An entry with many lines can
+  cover all of the cell below it. What still doesn't fit is cut and signed as in T-8. The pill stays below the dates,
+  and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. Nothing is animated
+  when the device asks for reduced motion.
+- **T-17** The selected cell's row header grows in height, and its date in width, as much as the pill does at least
+  (T-16), over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon
+  at every cell height. Its icon is visibly larger than in the other rows and grows with the row header's height, but
+  never touches its edges. (user, 2026-12-24) In the expanded sidebar its icon is larger too. *(derived)* What hover
+  does, the keyboard's focus does too. *(today)*
 - **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
   *(derived)*
 
@@ -125,7 +131,7 @@ What the presses that the user can set do (T-19). Each function works on the pre
   |---|---|
   | A press on the selected cell | Deselect (T-14); only this press has it as a choice |
   | A long press on a cell that isn't selected | Edit |
-  | A long press on the selected cell | Done next |
+  | A long press on the selected cell | Edit |
 
   The first press, a press on another cell, moving with the arrow keys and closing the Entry modal can't be set. On
   the keyboard, Shift+Enter does what a long press on that cell does. In pick mode (D-1) there are no long presses.
@@ -194,18 +200,25 @@ Details:
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
   *(the position is derived)*
-- **M-7** Each line can be removed. *(derived from the 2020 app)* Each Remove button is named for its line ("Remove
-  line 2"), so assistive technology can tell them apart (user, 2026-12-12). On screen it is always "×" (user,
-  2026-12-14).
+- **M-7** Each line can be removed, with a button at the left end of its row (user, 2026-12-24). *(that it can is
+  derived from the 2020 app)* Each Remove button is named for its line ("Remove line 2"), so assistive technology can
+  tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14).
+- **M-31** A tap on a number box, of a line or of the Custom level (M-15), shows one row of buttons for it: **−5**,
+  **−1**, **+1** and **+5**. A second tap on the box opens the on-screen keyboard. No arrows above or below a number,
+  and no swiping to change it. The quick bar's number boxes work in the same way. (user, 2026-12-24) *(everything below
+  is derived)* One row serves all boxes and is for the one tapped last. The buttons stop at the box's limits, and an
+  empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
+  once, and with a mouse one click is enough to type. Each button's name says the number that it changes, for assistive
+  technology. The protocol editor's number boxes stay as they are.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
-  (user, 2026-12-14). How the inputs fit on narrow phones is to be redesigned *(later)*.
+  (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
 - **M-9** Plans don't expire: on a past day, plans stay plans, and the user can tick them done later.
 
 Level:
 - **M-10** The section lists the target's levels, each with its label and its recovery, and a Custom button. A target
-  with no levels shows no level buttons. *(derived)* They form one row: Custom on the left, then the levels, then
-  Clear level (M-14) on the right. When the row doesn't fit, all of it scrolls sideways (user, 2026-12-14).
+  with no levels shows no level buttons. *(derived)* They form one row: Clear level (M-14) on the left (user,
+  2026-12-24), then Custom, then the levels. When the row doesn't fit, all of it scrolls sideways (user, 2026-12-14).
 - **M-21** An entry's level records which of the target's levels it is (its identity) and a copy of its intensity and
   recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
   marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
@@ -235,20 +248,21 @@ Level:
   button to tap, see M-23.
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
-- **M-14** When the entry has a level, a **Clear level** button, shown as "×" (user, 2026-12-14), removes it, saves
-  and closes the modal. If the entry then holds nothing (no lines, no notes), it is deleted. *(the deletion is
-  derived)*
+- **M-14** A **Clear level** button, shown as "×" (user, 2026-12-14), removes the entry's level, saves and closes the
+  modal. If the entry then holds nothing (no lines, no notes), it is deleted. Without a level the button is disabled and
+  keeps its place, so that the row doesn't move. *(the last two sentences are derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, in
   the same row. Tapping Custom again saves them, like a level tap (M-12): it saves the entry, with any other edits, and
   closes the modal. Closing the modal while the inputs show saves them too. (user, 2026-12-14, for Save; *derived* for
   closing) If the inputs are as they opened, the tap writes nothing and only brings the level buttons back. *(derived)*
-  An "×" to the right of the inputs discards what was typed there and brings the level buttons back; the modal stays
-  open (user, 2026-12-14). While the inputs show, this "×" takes the place of Clear level's, and its accessible name
-  says what it does. *(derived)* The change slides: the levels move out to and in from the right, the inputs to and from
-  the left, and the Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced
-  motion. *(derived)* Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If one
-  of the two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays. *(the
-  second part is today)* Clear level (M-14) is how to remove a level.
+  An "×" discards what was typed there and brings the level buttons back; the modal stays open (user, 2026-12-14). It is
+  at the left end of the row (user, 2026-12-24), where it takes the place of Clear level's while the inputs show, and
+  its accessible name says what it does. *(the place and the name are derived)* The change slides: the levels move out
+  to and in from the right, the inputs to and from the left, and the Custom button doesn't move (user, 2026-12-14).
+  Nothing slides when the device asks for reduced motion. *(derived)* Their state follows M-12: past done, future
+  planned, today as the switch says. *(derived)* If one of the two inputs is left empty, it is saved as 0 (user,
+  2026-12-12); with both empty, the stored level stays. *(the second part is today)* Clear level (M-14) is how to remove
+  a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
@@ -317,7 +331,8 @@ Buttons:
   is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its values were skipped,
   nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
   ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
-  destination is selected.
+  destination is selected. When Undo then takes the write back while the destination is still selected, the destination
+  is deselected (user, 2026-12-24) and the source is selected again, as long as that is simple to build.
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -326,18 +341,21 @@ Buttons:
 
 ## Quick bar
 A bar with quick actions for the selected cell.
-- **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
-  ends. On a wide screen it has a maximum width and is centred. It holds seven actions, each an icon with its name, from
-  left to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Level** and **Log/Plan** (Q-9). (user,
-  2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done,
-  Level and Log/Plan leave the cell selected.
+- **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection ends.
+  On a wide screen it has a maximum width and is centred. It holds nine actions, each an icon with its name, from left
+  to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Note** (Q-13), **Level**, **Log/Plan** (Q-9) and
+  **Close** (Q-14). On a phone, Clear, Move and Duplicate are in a second view of the bar, which a **More** button at
+  the left end opens. (user, 2026-12-24; *the name More is derived*) *(everything below is derived)* On a wide screen
+  all nine are in one row, without More. The second view has a back button on the left, as Level has (Q-8), and Clear
+  brings the quick actions back. A row that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave
+  the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
-- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-15, M-23), without the
-  Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
-  saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
-  Lines and notes stay as they are, and a back button on the left returns without a change. *(derived)*
+- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-15, M-23), without the Planning
+  / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one saves it
+  and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*) Lines and
+  notes stay as they are, and a back button on the left, before Clear level's "×", returns without a change. *(derived)*
 - **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
   far left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
   actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a
@@ -352,12 +370,15 @@ A bar with quick actions for the selected cell.
 - **Q-12** **Clear** removes the whole entry, with a toast and **Undo** (M-17). **Move** and **Duplicate** start pick
   mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user, 2026-12-24) Clear, Move and Duplicate are
   disabled on an empty cell. *(what Clear removes and when they are disabled is derived)*
-- **Q-13** The **Note** function (T-20) replaces the bar's content with a text box that holds the entry's note, with "×"
-  on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24). *(everything below is derived)* OK saves
-  the note, also an emptied one (M-22), and × discards the change. Both bring the quick actions back. The box shows
-  several lines, up to 1000 characters (M-3). If the note changed elsewhere since the box opened, OK warns before
-  overwriting it, because a note can be long: this is the exception to Q-11. The warning has M-24's Overwrite and
-  Cancel.
+- **Q-13** **Note**, in the quick bar (Q-6) or as a press function (T-20), replaces the bar's content with a text box
+  that holds the entry's note, with "×" on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24).
+  *(everything below is derived)* OK saves the note, also an emptied one (M-22), and × discards the change. Both bring
+  the quick actions back. The box shows several lines, up to 1000 characters (M-3). If the note changed elsewhere since
+  the box opened, OK warns before overwriting it, because a note can be long: this is the exception to Q-11. The warning
+  has M-24's Overwrite and Cancel.
+- **Q-14** **Close**, at the right end of the bar, deselects the cell, and so the bar leaves (user, 2026-12-24; *the
+  name is Claude's proposal*). It changes nothing in the entry, and works on an empty cell too. The focus goes to the
+  cell. *(derived)*
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in

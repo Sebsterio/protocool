@@ -66,6 +66,8 @@ on in order (user, 2026-12-24).
 - **M6a2: General UI improvements** (#361): the Entry modal saves by itself, Back closes only the open dialog, and a
   desktop layout.
 - **M6a3: Design update** (#362), with telling planned and done cells apart without relying on colour (#273).
+- **M6a3a: Tracker changes after the phone test** (#390): fixes, the quick bar's new buttons, number buttons, a smaller
+  selected cell and new defaults.
 - **M6a4: Finishing touches, fixes and QA** (#374): the accessibility check by hand, the checks on real devices and their
   fixes (the blank page on an iPhone among them), and leftovers.
 
