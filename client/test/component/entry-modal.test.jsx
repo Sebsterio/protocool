@@ -607,10 +607,11 @@ describe("Entry modal: level", () => {
 		expect(within(dialog).queryByRole("button", { name: "Clear level" })).toBeNull();
 		await setNumber(user, field(dialog, "Intensity"), "1");
 		await user.clear(field(dialog, "Recovery"));
+		await settleIo(); // the note is stored
+		const writes = countEntryWrites();
 		await user.click(button(dialog, "Discard custom level"));
 		const custom = button(dialog, "Custom (planned)");
 		expect(custom).toHaveFocus();
-		const writes = countEntryWrites();
 		await user.click(button(dialog, "Clear level"));
 		await user.click(levelButton(dialog, "Medium"));
 		await settleIo();

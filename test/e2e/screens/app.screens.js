@@ -91,6 +91,7 @@ async function addEntries(page, overflow = false) {
 	}
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
+	await modal.dismiss(); // the toast with Undo (M-28)
 	await days.expectLevel("chest", 0, "done");
 	if (overflow) await expect(days.cell("chest", 0)).toContainText("…");
 }
@@ -209,8 +210,9 @@ test.describe("Guest", () => {
 			await modal.addLog();
 			await modal.fillMetric(0, "sets", 3);
 			await modal.addPlan();
-			await modal.save();
+			await modal.close();
 			await modal.expectClosed();
+			await modal.dismiss();
 			await days.expectLines(target, 0, [
 				["log", "3-10-20"],
 				["plan", "1-10-20"],
@@ -232,8 +234,9 @@ test.describe("Guest", () => {
 		const modal = new EntryModal(page);
 		await modal.openCustom();
 		await modal.fillIntensity(0);
-		await modal.save();
+		await modal.close();
 		await modal.expectClosed();
+		await modal.dismiss();
 		await days.expectLevel("chest", 0, "done");
 		await new App(page).capture("tracker-hover", { hover: tracker.todayCell("core") });
 	});
@@ -293,10 +296,11 @@ test.describe("Guest", () => {
 	});
 
 	test("#85: delete toast", async ({ page }) => {
-		const modal = await editEntry(page);
-		await modal.delete();
-		await modal.expectClosed();
-		await new TrackerDays(page).expectEmpty("chest", 0);
+		await addEntries(page);
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await days.clear("chest", 0);
+		await days.expectEmpty("chest", 0);
 		await expect(modal.undoButton).toBeVisible();
 		await new App(page).capture("delete-toast");
 	});
@@ -323,7 +327,7 @@ test.describe("Guest", () => {
 		const modal = await editEntry(page);
 		await modal.duplicate();
 		await modal.expectPicking(true);
-		await new TrackerDays(page).open("arms", 1);
+		await new TrackerDays(page).press("arms", 1);
 		await expect(modal.confirmCancelButton).toBeFocused();
 		await new App(page).capture("replace");
 	});

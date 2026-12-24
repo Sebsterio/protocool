@@ -187,13 +187,13 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 		await modal.addLog();
 		await modal.addPlan();
 		if (level) await modal.tapLevel(level);
-		else await modal.save();
+		else await modal.close();
 		await modal.expectClosed();
 	}
 	for (const offset of [1, 2]) {
 		await days.open("arms", offset);
 		await modal.addPlan();
-		await modal.save();
+		await modal.close();
 		await modal.expectClosed();
 	}
 	await days.expectTail("chest", 0, "done");
@@ -262,7 +262,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await page.keyboard.press("Escape"); // back to the source's modal
 	await modal.expectOpen("Edit entry");
 
-	await modal.deleteButton.click();
+	await modal.close();
 	await expect(modal.undoButton).toBeVisible();
 	expect(await violatedRules(page, "toast")).toEqual([]);
 	await expect(modal.undoButton).toBeVisible(); // it was there for every scan: the toast closes by itself
@@ -279,7 +279,7 @@ test("A-14: Entry modal with Custom's inputs, and with a planned level", async (
 	await days.open("arms", 1);
 	await modal.openCustom();
 	expect(await violatedRules(page, "entry-modal-custom")).toEqual([]);
-	await modal.cancel();
+	await modal.close();
 
 	await days.open("arms", 1);
 	await modal.tapLevel("Medium");

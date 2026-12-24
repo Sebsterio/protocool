@@ -53,7 +53,7 @@ for (const [screen, viewport] of [
 	});
 }
 
-test("M-17, A-4: on a phone, the Delete toast doesn't cover the alert over a dialog", async ({
+test("M-17, A-4: on a phone, the toast of Clear doesn't cover the alert over a dialog", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
@@ -66,8 +66,7 @@ test("M-17, A-4: on a phone, the Delete toast doesn't cover the alert over a dia
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await new TrackerDays(page).open("arms", 0);
-	await modal.delete();
+	await new TrackerDays(page).clear("arms", 0);
 	await tracker.target("arms").click();
 	await editor.targetName().fill("back");
 	await editor.targetSaveButton.click();

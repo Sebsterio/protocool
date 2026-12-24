@@ -35,13 +35,25 @@ export class TrackerDays {
 		await this.cell(target, offset).press("Shift+Enter");
 	}
 
-	/** Opens the Entry modal: selects the cell and presses Edit in the quick bar (Q-12). */
-	async open(target, offset) {
-		await this.press(target, offset);
-		await new TrackerPage(this.page).quickButton("Edit").click();
+	/** Presses a button of the quick bar on this cell, which the press before it may have left selected. */
+	async pressQuick(target, offset, name) {
+		const cell = this.cell(target, offset);
+		if (!(await cell.evaluate((button) => button.matches(".pill--selected"))))
+			await this.press(target, offset);
+		await new TrackerPage(this.page).quickButton(name).click();
 	}
 
-	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1)
+	/** Opens the Entry modal (Q-12). */
+	async open(target, offset) {
+		await this.pressQuick(target, offset, "Edit");
+	}
+
+	/** Deletes the cell's entry (Q-12, M-17). */
+	async clear(target, offset) {
+		await this.pressQuick(target, offset, "Clear");
+	}
+
+	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1, D-7)
 	async duplicate(modal, target, offset, toTarget, toOffset) {
 		await this.open(target, offset);
 		await modal.duplicate();

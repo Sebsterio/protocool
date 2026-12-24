@@ -46,7 +46,7 @@ test("D-3, P-6: every button of a confirmation can be reached on a very small sc
 	await protocols.expectDeleteChoicesReachable("Standard protocol (copy)");
 });
 
-test("M-17: on a phone, the Delete toast doesn't cover the next entry's buttons", async ({
+test("M-17: on a phone, the toast of Clear doesn't cover the next entry's buttons", async ({
 	page,
 }) => {
 	const tracker = new TrackerPage(page);
@@ -58,11 +58,10 @@ test("M-17: on a phone, the Delete toast doesn't cover the next entry's buttons"
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await days.open("arms", 0);
-	await modal.delete();
+	await days.clear("arms", 0);
 	await days.open("chest", 0);
 	await modal.addLog();
 	await modal.addLog();
-	await modal.saveButton.click({ trial: true, timeout: 5000 });
+	await modal.doneButton.click({ trial: true, timeout: 5000 });
 	await expect(modal.undoButton).toBeVisible(); // the toast was there all along
 });

@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-// The Entry modal (spec: tracker.md "Entry modal", M-1 to M-22) and the Duplicate pick mode (D-1 to D-6). Accessible
+// The Entry modal (spec: tracker.md "Entry modal", M-1 to M-30) and the pick mode of Duplicate and Move (D-1 to D-8). Accessible
 // names follow the M4a brief (#160); #162 builds the modal to them.
 export class EntryModal {
 	constructor(page) {
@@ -19,12 +19,12 @@ export class EntryModal {
 			name: "Discard custom level",
 			exact: true,
 		});
-		this.deleteButton = this.dialog.getByRole("button", { name: "Delete", exact: true });
 		this.duplicateButton = this.dialog.getByRole("button", { name: "Duplicate", exact: true });
-		this.cancelButton = this.dialog.getByRole("button", { name: "Cancel", exact: true });
-		this.saveButton = this.dialog.getByRole("button", { name: "Save", exact: true });
+		this.moveButton = this.dialog.getByRole("button", { name: "Move", exact: true });
+		this.doneButton = this.dialog.getByRole("button", { name: "Done", exact: true });
+		this.savedSign = this.dialog.locator(".entry-saved");
 
-		// The toast after a Delete (M-17) or a copy that skipped values (D-6): the status region that holds an Undo button
+		// The toast after Clear (M-17), closing (M-28), a copy or a move (D-7): the status region that holds an Undo button
 		this.toast = page
 			.getByRole("status")
 			.filter({ has: page.getByRole("button", { name: "Undo", exact: true }) });
@@ -41,15 +41,21 @@ export class EntryModal {
 		// The warning before overwriting an entry that changed elsewhere (M-24)
 		this.warning = page.getByRole("alertdialog", { name: "Overwrite the newer version?" });
 		this.overwriteButton = this.warning.getByRole("button", { name: "Overwrite", exact: true });
+		this.useNewerButton = this.warning.getByRole("button", {
+			name: "Use the newer one",
+			exact: true,
+		});
 		this.warningCancelButton = this.warning.getByRole("button", { name: "Cancel", exact: true });
 
 		// Duplicate (D-1, D-3)
 		this.pickBanner = page.getByRole("status").filter({ hasText: "Pick a day to copy to" });
 		this.pickCancelButton = this.pickBanner.getByRole("button", { name: "Cancel", exact: true });
 		this.confirm = page.getByRole("alertdialog");
-		this.continueButton = this.confirm.getByRole("button", { name: "Continue", exact: true });
 		this.replaceButton = this.confirm.getByRole("button", { name: "Replace", exact: true });
 		this.confirmCancelButton = this.confirm.getByRole("button", { name: "Cancel", exact: true });
+
+		// Closing couldn't store the last edits (M-30)
+		this.saveFailed = page.getByRole("alertdialog", { name: "Your last edits aren't saved" });
 	}
 
 	async expectOpen(title) {
@@ -193,16 +199,14 @@ export class EntryModal {
 		expect(wide).toEqual([]);
 	}
 
-	async save() {
-		await this.saveButton.click();
+	// Stores the last edits and closes the modal (M-20)
+	async close() {
+		await this.doneButton.click();
 	}
 
-	async cancel() {
-		await this.cancelButton.click();
-	}
-
-	async delete() {
-		await this.deleteButton.click();
+	// The last edit is stored, a moment after it was made (M-20, M-30)
+	async expectSaved(saved = true) {
+		await expect(this.savedSign).toHaveAttribute("data-shown", String(saved));
 	}
 
 	async duplicate() {
@@ -223,7 +227,7 @@ export class EntryModal {
 		await expect(this.warningCancelButton).toBeFocused();
 	}
 
-	// Overwrite ignores presses in the warning's first half second. Needs `page.clock.install()`
+	// Overwrite and "Use the newer one" ignore presses in the warning's first half second. Needs `page.clock.install()`
 	async overwrite() {
 		await this.page.clock.fastForward(500);
 		await this.overwriteButton.click();
@@ -235,6 +239,17 @@ export class EntryModal {
 			await this.page.keyboard.press("Shift+Tab");
 			await this.page.keyboard.type(text);
 		}
+	}
+
+	async closeWithoutSaving() {
+		await this.saveFailed
+			.getByRole("button", { name: "Close without saving", exact: true })
+			.click();
+	}
+
+	async useNewer() {
+		await this.page.clock.fastForward(500);
+		await this.useNewerButton.click();
 	}
 
 	async cancelWarning() {
@@ -250,7 +265,7 @@ export class EntryModal {
 		await this.pickCancelButton.click();
 	}
 
-	async continueReplace() {
-		await this.continueButton.click();
+	async replace() {
+		await this.replaceButton.click();
 	}
 }

@@ -197,7 +197,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await modal.expectOpen("Edit entry");
 	await tracker.tabTo(modal.notes);
 	await page.keyboard.type("First session");
-	await activate(modal.saveButton);
+	await activate(modal.doneButton);
 	await expect(today).toBeFocused();
 
 	const startPick = async () => {
@@ -213,13 +213,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await press("ArrowLeft");
 	await expect(yesterday).toBeFocused();
 	await press("Enter");
-	await modal.expectOpen("Add entry");
-	await expect(modal.notes).toHaveValue("First session");
-	await tracker.tabTo(modal.notes);
-	await press("End");
-	await page.keyboard.type(" copy");
-	await expect(modal.notes).toHaveValue("First session copy");
-	await activate(modal.saveButton);
+	await modal.expectPicking(false);
 	await expect(yesterday).toBeFocused();
 	await days.expectLevel("arms", -1, "done");
 
@@ -235,10 +229,8 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(yesterday).toBeFocused();
 	await press("Enter");
 	await expect(modal.confirmCancelButton).toBeFocused();
-	await activate(modal.continueButton);
-	await modal.expectOpen("Edit entry");
-	await expect(modal.dialog).toBeFocused();
-	await activate(modal.saveButton, "Space");
+	await activate(modal.replaceButton);
+	await modal.expectPicking(false);
 	await expect(yesterday).toBeFocused();
 	await tracker.keyToEdit("Enter");
 	await modal.expectOpen("Edit entry");
@@ -253,6 +245,6 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(yesterday).toBeFocused();
 	await press("Escape");
 	await modal.expectOpen("Edit entry");
-	await activate(modal.cancelButton);
+	await activate(modal.doneButton);
 	await expect(today).toBeFocused();
 });

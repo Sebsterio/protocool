@@ -67,7 +67,7 @@ async function reconnect({ context, tracker }) {
 	await tracker.syncByHand();
 }
 
-/** Writes a cell through the Entry modal: the notes, then either a level tap (which saves, M-12) or Save. */
+/** Writes a cell through the Entry modal: the notes, then either a level tap (which closes it, M-12) or Done. */
 async function log({ days, modal }, target, offset, { notes, sets, level }) {
 	await days.open(target, offset);
 	await expect(modal.title).toBeVisible();
@@ -77,14 +77,14 @@ async function log({ days, modal }, target, offset, { notes, sets, level }) {
 	}
 	if (notes !== undefined) await modal.notes.fill(notes);
 	if (level) await modal.tapLevel(level);
-	else await modal.save();
+	else await modal.close();
 	await modal.expectClosed();
+	await modal.dismiss(); // the toast with Undo (M-28)
 }
 
 async function remove({ days, modal }, target, offset) {
-	await days.open(target, offset);
-	await modal.delete();
-	await modal.expectClosed();
+	await days.clear(target, offset);
+	await modal.dismiss();
 }
 
 /** What the cell holds, as its modal shows it. */
@@ -94,7 +94,7 @@ async function expectCell({ days, modal }, target, offset, { notes, lines, level
 	await expect(modal.notes).toHaveValue(notes);
 	await expect(modal.lines()).toHaveCount(lines);
 	await modal.expectLevelState(level, "true");
-	await modal.cancel();
+	await modal.close();
 	await modal.expectClosed();
 }
 
@@ -217,21 +217,26 @@ test("#135: M-24: a device whose clock is fast takes over a later edit, warns be
 	await a.days.open("arms", 0);
 	await expect(a.modal.notes).toHaveValue("fast");
 	await a.context.setOffline(false);
+	await a.page.clock.fastForward(31_000); // the open entry is sent once nothing was typed for a while (M-29)
 	await a.account.expectSynced();
 	await a.modal.notes.fill("fast, saved again");
-	await a.modal.save();
+	await a.modal.close();
 	await a.modal.expectClosed();
+	await a.modal.dismiss();
 	await expectNoMessage(a);
 	await a.account.expectSynced();
 
-	// A has the modal open while B changes the cell
-	await a.days.open("arms", 0);
-	await expect(a.modal.notes).toHaveValue("fast, saved again");
 	await b.tracker.syncByHand();
 	// B got A's entry under the stamp that the server stored: earlier than the one that A's clock gave it
 	const sent = a.api.pushed().filter((c) => c.id.endsWith(":standard-arms"));
 	const [received] = await storedEntries(b, "standard-arms");
 	expect(received.hlc < sent.at(-1).hlc, "the server cut the fast clock's stamp").toBe(true);
+
+	// A is editing the note while B changes it. A's clock stands still, so the pause after typing doesn't pass (M-30)
+	await a.days.open("arms", 0);
+	await expect(a.modal.notes).toHaveValue("fast, saved again");
+	await a.page.clock.pauseAt(Date.now() + FIVE_MINUTES + 60_000);
+	await a.modal.notes.fill("A again");
 	await log(b, "arms", 0, { notes: "later, from B" });
 	await b.account.expectSynced();
 	await a.page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
@@ -239,12 +244,38 @@ test("#135: M-24: a device whose clock is fast takes over a later edit, warns be
 		.poll(async () => (await storedEntries(a, "standard-arms"))[0].data.notes)
 		.toBe("later, from B");
 
-	await a.modal.notes.fill("A again");
-	await a.modal.save();
+	await a.modal.close();
 	await a.modal.expectWarning("arms");
-	await a.modal.cancelWarning();
-	await a.modal.cancel();
+	await a.modal.useNewer();
+	await a.modal.expectClosed();
+	await a.page.clock.resume();
 	await expectCell(a, "arms", 0, { notes: "later, from B", lines: 0, level: "Light" });
+});
+
+test("M-29: the open entry isn't sent until its modal closes, and changes from elsewhere still arrive", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await a.days.open("arms", 0);
+	await a.modal.notes.fill("Half an edit");
+	await a.modal.expectSaved(); // stored on this device
+
+	await log(b, "chest", 0, { level: "Light" });
+	await b.account.expectSynced();
+	await a.page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+	await a.tracker.expectEntry("chest");
+	const sent = () => a.api.pushed().filter((c) => c.id.endsWith(":standard-arms"));
+	expect(sent()).toEqual([]);
+
+	await a.modal.close();
+	await a.modal.expectClosed();
+	await expect.poll(() => sent().length).toBe(1);
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
+	await b.days.open("arms", 0);
+	await expect(b.modal.notes).toHaveValue("Half an edit");
 });
 
 test("#225: a device that starts while the server can't be reached sends its edits once it's back, without a reload", async ({
