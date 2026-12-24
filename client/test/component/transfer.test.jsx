@@ -2,7 +2,11 @@
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import Tracker from "@/containers/tracker";
 
 import {
 	FUTURE,
@@ -17,12 +21,15 @@ import {
 	entryRecords,
 	fixToday,
 	line,
+	openCell,
 	seedEntry,
+	seedTracker,
 	settleIo,
 	setupTracker,
 	stored,
 } from "./entry-support.js";
-import { holdWrites } from "./writes.js";
+import { renderAt } from "./render.jsx";
+import { failWrites, holdWrites } from "./writes.js";
 
 fixToday();
 beforeEach(() => saveAppearance({ cellHeight: 3 }));
@@ -52,6 +59,25 @@ const start = async (kind, entries = [SOURCE]) => {
 	await user.click(action(kind));
 	const pick = (offset, row = ROW.squats) => user.click(cellButton(container, offset, row));
 	return { ...tracker, pick, source: cellButton(container, NOW, ROW.squats) };
+};
+
+const OTHER = { notes: "other" };
+/** Deletes stretch's entry, whose toast then offers Undo, and starts the pick from squats. */
+const afterDelete = async (kind, extra = null, data = DATA) => {
+	const tracker = await setupTracker([
+		[NOW, SQUATS.id, data],
+		[NOW, STRETCH.id, { notes: "deleted" }],
+		...(extra ? [extra] : []),
+	]);
+	const { container, user } = tracker;
+	const dialog = await openCell(user, container, NOW, ROW.stretch);
+	await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+	await undo();
+	await user.click(cellButton(container, NOW, ROW.squats));
+	await settleIo();
+	await user.click(action(kind));
+	const pick = (offset, row = ROW.squats) => user.click(cellButton(container, offset, row));
+	return { ...tracker, pick };
 };
 
 describe("The quick bar's Duplicate and Move", () => {
@@ -175,6 +201,50 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
 
+	it.each(["Cancel", "Replace"])(
+		"D-7, M-17: Undo during the question is waited for, and %s works after it",
+		async (choice) => {
+			const { user, seeded, pick } = await afterDelete("Duplicate", [PAST, SQUATS.id, OTHER]);
+			await pick(PAST);
+			await screen.findByRole("alertdialog");
+			const release = await holdWrites();
+			await user.click(await undo());
+			for (const name of ["Cancel", "Replace"])
+				expect(screen.getByRole("button", { name })).toBeDisabled();
+			await release();
+			await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toEqual(seeded[1]));
+			await waitFor(() => expect(screen.getByRole("button", { name: choice })).toBeEnabled());
+			await user.click(screen.getByRole("button", { name: choice }));
+			const notes = choice === "Replace" ? "Heavy day" : "other";
+			await waitFor(async () => expect((await stored(PAST, SQUATS.id)).notes).toBe(notes));
+		}
+	);
+
+	it("D-7, M-17: no cell is picked while Undo is written, so a failed Undo keeps its toast", async () => {
+		const { user, pick } = await afterDelete("Duplicate");
+		const before = await entryRecords();
+		const release = await holdWrites();
+		const recover = failWrites();
+		await user.click(await undo());
+		await pick(PAST);
+		await release();
+		expect(await screen.findByText("disk full")).toBeVisible();
+		recover();
+		expect(await entryRecords()).toEqual(before);
+		expect(screen.getByText("Pick a day to copy to")).toBeVisible();
+		await user.click(await undo());
+		await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toBeTruthy());
+	});
+
+	it("T-22, M-17: a copy that writes nothing doesn't replace a toast with Undo", async () => {
+		const { user, seeded, pick } = await afterDelete("Duplicate", null, { details: [LOG] });
+		await pick(NOW, ROW.yoga);
+		await waitFor(() => expect(screen.queryByText(/^Pick a day/)).toBeNull());
+		expect(screen.queryByText(/^Nothing was copied/)).toBeNull();
+		await user.click(await undo());
+		await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toEqual(seeded[1]));
+	});
+
 	it("D-7, M-24: asks again when the destination changed after the question", async () => {
 		const { user, pick } = await start("Duplicate", [
 			SOURCE,
@@ -184,7 +254,8 @@ describe("The quick bar's Duplicate and Move", () => {
 		await screen.findByRole("alertdialog");
 		const newer = await seedEntry(PAST, SQUATS.id, { notes: "newer" });
 		await user.click(screen.getByRole("button", { name: "Replace" }));
-		await settleIo();
+		expect(await screen.findByText(/has changed since you were asked/)).toBeVisible();
+		await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
 		expect(await stored(PAST, SQUATS.id)).toEqual(newer);
 		await user.click(screen.getByRole("button", { name: "Replace" }));
 		await waitFor(async () => expect((await stored(PAST, SQUATS.id)).notes).toBe("Heavy day"));
@@ -205,16 +276,40 @@ describe("The quick bar's Duplicate and Move", () => {
 		expectSelected(cellButton(container, NOW, ROW.plain));
 	});
 
-	it("D-7, M-22: a copy that would hold nothing writes nothing, and the toast says so", async () => {
-		const { source, pick } = await start("Duplicate", [[NOW, SQUATS.id, { details: [LOG] }]]);
+	it.each([
+		["yoga", "has no metrics"],
+		["stretch", "has only others, and holds an entry"],
+	])("D-7, M-22: a copy whose values were all skipped writes nothing: %s %s", async (name) => {
+		const { source, pick } = await start("Duplicate", [
+			[NOW, SQUATS.id, { details: [LOG] }],
+			[NOW, STRETCH.id, { notes: "there" }],
+		]);
 		const before = await entryRecords();
-		await pick(NOW, ROW.yoga);
+		await pick(NOW, ROW[name]);
 		expect(
-			await screen.findByText("Nothing was copied: yoga has no metric for these values.")
+			await screen.findByText(`Nothing was copied: ${name} has no metric for these values.`)
 		).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 		expect(await entryRecords()).toEqual(before);
 		expectSelected(source);
+		expect(source).toHaveFocus();
+	});
+
+	it("D-7: lines without matching values still go along with a level", async () => {
+		const { pick } = await start("Duplicate", [
+			[NOW, SQUATS.id, { details: [LOG], level: MEDIUM_LEVEL }],
+		]);
+		await pick(NOW, ROW.stretch);
+		await undo();
+		expect(await stored(NOW, STRETCH.id)).toMatchObject({ level: MEDIUM_LEVEL });
+	});
+
+	it("D-8, M-17: after a move, opening the source's cell ends the toast, and Undo with it", async () => {
+		const { container, user, pick } = await start("Move");
+		await pick(PAST);
+		await undo();
+		await openCell(user, container, NOW, ROW.squats);
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 	});
 
 	it.each(KINDS)("D-7: %s takes the source as it is by then", async (kind) => {
@@ -264,12 +359,44 @@ describe("The quick bar's Duplicate and Move", () => {
 		const release = await holdWrites();
 		await pick(PAST);
 		await pick(FUTURE);
+		await pick(NOW); // the source
 		await user.keyboard("{Escape}");
+		expect(screen.getByText("Pick a day to copy to")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 		await release();
 		await undo();
 		expect(await stored(PAST, SQUATS.id)).toBeTruthy();
 		expect(await stored(FUTURE, SQUATS.id)).toBeFalsy();
+	});
+
+	it("D-8, M-17: a move that ends after the user left the Tracker is done, and can be undone", async () => {
+		await seedTracker();
+		const seeded = await seedEntry(...SOURCE);
+		const Page = () => {
+			const [isOpen, setIsOpen] = useState(true);
+			return (
+				<>
+					<button onClick={() => setIsOpen(false)}>Leave</button>
+					{isOpen && <Tracker />}
+				</>
+			);
+		};
+		const { container } = await renderAt(Page, { url: "/" });
+		await screen.findByText("squats");
+		await settleIo();
+		const user = userEvent.setup({ delay: null });
+		await user.click(cellButton(container, NOW, ROW.squats));
+		await settleIo();
+		await user.click(action("Move"));
+		const release = await holdWrites();
+		await user.click(cellButton(container, PAST, ROW.squats));
+		await user.click(screen.getByRole("button", { name: "Leave" }));
+		await release();
+		const button = await undo();
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+		await user.click(button);
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded));
+		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
 	});
 
 	it("ADR 0034: a failed move shows the alert, changes neither cell and keeps the pick", async () => {

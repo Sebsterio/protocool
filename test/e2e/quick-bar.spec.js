@@ -158,3 +158,20 @@ test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within it
 	await days.expectLevel("chest", 0, "done");
 	await days.expectEmpty("chest", 1);
 });
+
+test("D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 360, height: 500 });
+	await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
+	await openAsGuest(page);
+	await tracker.addEntry({ target: "chest", level: "Medium" });
+	await tracker.selectToday("chest");
+	await page.waitForTimeout(700); // the bar takes presses by then
+	await tracker.quickButton("Duplicate").dblclick({ delay: 30 });
+	await expect(tracker.pickBanner).toBeVisible();
+	await page.waitForTimeout(500);
+	await expect(tracker.pickBanner).toBeVisible();
+	await expect(tracker.activityCount()).toHaveCount(1);
+});

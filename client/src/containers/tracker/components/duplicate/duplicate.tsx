@@ -44,6 +44,8 @@ interface ReplaceConfirmProps {
 	cell: OpenedCell;
 	/** What Replace does at once (D-7, D-8). Without it, Continue opens the copy in the modal (D-3). */
 	action?: "duplicate" | "move";
+	/** The entry has changed since the last question. */
+	isAgain?: boolean;
 	onContinue: () => void;
 	onCancel: () => void;
 	/** The replacement or the toast's Undo is being written. */
@@ -54,6 +56,7 @@ interface ReplaceConfirmProps {
 export const ReplaceConfirm = ({
 	cell,
 	action,
+	isAgain,
 	onContinue,
 	onCancel,
 	isPending,
@@ -65,7 +68,8 @@ export const ReplaceConfirm = ({
 		isPending={isPending}
 	>
 		<p>
-			{cell.target.name} on {fromLocalDate(cell.date).toDateString()} already has an entry.{" "}
+			{cell.target.name} on {fromLocalDate(cell.date).toDateString()}{" "}
+			{isAgain ? "has changed since you were asked." : "already has an entry."}{" "}
 			{action === "move" ? "Moving" : action ? "Copying" : "Saving the copy"} here replaces it.
 		</p>
 	</AskDialog>

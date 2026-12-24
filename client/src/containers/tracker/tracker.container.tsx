@@ -19,7 +19,7 @@ const TrackerPageContainer = () => {
 	const { trackerScale, cellHeight, targetsExpanded } = useAppearance();
 	const sizes = useMemo(() => trackerSizes(trackerScale, cellHeight), [trackerScale, cellHeight]);
 	const selectedLines = useSelectedLines(sizes);
-	const { cancelOpening, isUndoing, toast, showToast } = useModal();
+	const { cancelOpening, isUndoing, showToast } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
 	const quickWrite = useCommit();
 	const { selected, select, pressCell, moveSelection, quickView, setQuickView } = useSelection(
@@ -35,15 +35,12 @@ const TrackerPageContainer = () => {
 	// as the Tracker leaves and not some time after
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
 	// For development: what a long press does becomes a setting later (T-14)
-	// It must not replace a toast with Undo, which can be the only way back (M-17)
-	const isToastNeeded = isUndoing || !!toast?.undo;
 	const longPressCell = useCallback(
 		(cell: CellRef) => {
-			if (isToastNeeded) return;
 			const which = selected && isSameCell(selected, cell) ? "the selected cell" : "another cell";
 			showToast({ ...cell, text: `Long press on ${which}` });
 		},
-		[selected, isToastNeeded, showToast]
+		[selected, showToast]
 	);
 	return (
 		<>
@@ -81,8 +78,11 @@ const TrackerPageContainer = () => {
 			)}
 			{current?.confirming && (
 				<ReplaceConfirm
+					// A new dialog per version, so a second question is announced like the first, with the focus on Cancel again
+					key={current.confirming.stamp?.hlc}
 					cell={current.confirming}
 					action={current.kind}
+					isAgain={current.isAgain}
 					onContinue={transfer.confirmReplace}
 					onCancel={transfer.cancelReplace}
 					isPending={isWriting}

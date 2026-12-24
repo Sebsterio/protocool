@@ -20,6 +20,8 @@ interface Transfer {
 	source: CellRef;
 	/** The picked destination already holds an entry, until the user confirms. */
 	confirming?: OpenedCell;
+	/** The user agreed to replace an entry that has changed since. */
+	isAgain?: boolean;
 }
 
 /** What the toast says about a transfer that is over. */
@@ -79,7 +81,7 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 		select(source);
 	}, [select, change]);
 
-	const { commit } = write;
+	const { commit, isPending } = write;
 	const writeTo = useCallback(
 		(to: CellRef, replacing: EntryStamp) =>
 			commit(async () => {
@@ -92,8 +94,14 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 					copy: (from, target) => copyForDay(copyEntry(from, target), dayOf(to.date)),
 				});
 				if (result.status === "occupied")
-					return change({ kind, source, confirming: { ...to, ...result.destination } });
+					return change({
+						kind,
+						source,
+						confirming: { ...to, ...result.destination },
+						isAgain: !!current.confirming,
+					});
 				change(null);
+				if (result.status !== "written") focusCell(source);
 				select(result.status === "written" ? to : source);
 				showToast({
 					...to,
@@ -109,13 +117,13 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 			const current = latest.current;
 			if (!current) return pressCell(cell);
 			// An Undo that then failed would have lost its toast to this write's
-			if (current.confirming || isUndoing) return;
+			if (current.confirming || isUndoing || isPending) return;
 			if (isSameCell(current.source, cell)) return cancel();
 			// An entry moves only in its own row (D-8)
 			if (current.kind === "move" && cell.targetId !== current.source.targetId) return;
 			void writeTo(cell, null);
 		},
-		[pressCell, cancel, writeTo, isUndoing]
+		[pressCell, cancel, writeTo, isUndoing, isPending]
 	);
 
 	const confirmReplace = useCallback(() => {
@@ -125,7 +133,9 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 
 	/** Leaves the destination as it was, and the pick mode goes on. */
 	const cancelReplace = useCallback(() => {
-		if (latest.current) change({ ...latest.current, confirming: undefined });
+		if (!latest.current) return;
+		const { kind, source } = latest.current;
+		change({ kind, source });
 	}, [change]);
 
 	return { transfer, start, handleCell, cancel, confirmReplace, cancelReplace };

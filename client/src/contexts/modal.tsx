@@ -121,6 +121,7 @@ interface ModalValue extends ModalState {
 	startPicking: StartPicking | null;
 	/** For the Tracker, which owns the pick mode: sets `startPicking` while it is on screen. */
 	setStartPicking: (start: StartPicking | null) => void;
+	/** A toast without Undo doesn't replace one with it, which can be the only way back for its entry (M-17, T-22). */
 	showToast: (toast: Toast) => void;
 	/** Ends this toast; does nothing once another one has replaced it, whose Undo is the only way back for its entry. */
 	dismissToast: (toast: Toast) => void;
@@ -215,7 +216,11 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	);
 	// Wrapped, because React would call a bare function to get the state
 	const setStartPicking = useCallback((start: StartPicking | null) => setStart(() => start), []);
-	const showToast = useCallback((toast: Toast) => setState((s) => ({ ...s, toast })), []);
+	const showToast = useCallback(
+		(toast: Toast) =>
+			setState((s) => (!toast.undo && s.toast?.undo && !s.toast.isOvertaken ? s : { ...s, toast })),
+		[]
+	);
 	// Only this toast: its timer can still fire between a later toast appearing and React's cleanup of this one
 	const dismissToast = useCallback(
 		(toast: Toast) => setState((s) => (s.toast === toast ? { ...s, toast: null } : s)),

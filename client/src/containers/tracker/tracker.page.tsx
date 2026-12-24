@@ -129,6 +129,7 @@ const TrackerPage = ({
 			<TrackerTable
 				hasCells={!!tabStop}
 				handlers={tableHandlers}
+				isPicking={isPickingDate}
 				tableRef={tableRef}
 				setFirstDayRendered={setFirstDayRendered}
 				setInView={setInView}
