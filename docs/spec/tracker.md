@@ -16,12 +16,13 @@
   its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a
   longer name wraps, and is cut after three lines. The day in the middle stays there when the column changes. *(the
   last two sentences are derived)* Assistive technology always gets the name (user, 2026-12-14).
-- **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
-  nothing (user, 2026-12-12).
+- **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's or Move's pick mode (D-1,
+  D-8), row headers do nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
-  header that opened it, or to the grid if that cell is no longer drawn. (user, 2026-12-14; *the names and the focus
-  are derived*)
+  header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
+  its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
+  2026-12-14; *the names and the focus are derived*)
 - **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the
   cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space count as a press (T-14). The row
   headers are one Tab stop and so are the cells: inside them the arrow keys move, up and down between row headers, in
@@ -130,10 +131,13 @@ What the presses that the user can set do (T-19). Each function works on the pre
   - Otherwise it goes to the target's next level in order, and after the last one to no level. From no level, or from a
     level that isn't one of the target's (M-21), it goes to the first.
   - The new level is done on today and past days, and planned on future days (M-12).
+  - For a target without levels, a planned level still becomes done on today or a past day. Otherwise there is nothing to
+    do (T-22).
 - **T-22** Cycle level, Done all and Done next show a toast that says what changed, with **Undo**, as in Q-11. Undo takes
   back only the last change. A function that has nothing to do, such as Done next on an empty cell or on a future day,
   changes nothing and says so in a toast. That toast never replaces one with Undo. A long press on a cell that isn't
-  selected leaves the selection as it is, except that Note selects the cell. *(derived)*
+  selected leaves the selection as it is, with these exceptions: Note selects the cell, Duplicate and Move end the
+  selection and go on as in D-7, and after Edit it ends when the modal closes (T-15). *(derived)*
 
 ## Entry modal
 Edit in the quick bar (Q-12) opens the Entry modal for the selected cell's target and day. So can a press or a long
@@ -267,8 +271,9 @@ Buttons:
   mode at once, and picking a destination writes the copy there at once. A toast with **Undo** follows. A destination that
   already holds an entry asks first, as in D-3. (user, 2026-12-24) *(everything below is derived)* D-2's rules for
   another target's row and D-4's for a future day apply, and the toast also says which values were skipped (D-6). The
-  copy is of the source as it is when it is written. If the source is gone by then, nothing is written and the toast says
-  so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected again.
+  copy is of the source as it is when it is written. If the source is gone by then, or the copy would
+  hold nothing (M-22) because all its values were skipped, nothing is written, both cells stay as they are and the toast
+  says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected.
   After the write, the destination is selected.
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. Its banner reads "Pick a
   day to move to". Undo restores both cells; if something newer has replaced either of them, it writes nothing and the
@@ -279,8 +284,8 @@ A bar with quick actions for the selected cell.
 - **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
   ends. On a wide screen it has a maximum width and is centred. It holds seven actions, each an icon with its name, from
   left to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Level** and **Log/Plan** (Q-9). (user,
-  2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done
-  and Level leave the cell selected.
+  2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done,
+  Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Delete (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*

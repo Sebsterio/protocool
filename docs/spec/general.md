@@ -66,7 +66,7 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21 and M-23, and from the quick bar Q-7 and Q-8 ([tracker.md](tracker.md)); levels:
+- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21 ([tracker.md](tracker.md)); levels:
   P-28.
 
 ## Naming
