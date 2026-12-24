@@ -16,7 +16,7 @@ interface EntryModalContainerProps extends Commit {
 	resume?: EntryResume;
 	titleId?: string;
 	closeModal: () => void;
-	/** Sets what Escape and a press outside do. */
+	/** Sets what Escape, a press outside and Back do. */
 	setMenuClose: (close: (() => void) | null) => void;
 }
 
