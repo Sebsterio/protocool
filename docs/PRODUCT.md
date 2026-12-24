@@ -29,8 +29,7 @@ Must have:
 - Guest mode: the whole app works without an account. Signing up, or signing in to an existing account, keeps the
   local data by merging it into the account ([ADR 0020](decisions/0020-sync-per-record.md)).
 - A public protocol library: publishing requires sign-in; anyone can browse and download.
-- Basic statistics ([spec](spec/statistics.md)): a streak, plans completed, volume and highest values,
-  replacing the "Coming soon" page.
+- Basic statistics ([spec](spec/statistics.md)): a streak, plans completed, volume and highest values.
 - An installable PWA that works offline.
 - Three themes, each with a light and a dark mode, built on design tokens (see Theming).
 - Account deletion that removes everything the account owns on the server and clears the device used, and says what it
@@ -39,7 +38,7 @@ Must have:
 - Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M7).
 
 Out of scope for v1:
-- Trainer (PT) connection. A stub exists: "Connect with PT" on the account page and `mentors` on the User model.
+- Trainer (PT) connection. A stub exists: "Connect with PT" on the account page.
 - A theme editor, and themes that users create or share.
 - Any payments, ads or plan gating.
 - Migrating data from the 2020 database ([ADR 0013](decisions/0013-start-fresh-data.md)).
@@ -94,9 +93,8 @@ Lessons from the 2024 experiments (git history was mined once; don't repeat it):
 - The JS palette generation outgrew the SCSS that consumed it, and was reverted as "temporary". **Lesson:** define and
   freeze the token contract first: names, roles, and pairs such as a background with its on-background colour.
   Generators and editors should only ever write token values.
-- Styles grew piecemeal and were repeatedly extracted. About 19 lines with hard-coded colours remain, 10 of them in
-  `entry.scss`.
-- The current CSS variables `--background-color` and `--background-image` hold quoted strings, which are invalid values.
+- Styles grew piecemeal and were repeatedly extracted. (Settled in M4b: colours live only in the tokens,
+  [ADR 0036](decisions/0036-theming-tokens-and-first-paint.md).)
 
 Salvage pointers (inspect at the theme milestone; reuse ideas, don't copy designs blindly):
 - `archive/theme-js-2024` (commit 520de02):
@@ -109,8 +107,8 @@ Salvage pointers (inspect at the theme milestone; reuse ideas, don't copy design
 ## Lessons from the prototype
 - The Redux structure was reorganised about five times. Settle the structure in M3, before migrating. (Settled in
   M3: Dexie replaces Redux, [ADR 0022](decisions/0022-state-dexie.md).)
-- Sync bugs kept coming back. Each sync replaces the whole other copy (last write wins), with no conflict handling, so
-  sync correctness is a v1 requirement with its own tests.
+- Sync bugs kept coming back. Each sync replaced the whole other copy (last write wins), with no conflict handling, so
+  sync correctness is a v1 requirement with its own tests. (Now per record: [ADR 0020](decisions/0020-sync-per-record.md).)
 - Deployment was fragile: about 10 fix commits on Heroku. Deploy a container built in CI and verify it on PR previews.
 - The prototype stored program fields and log entries as JSON strings, which blocked both validation and statistics.
   (Now typed records: [ADR 0021](decisions/0021-database-mongodb.md), [ADR 0032](decisions/0032-entry-model.md).)
