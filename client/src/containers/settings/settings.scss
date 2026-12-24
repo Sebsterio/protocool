@@ -1,5 +1,18 @@
 @use "@/style/library" as *;
 
+// One column on a phone; on a wide screen the looks on the left, and the tracker's cells and presses on the right
+.settings {
+	max-width: 20rem;
+	margin: auto;
+
+	@include min-width("s") {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: $sizing-3xl;
+		max-width: 44rem;
+	}
+}
+
 .settings-swatch {
 	border-radius: $radius-pill;
 	margin-left: auto;
