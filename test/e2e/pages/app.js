@@ -72,8 +72,13 @@ export class App {
 		);
 	}
 
-	async expectComingSoon() {
-		await expect(this.page.getByRole("heading", { name: "Coming soon..." })).toBeVisible();
+	/** Everything that tells the user something by itself: alerts, toasts, banners and questions. */
+	messages() {
+		return this.page
+			.getByRole("alert")
+			.or(this.page.getByRole("status"))
+			.or(this.page.getByRole("alertdialog"))
+			.filter({ hasText: /\S/ });
 	}
 
 	// Compares the page with its committed screenshot, to the pixel

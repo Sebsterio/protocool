@@ -54,6 +54,16 @@ export class ProtocolsPage {
 		for (const button of await buttons.all()) await button.click({ trial: true, timeout: 5000 });
 	}
 
+	/** Deletes a protocol and archives its targets (P-6). */
+	async deleteKeepingData(name) {
+		await this.row(name).getByRole("button", { name: "Delete" }).click();
+		await this.page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Delete protocol, keep data" })
+			.click();
+		await expect(this.row(name)).toHaveCount(0);
+	}
+
 	async activate(name) {
 		await this.row(name).getByRole("button", { name: "Activate" }).click();
 	}

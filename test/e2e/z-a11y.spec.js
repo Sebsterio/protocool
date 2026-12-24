@@ -11,6 +11,7 @@ import { EntryModal } from "./pages/entry-modal.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 import { SettingsPage } from "./pages/settings.js";
+import { StatisticsPage } from "./pages/statistics.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -113,6 +114,17 @@ test("A-14: Settings page", async ({ page }) => {
 	await account.continueAsGuest();
 	await new SettingsPage(page).open();
 	expect(await violatedRules(page, "settings")).toEqual([]);
+});
+
+test("A-14: Statistics page, with every day trained, on a computer and a phone", async ({
+	page,
+}) => {
+	const statistics = new StatisticsPage(page);
+	await statistics.openTrainedDaily();
+	expect(await violatedRules(page, "statistics")).toEqual([]);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await expect(statistics.section("By target")).toBeVisible();
+	expect(await violatedRules(page, "statistics-phone")).toEqual([]);
 });
 
 test("Tracker page", async ({ page }) => {

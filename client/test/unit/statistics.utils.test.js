@@ -1,5 +1,5 @@
 // The statistics' calculations. Today is Wednesday 2026-12-23 unless a test says otherwise.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
 	entriesOfProtocol,
@@ -77,17 +77,30 @@ describe("getStreak", () => {
 		expect(current?.days).toBe(4);
 	});
 
-	it("S-3: recovery days and logs after today don't count yet", () => {
-		const { current, longest } = streakOf(
-			entry("2026-12-22", [], level(5)),
-			entry("2026-12-24", [log])
-		);
+	it("S-3: recovery days after today don't count yet", () => {
+		const { current, longest } = streakOf(entry("2026-12-22", [], level(5)));
 		expect(current).toEqual({ from: "2026-12-22", to: "2026-12-23", days: 2 });
 		expect(longest).toEqual(current);
 	});
 
 	it("S-3: before the first training day there is no streak at all", () => {
 		expect(streakOf()).toMatchObject({ current: null, longest: null });
+	});
+
+	it("#30: logs after today don't count yet", () => {
+		const { current, longest } = streakOf(entry(TODAY, [log]), entry("2026-12-24", [log]));
+		expect(current?.days).toBe(1);
+		expect(longest?.days).toBe(1);
+	});
+
+	it("#30: of two equally long streaks, the first one is the longest", () => {
+		const { longest } = streakOf(entry("2026-12-10", [log]), entry("2026-12-12", [log]));
+		expect(longest?.from).toBe("2026-12-10");
+	});
+
+	it("#30: a day that was trained and is a recovery day too shows as trained", () => {
+		const { calendar } = streakOf(entry("2026-12-21", [], level(2)), entry("2026-12-22", [log]));
+		expect(calendar.find(({ date }) => date === "2026-12-22")?.state).toBe("trained");
 	});
 
 	it("S-3: goes on over a change of month, of year and of the clocks", () => {
@@ -138,6 +151,14 @@ describe("getPlansCompleted", () => {
 		);
 		expect(days.at(-1)).toEqual({ date: TODAY, done: 4, all: 6 });
 		expect(total).toEqual({ done: 4, all: 7 });
+	});
+
+	it("#30: a line counts also when all its values belong to removed metrics", () => {
+		const { total } = getPlansCompleted(
+			[entry(TODAY, [{ done: true, values: { gone: 5 } }, plan])],
+			TODAY
+		);
+		expect(total).toEqual({ done: 1, all: 2 });
 	});
 
 	it("S-4: covers the last 14 days, today included, and no future day", () => {
@@ -235,7 +256,7 @@ describe("getHighest", () => {
 		expect(getHighest(entries, chest, kg, TODAY)).toEqual([]);
 	});
 
-	it("S-6: covers the last 8 weeks, by date", () => {
+	it("#30, S-6: covers the last 56 days, by date", () => {
 		const entries = ["2026-10-28", "2026-10-29", "2026-12-24"].map((d) => entry(d, [log]));
 		expect(getHighest(entries, chest, kg, TODAY)).toEqual([{ date: "2026-10-29", value: 20 }]);
 	});
@@ -263,5 +284,34 @@ describe("entriesOfProtocol", () => {
 
 	it("S-7: covers nothing when no protocol is saved", () => {
 		expect(entriesOfProtocol({ protocol: null, archived, entries })).toEqual([]);
+	});
+});
+
+describe("where the clocks change", () => {
+	const zone = process.env.TZ;
+	beforeEach(() => {
+		process.env.TZ = "Europe/Warsaw"; // back by an hour on 2026-10-25, a day of 25 hours
+	});
+	afterEach(() => {
+		if (zone === undefined) delete process.env.TZ;
+		else process.env.TZ = zone;
+	});
+
+	it("S-3, S-5, S-6: no day is lost or counted twice", () => {
+		expect(new Date(2026, 9, 26).getTime() - new Date(2026, 9, 25).getTime()).toBe(25 * 3_600_000);
+		const entries = ["2026-10-24", "2026-10-25", "2026-10-26"].map((d) => entry(d, [log]));
+		const today = "2026-10-27";
+		expect(getStreak(entries, today).current).toEqual({
+			from: "2026-10-24",
+			to: "2026-10-26",
+			days: 3,
+		});
+		expect(
+			getVolume(entries, chest, "week", today)
+				.slice(-2)
+				.map(({ volume }) => volume)
+		).toEqual([400, 200]);
+		expect(new Set(getVolume(entries, chest, "day", today).map(({ from }) => from)).size).toBe(14);
+		expect(getHighest(entries, chest, chest.metrics[2], today)).toHaveLength(3);
 	});
 });

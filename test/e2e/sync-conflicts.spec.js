@@ -7,6 +7,7 @@ import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
+import { StatisticsPage } from "./pages/statistics.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -36,6 +37,7 @@ const deviceOf = (page) => ({
 	modal: new EntryModal(page),
 	protocols: new ProtocolsPage(page),
 	editor: new ProtocolEditor(page),
+	statistics: new StatisticsPage(page),
 });
 
 /** A signs up, B signs in to the same account. Both are on the tracker and in sync. */
@@ -96,17 +98,15 @@ async function expectCell({ days, modal }, target, offset, { notes, lines, level
 	await modal.expectClosed();
 }
 
-/** The device's stored entry of a target today, tombstone or not (IndexedDB, ADR 0022). */
+/** The device's stored entries of a target, on any day, tombstones included (IndexedDB, ADR 0022). */
 async function storedEntries({ account }, targetId) {
 	const { tables } = await account.localData();
 	return tables.entries.filter((row) => row.targetId === targetId);
 }
 
 /** Nothing told the user that something was overwritten or lost. */
-async function expectNoMessage({ app, modal }) {
-	await expect(app.alertText()).toHaveCount(0);
-	await expect(modal.warning).toHaveCount(0);
-	await expect(modal.overtakenToast).toHaveCount(0);
+async function expectNoMessage({ app }) {
+	await expect(app.messages()).toHaveCount(0);
 }
 
 test("ADR 0020: edits made offline reach the other device, and different cells of one day are all kept", async ({
@@ -254,18 +254,16 @@ test("#225: a device that starts while the server can't be reached sends its edi
 }) => {
 	const { a, b } = await twoDevices({ page, newContext, watch });
 
-	// The app still loads (no service worker yet), but no API call gets through
-	const api = (url) => url.pathname.startsWith("/api/");
-	const unreachable = (route) => route.abort("internetdisconnected");
-	await a.context.route(api, unreachable);
+	// The app still loads, from the service worker
+	await a.app.expectWorksOffline();
+	await goOffline(a);
 	await a.page.reload();
 	await a.tracker.expectVisible();
 	await log(a, "arms", 0, { notes: "made while away", level: "Hard" });
 	await expect(a.tracker.syncStatus).toHaveAccessibleName("Sync status: Not syncing");
 
-	await a.context.unroute(api, unreachable);
 	const back = a.api.mark();
-	await a.page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+	await a.context.setOffline(false);
 	expect((await a.api.waitFor("GET", "/api/auth/get-session", { after: back })).status).toBe(200);
 	await a.account.expectSynced();
 
@@ -312,5 +310,56 @@ test("P-35, P-21: deleting a target with its data covers what that device has se
 				.map((row) => (row.deleted ? "deleted" : row.data.notes))
 		).toEqual(["deleted", "changed after the delete", "never seen by A"]);
 		await expectNoMessage(device);
+	}
+});
+
+test("S-7, S-8: what a device archives stays in the statistics of both, with entries made elsewhere", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await goOffline(a, b);
+	await a.app.goTo("Protocols");
+	await a.protocols.edit("Standard protocol");
+	await a.editor.expectOpen();
+	await a.editor.archiveTarget("arms");
+	await a.editor.done();
+	await a.app.goTo("Tracker");
+	// B doesn't know that yet, and trains the target
+	await log(b, "arms", 0, { sets: 7, level: "Hard" });
+	await log(b, "chest", 0, { level: "Light" });
+	await reconnect(b);
+	await reconnect(a);
+	await b.tracker.syncByHand();
+
+	for (const { statistics } of [a, b]) {
+		await statistics.open();
+		await expect(statistics.archived()).toHaveText(["arms"]);
+		await statistics.expectStreak(1); // "chest" today
+		await statistics.pickTarget("arms");
+		await statistics.expectVolumeThisWeek("1,400"); // 7 sets × the default 10 reps × 20 kg
+	}
+
+	// Another protocol becomes the current one, and the old one goes without its data: every target of it that has
+	// entries is archived, "arms" still once
+	await a.app.goTo("Protocols");
+	await a.protocols.duplicate("Standard protocol");
+	await a.protocols.activate("Standard protocol (copy)");
+	await a.protocols.expectActivated("Standard protocol (copy)");
+	await a.protocols.deleteKeepingData("Standard protocol");
+	await a.app.goTo("Tracker");
+	await a.account.expectSynced();
+	await b.app.goTo("Tracker");
+	await b.tracker.syncByHand();
+	for (const { statistics } of [a, b]) {
+		await statistics.open();
+		await expect(statistics.archived()).toHaveText([
+			"arms (Standard protocol)",
+			"chest (Standard protocol)",
+		]);
+		await statistics.expectStreak(0); // the copy has no entries yet
+		await statistics.pickTarget("arms (Standard protocol)");
+		await statistics.expectVolumeThisWeek("1,400");
 	}
 });

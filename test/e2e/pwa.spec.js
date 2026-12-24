@@ -39,7 +39,7 @@ test.describe("without a network", () => {
 		const app = new App(page);
 		for (const [path, heading] of [
 			["/settings", "Settings"],
-			["/statistics", "Coming soon..."],
+			["/statistics", "Statistics"],
 			["/no-such-page", "Page not found"],
 			["/protocols/private", "Protocols Page"],
 		]) {
@@ -99,7 +99,7 @@ test("A-17: a new version is offered in every tab, and opens only in the one whe
 	await other.reloadToUpdate();
 	await expect.poll(() => other.version()).toBe("v2");
 	await other.goTo("Statistics");
-	await other.expectComingSoon();
+	await expect(other.heading("Statistics")).toBeVisible();
 	expectCleanConsole();
 });
 
