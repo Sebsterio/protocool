@@ -20,8 +20,8 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // What axe leaves unmeasured for a known reason that isn't the colours:
 // - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
 //   and the unit test of the tokens (client/test/unit/contrast.test.js) covers the text on them.
-// - Text in a cell that a recovery tail crosses in the Vivid skin: the tail is a pseudo-element under the cell's own
-//   background (T-23). The unit test covers the text on that background.
+// - Text in a cell that a recovery tail crosses in the Vivid skin: a pseudo-element draws the tail beside the pill (T-23).
+//   The unit test covers the text on the pill's background.
 // - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
 //   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
 //   background found, that would be a measured contrast that's too low.

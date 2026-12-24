@@ -158,6 +158,11 @@
 	.pill__exercise {
 		--color-intensity-highlight: var(--color-vivid-highlight);
 		--border-width: 1px;
+		--border-color: var(--color-on-vivid-planned);
+	}
+
+	.pill__exercise--intensity-0 {
+		--border-color: var(--color-border);
 	}
 
 	.pill__exercise--intensity-1 {
@@ -178,7 +183,7 @@
 		box-shadow: none;
 
 		&::after {
-			border: var(--border-width) dashed var(--color-on-vivid-planned);
+			border: var(--border-width) dashed var(--border-color);
 			border-radius: 7px;
 		}
 	}
@@ -237,21 +242,41 @@
 
 	// ---------------- Recovery tails (T-7) ----------------
 
-	// Each day draws its part, from the middle of one gap to the middle of the next
+	// The gradient runs across all the days, each as wide as a cell. Each day draws its part, from this far into the day
+	@mixin tail($from) {
+		background: linear-gradient(to right, var(--color-vivid-tail), var(--color-background))
+			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$from}) 0 /
+			calc(var(--background-width-multiplier) * var(--cell-width)) 100% no-repeat border-box;
+	}
+
+	// From the middle of one gap to the middle of the next
 	.pill--recovery:not(.pill--selected)::before {
 		content: "";
 		position: absolute;
 		z-index: -1;
 		inset: 0 calc($gap / -2);
-		// The gradient runs across all the days, each as wide as a cell
-		background: linear-gradient(to right, var(--color-vivid-tail), var(--color-background))
-			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width)) 0 /
-			calc(var(--background-width-multiplier) * var(--cell-width)) 100% no-repeat;
+		@include tail(0px);
 	}
 
 	.pill--recovery-planned:not(.pill--selected)::before {
 		inset-block: calc(50% - 1px);
 		background: linear-gradient(to right, var(--color-on-vivid-planned) 55%, transparent 55%) 0 0 /
 			calc(11px * var(--tracker-scale)) 100% round;
+	}
+
+	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill. The rest shows
+	// only beside the pill: hovered or in pick mode, the pill would be under it, with its border
+	.pill--recovery-done[data-lines]:not(.pill--selected) {
+		@include tail(calc($gap / 2));
+	}
+
+	.pill--recovery[data-lines]:not(.pill--selected)::before {
+		inset-inline: calc($gap / -2 - 1px);
+		mask: linear-gradient(
+			to right,
+			currentcolor calc($gap / 2),
+			transparent 0 calc(100% - $gap / 2),
+			currentcolor 0
+		);
 	}
 }

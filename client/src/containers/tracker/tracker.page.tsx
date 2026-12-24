@@ -61,24 +61,28 @@ const TrackerPage = ({
 	// The columns in full view, or null until that is known
 	const [inView, setInView] = useState<ColumnRange | null>(null);
 
-	// A new table starts with today in the middle (T-2)
-	const [tableKey, setTableKey] = useState(0);
+	/** The column in the middle of the view. */
+	const [middle, setMiddle] = useState(0);
+
 	const tableRef = useRef<HTMLDivElement>(null);
 
-	// Put "today" col in the middle
-	const centerTable = (cols: number) => {
-		const pastCols = (cols - 1) / 2;
-		setFirstDayRendered(-pastCols);
-	};
+	// The day to put in the middle, counted from today. Every new object centres the table again
+	const [centre, setCentre] = useState({ day: 0 });
+	const [centredCount, setCentredCount] = useState(0);
+	// When the columns get wider or narrower, as when a phone is rotated (T-23), the day in the middle stays
+	const [lastWidth, setLastWidth] = useState(cellWidth);
+	if (cellWidth !== lastWidth) {
+		setLastWidth(cellWidth);
+		setCentre({ day: firstDayRendered + middle });
+	}
 
 	useEffect(() => {
-		const table = tableRef.current;
-		if (!table) return;
-
 		// Render enough columns to overflow the table. Scrolling moves them by up to two at a time, as soon as less than one
 		// is left over on a side (`moveContent`): with fewer than four to spare, the other side would run out
 		// NOTE: don't extract (useEffect warning)
 		const fillTable = () => {
+			const table = tableRef.current;
+			if (!table) return;
 			let cols = Math.ceil(table.offsetWidth / cellWidth) + 4;
 			if (cols % 2 === 0) cols++;
 
@@ -87,11 +91,14 @@ const TrackerPage = ({
 		};
 
 		const cols = fillTable();
-		centerTable(cols);
+		if (cols) {
+			setFirstDayRendered(centre.day - (cols - 1) / 2);
+			setCentredCount((count) => count + 1);
+		}
 
 		window.addEventListener("resize", fillTable);
 		return () => window.removeEventListener("resize", fillTable);
-	}, [cellWidth]);
+	}, [cellWidth, centre]);
 
 	// The protocol and the entries of the days on screen (and the days before them, for the recovery display), read
 	// from the local database; a write there updates the table.
@@ -129,24 +136,26 @@ const TrackerPage = ({
 		today,
 		onMove: moveSelection,
 	});
-	const showToday = () => {
-		centerTable(cols);
-		setTableKey((key) => key + 1);
-	};
-	const middleDate = inView ? dates[Math.round((inView.first + inView.last) / 2)] : undefined;
 	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 
 	return (
 		<>
-			{hasTitle && <TrackerTitle date={middleDate ?? today} today={today} onToday={showToday} />}
+			{hasTitle && (
+				<TrackerTitle
+					date={dates[middle] ?? today}
+					today={today}
+					onToday={() => setCentre({ day: 0 })}
+				/>
+			)}
 			<TrackerTable
-				key={tableKey}
+				centredCount={centredCount}
 				hasCells={!!tabStop}
 				handlers={tableHandlers}
 				isPicking={isPickingDate}
 				tableRef={tableRef}
 				setFirstDayRendered={setFirstDayRendered}
 				setInView={setInView}
+				setMiddle={setMiddle}
 				sizes={sizes}
 				sideColumn={
 					<Side

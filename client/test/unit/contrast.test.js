@@ -69,7 +69,7 @@ const PAIRS = [
 	["text-weak", SURFACES, 4.5],
 	["on-accent", ["accent"], 4.5],
 	["error-text", ["error-surface"], 4.5],
-	// The Vivid skin (A-24). Its text is never on a tail: a cell with lines and no level is a box in the background's colour
+	// The Vivid skin (A-24). The text in a cell without a level is on the background, or on a done tail (below)
 	["on-vivid-done", ["vivid-done"], 4.5],
 	["on-vivid-planned", ["vivid-planned"], 4.5],
 	// Parts of controls
@@ -87,6 +87,7 @@ const PAIRS = [
 	// A planned pill's dashed border (T-6), and a planned tail's line in Vivid (T-7)
 	["cell-plan", ["planned"], 3],
 	["on-vivid-planned", ["vivid-planned", "background"], 3],
+	["border", ["vivid-planned"], 3],
 	["error-border", ["background", "error-surface"], 3],
 ];
 
@@ -122,5 +123,10 @@ describe.each(THEMES)("A-14: %s", (theme) => {
 					const at = mix(colour(state), colour("cell-empty"), step / 10);
 					expect(contrast(colour(text), at), `${text}, ${state} tail`).toBeGreaterThanOrEqual(4.5);
 				}
+		// In Vivid it runs from its own colour to the page's
+		for (let step = 0; step <= 10; step++) {
+			const at = mix(colour("vivid-tail"), colour("background"), step / 10);
+			expect(contrast(colour("text"), at), "Vivid's done tail").toBeGreaterThanOrEqual(4.5);
+		}
 	});
 });

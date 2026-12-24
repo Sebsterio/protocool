@@ -69,7 +69,7 @@ const TrackerPageContainer = () => {
 	return (
 		<>
 			<Page
-				key={sizes.cellWidth} // drawn anew, with today in the middle
+				key={`${trackerSkin} ${trackerScale}`} // drawn anew, with today in the middle
 				sizes={sizes}
 				hasTitle={trackerSkin === "vivid"}
 				targetsExpanded={targetsExpanded}
