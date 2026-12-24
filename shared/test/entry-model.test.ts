@@ -1,6 +1,13 @@
 // M4a acceptance tests (#160) for the record shapes of the entry model (ADR 0032, docs/spec): the schema rules that
 // #161 built.
-import { Change, EntryData, ProtocolData, PublicProtocol, isCleanString } from "@app/shared";
+import {
+	ArchivedTargetData,
+	Change,
+	EntryData,
+	ProtocolData,
+	PublicProtocol,
+	isCleanString,
+} from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 const TARGET = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -374,5 +381,36 @@ describe("P-31 and P-32: published copies", () => {
 		expect(publicAccepted(published({ author: "x".repeat(101) }))).toBe(false);
 		expect(publicAccepted(published({ author: "" }))).toBe(false);
 		expect(publicAccepted(published({ author: "A\u0000" }))).toBe(false);
+	});
+});
+
+describe("ADR 0039: archived targets", () => {
+	const target = {
+		id: TARGET,
+		name: "Arms",
+		icon: "arms",
+		levels: [],
+		metrics: [{ id: "m-sets", label: "sets", type: "number", default: 3 }],
+	};
+	const archived = { target, protocolId: "standard", protocolName: "Standard" };
+	const isValid = (data: unknown) => ArchivedTargetData.safeParse(data).success;
+
+	it("holds the target as it was, hidden or not, and its protocol's id and name", () => {
+		expect(isValid(archived)).toBe(true);
+		expect(isValid({ ...archived, target: { ...target, hidden: true } })).toBe(true);
+		expect(isValid({ ...archived, protocolName: "" })).toBe(false);
+		expect(isValid({ target, protocolId: "standard" })).toBe(false);
+		expect(isValid({ ...archived, target: { ...target, metrics: [] } })).toBe(false); // P-29
+		expect(isValid({ ...archived, extra: 1 })).toBe(false);
+	});
+
+	it("is a change of its own type, live or deleted", () => {
+		const change = {
+			type: "archivedTarget",
+			id: TARGET,
+			hlc: "001796358870123:00000:0123456789abcdef",
+		};
+		expect(Change.safeParse({ ...change, deleted: false, data: archived }).success).toBe(true);
+		expect(Change.safeParse({ ...change, deleted: true }).success).toBe(true);
 	});
 });

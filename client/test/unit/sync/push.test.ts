@@ -253,9 +253,9 @@ describe("clearing the outbox after the answer", () => {
 		await saveProtocol(ID_A, protocolData("A"));
 		await deleteProtocol(ID_A);
 		const { hlc } = (await db.protocols.get(ID_A))!;
-		// It was the only protocol, so the starter and the settings are written and sent too
+		// It was the only protocol, so the starter and the settings are written and sent too, and its archived target
 		fake.push(0, storedFrom(1));
-		fake.nothingNewAfter(3);
+		fake.nothingNewAfter(4);
 		harness.start();
 		await syncNow();
 		expect(fake.pushes()[0]!.changes).toContainEqual({

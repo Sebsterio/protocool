@@ -25,6 +25,7 @@ import {
 import {
 	LIBRARY,
 	SYNC,
+	archivedTargetChange,
 	createDevice,
 	day,
 	entryChange,
@@ -45,6 +46,7 @@ const FULL = {
 	protocols: 1,
 	entries: 1,
 	settings: 1,
+	archivedTargets: 1,
 	syncCounters: 1,
 	publicProtocols: 1,
 };
@@ -55,6 +57,7 @@ const GONE = {
 	protocols: 0,
 	entries: 0,
 	settings: 0,
+	archivedTargets: 0,
 	syncCounters: 0,
 	publicProtocols: 0,
 };
@@ -101,6 +104,7 @@ async function seedSync(user) {
 		entryChange(day(0), "standard-arms", device.stamp()),
 		protocolChange(protocolId, device.stamp()),
 		settingsChange(device.stamp(), protocolId),
+		archivedTargetChange("standard-legs", device.stamp()),
 	]);
 	const published = await authed("post", LIBRARY, user.token).send(
 		publishBody(protocolData({ name: `Shared by ${user.name}` }))
@@ -116,6 +120,7 @@ async function syncHoldings(user) {
 		protocols: await collection("protocols").countDocuments({ userId: id }),
 		entries: await collection("entries").countDocuments({ userId: id }),
 		settings: await collection("settings").countDocuments({ userId: id }),
+		archivedTargets: await collection("archivedTargets").countDocuments({ userId: id }),
 		syncCounters: await collection("syncCounters").countDocuments({ userId: id }),
 		publicProtocols: await collection("publicProtocols").countDocuments({ authorId: id }),
 	};
@@ -239,6 +244,7 @@ describe("POST /api/auth/delete-user", () => {
 		const before = await leftovers(user);
 		expect(Object.keys(before).sort()).toEqual([
 			"account",
+			"archivedTargets",
 			"entries",
 			"protocols",
 			"publicProtocols",
@@ -264,6 +270,7 @@ describe("POST /api/auth/delete-user", () => {
 				"protocols",
 				"entries",
 				"settings",
+				"archivedTargets",
 				"syncCounters",
 				"publicProtocols",
 			])
@@ -277,6 +284,7 @@ describe("POST /api/auth/delete-user", () => {
 			protocols: 1,
 			entries: 1,
 			settings: 1,
+			archivedTargets: 1,
 			syncCounters: 1,
 			publicProtocols: 1,
 		});
@@ -291,6 +299,7 @@ describe("POST /api/auth/delete-user", () => {
 			protocols: 1,
 			entries: 1,
 			settings: 1,
+			archivedTargets: 1,
 			syncCounters: 1,
 			publicProtocols: 1,
 		});
@@ -302,6 +311,7 @@ describe("POST /api/auth/delete-user", () => {
 			protocols: 0,
 			entries: 0,
 			settings: 0,
+			archivedTargets: 0,
 			syncCounters: 0,
 			publicProtocols: 0,
 		});
@@ -309,6 +319,7 @@ describe("POST /api/auth/delete-user", () => {
 			protocols: 1,
 			entries: 1,
 			settings: 1,
+			archivedTargets: 1,
 			syncCounters: 1,
 			publicProtocols: 1,
 		});

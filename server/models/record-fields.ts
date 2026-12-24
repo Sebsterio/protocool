@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-/** The fields every sync record has (protocols, entries, settings). */
+/** The fields every sync record has (protocols, entries, settings, archived targets). */
 export const recordFields = {
 	userId: { type: mongoose.Schema.Types.ObjectId, required: true },
 	id: { type: String, required: true },

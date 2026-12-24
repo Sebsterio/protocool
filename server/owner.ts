@@ -8,6 +8,7 @@ import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
 import { HttpError } from "./middleware/errors.ts";
+import ArchivedTargetRecord from "./models/archived-target-record.ts";
 import EntryRecord from "./models/entry-record.ts";
 import ProtocolRecord from "./models/protocol-record.ts";
 import PublicProtocol from "./models/public-protocol.ts";
@@ -54,7 +55,7 @@ export async function deleteAccount(userId: string): Promise<void> {
 		await mongoose.connection.collection(USERS).deleteOne({ _id: id }, { session });
 		for (const name of OWNED_BY_USER)
 			await mongoose.connection.collection(name).deleteMany({ userId: id }, { session });
-		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord])
+		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, ArchivedTargetRecord])
 			await Model.deleteMany({ userId: id }, { session });
 		await SyncCounter.deleteMany({ userId: id }, { session });
 		// Published copies are deleted with their author's account (#122)

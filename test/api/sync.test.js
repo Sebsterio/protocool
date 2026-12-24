@@ -6,6 +6,7 @@ import * as shared from "@app/shared";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
+import ArchivedTargetRecord from "../../server/models/archived-target-record.ts";
 import EntryRecord from "../../server/models/entry-record.ts";
 import ProtocolRecord from "../../server/models/protocol-record.ts";
 import PublicProtocol from "../../server/models/public-protocol.ts";
@@ -15,6 +16,7 @@ import SyncCounter from "../../server/models/sync-counter.ts";
 import { api, authGuardTests, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
 import {
 	SYNC,
+	archivedTargetChange,
 	createDevice,
 	day,
 	entryChange,
@@ -569,6 +571,16 @@ describe("POST /api/sync: validation", () => {
 			}
 		);
 
+		it("ADR 0039: nor may an archived target's id differ from its target's", async () => {
+			const user = await registerUser();
+			const good = archivedTargetChange(TARGET, stamp());
+			const bad = { ...archivedTargetChange("standard-legs", stamp()), id: "standard-back" };
+			const res = await post(user, { cursor: 0, changes: [good, bad] });
+			expect(res.status).toBe(400);
+			expect(res.body.error.fields).toEqual(["changes.1.id"]);
+			expect(await raw("archivedTargets").countDocuments()).toBe(0);
+		});
+
 		it("a tombstone has no data to check: any well-formed id is accepted", async () => {
 			const user = await registerUser();
 			const t = tombstone("entry", entryId(day(3), TARGET), stamp());
@@ -845,6 +857,7 @@ describe("POST /api/sync: last write wins, by stamp", () => {
 			["protocol", "protocols", id, (hlc) => protocolChange(id, hlc)],
 			["entry", "entries", entryId(day(0), TARGET), (hlc) => entryChange(day(0), TARGET, hlc)],
 			["settings", "settings", "settings", (hlc) => settingsChange(hlc)],
+			["archivedTarget", "archivedTargets", TARGET, (hlc) => archivedTargetChange(TARGET, hlc)],
 		];
 
 		it.each(types)(
@@ -1322,6 +1335,7 @@ describe("data model", () => {
 		["ProtocolRecord", ProtocolRecord, "protocols"],
 		["EntryRecord", EntryRecord, "entries"],
 		["SettingsRecord", SettingsRecord, "settings"],
+		["ArchivedTargetRecord", ArchivedTargetRecord, "archivedTargets"],
 	];
 	const doc = (overrides = {}) => ({
 		userId: new mongoose.Types.ObjectId(),
@@ -1335,7 +1349,7 @@ describe("data model", () => {
 	const byKey = (indexes, key) =>
 		indexes.find((i) => JSON.stringify(i.key) === JSON.stringify(key));
 
-	it("uses the collections protocols, entries, settings, syncCounters and publicProtocols", () => {
+	it("uses the collections protocols, entries, settings, archivedTargets, syncCounters and publicProtocols", () => {
 		for (const [, Model, name] of records) expect(Model.collection.name).toBe(name);
 		expect(SyncCounter.collection.name).toBe("syncCounters");
 		expect(PublicProtocol.collection.name).toBe("publicProtocols");

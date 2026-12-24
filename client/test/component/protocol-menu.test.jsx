@@ -177,7 +177,8 @@ describe("Protocol editor, publishing (#121)", () => {
 			})
 		);
 		await renderEditor();
-		const release = await holdWrites(() => deleteProtocol("p1"));
+		// With its data: "p1" isn't an id that archived targets could name
+		const release = await holdWrites(() => deleteProtocol("p1", undefined, { deleteData: true }));
 		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 		await release();
 

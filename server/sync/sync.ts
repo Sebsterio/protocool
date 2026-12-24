@@ -16,6 +16,7 @@ import type { ClientSession } from "mongoose";
 
 import { MAX_SYNC_BYTES, RECORD_OVERHEAD_BYTES } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
+import ArchivedTargetRecord from "../models/archived-target-record.ts";
 import EntryRecord from "../models/entry-record.ts";
 import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
@@ -24,23 +25,33 @@ import { lockOwner } from "../owner.ts";
 
 import { type Clamped, forgetPassed, isReplay, rememberClamped } from "./replay.ts";
 
-// The three models share one schema shape; this types them as one.
+// The models share one schema shape; this types them as one.
 const MODELS: Record<Change["type"], typeof ProtocolRecord> = {
 	protocol: ProtocolRecord,
 	entry: EntryRecord,
 	settings: SettingsRecord,
+	archivedTarget: ArchivedTargetRecord,
 };
 
-const TYPES = ["protocol", "entry", "settings"] as const satisfies Change["type"][];
+/** Every record type: the pull reads them all. */
+const TYPES = [
+	"protocol",
+	"entry",
+	"settings",
+	"archivedTarget",
+] as const satisfies Change["type"][];
 
-/** A live entry's id is its natural key, `<date>:<targetId>`. */
-function checkEntryIds(changes: Change[]): void {
+/** The id that a live record's data asks for, if any: an entry's is its natural key, an archived target's its target's. */
+function idFromData(change: Change): string | undefined {
+	if (change.deleted) return undefined;
+	if (change.type === "entry") return `${change.data.date}:${change.data.targetId}`;
+	if (change.type === "archivedTarget") return change.data.target.id;
+	return undefined;
+}
+
+function checkIds(changes: Change[]): void {
 	changes.forEach((change, i) => {
-		if (
-			change.type === "entry" &&
-			!change.deleted &&
-			change.id !== `${change.data.date}:${change.data.targetId}`
-		) {
+		if (change.id !== (idFromData(change) ?? change.id)) {
 			throw new HttpError(400, "bad_request", `Invalid fields: changes.${i}.id`, [
 				`changes.${i}.id`,
 			]);
@@ -52,7 +63,7 @@ export async function sync(
 	userId: string,
 	{ cursor, changes }: SyncRequest
 ): Promise<SyncResponse> {
-	checkEntryIds(changes);
+	checkIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
 	const { accepted, ignored, revBefore } =
@@ -250,13 +261,19 @@ async function pull(user: mongoose.Types.ObjectId, cursor: number) {
 			);
 			const from = cursor > (counter?.rev ?? 0) ? 0 : cursor;
 
-			// A merge by revision of the three collections, each read in batches. One query at a time: a session runs
+			// A merge by revision of the collections, each read in batches. One query at a time: a session runs
 			// one operation at a time.
-			const after: Record<Change["type"], number> = { protocol: from, entry: from, settings: from };
+			const after: Record<Change["type"], number> = {
+				protocol: from,
+				entry: from,
+				settings: from,
+				archivedTarget: from,
+			};
 			const buffers: Record<Change["type"], PulledChange[]> = {
 				protocol: [],
 				entry: [],
 				settings: [],
+				archivedTarget: [],
 			};
 			const done = new Set<Change["type"]>();
 			const refill = async (type: Change["type"]) => {

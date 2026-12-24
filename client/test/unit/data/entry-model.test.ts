@@ -10,6 +10,7 @@ import { db } from "@/data/db.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
 import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
+import { putArchivedTarget, write } from "@/data/write.ts";
 import type { EntryData, EntryLevel, ProtocolData } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
@@ -329,6 +330,86 @@ describe("T-7 and T-9: the recovery tail", () => {
 		expect(tail([casting])).toEqual({ today: 2, initial: 4, done: false });
 		expect(tail([plain(1), plain(2)])).toBeNull();
 		expect(tail([plain(1), casting, plain(2)])).toEqual({ today: 2, initial: 4, done: false });
+	});
+});
+
+// -- ADR 0039: what is kept of a target that leaves its protocol ------------------------------------------------------
+
+describe("ADR 0039: the record of an archived target", () => {
+	const x = targetOf(TARGET_X);
+	const y = targetOf(TARGET_Y, { name: "Legs", hidden: true });
+	const seed = () => saveProtocol(ID_A, protocolOf("Alpha", [x, y]), db);
+	const archived = async (id: string) => {
+		const record = await db.archivedTargets.get(id);
+		if (record) expect((await db.outbox.get(`archivedTarget:${id}`))?.hlc).toBe(record.hlc); // it syncs
+		return record;
+	};
+
+	it("P-21: Archive stores the target as it was, with its protocol's id and name", async () => {
+		await seed();
+		await deleteTargetFrom(ID_A, TARGET_X, db);
+		expect(await archived(TARGET_X)).toMatchObject({
+			deleted: false,
+			data: { target: x, protocolId: ID_A, protocolName: "Alpha" },
+		});
+		expect(await archived(TARGET_Y)).toBeUndefined();
+	});
+
+	it("P-6: Delete protocol, keep data stores every target, hidden ones included", async () => {
+		await seed();
+		await deleteProtocol(ID_A, db);
+		expect((await archived(TARGET_X))?.data).toEqual({
+			target: x,
+			protocolId: ID_A,
+			protocolName: "Alpha",
+		});
+		expect((await archived(TARGET_Y))?.data?.target).toEqual(y);
+	});
+
+	it("P-6, P-21: Delete writes a tombstone, also where no record is known", async () => {
+		await seed();
+		await deleteTargetFrom(ID_A, TARGET_X, db, { deleteData: true });
+		expect(await archived(TARGET_X)).toMatchObject({ deleted: true });
+		await deleteProtocol(ID_A, db, { deleteData: true });
+		const record = await archived(TARGET_Y);
+		expect(record).toMatchObject({ deleted: true });
+		expect(record?.data).toBeUndefined();
+	});
+
+	it("S-8: deleting a protocol with its data leaves the targets archived from it earlier alone", async () => {
+		await seed();
+		await deleteTargetFrom(ID_A, TARGET_X, db);
+		await deleteProtocol(ID_A, db, { deleteData: true });
+		expect(await archived(TARGET_X)).toMatchObject({ deleted: false });
+	});
+
+	it("P-21: Hide stores nothing", async () => {
+		await seed();
+		await hideTargetIn(ID_A, TARGET_X, db);
+		expect(await db.archivedTargets.count()).toBe(0);
+	});
+
+	it("P-21: an Archive whose record can't be written leaves the protocol as it was", async () => {
+		await seed();
+		const before = await db.protocols.get(ID_A);
+		const fail = () => {
+			throw new Error("boom");
+		};
+		db.archivedTargets.hook("creating", fail);
+		try {
+			await expect(deleteTargetFrom(ID_A, TARGET_X, db)).rejects.toThrow();
+			await expect(deleteProtocol(ID_A, db)).rejects.toThrow();
+		} finally {
+			db.archivedTargets.hook("creating").unsubscribe(fail);
+		}
+		expect(await db.protocols.get(ID_A)).toEqual(before);
+	});
+
+	it("refuses a record under another target's id", async () => {
+		const data = { target: x, protocolId: ID_A, protocolName: "Alpha" };
+		await expect(write(db, () => putArchivedTarget(db, TARGET_Y, data))).rejects.toThrow(
+			/archived as/
+		);
 	});
 });
 

@@ -183,6 +183,18 @@ export const ProtocolData = z
 export type ProtocolData = z.infer<typeof ProtocolData>;
 
 /**
+ * A target that left its protocol while its entries were kept (ADR 0039): the target as it was, hidden or not, and the
+ * protocol it was in. The statistics need it to name the entries.
+ */
+export const ArchivedTargetData = z.strictObject({
+	target: Target,
+	protocolId: ProtocolId,
+	/** The protocol's name when the target was archived. */
+	protocolName: cleanString().trim().min(1).max(DATA_LIMITS.protocolName),
+});
+export type ArchivedTargetData = z.infer<typeof ArchivedTargetData>;
+
+/**
  * A published copy of a protocol: its own id, the author's display name, the publication time and the publisher's
  * republish choice (P-32). No hidden targets.
  */
@@ -272,7 +284,7 @@ const tombstone = <T extends string, I extends z.ZodType>(type: T, id: I) =>
 
 /**
  * One record's new state: the whole record (last write wins per record, by stamp), or a tombstone with no data.
- * The server checks that an entry's id matches its date and targetId.
+ * The server checks that an entry's id matches its date and targetId, and an archived target's id its target's.
  */
 export const Change = z.discriminatedUnion("type", [
 	z.discriminatedUnion("deleted", [
@@ -284,6 +296,10 @@ export const Change = z.discriminatedUnion("type", [
 		live("settings", z.literal("settings"), SettingsData),
 		tombstone("settings", z.literal("settings")),
 	]),
+	z.discriminatedUnion("deleted", [
+		live("archivedTarget", TargetId, ArchivedTargetData),
+		tombstone("archivedTarget", TargetId),
+	]),
 ]);
 export type Change = z.infer<typeof Change>;
 
@@ -293,7 +309,7 @@ export type PulledChange = z.infer<typeof PulledChange>;
 
 /** Names a pushed change by its type, id and the stamp the client sent, so the client can clear it from its outbox. */
 export const ChangeRef = z.strictObject({
-	type: z.enum(["protocol", "entry", "settings"]),
+	type: z.enum(["protocol", "entry", "settings", "archivedTarget"]),
 	id: z.string(),
 	hlc: Hlc,
 });

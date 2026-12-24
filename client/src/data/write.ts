@@ -6,7 +6,14 @@
 // Stamping inside the transaction is what keeps one node's stamps increasing across browser tabs: IndexedDB runs
 // overlapping read-write transactions one after the other, also across tabs, so each one reads the clock the previous
 // one left. A clock held in memory per tab would hand out the same stamp twice.
-import { EntryData, ProtocolData, SettingsData, formatHlc, nextHlc } from "@app/shared";
+import {
+	ArchivedTargetData,
+	EntryData,
+	ProtocolData,
+	SettingsData,
+	formatHlc,
+	nextHlc,
+} from "@app/shared";
 import type { Hlc } from "@app/shared";
 
 import { outboxKey } from "./db.ts";
@@ -111,6 +118,32 @@ export async function putEntry(
 	);
 	await database.outbox.put({ key: outboxKey("entry", id), type: "entry", id, hlc });
 	return hlc;
+}
+
+/**
+ * Writes or (with `data` null) deletes the record of an archived target (ADR 0039). A deletion is written also when there
+ * is no record here: another device may have archived the target. Only inside `write`.
+ */
+export async function putArchivedTarget(
+	database: AppDatabase,
+	targetId: string,
+	data: ArchivedTargetData | null
+) {
+	if (data && data.target.id !== targetId)
+		throw new Error(`The target ${data.target.id} can't be archived as ${targetId}.`);
+	const checked = data ? valid<ArchivedTargetData>(ArchivedTargetData, data) : null;
+	const hlc = await stamp(database);
+	await database.archivedTargets.put(
+		checked
+			? { id: targetId, hlc, deleted: false, data: checked }
+			: { id: targetId, hlc, deleted: true }
+	);
+	await database.outbox.put({
+		key: outboxKey("archivedTarget", targetId),
+		type: "archivedTarget",
+		id: targetId,
+		hlc,
+	});
 }
 
 /** Asks the browser for persistent storage once per database (the first local write); a refusal is fine. */
