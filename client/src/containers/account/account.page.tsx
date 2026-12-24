@@ -73,7 +73,7 @@ const AccountPage = ({
 	return (
 		<Page>
 			{form ? (
-				<AuthForm mode={form} goBack={closeForm} />
+				<AuthForm mode={form} goBack={closeForm} onDone={() => setOpened(null)} />
 			) : user ? (
 				<Stack compact>
 					<Heading text={`Welcome, ${user.name}`} />
