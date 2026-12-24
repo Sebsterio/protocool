@@ -18,7 +18,9 @@ import {
 	openCell,
 	pressTwice,
 	setupTracker,
+	stored,
 } from "./entry-support.js";
+import { holdWrites } from "./writes.js";
 
 fixToday();
 beforeEach(() => saveAppearance({ cellHeight: 1, targetsExpanded: false }));
@@ -208,6 +210,21 @@ describe("A long press", () => {
 		hold(other, 600, () => fireEvent.pointerMove(other, { clientX: 0, clientY: 11 }));
 		hold(other, 600, () => fireEvent.pointerCancel(other));
 		expect(toast()).toBeUndefined();
+	});
+
+	it("M-17: leaves a toast with Undo alone, also while that is written", async () => {
+		const { container, user, seeded } = await setupTracker([FILLED]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		const undo = await screen.findByRole("button", { name: "Undo" });
+		hold(cellButton(container, NOW, ROW.stretch), 600);
+		expect(toast()).toBeUndefined();
+		const release = await holdWrites();
+		await user.click(undo);
+		hold(cellButton(container, NOW, ROW.yoga), 600);
+		expect(toast()).toBeUndefined();
+		await release();
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
 	});
 
 	it("T-15, D-1: in the pick mode it picks like any press", async () => {

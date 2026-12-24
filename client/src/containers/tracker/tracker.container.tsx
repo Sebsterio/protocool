@@ -17,7 +17,7 @@ const TrackerPageContainer = () => {
 	const { trackerScale, cellHeight, targetsExpanded } = useAppearance();
 	const sizes = useMemo(() => trackerSizes(trackerScale, cellHeight), [trackerScale, cellHeight]);
 	const selectedLines = useSelectedLines(sizes);
-	const { cancelOpening, isUndoing, showToast } = useModal();
+	const { cancelOpening, isUndoing, toast, showToast } = useModal();
 	const { selected, pressCell, leaveCell } = useSelection();
 	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } =
 		useDuplicate(pressCell);
@@ -25,12 +25,15 @@ const TrackerPageContainer = () => {
 	// as the Tracker leaves and not some time after
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
 	// For development: what a long press does becomes a setting later (T-14)
+	// It must not replace a toast with Undo, which can be the only way back (M-17)
+	const isToastNeeded = isUndoing || !!toast?.undo;
 	const longPressCell = useCallback(
 		(cell: CellRef) => {
+			if (isToastNeeded) return;
 			const which = selected && isSameCell(selected, cell) ? "the selected cell" : "another cell";
 			showToast({ ...cell, text: `Long press on ${which}` });
 		},
-		[selected, showToast]
+		[selected, isToastNeeded, showToast]
 	);
 	return (
 		<>

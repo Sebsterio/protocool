@@ -4,6 +4,7 @@ import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
 import { Appearance } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { SettingsPage } from "./pages/settings.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
@@ -233,6 +234,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 			await days.expectLines("chest", 0, Array(lines).fill(["log", "12-10-100"]));
 			await days.expectHidden("chest", 0, 4 - lines);
 			await days.expectTextFits("chest", 0);
+			await days.expectSignsClear("chest", 0);
 		}
 	}
 
@@ -245,6 +247,16 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 	await new App(page).goTo("Tracker");
 	await new TrackerPage(page).expectCenteredToday(63);
 	await days.expectCutAtEnd("chest", 0, "999-999-999");
+	await days.expectSignsClear("chest", 0);
+
+	// A count of two digits, and a note
+	await days.open("chest", 0);
+	for (let i = 0; i < 10; i++) await modal.addLog();
+	await modal.notes.fill("A note");
+	await modal.save();
+	await modal.expectClosed();
+	await days.expectHidden("chest", 0, 11);
+	await days.expectSignsClear("chest", 0);
 });
 
 test("A-19: on a phone the days reach both edges while scrolling, at the largest scale", async ({
@@ -292,6 +304,31 @@ for (const width of [1280, 360]) {
 		await tracker.expectNameShown("chest", false);
 	});
 }
+
+test("T-4, A-20: a long name in the wide sidebar is cut with an ellipsis at each cell height", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const tracker = new TrackerPage(page);
+	const editor = new ProtocolEditor(page);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await account.goto();
+	await account.continueAsGuest();
+	await editor.goto("standard");
+	await editor.editTarget("chest");
+	const name = "Hip mobility, ankles, shoulders and lower back";
+	await editor.targetName().fill(name);
+	await editor.saveTarget();
+	await new App(page).goTo("Tracker");
+	await tracker.showNames.click();
+	for (const lines of [1, 2, 3]) {
+		await settings.open();
+		await settings.setCellHeight(lines);
+		await new App(page).goTo("Tracker");
+		await tracker.expectNameLines(name, lines === 1 ? 2 : 3);
+	}
+});
 
 test("T-3, T-4: the target column's width correction doesn't stop a scroll in progress", async ({
 	page,

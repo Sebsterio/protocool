@@ -84,11 +84,28 @@ export class TrackerDays {
 		expect(cut).toEqual([]);
 	}
 
+	/** No line runs under the count or the speech bubble (T-8, T-13). */
+	async expectSignsClear(target, offset) {
+		const covered = await this.cell(target, offset).evaluate((cell) => {
+			const signs = [...cell.querySelectorAll(".pill__more, .pill__note")].map((sign) =>
+				sign.getBoundingClientRect()
+			);
+			return [...cell.querySelectorAll(".pill__line")]
+				.filter((line) => {
+					const { right } = line.getBoundingClientRect();
+					return signs.some((sign) => right > sign.left + 0.5);
+				})
+				.map((line) => line.textContent);
+		});
+		expect(covered).toEqual([]);
+	}
+
 	// A line that is too long starts inside the cell and is trimmed at its end
 	async expectCutAtEnd(target, offset, text) {
 		const line = this.cell(target, offset).locator("[data-line]").first();
 		await expect(line).toHaveText(text);
 		await expect(line).toHaveCSS("overflow-x", "clip");
+		await expect(line).toHaveCSS("text-overflow", "ellipsis");
 		const { isCut, isStartShown } = await line.evaluate((el) => {
 			const range = globalThis.document.createRange();
 			range.selectNodeContents(el);

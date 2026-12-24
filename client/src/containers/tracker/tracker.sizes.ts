@@ -43,6 +43,8 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	"--line-height": `${sizes.lineHeight}px`,
 	"--selected-growth": String(SELECTED_GROWTH),
 	"--selected-max-width": `max(${SELECTED_GROWTH * sizes.cellWidth}px, ${SELECTED_MAX_SCREEN * 100}vw)`,
+	// The lines of a name in the wide sidebar (T-4): a row of one line's height has room for two
+	"--name-lines": String(sizes.lines === 1 ? 2 : 3),
 });
 
 /** How many lines the selected pill has room for on a screen of this height (T-16). */
