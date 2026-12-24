@@ -94,7 +94,7 @@ async function joinAccount(user: SessionUser, activate: () => void): Promise<boo
 }
 
 const NOT_JOINED =
-	"Couldn't sign you in, and nothing was deleted. Check your connection and log in again.";
+	"Couldn't sign you in, and nothing was deleted. Check your connection, then log in.";
 const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
@@ -352,6 +352,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				if (!session) {
 					setIsLoading(false);
 					if (mode === "account") showAlert(SESSION_EXPIRED);
+				} else if (mode === "guest") {
+					// They chose guest mode while the session went on (the server hadn't answered in time). The choice holds: the
+					// device's data goes to an account only when they log in (A-6)
+					setIsLoading(false);
 				} else if (mode === "account" && (await getMeta("accountId")) === session.id) {
 					setSessionUser(session);
 					setIsLoading(false);

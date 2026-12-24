@@ -900,6 +900,19 @@ describe("a start while the server can't be reached", () => {
 		expect(screen.queryByText(/session has expired/)).toBeNull();
 	});
 
+	it("A-6, #297: guest mode chosen while the server was slow holds at the next start, and nothing is sent", async () => {
+		const seen = record();
+		await startGuest();
+		await saveProtocol(P1, { name: "Guest's own", description: "", targets: [], sources: [] });
+		await renderAt(Account, { url: "/account", user });
+		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		await flushIo();
+		expect(await getMode()).toBe("guest");
+		expect(await getMeta("accountId")).toBeUndefined();
+		expect(seen).not.toContain("POST /api/sync");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
 	it("#225: a start whose lookup fails after a sign-in leaves the user signed in", async () => {
 		await startAccount();
 		const first = Promise.withResolvers();

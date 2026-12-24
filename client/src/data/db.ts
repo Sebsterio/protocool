@@ -125,7 +125,10 @@ export class AppDatabase extends Dexie {
 		});
 		// Version 4 (ADR 0039): a new table. From here on, an upgrade keeps the data. A tab that is still on the version
 		// before it goes on with the upgraded database (A-17: Dexie closes its connection and opens a new one), so a later
-		// version has to leave the tables in a state that this one can use.
+		// version has to leave the tables in a state that this one can use. Such a tab can also empty the device (log out),
+		// and leaves the rows of tables it doesn't know, which the next account would take over and upload. So the next
+		// version that adds a table needs a mark in `meta`, which every version clears: without it, those tables are
+		// emptied before anything is written or joined to an account. Not done for this version: no users before v1.
 		this.version(4).stores({ archivedTargets: "id" });
 	}
 
