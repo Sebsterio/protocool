@@ -60,10 +60,11 @@ export function useSelection(isBusy: boolean) {
 	/** Selects the cell, if it isn't, and shows its note (Q-13). */
 	const openNote = useCallback(
 		(cell: CellRef) => {
+			cancelOpening(); // an Edit that still reads the entry would open over the note
 			if (!isSelected(cell)) select(cell);
 			setQuickView("note");
 		},
-		[isSelected, select, setQuickView]
+		[cancelOpening, isSelected, select, setQuickView]
 	);
 
 	/** The arrow keys move the focus to this cell, and the selection with it when there is one. */

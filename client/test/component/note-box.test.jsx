@@ -14,6 +14,7 @@ import {
 	cellButton,
 	dayDate,
 	fixToday,
+	holdCellRead,
 	line,
 	settleIo,
 	setupTracker,
@@ -94,9 +95,24 @@ describe("The note in the quick bar", () => {
 	it("Q-13, T-19: the Enter that opened the note writes no lines while it is held", async () => {
 		const { user } = await setup(ENTRY);
 		expect(fireEvent.keyDown(box(), { key: "Enter", repeat: true })).toBe(false);
+		fireEvent.keyUp(box(), { key: "Shift" });
+		expect(fireEvent.keyDown(box(), { key: "Enter", repeat: true })).toBe(false);
 		fireEvent.keyUp(box(), { key: "Enter" });
 		await user.keyboard("{Enter>3/}");
 		expect(box()).toHaveValue("Slow\n\n\n");
+	});
+
+	it("Q-13, Q-12: Note right after Edit keeps the modal closed", async () => {
+		saveAppearance({ secondPress: "note", longPress: "nothing" });
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, ENTRY]]);
+		const cell = cellButton(container, NOW, ROW.squats);
+		await user.click(cell);
+		const read = holdCellRead();
+		await user.click(await screen.findByRole("button", { name: "Edit" }));
+		await user.click(cell);
+		await read.release();
+		expect(await screen.findByRole("textbox", { name: "Note" })).toHaveValue("Slow");
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("Q-13: × and Escape discard the change and bring the actions back", async () => {

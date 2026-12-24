@@ -45,7 +45,9 @@ export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 				rows={3}
 				value={text}
 				onKeyDown={dropHeldKey}
-				onKeyUp={() => (isKeyHeld.current = false)}
+				onKeyUp={(e) => {
+					if (e.key === "Enter") isKeyHeld.current = false;
+				}}
 				onChange={(e) => onChange(e.target.value)}
 			/>
 			<button type="submit" className="button button--primary quick-bar__ok">

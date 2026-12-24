@@ -93,7 +93,6 @@ const QuickBarContainer = ({
 					targetName={target.name}
 					note={entry?.notes ?? ""}
 					write={write}
-					onSave={cancelOpening} // Edit would open the version before it
 					onSaved={leaveView}
 					onBack={() => setView("actions")}
 				/>

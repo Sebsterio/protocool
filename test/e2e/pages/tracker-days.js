@@ -30,7 +30,7 @@ export class TrackerDays {
 		await this.cell(target, offset).click();
 	}
 
-	/** A long press by keyboard (T-20). */
+	/** A long press by keyboard (T-19). */
 	async longPressKey(target, offset) {
 		await this.cell(target, offset).press("Shift+Enter");
 	}
