@@ -6,7 +6,7 @@ import { addDays, daysBetween, formatDay, formatWeekday } from "@/utils/date";
 
 import { HIGHEST_DAYS, getHighest, numberMetrics } from "../statistics.utils";
 
-import { Chart, Mark, Readout, usePick } from "./chart";
+import { Chart, Readout, usePick } from "./chart";
 import { Choice } from "./choice";
 import { formatNumber, formatTick, scaleAround } from "./scale";
 
@@ -46,7 +46,7 @@ export const HighestChart = ({ target, entries, today }: HighestChartProps) => {
 		x: MARGIN + (daysBetween(first, date) / LAST) * (100 - 2 * MARGIN),
 		y: 100 - ((value - base) / (2 * step)) * 100,
 	}));
-	const { picked, pick } = usePick(items);
+	const { picked, ...pick } = usePick(items);
 	const latest = items.at(-1);
 	const shown = picked ?? latest;
 
@@ -70,7 +70,8 @@ export const HighestChart = ({ target, entries, today }: HighestChartProps) => {
 				<Readout value="None" text="No values, last 8 weeks" />
 			)}
 			<Chart
-				isLine
+				label="Highest per day"
+				kind="line"
 				scale={
 					latest
 						? [formatTick(base + 2 * step), formatTick(base + step), formatTick(base)]
@@ -80,23 +81,11 @@ export const HighestChart = ({ target, entries, today }: HighestChartProps) => {
 					const date = addDays(first, days);
 					return { key: date, text: formatDay(date, date) };
 				})}
-				onLeave={() => pick(null)}
+				items={items}
+				shown={shown}
+				pick={pick}
 			>
-				<svg className="chart__line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-					<polyline points={items.map(({ x, y }) => `${x},${y}`).join(" ")} />
-				</svg>
-				{items.map((item) => (
-					<Mark
-						key={item.key}
-						item={item}
-						isPicked={item === shown}
-						pick={pick}
-						className="chart__point"
-						style={{ left: `${item.x}%`, top: `${item.y}%` }}
-					>
-						<span className="chart__dot" />
-					</Mark>
-				))}
+				{() => <span className="chart__dot" />}
 			</Chart>
 			<p className="statistics__note">
 				The highest value in a done line each day, last 8 weeks. Empty and zero values are left out.

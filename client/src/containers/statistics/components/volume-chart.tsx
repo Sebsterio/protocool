@@ -6,7 +6,7 @@ import { formatDay, formatWeekday } from "@/utils/date";
 
 import { getVolume, numberMetrics } from "../statistics.utils";
 
-import { Chart, Mark, Readout, usePick } from "./chart";
+import { Chart, Readout, columnX, usePick } from "./chart";
 import { Choice } from "./choice";
 import { formatNumber, formatTick, scaleFromZero } from "./scale";
 
@@ -36,6 +36,7 @@ export const VolumeChart = ({ target, entries, today }: VolumeChartProps) => {
 			key: from,
 			volume,
 			value: formatNumber(volume),
+			x: columnX(i, volumes.length),
 			when:
 				per === "day"
 					? formatWeekday(from)
@@ -46,7 +47,7 @@ export const VolumeChart = ({ target, entries, today }: VolumeChartProps) => {
 			axisText: per === "day" ? dayText : i % 2 ? formatDay(from, from) : "",
 		};
 	});
-	const { picked, pick } = usePick(items);
+	const { picked, ...pick } = usePick(items);
 	const total = volumes.reduce((sum, { volume }) => sum + volume, 0);
 	const { step, top } = scaleFromZero(Math.max(...volumes.map(({ volume }) => volume)));
 
@@ -61,21 +62,17 @@ export const VolumeChart = ({ target, entries, today }: VolumeChartProps) => {
 				text={picked?.when ?? (per === "day" ? "last 14 days" : "last 8 weeks")}
 			/>
 			<Chart
+				label={per === "day" ? "Volume per day" : "Volume per week"}
+				kind="bars"
 				scale={[formatTick(top), formatTick(step), "0"]}
 				axis={items.map(({ key, axisText }) => ({ key, text: axisText }))}
-				onLeave={() => pick(null)}
+				items={items}
+				shown={picked}
+				pick={pick}
 			>
-				{items.map((item) => (
-					<Mark
-						key={item.key}
-						item={item}
-						isPicked={item === picked}
-						pick={pick}
-						className="chart__column"
-					>
-						<span className="chart__bar" style={{ height: `${(item.volume / top) * 100}%` }} />
-					</Mark>
-				))}
+				{(item) => (
+					<span className="chart__bar" style={{ height: `${(item.volume / top) * 100}%` }} />
+				)}
 			</Chart>
 			<p className="statistics__note">
 				{numberMetrics(target)

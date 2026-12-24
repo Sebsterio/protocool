@@ -336,6 +336,7 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 	for (const { statistics } of [a, b]) {
 		await statistics.open();
 		await expect(statistics.archived()).toHaveText(["arms"]);
+		await statistics.expectStreak(1); // "chest" today
 		await statistics.pickTarget("arms");
 		await statistics.expectVolumeThisWeek("1,400"); // 7 sets × the default 10 reps × 20 kg
 	}
@@ -357,6 +358,7 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 			"arms (Standard protocol)",
 			"chest (Standard protocol)",
 		]);
+		await statistics.expectStreak(0); // the copy has no entries yet
 		await statistics.pickTarget("arms (Standard protocol)");
 		await statistics.expectVolumeThisWeek("1,400");
 	}

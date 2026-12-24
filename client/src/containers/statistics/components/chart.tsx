@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { useId, useState } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 /** One day, or one week, of a chart. */
 export interface ChartItem {
@@ -7,12 +7,21 @@ export interface ChartItem {
 	/** Shown above the chart while the item is picked, and its accessible name: "310", "Wed 23 Dec". */
 	value: string;
 	when: string;
+	/** Where its middle is, in percent of the chart's width. */
+	x: number;
+	/** For a point of a line, in percent from the top. A bar fills its column. */
+	y?: number;
 }
 
-/** The item under the pointer, with the focus or tapped last; none after leaving the chart. */
+/** The middle of a bar's column. */
+export const columnX = (index: number, count: number) => ((index + 0.5) / count) * 100;
+
+/** The item under the mouse, or else the one with the focus, which a tap gives too. */
 export function usePick<Item extends ChartItem>(items: Item[]) {
-	const [key, setKey] = useState<string | null>(null);
-	return { picked: items.find((item) => item.key === key), pick: setKey };
+	const [hovered, setHovered] = useState<string | null>(null);
+	const [focused, setFocused] = useState<string | null>(null);
+	const find = (key: string | null) => items.find((item) => item.key === key);
+	return { picked: find(hovered) ?? find(focused), setHovered, setFocused };
 }
 
 /** What the chart says in words: the picked item, or the whole. */
@@ -23,55 +32,110 @@ export const Readout = ({ value, text }: { value: string; text: string }) => (
 	</p>
 );
 
-interface ChartProps {
+interface ChartProps<Item extends ChartItem> {
+	/** The chart's name for screen readers. */
+	label: string;
 	/** The labels of the horizontal lines: top, middle, bottom. */
 	scale: [string, string, string];
 	/** The labels under the chart: one per bar, or for a line some dates spread over the width. */
 	axis: { key: string; text: string }[];
-	isLine?: boolean;
-	onLeave: () => void;
-	children: ReactNode;
+	kind: "bars" | "line";
+	items: Item[];
+	/** The item that is drawn as picked. */
+	shown: Item | undefined;
+	pick: Pick<ReturnType<typeof usePick>, "setHovered" | "setFocused">;
+	children: (item: Item) => ReactNode;
 }
 
-/** The lines, the scale and the axis around the marks. */
-export const Chart = ({ scale, axis, isLine = false, onLeave, children }: ChartProps) => (
-	<div className="chart">
-		<div className="chart__scale" aria-hidden="true">
-			{scale.map((text, i) => (
-				<span key={i}>{text}</span>
-			))}
-		</div>
-		<div className="chart__plot" onMouseLeave={onLeave} onBlur={onLeave}>
-			{children}
-		</div>
-		<div className={`chart__axis${isLine ? " chart__axis--spread" : ""}`} aria-hidden="true">
-			{axis.map(({ key, text }) => (
-				<span key={key}>{text}</span>
-			))}
-		</div>
-	</div>
-);
+/**
+ * The lines, the scale, the axis and the marks. A day can be a few pixels wide, so the chart itself takes the pointer and
+ * picks the nearest item. The marks are for the keyboard and for screen readers: one Tab stop, then the arrow keys.
+ */
+export const Chart = <Item extends ChartItem>(props: ChartProps<Item>) => {
+	const { label, scale, axis, kind, items, shown, pick, children } = props;
+	const idPrefix = useId();
+	const [lastFocused, setLastFocused] = useState<string | null>(null);
+	const tabStop = items.find(({ key }) => key === lastFocused) ?? items.at(-1);
 
-interface MarkProps {
-	item: ChartItem;
-	isPicked: boolean;
-	pick: (key: string) => void;
-	className: string;
-	style?: CSSProperties;
-	children: ReactNode;
-}
+	const nearest = (e: MouseEvent) => {
+		const { left, width } = e.currentTarget.getBoundingClientRect();
+		const x = ((e.clientX - left) / width) * 100;
+		const distance = (item: Item) => Math.abs(item.x - x);
+		return items.reduce<Item | undefined>(
+			(best, item) => (best && distance(best) <= distance(item) ? best : item),
+			undefined
+		);
+	};
+	const focus = (item: Item | undefined) =>
+		item && document.getElementById(idPrefix + item.key)?.focus({ preventScroll: true });
 
-/** A bar's column or a point of a line: larger than what is drawn, so that it can be hit. */
-export const Mark = ({ item, isPicked, pick, className, style, children }: MarkProps) => (
-	<button
-		type="button"
-		className={`${className}${isPicked ? ` ${className}--picked` : ""}`}
-		style={style}
-		aria-label={`${item.when}: ${item.value}`}
-		onClick={() => pick(item.key)}
-		onFocus={() => pick(item.key)}
-		onMouseEnter={() => pick(item.key)}
-	>
-		{children}
-	</button>
-);
+	const move = (e: KeyboardEvent) => {
+		const last = items.length - 1;
+		const current = items.findIndex(({ key }) => key === tabStop?.key);
+		const next = {
+			ArrowLeft: Math.max(current - 1, 0),
+			ArrowRight: Math.min(current + 1, last),
+			Home: 0,
+			End: last,
+		}[e.key];
+		if (next === undefined) return;
+		e.preventDefault();
+		focus(items[next]);
+	};
+
+	const markStyle = ({ x, y }: Item): CSSProperties | undefined =>
+		y === undefined ? undefined : { left: `${x}%`, top: `${y}%` };
+
+	return (
+		<div className="chart">
+			<div className="chart__scale" aria-hidden="true">
+				{scale.map((text, i) => (
+					<span key={i}>{text}</span>
+				))}
+			</div>
+			<div
+				role="toolbar"
+				aria-label={label}
+				className="chart__plot"
+				onMouseMove={(e) => pick.setHovered(nearest(e)?.key ?? null)}
+				onMouseLeave={() => pick.setHovered(null)}
+				onClick={(e) => focus(nearest(e))}
+				onKeyDown={move}
+				onBlur={() => pick.setFocused(null)}
+			>
+				{kind === "line" && (
+					<svg className="chart__line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+						<polyline points={items.map(({ x, y }) => `${x},${y}`).join(" ")} />
+					</svg>
+				)}
+				{items.map((item) => (
+					<button
+						key={item.key}
+						id={idPrefix + item.key}
+						type="button"
+						tabIndex={item === tabStop ? 0 : -1}
+						className={`chart__mark chart__mark--${kind}${item === shown ? " chart__mark--picked" : ""}`}
+						style={markStyle(item)}
+						aria-label={`${item.when}: ${item.value}`}
+						onFocus={() => {
+							setLastFocused(item.key);
+							pick.setFocused(item.key);
+						}}
+						// Only a screen reader or the keyboard clicks the button itself
+						onClick={(e) => {
+							e.stopPropagation();
+							e.currentTarget.focus();
+						}}
+					>
+						{children(item)}
+					</button>
+				))}
+			</div>
+			<div className={`chart__axis${kind === "line" ? " chart__axis--spread" : ""}`} aria-hidden>
+				{axis.map(({ key, text }) => (
+					<span key={key}>{text}</span>
+				))}
+			</div>
+		</div>
+	);
+};

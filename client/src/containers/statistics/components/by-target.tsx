@@ -51,7 +51,7 @@ export const ByTarget = ({ data: { protocol, archived, entries }, today }: ByTar
 				)}
 			</div>
 			{!target ? (
-				<Text>This protocol has no targets.</Text>
+				<Text>{protocol ? "This protocol has no targets." : "There is no current protocol."}</Text>
 			) : numberMetrics(target).length === 0 ? (
 				<Text>This target has no numbers to chart.</Text>
 			) : (

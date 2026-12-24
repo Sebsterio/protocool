@@ -1,7 +1,7 @@
 // The Statistics page. The calculations: unit/statistics.utils.test.js.
 import { db } from "@/data/db.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,8 @@ const open = async () => {
 };
 const section = (name) => screen.getByRole("region", { name });
 const button = (name) => screen.getByRole("button", { name });
+// A click on a bar or point itself comes from a screen reader; the mouse and the finger hit the chart around it
+const pickMark = (name) => act(() => button(name).click());
 
 describe("Streak", () => {
 	it("S-3: shows the current streak with its first day, the longest with its dates, and the calendar", async () => {
@@ -76,10 +78,9 @@ describe("Plans completed", () => {
 		const plans = section("Plans completed");
 		expect(plans).toHaveTextContent("50%2 of 4 lines, last 14 days");
 		expect(within(plans).getAllByRole("button")).toHaveLength(14);
-		await userEvent.hover(button("Wed 23 Dec: 67%, 2 of 3 lines"));
+		await pickMark("Wed 23 Dec: 67%, 2 of 3 lines");
 		expect(plans).toHaveTextContent("67%2 of 3 lines, Wed 23 Dec");
-		await userEvent.unhover(button("Wed 23 Dec: 67%, 2 of 3 lines"));
-		await userEvent.click(button("Mon 21 Dec: no lines"));
+		await pickMark("Mon 21 Dec: no lines");
 		expect(plans).toHaveTextContent("NoneNo lines, Mon 21 Dec");
 	});
 
@@ -125,6 +126,12 @@ describe("By target", () => {
 		expect(screen.queryByRole("heading", { name: "Volume" })).toBeNull();
 	});
 
+	it("A-5, S-9: without a current protocol there is nothing to pick", async () => {
+		await db.protocols.clear();
+		await open();
+		expect(screen.getByText("There is no current protocol.")).toBeVisible();
+	});
+
 	it("S-9: shows the first target when the picked one is gone", async () => {
 		await open();
 		await userEvent.selectOptions(menu(), "plank");
@@ -144,7 +151,7 @@ describe("By target", () => {
 		await userEvent.click(button("Weekly"));
 		expect(button("Weekly")).toHaveAttribute("aria-pressed", "true");
 		expect(chart).toHaveTextContent("3,000last 8 weeks");
-		await userEvent.hover(button("9 Nov to 15 Nov: 500"));
+		await pickMark("9 Nov to 15 Nov: 500");
 		expect(chart).toHaveTextContent("5009 Nov to 15 Nov");
 		expect(button("this week so far: 2,000")).toBeVisible();
 	});
@@ -157,7 +164,7 @@ describe("By target", () => {
 		expect(chart).toHaveTextContent("60 kglatest, Wed 23 Dec");
 		await userEvent.click(button("reps"));
 		expect(chart).toHaveTextContent("10 repslatest, Wed 23 Dec");
-		await userEvent.click(button("Tue 1 Dec: 12 reps"));
+		await pickMark("Tue 1 Dec: 12 reps");
 		expect(chart).toHaveTextContent("12 repsTue 1 Dec");
 	});
 
@@ -167,5 +174,56 @@ describe("By target", () => {
 		expect(button("reps")).toHaveAttribute("aria-pressed", "true");
 		await userEvent.click(button("kg"));
 		expect(screen.getByText("No values, last 8 weeks")).toBeVisible();
+	});
+});
+
+describe("a chart", () => {
+	const volumes = () => screen.getByRole("toolbar", { name: "Volume per day" });
+	const readout = () => volumes().closest(".statistics__chart").querySelector("p").textContent;
+	beforeEach(async () => {
+		await save(TODAY, [log(1, 9)]);
+		await save("2026-12-22", [log(1, 8)]);
+		await save("2026-12-10", [log(1, 7)]);
+		await open();
+	});
+
+	it("A-7: is one Tab stop, at first on the last bar, and the arrow keys, Home and End move in it", async () => {
+		const user = userEvent.setup();
+		await user.click(button("Daily"));
+		await user.tab(); // over Weekly
+		await user.tab();
+		expect(button("Wed 23 Dec: 9")).toHaveFocus();
+		expect(readout()).toBe("9Wed 23 Dec");
+		await user.keyboard("{ArrowRight}{ArrowLeft}");
+		expect(button("Tue 22 Dec: 8")).toHaveFocus();
+		await user.keyboard("{Home}{ArrowLeft}");
+		expect(button("Thu 10 Dec: 7")).toHaveFocus();
+		expect(readout()).toBe("7Thu 10 Dec");
+		await user.tab();
+		expect(volumes()).not.toContainElement(globalThis.document.activeElement);
+		expect(readout()).toBe("24last 14 days");
+		await user.tab({ shift: true });
+		expect(button("Thu 10 Dec: 7")).toHaveFocus();
+		await user.keyboard("{End}");
+		expect(button("Wed 23 Dec: 9")).toHaveFocus();
+	});
+
+	it("#30: shows the day under the mouse, then again the one that was tapped or has the focus", async () => {
+		// 14 bars of 10 px
+		vi.spyOn(volumes(), "getBoundingClientRect").mockReturnValue({ left: 100, width: 140 });
+		const user = userEvent.setup();
+		const at = (clientX, keys) => ({
+			target: volumes(),
+			coords: { clientX },
+			...(keys && { keys }),
+		});
+		await user.pointer(at(101));
+		expect(readout()).toBe("7Thu 10 Dec");
+		await user.pointer(at(229, "[MouseLeft]"));
+		expect(button("Tue 22 Dec: 8")).toHaveFocus();
+		await user.pointer(at(238));
+		expect(readout()).toBe("9Wed 23 Dec");
+		await user.unhover(volumes());
+		expect(readout()).toBe("8Tue 22 Dec");
 	});
 });

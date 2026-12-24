@@ -116,23 +116,15 @@ test("A-14: Settings page", async ({ page }) => {
 	expect(await violatedRules(page, "settings")).toEqual([]);
 });
 
-test("A-14: Statistics page", async ({ page }) => {
-	const account = new AccountPage(page);
-	const days = new TrackerDays(page);
-	const modal = new EntryModal(page);
-	await account.goto();
-	await account.continueAsGuest();
-	await new TrackerPage(page).expectVisible();
-	for (const offset of [-3, 0]) {
-		await days.open("cardio", offset);
-		await modal.addLog();
-		await modal.tapLevel("Medium");
-		await modal.expectClosed();
-	}
+test("A-14: Statistics page, with every day trained, on a computer and a phone", async ({
+	page,
+}) => {
 	const statistics = new StatisticsPage(page);
-	await statistics.open();
-	await expect(statistics.section("By target")).toBeVisible();
+	await statistics.openTrainedDaily();
 	expect(await violatedRules(page, "statistics")).toEqual([]);
+	await page.setViewportSize({ width: 360, height: 740 });
+	await expect(statistics.section("By target")).toBeVisible();
+	expect(await violatedRules(page, "statistics-phone")).toEqual([]);
 });
 
 test("Tracker page", async ({ page }) => {

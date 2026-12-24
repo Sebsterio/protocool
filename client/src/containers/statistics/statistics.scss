@@ -122,9 +122,11 @@ $small-text: 0.8125rem;
 		&--trained {
 			color: var(--color-on-accent);
 			background-color: var(--color-accent);
+			forced-color-adjust: none;
 		}
 
 		&--recovering {
+			border: 1px solid var(--color-accent);
 			background-color: var(--color-accent-soft);
 		}
 
@@ -217,6 +219,7 @@ $small-text: 0.8125rem;
 		display: flex;
 		height: $chart-height;
 		border-bottom: 1px solid var(--color-border);
+		cursor: pointer;
 		background:
 			linear-gradient(var(--color-border-weak) 0 0) top / 100% 1px no-repeat,
 			linear-gradient(var(--color-border-weak) 0 0) center / 100% 1px no-repeat;
@@ -245,26 +248,45 @@ $small-text: 0.8125rem;
 		}
 	}
 
-	&__column {
-		flex: 1 1 0;
-		display: flex;
-		align-items: flex-end;
-		justify-content: center;
-		min-width: 0;
-		height: 100%;
+	// The plot takes the pointer: a mark can be narrower than a finger, and covered by the next one
+	&__mark {
 		padding: 0;
 		border: 0;
 		background: none;
-		cursor: pointer;
+		pointer-events: none;
 
-		&--picked {
+		&--bars {
+			flex: 1 1 0;
+			display: flex;
+			align-items: flex-end;
+			justify-content: center;
+			min-width: 0;
+			height: 100%;
+		}
+
+		&--bars#{&}--picked {
 			background: var(--color-border-weak);
 		}
 
-		> * {
-			width: 58%;
-			max-width: 1.5rem;
+		&--line {
+			position: absolute;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.5rem;
+			height: 1.5rem;
+			margin: -0.75rem 0 0 -0.75rem;
 		}
+	}
+
+	&__track,
+	&__mark > &__bar {
+		width: 58%;
+		max-width: 1.5rem;
+	}
+
+	&__track > &__bar {
+		width: 100%;
 	}
 
 	&__track {
@@ -276,9 +298,9 @@ $small-text: 0.8125rem;
 	}
 
 	&__bar {
-		width: 100%;
 		border-radius: 4px 4px 0 0;
 		background: var(--color-accent);
+		forced-color-adjust: none;
 	}
 
 	&__line {
@@ -297,29 +319,16 @@ $small-text: 0.8125rem;
 		}
 	}
 
-	&__point {
-		position: absolute;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.5rem;
-		height: 1.5rem;
-		margin: -0.75rem 0 0 -0.75rem;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: pointer;
-	}
-
 	&__dot {
 		width: 0.5rem;
 		height: 0.5rem;
 		border-radius: 50%;
 		background: var(--color-accent);
 		box-shadow: 0 0 0 2px var(--color-background);
+		forced-color-adjust: none;
 	}
 
-	&__point--picked &__dot {
+	&__mark--picked &__dot {
 		width: 0.75rem;
 		height: 0.75rem;
 	}
