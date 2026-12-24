@@ -15,6 +15,7 @@ import {
 import { syncNow } from "@/sync/sync-service.ts";
 import { clampHlc, parseHlc } from "@app/shared";
 import type { Hlc, PulledChange, SyncRequest, SyncResponse } from "@app/shared";
+import { liveQuery } from "dexie";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -421,6 +422,32 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			]);
 		});
 
+		it("M-24, M-17: another device's entry that won is a change", async () => {
+			const DAY = "2026-12-04";
+			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
+			await saveEntry(DAY, TARGET_X, mine, null);
+			const { stamp } = await readEntry(DAY, TARGET_X);
+			fake.push(0, (request) => ({
+				...storedFrom(2)(request),
+				changes: [
+					{
+						type: "entry",
+						id: `${DAY}:${TARGET_X}`,
+						hlc: theirs(3).hlc,
+						deleted: false,
+						data: entryData(DAY, TARGET_X, { notes: "theirs" }),
+						rev: 3,
+					},
+				],
+				cursor: 3,
+			}));
+			fake.nothingNewAfter(3);
+			harness.start();
+			await syncNow();
+			expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "changed" });
+			expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "changed" });
+		});
+
 		it("M-24, M-17: its own entry coming back on a later page is no change, and another device's edit is", async () => {
 			const DAY = "2026-12-04";
 			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
@@ -449,6 +476,49 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "changed" });
 			expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "changed" });
 		});
+	});
+
+	it("#135: a page read before the push, in another tab, doesn't bring the older version back", async () => {
+		await saveProtocol(ID_A, protocolData("Mine"));
+		const mine = (await db.protocols.get(ID_A))!.hlc;
+		// The record comes on a later page, after cursor 5
+		fake.push(0, (request) => ({ ...storedFrom(9)(request), changes: [], cursor: 5, more: true }));
+		// Another tab's page, as applied here: the revision is from before the push
+		fake.pull(5, page([live(3, ID_A, "Older", shiftStamp(mine, -5000))], 3, true));
+		fake.pull(3, page([live(9, ID_A, "Mine", mine)], 9));
+		fake.nothingNewAfter(9);
+		const shown: (string | undefined)[] = [];
+		const watch = liveQuery(() => db.protocols.get(ID_A)).subscribe((row) =>
+			shown.push(row?.data?.name)
+		);
+		harness.start();
+		await syncNow();
+		watch.unsubscribe();
+		expect(new Set(shown)).toEqual(new Set(["Mine"]));
+		expect(await db.protocols.get(ID_A)).toEqual({
+			id: ID_A,
+			hlc: mine,
+			deleted: false,
+			data: protocolData("Mine"),
+		});
+	});
+
+	it("#135: a server restored from a backup doesn't replace newer local data", async () => {
+		await saveProtocol(ID_A, protocolData("Local"));
+		const local = (await db.protocols.get(ID_A))!.hlc;
+		// Ignored as a duplicate, and nothing comes back: the device has it already
+		fake.push(0, (request) => ({
+			accepted: [],
+			ignored: storedFrom(1)(request).accepted,
+			...{ changes: [], cursor: 7, more: false },
+		}));
+		fake.nothingNewAfter(7);
+		harness.start();
+		await syncNow();
+		fake.pull(7, page([live(1, ID_A, "From the backup", shiftStamp(local, -5000))], 1));
+		fake.nothingNewAfter(1);
+		await syncNow();
+		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: local, data: protocolData("Local") });
 	});
 
 	it("M-24: an entry pulled from another device is a change", async () => {

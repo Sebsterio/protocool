@@ -1533,7 +1533,7 @@ describe("test helpers", () => {
 describe("POST /api/sync: clamped stamps", () => {
 	const FAST = "aaaaaaaaaaaaaaaa";
 
-	it("a retried push of a clamped stamp is ignored: it doesn't overwrite a newer edit from another device", async () => {
+	it("ADR 0020: #135: a retried push of a clamped stamp is ignored: it doesn't overwrite a newer edit from another device", async () => {
 		const user = await registerUser();
 		const t = Date.now();
 		const now = vi.spyOn(Date, "now");

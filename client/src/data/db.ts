@@ -21,10 +21,10 @@ interface StoredRecord<Data = unknown> {
 	 */
 	stampedAs?: Hlc;
 	/**
-	 * The server has answered for this version, and its record hasn't been pulled yet: that one replaces this version, also
-	 * with an earlier stamp (#135). Every write and every pulled version of the record clears it.
+	 * The server has answered for this version, and its record comes on a later page, with a revision after this one: that
+	 * record replaces this version, also with an earlier stamp (#135). Every write and every pulled version clears it.
 	 */
-	isAnswered?: boolean;
+	answeredAfter?: number;
 }
 
 export type ProtocolRecord = StoredRecord<ProtocolData>;

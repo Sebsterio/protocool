@@ -89,9 +89,11 @@ export async function applyResponse(device: Device, response: SyncResponse, push
 			clock = mergeHlc(clock, change.hlc, node, Date.now());
 			await applyPulledChange(change, answered.delete(outboxKey(change.type, change.id)));
 		}
-		// Their records come with a later page
-		for (const { type, id } of answered.values())
-			await db.recordTables[type].update(id, { isAnswered: true });
+		// Pages go by revision, so what is missing here comes after this cursor. Without a later page there is nothing to
+		// wait for: the device has the server's version already
+		if (response.more)
+			for (const { type, id } of answered.values())
+				await db.recordTables[type].update(id, { answeredAfter: response.cursor });
 		if (clock) await setMeta("clock", clock, db);
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
@@ -117,9 +119,11 @@ async function applyPulledChange(change: PulledChange, isAnswered: boolean) {
 	if (pending && pending.hlc >= change.hlc) return; // ours is newer and will be pushed
 	const table = db.recordTables[change.type];
 	const local = await table.get(change.id);
-	const isWinner = isAnswered || !!local?.isAnswered;
+	// A page that was read before the push, in another tab, holds only earlier revisions
+	const isWinner =
+		isAnswered || (local?.answeredAfter !== undefined && change.rev > local.answeredAfter);
 	if (local?.hlc === change.hlc) {
-		if (local.isAnswered) await table.update(change.id, { isAnswered: undefined });
+		if (isWinner) await table.update(change.id, { answeredAfter: undefined });
 		return;
 	}
 	if (!isWinner && !isNewer(change.hlc, local?.hlc)) return;
