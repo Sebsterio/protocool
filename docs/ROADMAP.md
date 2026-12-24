@@ -43,7 +43,7 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   [ADR 0010](decisions/0010-cicd-previews-no-staging.md).
 
 ## M6: v1 features
-Epic: #30, which holds the plan.
+Epic: #30, which holds the plan. All steps are built and reviewed (2026-12-24); the user tries it before it closes.
 - Multi-device sync correctness, with conflict tests.
 - An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
   that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
