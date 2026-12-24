@@ -1,0 +1,37 @@
+# 0040. Two skins for the tracker's grid
+
+- Date: 2026-12-24
+- Status: Accepted
+- Builds on: [0036](0036-theming-tokens-and-first-paint.md) (design tokens, themes and modes)
+
+## Context
+The design update (M6a3, #362) gives the tracker a new look. The user wants to keep the current one next to it for now,
+for the tracker's grid only, and skins for the whole app in v2 (#376). The other redesigned parts, the Entry modal and
+the protocols pages, replace what they had. The spec: [A-24](../spec/general.md), [T-6, T-7 and
+T-23](../spec/tracker.md).
+
+## Decision
+- **A device setting, `trackerSkin`:** `classic` (the default) or `vivid`, stored with the others in `data/appearance.ts`.
+  It is on `<html>` as `data-tracker-skin`, next to the theme and the mode, and `public/appearance.js` sets it too.
+- **The same components draw both skins.** The markup already says what a cell holds (`data-level`, `data-intensity`,
+  `data-tail`), so a skin is mostly CSS. The only differences in TypeScript are the column's size, which comes from
+  `tracker.sizes.ts`, and the month title over the grid.
+- **One file for Vivid,** `client/src/containers/tracker/vivid.scss`, with every rule under
+  `[data-tracker-skin="vivid"]`. Classic's rules stay in the components' own files, and know nothing of Vivid. To drop
+  Vivid, delete that file and its setting; to drop Classic, move Vivid's rules into the components' files.
+- **Colours are tokens in `tokens.css`,** as for everything else. Each theme sets Vivid's done and planned colours and
+  the colour of the text on them, so the contrast test checks them with the rest.
+- **Checks:** the contrast unit test covers both skins in all 6 combinations of theme and mode. axe scans the tracker in
+  Vivid too, but no other page, because nothing else changes with the skin.
+
+| Option | Cost | Why not |
+|---|---|---|
+| **An attribute and one stylesheet** (chosen) | about one more file, and one more set of contrast and axe checks | |
+| Replace the current look | least | the user wants to compare the two in use |
+| A second set of components | each change to a cell is made twice | the two would drift |
+| Skins for the whole app now | every page twice | in v2 (#376) |
+
+## Consequences
+- A change to a cell's markup or states has to be looked at in both skins.
+- The screenshot baselines, local on Windows, grow by the tracker's in Vivid.
+- Two skins are a cost to end, not to keep: choosing one before the v1 release is proposed on #362.
