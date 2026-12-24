@@ -272,12 +272,14 @@ Buttons:
   already holds an entry asks first, as in D-3. (user, 2026-12-24) *(everything below is derived)* D-2's rules for
   another target's row and D-4's for a future day apply, and the toast also says which values were skipped (D-6). The
   copy is of the source as it is when it is written. If the source is gone by then, or the copy would
-  hold nothing (M-22) because all its values were skipped, nothing is written, both cells stay as they are and the toast
-  says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected.
+  hold nothing (M-22) because all its values were skipped, nothing is written, the destination stays as it is and
+  the toast says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected.
   After the write, the destination is selected.
-- **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. Its banner reads "Pick a
-  day to move to". Undo restores both cells; if something newer has replaced either of them, it writes nothing and the
-  toast says so. (Move: user, 2026-12-24; *the rest is derived*)
+- **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
+  another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
+  the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
+  nothing. So a move never skips values. The banner reads "Pick a day to move to". Undo restores both cells; if something
+  newer has replaced either of them, it writes nothing and the toast says so.
 
 ## Quick bar
 A bar with quick actions for the selected cell.
