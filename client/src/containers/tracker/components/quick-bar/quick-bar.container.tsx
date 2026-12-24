@@ -1,11 +1,11 @@
 import type { Commit } from "@/contexts/alert";
 import { isCellOf, useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
-import { updateEntry, useDayEntries } from "@/data/entries";
+import { deleteEntry, updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 
-import { dayFrom } from "@/containers/entry-modal/entry-modal.utils";
+import { dayFrom, deletedSummary } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 
 import { visibleTargets } from "../../tracker.utils";
@@ -56,6 +56,20 @@ const QuickBarContainer = ({ cell, view, setView, write, transfer }: QuickBarCon
 		});
 	};
 
+	// As the modal's Delete (M-17)
+	const clear = () => {
+		cancelOpening();
+		return commit(async () => {
+			const deletion = await deleteEntry(date, targetId);
+			if (deletion)
+				showToast({
+					...cell,
+					text: deletedSummary(target, deletion.entry),
+					undo: [{ date, targetId, ...deletion }],
+				});
+		});
+	};
+
 	return (
 		<QuickBar
 			day={dayFrom(date, today)}
@@ -66,6 +80,7 @@ const QuickBarContainer = ({ cell, view, setView, write, transfer }: QuickBarCon
 			view={view}
 			setView={setView}
 			isPending={isPending || isUndoing}
+			clear={clear}
 			move={() => transfer("move")}
 			duplicate={() => transfer("duplicate")}
 			edit={() => openCell(cell)}

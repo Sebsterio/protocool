@@ -1,4 +1,4 @@
-// The tracker's quick bar (spec: tracker.md, Q-6 to Q-11). Its layout: test/e2e/quick-bar.spec.js.
+// The tracker's quick bar (spec: tracker.md, Q-6 to Q-12). Its layout: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -41,6 +41,8 @@ const LOG = line(VALUES, true);
 
 const bar = () => screen.queryByRole("region", { name: /^Quick actions: / });
 const button = (name) => within(bar()).getByRole("button", { name });
+/** Its name depends on the day (Q-9). */
+const INPUT = /^(Log|Plan|Log\/Plan)$/;
 const isDisabled = (name) => button(name).getAttribute("aria-disabled") === "true";
 const select = async (user, container, offset, row) => {
 	await user.click(cellButton(container, offset, row));
@@ -62,7 +64,7 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent)
-		).toEqual(["Move", "Duplicate", "Edit", "Done", "Level", "Input"]);
+		).toEqual(["Clear", "Move", "Duplicate", "Edit", "Done", "Level", "Log/Plan"]);
 		await select(user, container, FUTURE, ROW.yoga);
 		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
 		await user.keyboard("{Escape}");
@@ -72,7 +74,7 @@ describe("The quick bar", () => {
 	it("T-15: the bar stays while the selection moves, shows the next cell and drops what was typed", async () => {
 		const { user, seeded } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
 		const before = bar();
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		await user.type(within(bar()).getByLabelText("reps"), "5");
 		act(() => screen.getByRole("button", { name: /^squats, Thu/ }).focus());
 		await user.keyboard("{ArrowLeft}");
@@ -88,7 +90,7 @@ describe("The quick bar", () => {
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
 
-	it.each(["Level", "Input"])(
+	it.each(["Level", "Log/Plan"])(
 		"T-14: a press on the selected cell first leaves %s, and the next one deselects it",
 		async (view) => {
 			const { container, user } = await setup([]);
@@ -101,7 +103,7 @@ describe("The quick bar", () => {
 		}
 	);
 
-	it.each(["Level", "Input"])(
+	it.each(["Level", "Log/Plan"])(
 		"T-15: selecting another cell while %s is open doesn't move the focus into the bar",
 		async (view) => {
 			const { container, user } = await setup([]);
@@ -137,6 +139,17 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Back")).toHaveFocus());
 		expect(button("Clear level")).toBeVisible();
 		spy.mockRestore();
+	});
+
+	it("Q-11, Q-12: Clear right after Edit keeps the modal closed and its toast with Undo", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const read = holdCellRead();
+		await user.click(button("Edit"));
+		await user.click(button("Clear"));
+		await read.release();
+		expect(await screen.findByRole("button", { name: "Undo" })).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
 	it("Q-11: Done right after Edit keeps the modal closed and its toast with Undo", async () => {
@@ -245,7 +258,7 @@ describe("The quick bar", () => {
 		[FUTURE, false, false],
 	])("Q-9: on day %i a new line has Done %s, enabled %s", async (offset, checked, isEnabled) => {
 		const { user } = await setup([[offset, SQUATS.id, { details: [PLAN], notes: "x" }]], offset);
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		const done = within(bar()).getByRole("checkbox", { name: "Done" });
 		expect(done.checked).toBe(checked);
 		expect(done.disabled).toBe(!isEnabled);
@@ -261,7 +274,40 @@ describe("The quick bar", () => {
 			])
 		);
 		expect((await stored(offset, SQUATS.id)).notes).toBe("x");
-		await waitFor(() => expect(button("Input")).toHaveFocus());
+		await waitFor(() => expect(button(INPUT)).toHaveFocus());
+	});
+
+	it.each([
+		[PAST, "Log"],
+		[NOW, "Log/Plan"],
+		[FUTURE, "Plan"],
+	])("Q-9: on day %i the new line's button reads %s", async (offset, name) => {
+		await setup([], offset);
+		expect(button(INPUT)).toHaveAccessibleName(name);
+	});
+
+	it("Q-12, M-17: Clear removes the whole entry and keeps the cell selected; Undo puts it back", async () => {
+		const { container, user, seeded } = await setup([
+			[NOW, SQUATS.id, { details: [LOG, PLAN], level: MEDIUM_LEVEL, notes: "x" }],
+		]);
+		await user.click(button("Clear"));
+		expect(
+			await screen.findByText("Deleted squats, Thu Dec 10 2026: 2 lines, a done level and notes.")
+		).toBeVisible();
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+		expect(cellButton(container, NOW, ROW.squats)).toHaveClass("pill--selected");
+		await waitFor(() => expect(isDisabled("Clear")).toBe(true));
+		expect(button("Clear")).toHaveFocus();
+		await user.click(screen.getByRole("button", { name: "Undo" }));
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
+	});
+
+	it("Q-12: Clear is disabled on an empty cell", async () => {
+		const { user } = await setup([]);
+		expect(isDisabled("Clear")).toBe(true);
+		await user.click(button("Clear"));
+		await settleIo();
+		expect(await entryRecords()).toEqual([]);
 	});
 
 	it("Q-9, Q-10: × and Escape discard the line; the next Escape ends the selection", async () => {
@@ -270,30 +316,30 @@ describe("The quick bar", () => {
 			() => user.click(button("Discard line")),
 			() => user.keyboard("{Escape}"),
 		]) {
-			await user.click(button("Input"));
+			await user.click(button(INPUT));
 			await discard();
-			expect(button("Input")).toHaveFocus();
+			expect(button(INPUT)).toHaveFocus();
 		}
 		expect(await entryRecords()).toEqual([]);
 		await user.keyboard("{Escape}");
 		expect(bar()).toBeNull();
 	});
 
-	it("Q-9: Input is disabled without metrics and at 20 lines", async () => {
+	it("Q-9: Log/Plan is disabled without metrics and at 20 lines", async () => {
 		const { container, user } = await setup([
 			[NOW, SQUATS.id, { details: Array(20).fill(PLAN) }],
 			[NOW, STRETCH.id, { details: Array(19).fill(line({ "m-mins": 1 })) }],
 		]);
-		expect(isDisabled("Input")).toBe(true);
+		expect(isDisabled(INPUT)).toBe(true);
 		await select(user, container, NOW, ROW.stretch);
-		expect(isDisabled("Input")).toBe(false);
+		expect(isDisabled(INPUT)).toBe(false);
 		await select(user, container, NOW, ROW.yoga);
-		expect(isDisabled("Input")).toBe(true);
+		expect(isDisabled(INPUT)).toBe(true);
 	});
 
 	it("Q-11: an action changes the entry as it is by then, and never warns", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		// Another tab changes it meanwhile
 		await seedEntry(NOW, SQUATS.id, { details: [LOG, LOG], notes: "newer" });
 		await user.click(button("OK"));
@@ -310,14 +356,14 @@ describe("The quick bar", () => {
 		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
 		await user.click(button("Done"));
 		await screen.findByRole("button", { name: "Undo" });
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		await user.click(button("OK"));
 		await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
 	});
 
 	it("ADR 0034: a failed write shows the alert and keeps the line", async () => {
 		const { user } = await setup([]);
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		const reps = within(bar()).getByLabelText("reps");
 		await user.clear(reps);
 		await user.type(reps, "12");
@@ -333,7 +379,7 @@ describe("The quick bar", () => {
 		const before = await entryRecords();
 		// The next view is up, and the clock stands still
 		performance.now.mockReturnValue(1e6);
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		await user.click(button("OK"));
 		await user.click(button("Discard line"));
 		expect(button("OK")).toBeVisible();
@@ -355,7 +401,7 @@ describe("The quick bar", () => {
 
 	it("ADR 0034: the cell stays selected while a write runs", async () => {
 		const { container, user } = await setup([]);
-		await user.click(button("Input"));
+		await user.click(button(INPUT));
 		const release = await holdWrites();
 		await user.click(button("OK"));
 		await user.keyboard("{Escape}");
@@ -364,7 +410,7 @@ describe("The quick bar", () => {
 		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
 		expect(button("OK")).toBeDisabled();
 		await release();
-		await waitFor(() => expect(button("Input")).toBeVisible());
+		await waitFor(() => expect(button(INPUT)).toBeVisible());
 	});
 
 	it("Q-8 (provisional, unlike ADR 0034 section 3): Level starts anew from a level that changes elsewhere", async () => {

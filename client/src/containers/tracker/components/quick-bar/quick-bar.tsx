@@ -1,13 +1,14 @@
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent } from "react";
+import type { CSSProperties, FocusEvent, MouseEvent } from "react";
 
 import { Button, Fieldset } from "@/components";
 import { LevelsSection, LineInputs } from "@/containers/entry-modal/components";
 import { MAX_LINES, doneOn, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
+import { scrollDistance } from "@/utils/tracker-cell";
 
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
@@ -18,6 +19,7 @@ import { useKeyboardOffset } from "./use-keyboard-offset";
 import "./quick-bar.scss";
 
 const ICONS = {
+	clear: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4z",
 	move: "M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z",
 	duplicate:
 		"M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
@@ -34,6 +36,9 @@ const BarIcon = ({ name }: { name: keyof typeof ICONS }) => (
 	</svg>
 );
 
+/** What the new line will be (Q-9). */
+const INPUT_LABELS: Record<Day, string> = { past: "Log", today: "Log/Plan", future: "Plan" };
+
 interface ActionProps {
 	icon: keyof typeof ICONS;
 	label: string;
@@ -43,6 +48,16 @@ interface ActionProps {
 	onPress: () => void;
 }
 
+// On a narrow screen the row scrolls, and the browser leaves an action that is only partly in view where it is. Not for a
+// press, whose release must still find the action
+const revealAction = (e: FocusEvent<HTMLButtonElement>) => {
+	const action = e.currentTarget;
+	const row = action.parentElement;
+	if (!row || !action.matches(":focus-visible")) return;
+	const [box, view] = [action.getBoundingClientRect(), row.getBoundingClientRect()];
+	row.scrollLeft += scrollDistance(box.left, box.right, view.left, view.right);
+};
+
 const Action = ({ icon, label, isDisabled, opens, onPress }: ActionProps) => (
 	<button
 		type="button"
@@ -50,6 +65,7 @@ const Action = ({ icon, label, isDisabled, opens, onPress }: ActionProps) => (
 		// Not `disabled`: Done has nothing left to do after its press, and would lose the focus
 		aria-disabled={isDisabled || undefined}
 		data-opens={opens}
+		onFocus={revealAction}
 		onClick={isDisabled ? undefined : onPress}
 	>
 		<BarIcon name={icon} />
@@ -142,6 +158,8 @@ interface QuickBarProps {
 	setView: (view: QuickView) => void;
 	/** A write is under way: the bar is blocked until it has committed or failed. */
 	isPending: boolean;
+	/** Removes the entry (Q-12). */
+	clear: () => void;
 	/** Each starts the pick of a destination (D-7, D-8). */
 	move: () => void;
 	duplicate: () => void;
@@ -152,7 +170,7 @@ interface QuickBarProps {
 	addLine: (line: Line) => void;
 }
 
-/** The quick actions for the selected cell (Q-6 to Q-11). */
+/** The quick actions for the selected cell (Q-6 to Q-12). */
 const QuickBar = ({
 	day,
 	target,
@@ -162,6 +180,7 @@ const QuickBar = ({
 	view,
 	setView,
 	isPending,
+	clear,
 	move,
 	duplicate,
 	edit,
@@ -227,9 +246,13 @@ const QuickBar = ({
 			tabIndex={-1} // a click between the buttons keeps the focus here
 		>
 			<Fieldset disabled={isPending}>
-				<div className="quick-bar__content" onClickCapture={dropDoublePress}>
+				<div
+					className={`quick-bar__content ${view === "actions" ? "quick-bar__content--actions" : ""}`}
+					onClickCapture={dropDoublePress}
+				>
 					{view === "actions" && (
 						<>
+							<Action icon="clear" label="Clear" isDisabled={!entry} onPress={clear} />
 							<Action icon="move" label="Move" isDisabled={!entry} onPress={move} />
 							<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={duplicate} />
 							<Action icon="edit" label="Edit" onPress={edit} />
@@ -242,7 +265,7 @@ const QuickBar = ({
 							<Action icon="level" label="Level" opens="level" onPress={() => setView("level")} />
 							<Action
 								icon="input"
-								label="Input"
+								label={INPUT_LABELS[day]}
 								isDisabled={!target.metrics.length || (entry?.details.length ?? 0) >= MAX_LINES}
 								opens="input"
 								onPress={() => setView("input")}
