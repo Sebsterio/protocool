@@ -17,11 +17,16 @@ const KEEPS_SELECTION = "[role=gridcell], .quick-bar, .sync-status, .toast, .ale
  * mode nothing is selected: the press goes to `useDuplicate`. While `isBusy`, the selection doesn't change.
  */
 export function useSelection(isBusy: boolean) {
-	const { view, openCell, cancelOpening } = useModal();
+	const { view, cancelOpening } = useModal();
 	const [selected, setSelected] = useState<CellRef | null>(null);
-	const [quickView, setQuickView] = useState<QuickView>("actions");
-	// The same state, already before it renders: the second press of a double click must open the cell
+	const [quickView, setView] = useState<QuickView>("actions");
+	// The same state, already before it renders: the second press of a double click must find the cell selected
 	const latest = useRef<CellRef | null>(null);
+	const latestView = useRef<QuickView>("actions");
+	const setQuickView = useCallback((next: QuickView) => {
+		latestView.current = next;
+		setView(next);
+	}, []);
 	const select = useCallback(
 		(cell: CellRef | null) => {
 			// The last press's cell may still be being read, and would open over the new selection
@@ -30,22 +35,24 @@ export function useSelection(isBusy: boolean) {
 			setSelected(cell);
 			setQuickView("actions");
 		},
-		[cancelOpening]
+		[cancelOpening, setQuickView]
 	);
 
 	const pressCell = useCallback(
 		(cell: CellRef) => {
 			if (isBusy) return;
-			if (latest.current && isSameCell(latest.current, cell)) openCell(cell);
-			else select(cell);
+			if (!latest.current || !isSameCell(latest.current, cell)) select(cell);
+			// Back to the quick actions first, as with Escape
+			else if (latestView.current !== "actions") setQuickView("actions");
+			else select(null);
 		},
-		[isBusy, openCell, select]
+		[isBusy, select, setQuickView]
 	);
 
-	/** The focus has moved to a cell with the arrow keys. */
-	const leaveCell = useCallback(
+	/** The arrow keys move the focus to this cell, and the selection with it when there is one. */
+	const moveSelection = useCallback(
 		(next: CellRef) => {
-			if (!isBusy && latest.current && !isSameCell(latest.current, next)) select(null);
+			if (!isBusy && latest.current && !isSameCell(latest.current, next)) select(next);
 		},
 		[isBusy, select]
 	);
@@ -85,7 +92,7 @@ export function useSelection(isBusy: boolean) {
 			document.removeEventListener("click", onClick);
 			document.removeEventListener("keydown", onKeyDown);
 		};
-	}, [selected, isBlocked, quickView, select]);
+	}, [selected, isBlocked, quickView, select, setQuickView]);
 
-	return { selected, pressCell, leaveCell, quickView, setQuickView };
+	return { selected, pressCell, moveSelection, quickView, setQuickView };
 }

@@ -1,7 +1,7 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
-import { updateEntry, useEntries } from "@/data/entries";
+import { updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 
@@ -26,11 +26,11 @@ interface QuickBarContainerProps {
 
 const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProps) => {
 	const { date, targetId } = cell;
-	const { toast, showToast, dismissToast, isUndoing } = useModal();
+	const { toast, showToast, dismissToast, openCell, isUndoing } = useModal();
 	const { isPending, commit } = write;
 	const today = useToday();
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
-	const entries = useEntries(date, date);
+	const entries = useDayEntries(date);
 	if (!target) return null; // hidden or removed, here or on another device
 	const cellName = `${target.name}, ${fromLocalDate(date).toDateString()}`;
 
@@ -55,11 +55,11 @@ const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProp
 			day={dayFrom(date, today)}
 			target={target}
 			cellName={cellName}
-			isLoading={!entries}
 			entry={entries?.find((entry) => entry.targetId === targetId)}
 			view={view}
 			setView={setView}
 			isPending={isPending || isUndoing}
+			edit={() => openCell(cell)}
 			setDone={() => act(markAllDone, true)}
 			setLevel={(level) => act((entry) => withLevel(entry, level))}
 			addLine={(line) => act((entry) => withLine(entry, line))}

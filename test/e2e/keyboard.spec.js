@@ -74,6 +74,30 @@ for (const viewport of [
 	});
 }
 
+test("T-15, T-16: the arrow keys move the selection, also to days that aren't drawn yet, and show it in full", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 375, height: 667 });
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.keyToToday("chest");
+	await page.keyboard.press("Enter");
+	await tracker.expectSelected("chest");
+	for (let day = 1; day <= 12; day++) {
+		await page.keyboard.press("ArrowRight");
+		await expect.poll(() => tracker.focusedCell()).toEqual({ target: "chest", day, hidden: 0 });
+		await expect(tracker.selectedPill).toBeFocused();
+	}
+	await tracker.expectSelectedInView();
+	for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown");
+	await expect(tracker.selectedPill).toBeFocused();
+	await tracker.expectSelectedInView();
+	await expect(tracker.quickBar).toHaveCount(1);
+});
+
 test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the days", async ({
 	page,
 }) => {
@@ -102,7 +126,7 @@ test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the
 	}
 });
 
-test("T-2, T-14: the first click after midnight selects the cell that was clicked, and the next opens it", async ({
+test("T-2, T-14: the first click after midnight selects the cell that was clicked, and Edit opens it", async ({
 	page,
 }) => {
 	const account = new AccountPage(page);
@@ -150,24 +174,19 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	const today = days.cell("arms", 0);
 	const yesterday = days.cell("arms", -1);
 	const press = (key) => page.keyboard.press(key);
-	// The first press selects the cell (T-14)
-	const openWith = async (key) => {
-		await press(key);
-		await press(key);
-	};
 	const activate = async (control, key = "Enter") => {
 		await tracker.tabTo(control);
 		await press(key);
 	};
 
 	await tracker.keyToToday("arms");
-	await openWith("Enter");
+	await tracker.keyToEdit("Enter");
 	await modal.expectOpen("Add entry");
 	await activate(modal.level("Medium"), "Space");
 	await expect(today).toBeFocused();
 	await days.expectLevel("arms", 0, "done");
 
-	await openWith("Enter");
+	await tracker.keyToEdit("Enter");
 	await modal.expectOpen("Edit entry");
 	await tracker.tabTo(modal.notes);
 	await page.keyboard.type("First session");
@@ -175,7 +194,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(today).toBeFocused();
 
 	const startPick = async () => {
-		await openWith("Space");
+		await tracker.keyToEdit("Space");
 		await modal.expectOpen("Edit entry");
 		await expect(modal.notes).toHaveValue("First session");
 		await activate(modal.duplicateButton);
@@ -214,7 +233,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(modal.dialog).toBeFocused();
 	await activate(modal.saveButton, "Space");
 	await expect(yesterday).toBeFocused();
-	await openWith("Enter");
+	await tracker.keyToEdit("Enter");
 	await modal.expectOpen("Edit entry");
 	await expect(modal.notes).toHaveValue("First session");
 	await press("Escape");

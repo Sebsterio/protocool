@@ -18,6 +18,7 @@ import { useKeyboardOffset } from "./use-keyboard-offset";
 import "./quick-bar.scss";
 
 const ICONS = {
+	edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
 	done: "M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z",
 	level: "M4.5 14h4v6h-4zM10 9h4v11h-4zM15.5 4h4v16h-4z",
 	input: "M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z",
@@ -33,16 +34,19 @@ const BarIcon = ({ name }: { name: keyof typeof ICONS }) => (
 interface ActionProps {
 	icon: keyof typeof ICONS;
 	label: string;
-	isDisabled: boolean;
+	isDisabled?: boolean;
+	/** The view that the action opens, which gives the focus back to it. */
+	opens?: QuickView;
 	onPress: () => void;
 }
 
-const Action = ({ icon, label, isDisabled, onPress }: ActionProps) => (
+const Action = ({ icon, label, isDisabled, opens, onPress }: ActionProps) => (
 	<button
 		type="button"
 		className="quick-bar__action"
 		// Not `disabled`: Done has nothing left to do after its press, and would lose the focus
 		aria-disabled={isDisabled || undefined}
+		data-opens={opens}
 		onClick={isDisabled ? undefined : onPress}
 	>
 		<BarIcon name={icon} />
@@ -128,13 +132,14 @@ interface QuickBarProps {
 	day: Day;
 	target: Target;
 	cellName: string;
-	/** The cell's entry isn't known yet. */
-	isLoading: boolean;
+	/** None also while it loads. The other actions don't wait for it, or they would blink as the selection moves. */
 	entry: EntryData | undefined;
 	view: QuickView;
 	setView: (view: QuickView) => void;
 	/** A write is under way: the bar is blocked until it has committed or failed. */
 	isPending: boolean;
+	/** Opens the Entry modal on the cell. */
+	edit: () => void;
 	setDone: () => void;
 	setLevel: (level: EntryLevel | null) => void;
 	addLine: (line: Line) => void;
@@ -145,11 +150,11 @@ const QuickBar = ({
 	day,
 	target,
 	cellName,
-	isLoading,
 	entry,
 	view,
 	setView,
 	isPending,
+	edit,
 	setDone,
 	setLevel,
 	addLine,
@@ -161,15 +166,19 @@ const QuickBar = ({
 	// action that opened it. Not before a write has ended, because the controls are blocked until then
 	const root = useRef<HTMLElement>(null);
 	const lastView = useRef(view);
+	const lastCell = useRef(cellName);
 	useLayoutEffect(() => {
+		// Another cell is selected: the focus is there
+		if (lastCell.current !== cellName) lastView.current = view;
+		lastCell.current = cellName;
 		if (isPending || lastView.current === view) return;
-		const index = view === "actions" ? ["actions", "level", "input"].indexOf(lastView.current) : 0;
+		const next = view === "actions" ? `[data-opens=${lastView.current}]` : "button";
 		lastView.current = view;
 		const active = document.activeElement;
 		// Escape can also come from the cell, which keeps the focus
 		if (active === document.body || root.current?.contains(active))
-			root.current?.querySelectorAll("button")[index]?.focus({ preventScroll: true });
-	}, [view, isPending]);
+			root.current?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
+	}, [view, cellName, isPending]);
 
 	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
 	// clicks have no `detail`
@@ -201,24 +210,19 @@ const QuickBar = ({
 				<div className="quick-bar__content" onClickCapture={dropDoublePress}>
 					{view === "actions" && (
 						<>
+							<Action icon="edit" label="Edit" onPress={edit} />
 							<Action
 								icon="done"
 								label="Done"
-								isDisabled={isLoading || day === "future" || !hasPlans(entry)}
+								isDisabled={day === "future" || !hasPlans(entry)}
 								onPress={setDone}
 							/>
-							<Action
-								icon="level"
-								label="Level"
-								isDisabled={isLoading}
-								onPress={() => setView("level")}
-							/>
+							<Action icon="level" label="Level" opens="level" onPress={() => setView("level")} />
 							<Action
 								icon="input"
 								label="Input"
-								isDisabled={
-									isLoading || !target.metrics.length || (entry?.details.length ?? 0) >= MAX_LINES
-								}
+								isDisabled={!target.metrics.length || (entry?.details.length ?? 0) >= MAX_LINES}
+								opens="input"
 								onPress={() => setView("input")}
 							/>
 						</>

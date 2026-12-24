@@ -27,11 +27,11 @@ interface TrackerPageProps {
 	/** How many lines the selected pill has room for (T-16). */
 	selectedLines: number;
 	selected: CellRef | null;
-	/** A press on a cell: selects it, opens it when it is selected, or picks it as Duplicate's destination. */
+	/** A press on a cell: selects it, deselects it when it is selected, or picks it as Duplicate's destination. */
 	pressCell: (cell: CellRef) => void;
 	longPressCell: (cell: CellRef) => void;
-	/** The arrow keys move the focus to this cell. */
-	leaveCell: (next: CellRef) => void;
+	/** The arrow keys move the focus to this cell, and the selection with it. */
+	moveSelection: (next: CellRef) => void;
 	/** Duplicate's pick mode is on (D-1). */
 	isPickingDate: boolean;
 }
@@ -43,7 +43,7 @@ const TrackerPage = ({
 	selected,
 	pressCell,
 	longPressCell,
-	leaveCell,
+	moveSelection,
 	isPickingDate,
 }: TrackerPageProps) => {
 	const { cellWidth } = sizes;
@@ -117,7 +117,7 @@ const TrackerPage = ({
 		targetIds: targets.map((target) => target.id),
 		inView,
 		today,
-		onMove: leaveCell,
+		onMove: moveSelection,
 	});
 	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 

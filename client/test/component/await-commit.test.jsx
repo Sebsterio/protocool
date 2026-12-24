@@ -27,10 +27,10 @@ import {
 	TODAY,
 	cellButton,
 	entryOf,
+	findEdit,
 	fixToday,
 	levelButton,
 	openCell,
-	pressTwice,
 	seedEntry,
 	setupTracker,
 	stored,
@@ -310,10 +310,12 @@ describe("The Delete toast's Undo (M-17)", () => {
 
 	it("#212: the entry's cell can't be opened during the restore, so a failure keeps the toast", async () => {
 		const { container, user } = await deleteOne();
+		await user.click(cellButton(container, NOW, ROW.squats));
+		const edit = await findEdit();
 		const release = await holdWrites();
 		const recover = failWrites();
 		await user.click(button(toast(), "Undo"));
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await user.click(edit);
 		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026"); // a cell being opened hides its toast at once
 		await release();
 
@@ -323,7 +325,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 
 		// Both work again; the cell is still selected
 		recover();
-		await user.click(cellButton(container, NOW, ROW.squats));
+		await user.click(edit);
 		expect(within(await screen.findByRole("dialog")).getByText("Add entry")).toBeVisible();
 	});
 

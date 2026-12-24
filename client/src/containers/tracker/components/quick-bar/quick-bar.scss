@@ -31,8 +31,9 @@
 	border-radius: $radius-card $radius-card 0 0;
 	outline: none; // it only holds the focus after a click between the buttons
 
-	// At first a press goes through, to a cell under the bar: it can be the second press on that cell (T-14). That is
-	// DOUBLE_PRESS_MS in tracker.utils.ts, and time to release it
+	// At first a press goes through, to a cell under the bar: it can be the second press on that cell (T-14), and not one
+	// on an action that has just come in under the finger. That is DOUBLE_PRESS_MS in tracker.utils.ts, and time to
+	// release it
 	animation: quick-bar-open 0.6s;
 
 	@media (prefers-reduced-motion: no-preference) {

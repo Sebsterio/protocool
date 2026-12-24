@@ -22,7 +22,7 @@ export interface PillProps {
 	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
 	entry?: EntryData;
 	recoveryLevel: RecoveryLevel | null;
-	/** Selects the cell, opens it, or picks it as Duplicate's destination; its entry is read then. */
+	/** Selects the cell, deselects it, or picks it as Duplicate's destination; its entry is read then. */
 	pressCell: (cell: CellRef) => void;
 	longPressCell: (cell: CellRef) => void;
 	/** The pill is larger, over its neighbours (T-16). */
