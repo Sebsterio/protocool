@@ -171,6 +171,24 @@ describe("Back while a dialog is open (A-22)", () => {
 		await closed("dialog");
 	});
 
+	it("A-22: Forward does nothing while a dialog is open", async () => {
+		const dialog = await openTarget();
+		await userEvent.type(nameIn(dialog), " v2");
+		await pressBack();
+		await question();
+		await settle();
+		const arrived = popped(); // the step that Back left is still ahead
+		await act(async () => {
+			history.forward();
+			await arrived;
+		});
+		await settle();
+		expect(screen.getByRole("alertdialog")).toBeVisible();
+		expect(nameIn(dialog)).toHaveValue("arms v2");
+		await choose("Discard");
+		await closed("dialog");
+	});
+
 	it("A-22: Back does nothing while the save runs, and the edits stay when it fails", async () => {
 		const dialog = await openTarget();
 		await userEvent.type(nameIn(dialog), " v2");
