@@ -154,9 +154,9 @@ Saving:
   the app asks, with three buttons: **Try again**, **Close without saving**, and **Cancel**, which returns to the modal.
 - **M-28** After the modal closes, a toast with **Undo** and **Dismiss** says that the entry was saved. Undo restores
   the entry as it was when the modal opened. (user, 2026-12-24) *(everything below is derived)* It never takes back a
-  change from elsewhere: once one has arrived in a part (M-24), Undo goes back to that version of the part. Parts that
-  weren't edited stay as they are, and M-17's rules for Undo apply. There is no toast when there is nothing to take
-  back. When the edits emptied the entry, the toast says what was deleted, as in M-17.
+  change from elsewhere: once the modal shows one in a part, or one was overwritten (M-24), Undo goes back to that
+  version of the part. Parts that weren't edited stay as they are, and M-17's rules for Undo apply. There is no toast
+  when there is nothing to take back. When the edits emptied the entry, the toast says what was deleted, as in M-17.
 - **M-29** While the modal is open, sync doesn't send its entry. Every other change is sent, and changes from elsewhere
   still arrive. The hold ends when the modal closes, when the app goes to the background and after 30 seconds without
   input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
@@ -254,9 +254,10 @@ Buttons:
   yet (M-27). "Saved" goes away while an edit waits to be stored, and assistive technology hears it once per opening.
 - **M-24** When the entry changes elsewhere (on another device or in another tab) while the modal is open, the modal
   shows the change, except in a part that the user is editing. The app warns only when the change touches that part.
-  (user, 2026-12-24) *(everything below is derived)* A part (M-27) is being edited while it holds an edit that isn't
-  stored yet. The warning comes when such an edit of the lines or the notes is about to be stored, and has three
-  buttons:
+  (user, 2026-12-24) *(everything below is derived)* A part (M-27) is being edited from its first edit until the modal
+  closes. When a different version of it arrives, the modal keeps the user's edit, also one that was stored already, and
+  it counts as not stored any more (M-20). The warning comes when that edit is about to be stored: at the next edit of
+  the part, or on closing. It covers the lines and the notes, and has three buttons:
   - **Overwrite** stores the edit over the version the warning was about, and then goes on as usual (closes the modal,
     or starts pick mode). If that part changed yet again meanwhile, the app warns again.
   - **Use the newer one** drops the edit, shows the other version, and then goes on as usual too.
@@ -271,10 +272,10 @@ Buttons:
 - **M-22** An entry with no lines, no level and no notes is never stored. An empty cell that stays empty writes nothing,
   and an entry that has become empty is deleted. Lines that hold only values of removed metrics (M-21) still count, so
   such an entry can be deleted even when its cell shows no text. *(derived)*
-- **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
-  target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
-  intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)* It sits in
-  the level row, after the Recovery input (user, 2026-12-14).
+- **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the target
+  no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its intensity
+  and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal, and what was typed in the Custom
+  inputs is dropped. *(derived)* It sits in the level row, after the Recovery input (user, 2026-12-14).
 
 ## Duplicate and Move
 - **D-1** Duplicate and Move put the grid in pick mode, from the modal (M-18), the quick bar (Q-12) or a press function
