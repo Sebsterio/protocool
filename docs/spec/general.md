@@ -30,7 +30,10 @@ spec; before it, the code said program, field, param and log entry).
 | Metric | A measurable detail of a target, such as sets, reps, weight, duration or distance: a number or a checkbox, with a default value. | `Metric`, `metrics` |
 | Level | One of a target's intensity options: a label, an intensity, and the days of recovery it requires. | `levels` (`intensity`, `recovery`) |
 | Tracker | The main page: a grid of the current protocol's targets (rows) along the timeline. | `tracker` |
-| Timeline | The tracker's horizontal axis: one column per day. | none |
+| Timeline | The tracker's horizontal axis, one column per day, and the column headers that name the days. | none |
+| Sidebar | The tracker's column of row headers: the targets' icons and names ([T-4](tracker.md)). | `Side` |
+| Pill | The coloured box inside a tracker cell, which shows the entry ([T-13](tracker.md)). | none yet |
+| Quick bar | The bar at the bottom of the tracker with quick actions for the selected cell ([Q-6](tracker.md)). | none yet |
 | Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `EntryData`, `entries` |
 | Details | An entry's lines. | `details` |
 | Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
@@ -40,7 +43,7 @@ spec; before it, the code said program, field, param and log entry).
 | Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` |
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
-| Device settings | Theme, mode, cell size and whether the tracker's target column is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
+| Device settings | Theme, mode, tracker scale, cell height and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -63,7 +66,7 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21 and M-23 ([tracker.md](tracker.md)); Quick level, Q-1 to Q-5 *(later)*; levels:
+- **Requirements:** M-10 to M-16, M-21 and M-23, and from the quick bar Q-7 and Q-8 ([tracker.md](tracker.md)); levels:
   P-28.
 
 ## Naming
@@ -116,9 +119,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14)
 - **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
   follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
-- **A-12** Settings has a slider for the tracker's cell size: 60 to 120 px in steps of 10, 90 by default. (user,
-  2026-12-14)
-- **A-13** Theme, mode and cell size apply at once, without a Save button, and are saved on the device. They survive a
+- **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
+- **A-13** Theme, mode, tracker scale and cell height apply at once, without a Save button, and are saved on the device. They survive a
   reload, signing out and Leave guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses
   them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of the tracker's
   target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
@@ -139,3 +141,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   is an **Install** button too, also for a signed-in user. When the device also holds an account's data (A-9), the page
   says so, and that logging in to that account keeps a copy. On an iPhone or iPad the page doesn't suggest installing to
   a guest: the installed app has its own storage there and would open without the guest's data. *(derived)*
+- **A-19** Settings has a slider for the **tracker scale**. It scales everything in the tracker's grid: the cells and
+  their content, the timeline and the sidebar. It is meant mainly for accessibility. At 100%, the default, a column is
+  90 px wide, a single value in the code. Everyone starts at 100%, whatever cell size they had. (user, 2026-12-24) The
+  range is 70% to 150% in steps of 10. *(derived)*
+- **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
+  ([T-8](tracker.md)). The default is 1. (user, 2026-12-24)
