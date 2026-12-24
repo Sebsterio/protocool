@@ -501,6 +501,66 @@ describe("Duplicate to another row", () => {
 		expect(await screen.findByRole("dialog")).toBeVisible();
 	});
 
+	describe("#250: the toast's Undo during the pick mode", () => {
+		const banner = () => screen.queryByText("Pick a day to copy to");
+		const undo = async (user) => {
+			await user.click(screen.getByRole("button", { name: "Undo" }));
+			await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+		};
+		const OLD = { notes: "old" };
+
+		// Duplicate is disabled for an empty cell (M-18), so the source always held an entry before
+		it("D-1, D-6: the source's modal returns with the entry that Undo restored, and saves without a warning", async () => {
+			const { dialog, user } = await copyTo(PRESS, PAST, { entries: [[PAST, PRESS.id, OLD]] });
+			await user.click(button(dialog, "Duplicate"));
+			await closed();
+			await undo(user);
+			await user.keyboard("{Escape}");
+
+			const source = await screen.findByRole("dialog");
+			expect(notesOf(source)).toHaveValue("old");
+			await user.type(notesOf(source), " and more");
+			await save(user, source);
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+			expect((await stored(PAST, PRESS.id)).notes).toBe("old and more");
+		});
+
+		/** A copy on the press row, saved; then today's squats again, with that copy's cell picked as the destination. */
+		const pickCopied = async (entries) => {
+			const setup = await copyTo(PRESS, PAST, { entries });
+			const { container, dialog, user } = setup;
+			await save(user, dialog);
+			await user.click(button(await openCell(user, container, NOW, 0), "Duplicate"));
+			await closed();
+			await user.click(cellButton(container, PAST, ROWS.indexOf(PRESS)));
+			await screen.findByRole("alertdialog");
+			return setup;
+		};
+
+		it("D-3, D-6: Continue replaces the entry that Undo restored without another warning", async () => {
+			const { user } = await pickCopied([[PAST, PRESS.id, OLD]]);
+			await undo(user);
+			expect((await stored(PAST, PRESS.id)).notes).toBe("old");
+			await user.click(button(screen.getByRole("alertdialog"), "Continue"));
+			await save(user, await screen.findByRole("dialog"));
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+			expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+			// This copy's own Undo has the restored entry
+			await undo(user);
+			expect((await stored(PAST, PRESS.id)).notes).toBe("old");
+		});
+
+		it("D-3, D-6: the question goes when Undo empties the cell, and the user picks again", async () => {
+			const { container, user } = await pickCopied([]);
+			await undo(user);
+			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			expect(banner()).toBeVisible();
+			await user.click(cellButton(container, PAST, ROWS.indexOf(PRESS)));
+			await save(user, await screen.findByRole("dialog"));
+			expect((await stored(PAST, PRESS.id)).notes).toBe("Heavy day");
+		});
+	});
+
 	it("#216, M-22: a copy left with nothing writes nothing, and the toast has no Undo", async () => {
 		const from = [NOW, SQUATS.id, { details: [log] }];
 		const { dialog, user } = await copyTo(YOGA, PAST, { from });

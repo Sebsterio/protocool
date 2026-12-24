@@ -2,7 +2,7 @@
 // values (D-6) in the Entry modal. Replaces the Redux `modal` slice. None of this state is persisted. Duplicate's pick
 // mode belongs to the Tracker (`useDuplicate`).
 import { readCell, restoreEntry } from "@/data/entries";
-import type { CellRead, EntryStamp } from "@/data/entries";
+import type { CellRead, EntryRead, EntryStamp } from "@/data/entries";
 import type { EntryCopy } from "@/data/entry-utils";
 import type { EntryData, PublicProtocol } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -88,9 +88,14 @@ export interface Toast extends CellRef {
 	isOvertaken?: boolean;
 }
 
+/** A cell that an Undo has just written, with what it holds since. A new object per Undo. */
+export interface UndoneCell extends CellRef, EntryRead {}
+
 interface ModalState {
 	view: ModalView;
 	toast: Toast | null;
+	/** The last Undo's, for Duplicate, which may hold that cell as it was before (#250). */
+	undone: UndoneCell | null;
 }
 
 interface ModalValue extends ModalState {
@@ -143,12 +148,13 @@ const withOpening = (s: ModalState, opening: Opening | null): ModalState =>
 	s.view.mode === "closed" ? { ...s, view: { ...s.view, opening } } : s;
 
 const showEntry = (s: ModalState, cell: OpenedCell, draft?: EntryCopy): ModalState => ({
+	...s,
 	view: { mode: "entry", cell, draft },
 	toast: toastAfterOpening(s.toast, cell),
 });
 
 export function ModalProvider({ children }: { children: ReactNode }) {
-	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null });
+	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null, undone: null });
 	const [startPicking, setStart] = useState<StartPicking | null>(null);
 	const opening = openingOf(state.view);
 	const { showAlert } = useAlert();
@@ -219,6 +225,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 				const { date, targetId, undo } = toast;
 				if (!undo) return;
 				const result = await restoreEntry(date, targetId, undo.entry, undo.stamp);
+				if (result.status === "written") {
+					const cell = { date, targetId, entry: undo.entry ?? undefined, stamp: result.stamp };
+					setState((s) => ({ ...s, undone: cell }));
+				}
 				if (result.status !== "changed") return dismissToast(toast);
 				setState((s) => (s.toast === toast ? { ...s, toast: { ...toast, isOvertaken: true } } : s));
 			}),
