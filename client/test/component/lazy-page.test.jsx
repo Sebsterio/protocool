@@ -44,3 +44,29 @@ it("ADR 0031, A-4: when the code can't be loaded, says so, and Try again loads i
 	expect(await screen.findByRole("heading", { name: "The page" })).toBeVisible();
 	expect(load).toHaveBeenCalledTimes(2);
 });
+
+it("ADR 0031: a page loaded ahead of time opens without a spinner", async () => {
+	const load = vi.fn(() => Promise.resolve(loaded));
+	const Page = lazyPage(load);
+	Page.preload();
+	await Promise.resolve();
+	const { container } = show(Page);
+	expect(container.querySelector(".spinner__container")).toBeNull();
+	expect(screen.getByRole("heading", { name: "The page" })).toBeVisible();
+	expect(load).toHaveBeenCalledTimes(1);
+});
+
+it("ADR 0031: a page that failed to load ahead of time loads when it is opened, and isn't remounted later", async () => {
+	const load = vi
+		.fn()
+		.mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"))
+		.mockResolvedValue({ default: () => <input aria-label="Draft" /> });
+	const Page = lazyPage(load);
+	Page.preload();
+	await Promise.resolve();
+	const { rerender } = render(<Page />);
+	await userEvent.type(await screen.findByLabelText("Draft"), "kept");
+	rerender(<Page />);
+	expect(screen.getByLabelText("Draft")).toHaveValue("kept");
+	expect(load).toHaveBeenCalledTimes(2);
+});
