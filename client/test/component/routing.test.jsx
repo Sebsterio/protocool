@@ -75,7 +75,7 @@ describe("Route table", () => {
 describe("Start guard", () => {
 	it("A-1: shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
 		await renderApp("/protocols/private");
-		expect(screen.getByRole("button", { name: /guest/i })).toBeVisible();
+		expect(await screen.findByRole("button", { name: /guest/i })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 

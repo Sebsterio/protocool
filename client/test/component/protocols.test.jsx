@@ -30,7 +30,7 @@ describe("Protocols page, private list", () => {
 		await startGuest();
 		await renderApp("/protocols/private");
 
-		expect(screen.getByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Public" })).toBeEnabled();
 		expect(await screen.findByText("Standard protocol")).toBeVisible();

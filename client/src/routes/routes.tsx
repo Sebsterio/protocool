@@ -2,13 +2,9 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
 import type { NavRoute } from "@/components/header";
-import Account from "@/containers/account";
+import { lazyPage } from "@/components/lazy-page";
 import { Guarded, RequireStart } from "@/containers/guards";
 import NotFound from "@/containers/not-found";
-import { ProtocolMenu } from "@/containers/protocol-menu";
-import Protocols from "@/containers/protocols";
-import Settings from "@/containers/settings";
-import Statistics from "@/containers/statistics";
 import Tracker from "@/containers/tracker";
 
 import accountIcon from "@/assets/icons/nav/account.svg";
@@ -16,6 +12,13 @@ import settingsIcon from "@/assets/icons/nav/options.svg";
 import protocolsIcon from "@/assets/icons/nav/protocols.svg";
 import statisticsIcon from "@/assets/icons/nav/statistics.svg";
 import trackerIcon from "@/assets/icons/nav/tracker.svg";
+
+// The Tracker, where the app opens, comes with the first load; every other page is loaded when it is opened (ADR 0031)
+const Account = lazyPage(() => import("@/containers/account"));
+const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"));
+const Protocols = lazyPage(() => import("@/containers/protocols"));
+const Settings = lazyPage(() => import("@/containers/settings"));
+const Statistics = lazyPage(() => import("@/containers/statistics"));
 
 // Nav bar entries (the Header renders these)
 export const routes: NavRoute[] = [
