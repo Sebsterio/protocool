@@ -1,4 +1,5 @@
 import type { OpenedCell } from "@/contexts/modal";
+import { useId } from "react";
 
 import { Button, Fieldset, Glyph, Input, Menu, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
@@ -38,6 +39,7 @@ const EntryModal = ({
 	setLogging,
 	done,
 }: EntryModalProps) => {
+	const notesId = useId();
 	const { draft, isStored, setNotes, setRows, leaveField, touch, close } = entryDraft;
 	const { known, custom, setCustom, customLevel, pressCustom, discardCustom, followTap } =
 		levelDraft;
@@ -89,15 +91,17 @@ const EntryModal = ({
 		>
 			<Fieldset disabled={isPending}>
 				<Menu header={header} footer={footer} contentLabel="Entry">
-					{target.description && <Text>{target.description}</Text>}
+					{target.description && <p className="entry-modal__description">{target.description}</p>}
 
 					{/* One column on a phone, two on a wide screen (M-27) */}
 					<div className="entry-modal__sections" onBlur={leaveField}>
 						<section className="entry-modal__section entry-modal__section--notes">
-							<h3>Notes</h3>
+							<h3>
+								<label htmlFor={notesId}>Notes</label>
+							</h3>
 							<Input
 								type="textarea"
-								aria-label="Notes"
+								id={notesId}
 								name="notes"
 								rows={3}
 								value={notes}

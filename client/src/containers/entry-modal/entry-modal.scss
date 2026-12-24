@@ -32,6 +32,11 @@
 			@include min-width("s") {
 				flex-direction: row;
 				min-height: 2.75rem;
+				appearance: textfield; // the browser's arrows take the room of a digit
+
+				&::-webkit-inner-spin-button {
+					appearance: none;
+				}
 				padding-inline: $spacing-s;
 				font-size: 1rem;
 			}
@@ -51,12 +56,17 @@
 		}
 	}
 
+	&__description {
+		margin: 0;
+		font-size: 0.875rem;
+	}
+
 	&__sections {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: $spacing-m;
 
-		.text + & {
+		.entry-modal__description + & {
 			margin-top: $spacing-m;
 		}
 	}
@@ -109,6 +119,11 @@
 
 			&:not([type="checkbox"]) {
 				min-height: 2.75rem;
+				appearance: textfield; // the browser's arrows take the room of a digit
+
+				&::-webkit-inner-spin-button {
+					appearance: none;
+				}
 			}
 		}
 
@@ -134,7 +149,8 @@
 		flex: 1 0 auto;
 	}
 
-	.entry-level__panel:not([inert]) {
+	// Also the panel that slides out (M-15)
+	.entry-level__panel {
 		min-width: 100%;
 		box-sizing: border-box;
 
@@ -149,7 +165,7 @@
 		}
 
 		&__sections:has(.entry-modal__section--details) {
-			grid-template: "details notes" 1fr "details level" auto / minmax(0, 1fr) minmax(0, 1fr);
+			grid-template: "details notes" auto "details level" 1fr / minmax(0, 1fr) minmax(0, 1fr);
 		}
 
 		&__section {
@@ -169,11 +185,6 @@
 			&__sections:has(.entry-modal__section--details) &__section--#{$name} {
 				grid-area: #{$name};
 			}
-		}
-
-		// The box takes the height that the details leave
-		&__section--notes .input {
-			flex: 1;
 		}
 	}
 }

@@ -136,6 +136,15 @@ export class EntryModal {
 		await expect(recovery).toBeInViewport();
 	}
 
+	/** The levels keep their width as Custom's inputs take their place, so they slide out completely (M-15). */
+	async expectLevelsSlideWhole() {
+		const levels = this.levelGroup.locator(".entry-level__panel").first();
+		const width = () => levels.evaluate((e) => e.getBoundingClientRect().width);
+		const before = await width();
+		await this.openCustom();
+		expect(await width()).toBeCloseTo(before, 0);
+	}
+
 	async fillIntensity(value) {
 		await this.dialog.getByLabel("Intensity", { exact: true }).fill(String(value));
 	}

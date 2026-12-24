@@ -709,4 +709,7 @@ test("M-27: one column on a phone; on a wide screen Details is on the left, Note
 	await page.setViewportSize({ width: 700, height: 800 });
 	await modal.expectSections(true);
 	await modal.expectRows();
+	// Room to spare in the level row
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await modal.expectLevelsSlideWhole();
 });

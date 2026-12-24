@@ -5,7 +5,7 @@
 	flex: none;
 	box-sizing: border-box;
 	height: 3.25rem;
-	padding: 0 $spacing-xs;
+	padding: 0 0.15rem;
 	display: flex;
 	flex-flow: column nowrap;
 	justify-content: center;
@@ -17,6 +17,10 @@
 	border: 2px solid transparent;
 	border-radius: $radius-field;
 	cursor: pointer;
+
+	@include min-width("xs") {
+		padding-inline: $spacing-xs;
+	}
 
 	// M-11: planned is half-selected, an outline with a bar along half of the bottom; done is filled
 	&--planned {
