@@ -11,8 +11,9 @@ the protocols pages, replace what they had. The spec: [A-24](../spec/general.md)
 T-23](../spec/tracker.md).
 
 ## Decision
-- **A device setting, `trackerSkin`:** `classic` (the default) or `vivid`, stored with the others in `data/appearance.ts`.
-  It is on `<html>` as `data-tracker-skin`, next to the theme and the mode, and `public/appearance.js` sets it too.
+- **A device setting, `trackerSkin`:** `classic` or `vivid` (the default since #390, first `classic`), stored with the
+  others in `data/appearance.ts`. It is on `<html>` as `data-tracker-skin`, next to the theme and the mode, and
+  `public/appearance.js` sets it too.
 - **The same components draw both skins.** The markup already says what a cell holds (`data-level`, `data-intensity`,
   `data-tail`), so a skin is mostly CSS. The differences in TypeScript are the column's size, which comes from
   `tracker.sizes.ts`, the month title and the Today button over the grid, and one more marker on a pill that has lines
