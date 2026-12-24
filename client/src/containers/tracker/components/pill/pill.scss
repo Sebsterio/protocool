@@ -187,7 +187,7 @@
 	// One text line per line: logs and plans in different font styles (T-8)
 	&__line {
 		line-height: var(--line-height);
-		// 12-10-100 fits next to the signs
+		// 12-10-100 fits next to the signs, up to +9
 		font-size: calc(14px * var(--tracker-scale));
 		// A longer line is cut at its end (T-8)
 		max-width: 100%;

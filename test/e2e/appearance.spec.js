@@ -315,7 +315,9 @@ test("T-4, A-20: a long name in the wide sidebar is cut with an ellipsis at each
 	await page.setViewportSize({ width: 360, height: 740 });
 	await account.goto();
 	await account.continueAsGuest();
+	await tracker.expectVisible();
 	await editor.goto("standard");
+	await editor.expectOpen();
 	await editor.editTarget("chest");
 	const name = "Hip mobility, ankles, shoulders and lower back";
 	await editor.targetName().fill(name);
