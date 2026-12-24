@@ -120,6 +120,22 @@ export class TrackerPage {
 		await expect.poll(isShown).toBe(shown);
 	}
 
+	/** The name takes this many lines, all inside its row header, and the rest is cut (T-4). */
+	async expectNameLines(name, count) {
+		const { lines, isInside, isCut } = await this.target(name).evaluate((header) => {
+			const text = header.querySelector(".tracker-target__name");
+			const box = text.getBoundingClientRect();
+			const outer = header.getBoundingClientRect();
+			return {
+				lines: box.height / parseFloat(globalThis.getComputedStyle(text).lineHeight),
+				isInside: box.top >= outer.top && box.bottom <= outer.bottom,
+				isCut: text.scrollHeight > text.clientHeight,
+			};
+		});
+		expect(lines).toBeCloseTo(count, 1);
+		expect({ isInside, isCut }).toEqual({ isInside: true, isCut: true });
+	}
+
 	todayCell(target) {
 		return new TrackerDays(this.page).cell(target, 0);
 	}

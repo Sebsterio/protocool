@@ -113,9 +113,9 @@
 		align-items: center;
 		white-space: nowrap;
 
-		// Clear of the signs on the right
+		// Clear of the signs on the right. The count is as wide as its digits and the plus
 		&--signed {
-			padding-right: $sign-size;
+			padding-right: calc((2.5px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 			box-sizing: border-box;
 		}
 	}
@@ -138,7 +138,7 @@
 	&__more {
 		bottom: calc(2.5px * var(--tracker-scale));
 		color: var(--color-cell-log);
-		font-size: calc(12px * var(--tracker-scale));
+		font-size: calc(11px * var(--tracker-scale));
 		font-weight: 700;
 		line-height: $sign-size;
 	}

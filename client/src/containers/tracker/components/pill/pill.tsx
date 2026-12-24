@@ -58,6 +58,9 @@ const Pill = ({
 
 	const lines = shownLines(target, entry, lineCount);
 	const hasNote = !!entry?.notes;
+	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {
+		"--count-digits": lines.more > 9 ? 2 : 1,
+	};
 
 	return (
 		<button
@@ -84,6 +87,7 @@ const Pill = ({
 			{lines.shown.length > 0 && (
 				<span
 					className={`pill__details ${hasNote || lines.more ? "pill__details--signed" : ""}`}
+					style={detailsStyles}
 					aria-hidden="true"
 				>
 					{lines.shown.map((line, i) => (

@@ -36,4 +36,6 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	"--cell-width": `${sizes.cellWidth}px`,
 	"--cell-height": `${sizes.cellHeight}px`,
 	"--line-height": `${sizes.lineHeight}px`,
+	// The lines of a name in the wide sidebar (T-4): a row of one line's height has room for two
+	"--name-lines": String(sizes.lines === 1 ? 2 : 3),
 });
