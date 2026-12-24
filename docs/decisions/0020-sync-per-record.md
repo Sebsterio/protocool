@@ -1,7 +1,7 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
+- Status: Accepted, amended 2026-12-24 (see Amendment). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
   of the log entry, the program and the published copy.
 
 ## Context
@@ -155,3 +155,18 @@ HLC, the clamp, the change envelope, the cursor, paging, batching and `userId` s
   (24 hex digits, `UserId` in `contract.ts`). The proposal for storage is a MongoDB ObjectId in our collections, to
   match Better Auth's own collections, so one query finds a user's documents everywhere (the #39 scan). Step 8
   confirms what Better Auth's adapter stores.
+
+## Amendment (2026-12-24): fast clocks and stale cursors
+From M6's sync steps (#30). The wire format is unchanged.
+- **A device's own change can come back with an earlier stamp** ([#135](https://github.com/Sebsterio/protocool/issues/135)).
+  The server cuts the stamp of a clock that is more than 60 s fast. So applying the own change that comes back isn't
+  always a no-op, as the addendum says. Once the server has answered for a change, the version of that record that it
+  sends next replaces the local one, whatever the stamps say. Otherwise the device would ignore newer edits from other
+  devices, and overwrite them. Without such an answer, last write wins by stamp, so a server restored from a backup
+  doesn't replace newer local data.
+- **A record that keeps its own version can get a new revision.** When the server ignores a change whose stamp is later
+  than the stored one, it gives the stored record a new revision, so that the device gets it even if it had skipped it
+  before. A retried push from a right clock still makes no new revision.
+- **The cursor is compared with the counter as it was before the push**
+  ([#225](https://github.com/Sebsterio/protocool/issues/225)). A push raises the counter, which could hide a cursor from
+  before a restore.
