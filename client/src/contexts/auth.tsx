@@ -164,7 +164,7 @@ const clearAfter = (ended: string, ...args: Parameters<typeof clearOwn>): Promis
 
 /** How long to wait before looking the session up again when the server couldn't be reached. */
 const LOOKUP_RETRY_MS = 5000;
-/** How long the start, "Continue as guest" and "Clear this device" wait for the session lookup. */
+/** How long the start, "Continue as guest", "Leave guest mode" and "Clear this device" wait for the session lookup. */
 const BRIEF_LOOKUP_MS = 3000;
 /** What the lookup gives, or undefined when it takes longer than that. */
 const briefly = <T,>(lookup: Promise<T>): Promise<T | undefined> =>
@@ -331,10 +331,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		);
 	}, [follow, setSessionUser, userId]);
 
-	// The first lookup. A session on a device without a mode (the database was cleared, the browser dropped it) or
-	// with another account's data joins the account like a sign-in. When the server can't be reached, the app opens with the device's data, and the lookup is
-	// made again until there is an answer, so that the sync starts without a reload (#225). The same when the server is
-	// slow: the data is on the device, so the app doesn't wait for long. A guest has nothing to sync.
+	// The first lookup. A session on a device without a mode (the database was cleared, the browser dropped it) or with
+	// another account's data joins the account like a sign-in. When the server can't be reached, the app opens with the
+	// device's data, and the lookup is made again until there is an answer, so that the sync starts without a reload
+	// (#225). The same when the server is slow: the data is on the device, so the app doesn't wait for long. A guest has
+	// nothing to sync.
 	useEffect(() => {
 		let cancelled = false;
 		let hasSession = false;
@@ -538,16 +539,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[dropUser, forAccount, refresh]
 	);
 
-	const leaveGuest = useCallback(async (device: Device) => {
-		// Guests can be offline for long, so without an answer it goes on
-		const session = await briefly(authApi.getSession()).catch(() => undefined);
-		// Not the session of a user who is logging in, in another tab: then the device isn't a guest's any more
-		if (session && (await getMode()) === "guest")
-			await authApi.signOut(session.id).catch((cause: unknown) => {
-				throw new Error(STILL_SESSION, { cause });
-			});
-		await leaveGuestMode(device);
-	}, []);
+	const leaveGuest = useCallback(
+		async (device: Device) => {
+			// Guests can be offline for long, so without an answer it goes on
+			const session = await briefly(authApi.getSession()).catch(() => undefined);
+			// Not the session of a user who is logging in, in another tab: then the device isn't a guest's any more
+			if (session && (await getMode()) === "guest")
+				await authApi
+					.signOut(session.id, AbortSignal.timeout(BRIEF_LOOKUP_MS))
+					.catch((cause: unknown) => {
+						// Another tab has logged in to another account since
+						if (isApiError(cause) && cause.status === 409) throw new OtherAccount({ cause });
+						throw new Error(STILL_SESSION, { cause });
+					});
+			setSessionUser(null); // the answer of a lookup that is still on its way comes too late
+			try {
+				await leaveGuestMode(device);
+			} catch (error) {
+				follow(); // another tab has changed the device
+				throw error;
+			}
+		},
+		[follow, setSessionUser]
+	);
 
 	const clearDevice = useCallback(
 		async (device: Device) => {

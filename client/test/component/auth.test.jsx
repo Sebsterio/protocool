@@ -921,6 +921,11 @@ describe("a start while the server can't be reached", () => {
 	);
 
 	describe("Leave guest mode while the browser still has a session", () => {
+		// The page is mounted anew when the device is emptied, so an element found just before is gone
+		const startPage = () =>
+			waitFor(() =>
+				expect(screen.getByRole("button", { name: "Continue as guest" })).toBeVisible()
+			);
 		const leave = async () => {
 			await startGuest();
 			await renderAt(Account, { url: "/account", user });
@@ -939,7 +944,7 @@ describe("a start while the server can't be reached", () => {
 			);
 			await leave();
 			expect(await account.promise).toBe("u1");
-			expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeVisible();
+			await startPage();
 			expect(await getMode()).toBeUndefined();
 		});
 
@@ -950,13 +955,68 @@ describe("a start while the server can't be reached", () => {
 			expect(await getMode()).toBe("guest");
 		});
 
+		it("A-9: gives up ending a session when the server doesn't answer, and says so", async () => {
+			const timeouts = [];
+			vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+				const controller = new AbortController();
+				timeouts.push({ ms, controller });
+				return controller.signal;
+			});
+			server.use(http.post("*/api/auth/sign-out", () => delay("infinite")));
+			await leave();
+			await waitFor(() => expect(timeouts.at(-1).ms).toBe(3000));
+			timeouts.at(-1).controller.abort();
+			expect(await screen.findByText(/you're still logged in to an account/)).toBeVisible();
+			expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+			expect(await getMode()).toBe("guest");
+		});
+
+		it("A-9: when another tab has logged in to another account meanwhile, says so and deletes nothing", async () => {
+			server.use(
+				http.post("*/api/auth/sign-out", () =>
+					HttpResponse.json({ code: "CONFLICT", message: "Another account" }, { status: 409 })
+				)
+			);
+			await leave();
+			expect(await screen.findByText(/changed in another tab/)).toBeVisible();
+			expect(await getMode()).toBe("guest");
+		});
+
+		it("A-9: a lookup from before that answers late doesn't sign in again", async () => {
+			await renderAt(Account, { url: "/account", isUnreachable: true });
+			await flushIo(); // that lookup has failed, so it is made again after the choice too
+			await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+			await screen.findByRole("button", { name: "Leave guest mode" });
+			const late = Promise.withResolvers();
+			let asked = 0;
+			server.use(
+				http.get("*/api/auth/get-session", async () => {
+					asked++;
+					if (asked > 1) return HttpResponse.json(null);
+					await late.promise;
+					return HttpResponse.json({ user, session: { id: "s2" } });
+				})
+			);
+			globalThis.dispatchEvent(new Event("online"));
+			await waitFor(() => expect(asked).toBe(1));
+			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+			await startPage();
+			await act(async () => {
+				late.resolve();
+				await flushIo();
+			});
+			expect(screen.getByRole("button", { name: "Continue as guest" })).toBeVisible();
+			expect(await getMode()).toBeUndefined();
+		});
+
 		it("A-9: a guest without a connection can leave", async () => {
 			server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
 			await startGuest();
 			await renderAt(Account, { url: "/account", isUnreachable: true });
 			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
-			expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeVisible();
+			await startPage();
 		});
 	});
 
