@@ -79,4 +79,14 @@ test("P-9, P-12, P-13, P-31: publish a protocol, find it under Public with its a
 	// Two rows share the name: the author's private original and the saved library copy (a separate protocol, saved
 	// under the library copy's id)
 	await protocols.expectListed(protocolName, 2);
+
+	// Activate leads to the private list in place of the public one, so Back reaches the page before it (A-22)
+	await protocols.openPublic();
+	await protocols.view(protocolName);
+	await app.expectDialogStep();
+	await preview.activateButton.click();
+	await expect(preview.root).toHaveCount(0);
+	await expect(protocols.privateTab).toBeDisabled();
+	await page.goBack();
+	await expect(protocols.heading).toHaveCount(0);
 });

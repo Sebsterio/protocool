@@ -161,6 +161,7 @@ const ProtocolTargetMenu = ({
 					title="Save your changes?"
 					cancelLabel="Keep editing"
 					onCancel={() => setAsking(false)}
+					isPending={isPending}
 					choices={[
 						{
 							label: "Save",

@@ -78,7 +78,12 @@ export const Dialog = ({
 
 	return createPortal(
 		<div className="modal" ref={overlay}>
-			<div className="modal__bg" onClick={isPending ? undefined : onClose}></div>
+			<div
+				className="modal__bg"
+				// The press leaves the focus where it is, so that a dialog that stays open keeps it (A-23)
+				onMouseDown={(e) => e.preventDefault()}
+				onClick={isPending ? undefined : onClose}
+			></div>
 			<div className="modal__card" role={role} aria-modal="true" tabIndex={-1} ref={card} {...aria}>
 				{children}
 			</div>

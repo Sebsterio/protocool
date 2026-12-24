@@ -56,6 +56,13 @@ export class App {
 	async reloadToUpdate() {
 		await this.page.getByRole("button", { name: "Reload" }).click();
 	}
+	/** The history has the steps of an open dialog (A-22). */
+	async expectDialogStep() {
+		await expect
+			.poll(() => this.page.evaluate(() => !!globalThis.history.state?.dialogStep))
+			.toBe(true);
+	}
+
 	/** The history has no step of a dialog (A-22). It goes a moment after the dialog has closed. */
 	async expectNoDialogStep() {
 		await expect

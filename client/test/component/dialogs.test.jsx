@@ -116,6 +116,7 @@ describe("Back while a dialog is open (A-22)", () => {
 			await arrived;
 		});
 	const EDIT_PATH = `/protocols/${P}/edit`;
+	const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 	beforeEach(() => history.pushState({ idx: 3, key: "page" }, ""));
 	afterEach(() => waitFor(() => expect(isOnStep()).toBe(false)));
@@ -155,6 +156,21 @@ describe("Back while a dialog is open (A-22)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	// Chrome's Back would skip a step added before a touch, and leave the page
+	it("A-22: after a Back that leaves the dialog open, only a touch adds steps again", async () => {
+		const dialog = await openTarget();
+		await waitFor(() => expect(history.state.dialogStep).toBe(3));
+		await userEvent.type(nameIn(dialog), " v2");
+		await pressBack();
+		await question();
+		await settle();
+		expect(history.state.dialogStep).toBe(2);
+		await choose("Keep editing");
+		await waitFor(() => expect(history.state.dialogStep).toBe(3));
+		await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await closed("dialog");
+	});
+
 	it("A-22: Back does nothing while the save runs, and the edits stay when it fails", async () => {
 		const dialog = await openTarget();
 		await userEvent.type(nameIn(dialog), " v2");
@@ -163,7 +179,7 @@ describe("Back while a dialog is open (A-22)", () => {
 		await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 		await pressBack();
 		expect(screen.getByRole("dialog")).toBe(dialog);
-		await waitFor(() => expect(isOnStep()).toBe(true));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 		await release();
 		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
 		expect(nameIn(dialog)).toHaveValue("arms v2");
@@ -180,7 +196,6 @@ describe("Back while a dialog is open (A-22)", () => {
 		await pressBack();
 		await closed("alertdialog");
 		expect(nameIn(dialog)).toHaveValue("arms v2");
-		await waitFor(() => expect(isOnStep()).toBe(true));
 		await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" })); // never asks
 		await closed("dialog");
 		expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -197,6 +212,7 @@ describe("Back while a dialog is open (A-22)", () => {
 		await choose("Keep editing");
 		await closed("alertdialog");
 		expect(nameIn(dialog)).toHaveValue("arms v2");
+		expect(nameIn(dialog)).toHaveFocus();
 		await close();
 		await choose("Discard");
 		await closed("dialog");
