@@ -4,9 +4,10 @@ import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
 import { useMode, useOwner, usePendingCount } from "@/data/meta";
 import { leaveGuestMode } from "@/sync/sync-service";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
+import { install, installStore } from "@/utils/install";
 
 import AccountPage from "./account.page";
 
@@ -16,6 +17,7 @@ const AccountPageContainer = () => {
 	const owner = useOwner();
 	const { showAlert, clearAlert } = useAlert();
 	const report = useReport();
+	const canInstall = useSyncExternalStore(installStore.subscribe, installStore.getSnapshot);
 
 	const skipAuth = () => {
 		clearAlert();
@@ -63,11 +65,14 @@ const AccountPageContainer = () => {
 			<AccountPage
 				user={user}
 				isGuest={isGuest}
+				hasOwner={!!owner}
 				canClearDevice={canClearDevice}
+				canInstall={canInstall}
 				logout={logout}
 				skipAuth={skipAuth}
 				leaveGuest={ask("leave")}
 				clearDevice={ask("clear")}
+				install={install}
 				clearError={clearAlert}
 			/>
 			{isAsking && (

@@ -29,7 +29,7 @@ test("A-6: guest: an entry survives a reload and no sync request is made", async
 	expect(await account.storage()).toEqual({ local: {}, session: {} });
 });
 
-test("A-9: leaving guest mode deletes the data, after a confirmation", async ({ page }) => {
+test("A-9, A-18: leaving guest mode deletes the data, after a confirmation", async ({ page }) => {
 	const api = new ApiLog(page);
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
@@ -40,6 +40,7 @@ test("A-9: leaving guest mode deletes the data, after a confirmation", async ({ 
 	await tracker.expectEntry("arms");
 
 	await account.open("Account");
+	await expect(account.guestNotice()).toBeVisible();
 	await account.leaveGuestButton.click();
 	await account.cancelLeaveButton.click();
 	await expect(account.leaveDialog).toHaveCount(0);

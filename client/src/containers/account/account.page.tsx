@@ -1,7 +1,7 @@
 import type { SessionUser } from "@/api/auth";
 import { useState } from "react";
 
-import { Button, Heading, Page, Stack } from "@/components";
+import { Button, Heading, Page, Stack, Text } from "@/components";
 
 import AuthForm from "./components/auth-form";
 import type { AuthFormMode } from "./components/auth-form/auth-form";
@@ -9,23 +9,44 @@ import type { AuthFormMode } from "./components/auth-form/auth-form";
 interface AccountPageProps {
 	user: SessionUser | null;
 	isGuest: boolean;
+	/** An account's data is on the device, from before its session ended. */
+	hasOwner: boolean;
 	/** Signed out, with an account's data still on the device. */
 	canClearDevice: boolean;
+	/** The browser offers to install the app. */
+	canInstall: boolean;
 	logout: () => void;
 	skipAuth: () => void;
 	leaveGuest: () => void;
 	clearDevice: () => void;
+	install: () => void;
 	clearError: () => void;
 }
+
+// Where a guest's data is, and how to keep it (A-18). A new account would replace an account's data that is on the device
+const GuestNotice = ({ hasOwner }: { hasOwner: boolean }) => (
+	<Text>
+		{hasOwner
+			? "This device also holds an account's data. What you change as a guest is only on this device."
+			: "Your data is only on this device."}{" "}
+		Some browsers delete a site's data when you haven't used it for a while.{" "}
+		{hasOwner
+			? "To keep a copy on the server, log in to that account."
+			: "With an account, there is a copy on the server."}
+	</Text>
+);
 
 const AccountPage = ({
 	user,
 	isGuest,
+	hasOwner,
 	canClearDevice,
+	canInstall,
 	logout,
 	skipAuth,
 	leaveGuest,
 	clearDevice,
+	install,
 	clearError,
 }: AccountPageProps) => {
 	const [opened, setOpened] = useState<{ mode: AuthFormMode; userId: string | undefined } | null>(
@@ -47,6 +68,8 @@ const AccountPage = ({
 		setOpened(null);
 	};
 
+	const installButton = canInstall && <Button text="Install" handler={install} />;
+
 	return (
 		<Page>
 			{form ? (
@@ -58,13 +81,18 @@ const AccountPage = ({
 					<Button text="Connect with PT" handler={() => openForm("connect")} />
 					<Button text="Manage account" handler={() => openForm("update")} />
 					<Button text="Delete account" handler={() => openForm("remove")} />
+					{installButton}
 				</Stack>
 			) : (
 				<Stack compact>
+					{isGuest && <GuestNotice hasOwner={hasOwner} />}
 					<Button text="Log in" handler={() => openForm("login")} />
 					<Button text="Create account" handler={() => openForm("register")} />
 					{isGuest ? (
-						<Button text="Leave guest mode" handler={leaveGuest} />
+						<>
+							{installButton}
+							<Button text="Leave guest mode" handler={leaveGuest} />
+						</>
 					) : (
 						<Button primary text="Continue as guest" handler={skipAuth} />
 					)}
