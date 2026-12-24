@@ -985,17 +985,19 @@ describe("POST /api/sync: the cursor when a request also pushes", () => {
 		expect(body).toMatchObject({ cursor: 5, more: false });
 	});
 
-	// The server compares the cursor with the counter after the push raised it (3 to 5), so 4 looks valid and revisions
-	// 1 to 3 are never sent (A3-01).
-	it.fails(
-		"#225: ADR 0020: a cursor beyond the counter that the push raises past it starts again from 0",
-		async () => {
-			const user = await registerUser();
-			await post(user, { cursor: 0, changes: others });
-			const { body } = await post(user, { cursor: 4, changes: mine });
-			expect(body.changes.map((c) => c.rev)).toEqual([1, 2, 3, 4, 5]);
-		}
-	);
+	it("#225: ADR 0020: a cursor beyond the counter that the push raises past it starts again from 0", async () => {
+		const user = await registerUser();
+		await post(user, { cursor: 0, changes: others });
+		const { body } = await post(user, { cursor: 4, changes: mine });
+		expect(body.changes.map((c) => c.rev)).toEqual([1, 2, 3, 4, 5]);
+	});
+
+	it("#225: a cursor at the counter doesn't start again when it comes with a push", async () => {
+		const user = await registerUser();
+		await post(user, { cursor: 0, changes: others });
+		const { body } = await post(user, { cursor: 3, changes: mine });
+		expect(body.changes.map((c) => c.rev)).toEqual([4, 5]);
+	});
 });
 
 // ------------------------------------------------------------------------------------------------------------------

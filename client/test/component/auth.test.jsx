@@ -706,6 +706,67 @@ describe("Sign up", () => {
 	});
 });
 
+describe("a start while the server can't be reached", () => {
+	const start = () => renderAt(Account, { url: "/account", user, isUnreachable: true });
+	const backOnline = async (sessionUser) => {
+		await flushIo();
+		answerSession(sessionUser);
+		globalThis.dispatchEvent(new Event("online"));
+	};
+
+	it("#225: signs in and sends what is unsent once the browser is back online, without a reload", async () => {
+		await startAccount();
+		await userData();
+		takesFirstPush();
+		routeSync();
+		let userId = () => null;
+		const Probe = () => {
+			({ userId } = useAuth());
+			return null;
+		};
+		stop = startSync({ userId: () => userId(), debounceMs: 60_000, intervalMs: 60_000 });
+		await renderAt(Account, { url: "/account", user, isUnreachable: true, Startup: Probe });
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		expect(fake.requests).toEqual([]);
+
+		await backOnline(user);
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+		await waitFor(async () => expect(await countPending()).toBe(0));
+		expect(sentIds()).toContain(P1);
+	});
+
+	it("#225, #124: says so when the session turns out to have ended, and keeps the data", async () => {
+		await startAccount();
+		await userData();
+		await start();
+		expect(screen.queryByText(/session has expired/)).toBeNull(); // not known yet
+
+		await backOnline(null);
+		expect(await screen.findByText(/session has expired/)).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#225, #222: another account's session doesn't get the data, and the user is told", async () => {
+		await startAccount();
+		await userData();
+		await start();
+		await backOnline({ id: "u2", name: "Bob" });
+		expect(await screen.findByText(/signed in to another account now/)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("#225, A-6: a guest's start asks once, and never says that a session has ended", async () => {
+		await startGuest();
+		await start();
+		const seen = record();
+		await backOnline(null);
+		await flushIo();
+		expect(seen).toEqual([]);
+		expect(screen.queryByText(/session has expired/)).toBeNull();
+	});
+});
+
 // #124 and the account switch: the device remembers whose data it holds (meta.accountId)
 describe("An expired session, and signing in as another user", () => {
 	const EXPIRED = "Your session has expired. Sign in again to keep syncing.";

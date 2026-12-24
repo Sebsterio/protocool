@@ -55,9 +55,12 @@ export async function sync(
 	checkEntryIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
-	const { accepted, ignored } =
-		changes.length > 0 ? await push(user, changes) : { accepted: [], ignored: [] };
-	const page = await pull(user, cursor);
+	const { accepted, ignored, revBefore } =
+		changes.length > 0
+			? await push(user, changes)
+			: { accepted: [], ignored: [], revBefore: Infinity };
+	// The push raises the counter, which could hide that the cursor was beyond it (#225)
+	const page = await pull(user, cursor > revBefore ? 0 : cursor);
 	return { accepted, ignored, ...page };
 }
 
@@ -98,6 +101,8 @@ const storeClamped = (clamped: Clamped) =>
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
 	const ignored: ChangeRef[] = [];
+	/** The counter as this push found it. */
+	let revBefore = 0;
 	await mongoose.connection.transaction(async (session: ClientSession) => {
 		accepted.length = 0;
 		ignored.length = 0;
@@ -109,7 +114,8 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			{ upsert: true, returnDocument: "after", session, lean: true }
 		);
 		if (!counter) throw new Error("sync counter upsert returned nothing");
-		const firstRev = counter.rev - changes.length + 1;
+		revBefore = counter.rev - changes.length;
+		const firstRev = revBefore + 1;
 		const now = Date.now();
 		const records = new Map<string, Current>();
 		// The stamp the client sent for the records already written by this request.
@@ -220,7 +226,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			);
 		await SyncCounter.updateOne({ userId: user }, { $set: { bytes } }, { session });
 	});
-	return { accepted, ignored };
+	return { accepted, ignored, revBefore };
 }
 
 /** Records are read in batches of this many per collection, so a page never holds more than it sends. */
