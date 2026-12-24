@@ -7,15 +7,15 @@
   is clicked: the click opens the day that was clicked. *(derived)*
 - **T-3** The timeline scrolls horizontally without end, in both directions.
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
-  the target's icon and name. *(derived)* The column has two states: narrow, the default, where a target with an icon
-  shows its name only on hover, and expanded, where every name shows next to its icon. At cell height 1 (A-20) the
-  narrow sidebar never shows a name, on hover either (user, 2026-12-24). The corner cell above the row headers holds
-  the button that switches between them; its icon is two chevrons that point apart (expand) or at each other (collapse)
-  (user, 2026-12-23). The state is kept on the device (A-13). An expanded column is at most 30% of the screen's width
-  or 250 px, whichever is lower, and its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no
-  wider than its longest name needs; a longer name wraps, and is cut after three lines. The day in the middle stays
-  there when the column changes. *(the last two sentences are derived)* Assistive technology always gets the name
-  (user, 2026-12-14).
+  the target's icon and name. *(derived)* The column has two states: narrow, the default, and expanded, where every
+  name shows next to its icon. In the narrow one, the cell height (A-20) decides when a target with an icon shows its
+  name (user, 2026-12-24): at height 1 never, at heights 2 and 3 on hover, when the icon shrinks to make room, and for
+  the selected cell's row as T-17 says. The corner cell above the row headers holds the button that switches between
+  them; its icon is two chevrons that point apart (expand) or at each other (collapse) (user, 2026-12-23). The state is
+  kept on the device (A-13). An expanded column is at most 30% of the screen's width or 250 px, whichever is lower, and
+  its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a
+  longer name wraps, and is cut after three lines. The day in the middle stays there when the column changes. *(the
+  last two sentences are derived)* Assistive technology always gets the name (user, 2026-12-14).
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
   nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
@@ -64,7 +64,8 @@
   shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for plans. As
   many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the pill's bottom
   right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the number of hidden
-  lines, such as "+2". *(proposed)* An entry with no lines shows no text. *(derived)*
+  lines, such as "+2", because "…" already ends a cut line. *(derived)* An entry with no lines shows no text.
+  *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
   between tails in the same state, the one with the most recovery left wins. On a tie, the most recent entry's tail wins.
   *(the tie is today)*
@@ -92,9 +93,8 @@
   the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. Nothing
   is animated when the device asks for reduced motion.
 - **T-17** The selected cell's row header grows in height, and its date in width, by the same 1.5, over part of their
-  neighbours. The row header's content is as in T-4, with the target's name under the icon at cell height 3, and at
-  height 1 without it, unless the sidebar is expanded. (user, 2026-12-24) At height 2 the name shows as at height 3.
-  *(proposed)*
+  neighbours. In the narrow sidebar, that row header shows the target's name under its icon at cell heights 2 and 3,
+  and at height 1 on hover. (user, 2026-12-24) What hover does, the keyboard's focus does too. *(today)*
 - **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
   *(derived)*
 
@@ -229,8 +229,8 @@ Buttons:
 ## Quick bar
 A bar with quick actions for the selected cell.
 - **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
-  ends. It holds three actions: **Done**, **Level** and **Input**, each an icon with its name. (user, 2026-12-24) An
-  action leaves the cell selected. *(derived)*
+  ends. On a wide screen it has a maximum width and is centred. It holds three actions: **Done**, **Level** and
+  **Input**, each an icon with its name. (user, 2026-12-24) An action leaves the cell selected. *(derived)*
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Delete (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
