@@ -17,6 +17,8 @@ vi.mock("@/sync/sync-service", async (importOriginal) => ({
 }));
 vi.mock("@/utils/service-worker", () => ({
 	checkForUpdate: vi.fn(),
+	dismissUpdate: () => {},
+	acceptUpdate: () => {},
 	updateStore: { subscribe: () => () => {}, getSnapshot: () => true },
 }));
 
