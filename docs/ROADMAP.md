@@ -61,6 +61,8 @@ Epic: #30, which holds the plan. All steps are built and reviewed (2026-12-24); 
 Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI. Split into sub-epics, worked
 on in order (user, 2026-12-24); M6a1 is built before the others are planned.
 - **M6a1: Tracker overhaul** (#360): cell heights, a selected cell and the quick bar ([spec](spec/tracker.md)).
+- **M6a1a: Tracker interactions and quick actions** (#367): presses the user can set, and more quick actions. Built after
+  M6a1.
 - **M6a2: General UI improvements** (#361).
 - **M6a3: Design update** (#362), with telling planned and done cells apart without relying on colour (#273).
 - **M6a4: Miscellaneous**, if something needs it.

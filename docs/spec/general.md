@@ -43,7 +43,7 @@ spec; before it, the code said program, field, param and log entry).
 | Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` |
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
-| Device settings | Theme, mode, tracker scale, cell height and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
+| Device settings | Theme, mode, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -120,9 +120,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
   follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
-- **A-13** Theme, mode, tracker scale and cell height apply at once, without a Save button, and are saved on the device. They survive a
-  reload, signing out and Leave guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses
-  them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of the tracker's
+- **A-13** Theme, mode, tracker scale, cell height and the presses (A-21) apply at once, without a Save button, and
+  are saved on the device. They survive a reload, signing out and Leave guest mode (A-9), and they don't sync
+  (user, 2026-12-14). The first paint already uses them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of the tracker's
   target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme and mode, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text), and so do the
   parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
@@ -147,3 +147,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   range is 70% to 150% in steps of 10. *(derived)*
 - **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
   ([T-8](tracker.md)). The default is 1. (user, 2026-12-24)
+- **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
+  that isn't selected and a long press on the selected cell. The choices and defaults are in [T-19](tracker.md). (user,
+  2026-12-24) They are device settings (A-13), because a phone and a computer can need different ones. *(derived)*
