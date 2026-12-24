@@ -1,7 +1,7 @@
 # 0036. Design tokens, themes and modes, and how they reach the first paint
 
 - Date: 2026-12-14
-- Status: Accepted, amended 2026-12-14 and 2026-12-22 (see the Amendments)
+- Status: Accepted, amended 2026-12-14 and 2026-12-22 (see the Amendments), extended by [0040](0040-tracker-skins.md)
 - Builds on: [0003](0003-theming-tokens-first.md) (tokens first), [0027](0027-styling-plain-css-tokens-after-m4.md)
   (plain CSS custom properties)
 

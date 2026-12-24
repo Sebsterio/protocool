@@ -100,6 +100,8 @@ v1.0.0 is tagged.
 - **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
   protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
 - **Unpublish and update a published protocol** (P-36), in v2 (user, 2026-12-24).
+- **Skins for the whole app** ([#376](https://github.com/Sebsterio/protocool/issues/376)), in v2 (user, 2026-12-24). v1 has
+  two for the tracker's grid ([ADR 0040](decisions/0040-tracker-skins.md)).
 - **M9: Monetization.** Ads or paid sync, decided from usage data. The `can(user, feature)`
   check ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)) is built with the first paid feature.
 - **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web

@@ -23,16 +23,16 @@
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
   2026-12-14; *the names and the focus are derived*)
-- **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the
-  cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space count as a press (T-14). The row
-  headers are one Tab stop and so are the cells: inside them the arrow keys move, up and down between row headers, in
-  all four directions between cells. A cell that is out of view, or partly, scrolls into view, as far as needed and no
-  further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is derived)* At the first and the
-  last row the focus stays. Tab returns to the row header or cell that had the focus last. When that cell's day isn't
-  in full view, Tab goes to the same row on today or, when today isn't either, on the first day that is. When the
-  focused cell is scrolled so far away that it is no longer drawn, the grid takes the focus, and an arrow key goes to
-  the cell that Tab would. For assistive technology, the row headers are a toolbar and the cells a grid with a row per
-  target.
+- **T-12** Tab goes through each link of the navigation, then the Today button in the Vivid skin (T-23), the button in
+  the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
+  count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
+  and down between row headers, in all four directions between cells. A cell that is out of view, or partly, scrolls
+  into view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23; *the Today button's
+  place is derived*) *(everything below is derived)* At the first and the last row the focus stays. Tab returns to the
+  row header or cell that had the focus last. When that cell's day isn't in full view, Tab goes to the same row on today
+  or, when today isn't either, on the first day that is. When the focused cell is scrolled so far away that it is no
+  longer drawn, the grid takes the focus, and an arrow key goes to the cell that Tab would. For assistive technology,
+  the row headers are a toolbar and the cells a grid with a row per target.
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;
@@ -53,13 +53,21 @@
 
 ## Cells
 - **T-6** Every cell with a level has a background colour, which shows the level's state: the theme's done colour or
-  its planned colour (A-10). The two differ slightly (user, 2026-12-13). The cell's relief (how raised it looks) shows
-  the intensity, in the same way for both states and in every theme. *(the split between colour and relief is today's,
-  kept by the user's decision to leave the grid's look alone)* A cue besides colour comes later
-  ([#273](https://github.com/Sebsterio/protocool/issues/273)).
+  its planned colour (A-10). A planned level also has a dashed border inside the pill, a few pixels from its edge, so
+  that it doesn't take colour to tell the two apart, also in a cell without text (user, 2026-12-24). No stripes and no
+  icons for the intensity (user, 2026-12-24). One colour serves every intensity, which the two skins (A-24) show like
+  this:
+
+  | | Classic | Vivid |
+  |---|---|---|
+  | Done | the pill's relief (how raised it looks) | a strong fill, with an inset shadow that gets deeper |
+  | Planned | the same relief; the dashed border keeps one thickness *(derived)* | a pale fill without relief; the dashed border gets thicker |
+
+  (user, 2026-12-24) Intensity 0 has the weakest look, and everything above 3 looks like 3. *(derived)*
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
-  entry's cell, in its colour, and fades with distance to the colour of an empty cell. A planned level's tail differs
-  from a done level's tail in the same way their cells differ.
+  entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
+  cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour.
+  In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24).
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
   Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4, M-21)
   shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for plans. As
@@ -72,6 +80,12 @@
   *(the tie is today)*
 - **T-13** The coloured box inside a cell is its *pill*. An entry with a note shows a speech bubble in the pill's top
   right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)*
+- **T-23** In the Vivid skin (A-24), the days' month shows as a bold title over the grid, with a **Today** button that
+  brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with lines
+  but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
+  circle. (user, 2026-12-24, who approved the drawing) *(everything below is derived)* The month is that of the day in
+  the middle, with the year when it isn't this year's. The columns are 102 px wide at 100%, and 146 px on a wide screen;
+  Classic keeps A-19's 90 px.
 
 ## Selecting a cell
 - **T-14** A press on a cell that isn't selected selects it, also while another cell is selected. A press on the
@@ -249,6 +263,8 @@ Buttons:
   target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
   intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)* It sits in
   the level row, after the Recovery input (user, 2026-12-14).
+- **M-27** On a phone the sections are in one column: Notes, Details, Level. On a wide screen each is a card, with
+  Details on the left and Notes and Level on the right. (user, 2026-12-24)
 
 ## Duplicate
 - **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the
