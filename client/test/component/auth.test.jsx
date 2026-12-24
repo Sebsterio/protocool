@@ -716,6 +716,30 @@ describe("a start while the server can't be reached", () => {
 		globalThis.dispatchEvent(new Event("online"));
 	};
 
+	it("#253: says why when a session can't be joined because the device can't be written", async () => {
+		failWrites(db.meta);
+		await renderAt(Account, { url: "/account", user });
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+	});
+
+	it("#253, #222: when another tab signs someone in while the start joins its session, the tab becomes theirs", async () => {
+		await startAccount();
+		await setMeta("accountId", "u2"); // Bob's device, by the other tab
+		await db.outbox.clear();
+		const started = renderAt(Account, { url: "/account", user: { id: "u2", name: "Bob" } });
+		// The first lookup still finds Ann's session, the next ones Bob's
+		server.use(
+			http.get("*/api/auth/get-session", () => HttpResponse.json({ user, session: { id: "s1" } }), {
+				once: true,
+			})
+		);
+		await started;
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(await getMeta("accountId")).toBe("u2");
+	});
+
 	it("#225: signs in and sends what is unsent once the browser is back online, without a reload", async () => {
 		await startAccount();
 		await userData();

@@ -4,7 +4,7 @@
 import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
 import { isApiError } from "@/api/call.ts";
-import { useAlert } from "@/contexts/alert.tsx";
+import { errorMessage, useAlert } from "@/contexts/alert.tsx";
 import { readDevice, readShownDevice, watchDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { joinDevice, startGuest } from "@/data/local-data.ts";
@@ -361,8 +361,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					setIsLoading(false);
 					await signedOut;
 				}
-			} catch {
-				if (!cancelled) setIsLoading(false);
+			} catch (error) {
+				if (cancelled) return;
+				setIsLoading(false);
+				// Another tab has signed someone in since: this tab is theirs too, as after a sign-in here
+				if (error instanceof OtherAccount) follow();
+				else showAlert(errorMessage(error));
 			}
 		})();
 		return () => {
