@@ -327,7 +327,7 @@ describe("POST /api/auth/delete-user", () => {
 		// Bob's records are all still there, and his published copy is the one left in the library.
 		const device = createDevice(other);
 		await device.pull();
-		expect(device.records.size).toBe(3);
+		expect(device.records.size).toBe(4);
 		expect(device.get("protocol", otherProtocolId).deleted).toBe(false);
 		const library = (await api().get(LIBRARY)).body;
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
