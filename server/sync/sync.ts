@@ -142,7 +142,15 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 				record = { hlc: found?.hlc, clamped: found?.clamped ?? {}, size: found?.size ?? 0 };
 				records.set(key, record);
 			}
+			const rev = firstRev + i;
+			// The device believes that its change won when the stamp it sent is later than the stored one, and it may have
+			// pulled the stored record before, and skipped it. A new revision sends it that record again (#135).
+			const sendAgain = async () => {
+				if (record.hlc !== undefined && change.hlc > record.hlc)
+					await Record.updateOne(filter, { $set: { rev } }, { session });
+			};
 			if (isReplay(record.clamped, change.hlc)) {
+				await sendAgain();
 				ignored.push(ref);
 				continue;
 			}
@@ -167,6 +175,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 					record.clamped = remembered;
 					await Record.updateOne(filter, { $set: { clamped: remembered, size } }, { session });
 				}
+				await sendAgain();
 				ignored.push(ref);
 				continue;
 			}
@@ -184,7 +193,6 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			record.clamped = clamped;
 			written.set(key, change.hlc);
 
-			const rev = firstRev + i;
 			const memory = storeClamped(record.clamped);
 			await Record.updateOne(
 				filter,

@@ -15,6 +15,16 @@ interface StoredRecord<Data = unknown> {
 	hlc: Hlc;
 	deleted: boolean;
 	data?: Data;
+	/**
+	 * The stamp this device gave this version, when the server stored it under an earlier one (`hlc`): this device's clock
+	 * is fast (ADR 0020). Whoever compares versions compares this one, so the app's own write isn't seen as a change (M-24).
+	 */
+	stampedAs?: Hlc;
+	/**
+	 * The server has answered for this version, and its record comes on a later page, with a revision after this one: that
+	 * record replaces this version, also with an earlier stamp (#135). Every write and every pulled version clears it.
+	 */
+	answeredAfter?: number;
 }
 
 export type ProtocolRecord = StoredRecord<ProtocolData>;

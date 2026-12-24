@@ -65,7 +65,7 @@ export async function readEntry(
 ): Promise<EntryRead> {
 	const row = await database.entries.get(`${date}:${targetId}`);
 	if (!row) return { stamp: null };
-	const stamp = { hlc: row.hlc, deleted: row.deleted };
+	const stamp = { hlc: row.stampedAs ?? row.hlc, deleted: row.deleted };
 	return row.deleted ? { stamp } : { entry: row.data, stamp };
 }
 
