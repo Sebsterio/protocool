@@ -9,6 +9,8 @@ import type { AuthFormMode } from "./components/auth-form/auth-form";
 interface AccountPageProps {
 	user: SessionUser | null;
 	isGuest: boolean;
+	/** An account's data is on the device, from before its session ended. */
+	hasOwner: boolean;
 	/** Signed out, with an account's data still on the device. */
 	canClearDevice: boolean;
 	/** The browser offers to install the app. */
@@ -21,9 +23,23 @@ interface AccountPageProps {
 	clearError: () => void;
 }
 
+// Where a guest's data is, and how to keep it (A-18). A new account would replace an account's data that is on the device
+const GuestNotice = ({ hasOwner }: { hasOwner: boolean }) => (
+	<Text>
+		{hasOwner
+			? "This device also holds an account's data. What you change as a guest is only on this device."
+			: "Your data is only on this device."}{" "}
+		Some browsers delete a site's data when you haven't used it for a while.{" "}
+		{hasOwner
+			? "To keep a copy on the server, log in to that account."
+			: "With an account, there is a copy on the server."}
+	</Text>
+);
+
 const AccountPage = ({
 	user,
 	isGuest,
+	hasOwner,
 	canClearDevice,
 	canInstall,
 	logout,
@@ -69,12 +85,7 @@ const AccountPage = ({
 				</Stack>
 			) : (
 				<Stack compact>
-					{isGuest && (
-						<Text>
-							Your data is only on this device. Some browsers delete a site's data when you haven't
-							used it for a while. With an account, there is a copy on the server.
-						</Text>
-					)}
+					{isGuest && <GuestNotice hasOwner={hasOwner} />}
 					<Button text="Log in" handler={() => openForm("login")} />
 					<Button text="Create account" handler={() => openForm("register")} />
 					{isGuest ? (

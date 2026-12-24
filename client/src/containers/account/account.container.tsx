@@ -65,6 +65,7 @@ const AccountPageContainer = () => {
 			<AccountPage
 				user={user}
 				isGuest={isGuest}
+				hasOwner={!!owner}
 				canClearDevice={canClearDevice}
 				canInstall={canInstall}
 				logout={logout}

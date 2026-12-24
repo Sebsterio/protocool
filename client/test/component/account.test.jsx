@@ -36,7 +36,7 @@ describe("Account page", () => {
 		expect(await getMode()).toBeUndefined();
 	});
 
-	it("A-18: tells a guest that the data is only on this device, and nobody else", async () => {
+	it("A-18: tells a guest that the data is only on this device, once they are one", async () => {
 		await renderAt(Account, { url: "/account" });
 		await screen.findByRole("button", { name: "Continue as guest" });
 		expect(screen.queryByText(/only on this device/)).toBeNull();
@@ -47,6 +47,16 @@ describe("Account page", () => {
 		expect(notice).toHaveTextContent("With an account, there is a copy on the server.");
 		// No offer from the browser, as on an iPhone: nothing about installing
 		expect(screen.queryByText(/install/i)).toBeNull();
+	});
+
+	it("A-18: sends a guest whose device holds an account's data to that account, not to a new one", async () => {
+		await startGuest();
+		await setMeta("accountId", "u1"); // its session expired
+		await renderAt(Account, { url: "/account" });
+		const notice = await screen.findByText(/This device also holds an account's data/);
+		expect(notice).toHaveTextContent("What you change as a guest is only on this device.");
+		expect(notice).toHaveTextContent("log in to that account");
+		expect(notice).not.toHaveTextContent("With an account");
 	});
 
 	const askToLeave = async () => {

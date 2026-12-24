@@ -1,5 +1,5 @@
-// The browser's offer to install the app (A-18). Chromium browsers make it, once per load and only while the app isn't
-// installed. Safari, so every browser on an iPhone or iPad, and Firefox make none, so no Install button shows there.
+// The browser's offer to install the app (A-18). Chromium browsers make it, only while the app isn't installed. Safari,
+// so every browser on an iPhone or iPad, and Firefox make none, so no Install button shows there.
 
 /** Not in TypeScript's DOM types: it isn't a web standard yet. */
 interface InstallPromptEvent extends Event {
