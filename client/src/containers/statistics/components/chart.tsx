@@ -16,11 +16,13 @@ export interface ChartItem {
 /** The middle of a bar's column. */
 export const columnX = (index: number, count: number) => ((index + 0.5) / count) * 100;
 
-/** The item under the mouse, or else the one with the focus, which a tap gives too. */
+/** The item that the mouse or the focus, which a tap gives too, came to last. When the mouse leaves, the focused one. */
 export function usePick<Item extends ChartItem>(items: Item[]) {
 	const [hovered, setHovered] = useState<string | null>(null);
 	const [focused, setFocused] = useState<string | null>(null);
 	const find = (key: string | null) => items.find((item) => item.key === key);
+	// Its day is gone, for example deleted on another device, and the focus with it
+	if (focused !== null && !find(focused)) setFocused(null);
 	return { picked: find(hovered) ?? find(focused), setHovered, setFocused };
 }
 
@@ -70,6 +72,7 @@ export const Chart = <Item extends ChartItem>(props: ChartProps<Item>) => {
 		item && document.getElementById(idPrefix + item.key)?.focus({ preventScroll: true });
 
 	const move = (e: KeyboardEvent) => {
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // Alt+Left goes back a page
 		const last = items.length - 1;
 		const current = items.findIndex(({ key }) => key === tabStop?.key);
 		const next = {
@@ -120,6 +123,7 @@ export const Chart = <Item extends ChartItem>(props: ChartProps<Item>) => {
 						onFocus={() => {
 							setLastFocused(item.key);
 							pick.setFocused(item.key);
+							pick.setHovered(null);
 						}}
 						// Only a screen reader or the keyboard clicks the button itself
 						onClick={(e) => {

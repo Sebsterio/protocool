@@ -204,6 +204,8 @@ describe("a chart", () => {
 		expect(readout()).toBe("24last 14 days");
 		await user.tab({ shift: true });
 		expect(button("Thu 10 Dec: 7")).toHaveFocus();
+		await user.keyboard("{Alt>}{ArrowRight}{/Alt}"); // the browser's
+		expect(button("Thu 10 Dec: 7")).toHaveFocus();
 		await user.keyboard("{End}");
 		expect(button("Wed 23 Dec: 9")).toHaveFocus();
 	});
@@ -221,9 +223,26 @@ describe("a chart", () => {
 		expect(readout()).toBe("7Thu 10 Dec");
 		await user.pointer(at(229, "[MouseLeft]"));
 		expect(button("Tue 22 Dec: 8")).toHaveFocus();
+		// The arrow keys, with the mouse left where it was
+		await user.keyboard("{ArrowRight}");
+		expect(readout()).toBe("9Wed 23 Dec");
+		await user.keyboard("{ArrowLeft}");
+		expect(readout()).toBe("8Tue 22 Dec");
 		await user.pointer(at(238));
 		expect(readout()).toBe("9Wed 23 Dec");
 		await user.unhover(volumes());
 		expect(readout()).toBe("8Tue 22 Dec");
+	});
+
+	it("#30: a day that is deleted elsewhere while it has the focus isn't picked when it comes back", async () => {
+		await pickMark("Tue 22 Dec: 8 kg");
+		const highest = screen.getByRole("toolbar", { name: "Highest per day" });
+		const text = () => highest.closest(".statistics__chart").querySelector("p").textContent;
+		expect(text()).toBe("8 kgTue 22 Dec");
+		await act(() => db.entries.where("date").equals("2026-12-22").delete());
+		await waitFor(() => expect(text()).toBe("9 kglatest, Wed 23 Dec"));
+		await act(() => save("2026-12-22", [log(1, 8)]));
+		expect(await screen.findByRole("button", { name: "Tue 22 Dec: 8 kg" })).toBeVisible();
+		expect(text()).toBe("9 kglatest, Wed 23 Dec");
 	});
 });

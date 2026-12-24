@@ -277,6 +277,12 @@ $small-text: 0.8125rem;
 			height: 1.5rem;
 			margin: -0.75rem 0 0 -0.75rem;
 		}
+
+		// Over its neighbours, which can be closer than its own width
+		&--line#{&}--picked,
+		&--line:focus {
+			z-index: 1;
+		}
 	}
 
 	&__track,
