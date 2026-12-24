@@ -18,6 +18,9 @@ import { useKeyboardOffset } from "./use-keyboard-offset";
 import "./quick-bar.scss";
 
 const ICONS = {
+	move: "M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z",
+	duplicate:
+		"M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
 	edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
 	done: "M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z",
 	level: "M4.5 14h4v6h-4zM10 9h4v11h-4zM15.5 4h4v16h-4z",
@@ -139,6 +142,9 @@ interface QuickBarProps {
 	setView: (view: QuickView) => void;
 	/** A write is under way: the bar is blocked until it has committed or failed. */
 	isPending: boolean;
+	/** Each starts the pick of a destination (D-7, D-8). */
+	move: () => void;
+	duplicate: () => void;
 	/** Opens the Entry modal on the cell. */
 	edit: () => void;
 	setDone: () => void;
@@ -156,6 +162,8 @@ const QuickBar = ({
 	view,
 	setView,
 	isPending,
+	move,
+	duplicate,
 	edit,
 	setDone,
 	setLevel,
@@ -171,17 +179,25 @@ const QuickBar = ({
 	const root = useRef<HTMLElement>(null);
 	const lastView = useRef(view);
 	const lastCell = useRef(cellName);
+	const toFocus = useRef<string | null>(null);
 	useLayoutEffect(() => {
-		// Another cell is selected: the focus is there
-		if (lastCell.current !== cellName) lastView.current = view;
-		lastCell.current = cellName;
-		if (isPending || isViewLoading || lastView.current === view) return;
-		const next = view === "actions" ? `[data-opens=${lastView.current}]` : "button";
-		lastView.current = view;
+		if (lastCell.current !== cellName) {
+			// Another cell is selected: the focus is there
+			lastCell.current = cellName;
+			lastView.current = view;
+			toFocus.current = null;
+		}
+		if (isPending) return;
+		if (lastView.current !== view) {
+			toFocus.current = view === "actions" ? `[data-opens=${lastView.current}]` : "button";
+			lastView.current = view;
+		}
+		if (!toFocus.current || isViewLoading) return;
 		const active = document.activeElement;
 		// Escape can also come from the cell, which keeps the focus
 		if (active === document.body || root.current?.contains(active))
-			root.current?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
+			root.current?.querySelector<HTMLElement>(toFocus.current)?.focus({ preventScroll: true });
+		toFocus.current = null;
 	}, [view, cellName, isPending, isViewLoading]);
 
 	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
@@ -214,6 +230,8 @@ const QuickBar = ({
 				<div className="quick-bar__content" onClickCapture={dropDoublePress}>
 					{view === "actions" && (
 						<>
+							<Action icon="move" label="Move" isDisabled={!entry} onPress={move} />
+							<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={duplicate} />
 							<Action icon="edit" label="Edit" onPress={edit} />
 							<Action
 								icon="done"
@@ -234,7 +252,7 @@ const QuickBar = ({
 					{view === "level" && !isLoading && (
 						<LevelView
 							// Opened anew when the level changes elsewhere: its inputs start from the stored one
-							key={JSON.stringify(entry?.level)}
+							key={JSON.stringify(entry?.level ?? null)}
 							target={target}
 							day={day}
 							level={entry?.level ?? null}

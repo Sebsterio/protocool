@@ -1,5 +1,12 @@
 @use "@/style/library" as *;
 
+@keyframes tracker-table-pick {
+	from,
+	to {
+		pointer-events: none;
+	}
+}
+
 .tracker-table {
 	position: absolute;
 	inset: 0;
@@ -12,6 +19,12 @@
 	); // lets the last row scroll clear of the sync status (T-11) and the quick bar
 	scroll-padding-bottom: calc(4.5rem + var(--quick-bar-height));
 	background: inherit;
+
+	// The quick bar has just gone: the second tap of a double tap on Duplicate must not pick the cell that was under it.
+	// As long as `quick-bar-open` in quick-bar.scss
+	&--picking {
+		animation: tracker-table-pick 0.6s;
+	}
 
 	&__side {
 		flex: 0 0 auto;

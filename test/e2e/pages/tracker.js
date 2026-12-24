@@ -373,15 +373,23 @@ export class TrackerPage {
 		await this.page.keyboard.press(key);
 		const edit = this.quickButton("Edit");
 		await expect(edit).toBeVisible();
-		await this.page.keyboard.press("Tab");
-		await expect(edit).toBeFocused();
+		await this.tabTo(edit);
 		await this.page.keyboard.press(key);
+	}
+
+	/** How opaque a cell is drawn: the ones that can't be picked are dimmed (D-8). */
+	opacity(cell) {
+		return cell.evaluate((button) => Number(globalThis.getComputedStyle(button).opacity));
 	}
 
 	/** Presses a control of the bar, after the time in which it would count as a double press. */
 	async pressQuick(control) {
 		await this.page.waitForTimeout(450);
 		await control.click();
+	}
+
+	get pickBanner() {
+		return this.page.getByRole("status").filter({ hasText: /^Pick a day/ });
 	}
 
 	get undoButton() {

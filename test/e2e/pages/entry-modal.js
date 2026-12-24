@@ -48,6 +48,7 @@ export class EntryModal {
 		this.pickCancelButton = this.pickBanner.getByRole("button", { name: "Cancel", exact: true });
 		this.confirm = page.getByRole("alertdialog");
 		this.continueButton = this.confirm.getByRole("button", { name: "Continue", exact: true });
+		this.replaceButton = this.confirm.getByRole("button", { name: "Replace", exact: true });
 		this.confirmCancelButton = this.confirm.getByRole("button", { name: "Cancel", exact: true });
 	}
 

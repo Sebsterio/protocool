@@ -19,6 +19,8 @@ interface DayProps {
 	pressCell: (cell: CellRef) => void;
 	longPressCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
+	/** The only row that can be picked from (D-8); null for any. */
+	pickRow: string | null;
 	/** How many lines a pill has room for (A-20). */
 	lineCount: number;
 	/** The same for the selected pill (T-16). */
@@ -39,6 +41,7 @@ const Day = ({
 	pressCell,
 	longPressCell,
 	isPickingDate,
+	pickRow,
 	lineCount,
 	selectedLines,
 	selectedTargetId,
@@ -66,6 +69,7 @@ const Day = ({
 						pressCell={pressCell}
 						longPressCell={longPressCell}
 						isPickingDate={isPickingDate}
+						isDisabled={pickRow !== null && target.id !== pickRow}
 						isSelected={target.id === selectedTargetId}
 						lineCount={target.id === selectedTargetId ? selectedLines : lineCount}
 						isTabStop={target.id === tabStopTargetId}

@@ -2,11 +2,11 @@
 // D-3). A version is the record's stamp, so the same text saved again is another version. "Elsewhere" is a second tab on
 // the same database; `support/entries.ts` writes there without comparing.
 import { db } from "@/data/db.ts";
-import { deleteEntry, readEntry, restoreEntry, saveEntry, updateEntry } from "@/data/entries.ts";
+import { deleteEntry, readEntry, restoreEntries, saveEntry, updateEntry } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, entryData } from "../support/builders.ts";
-import { saveEntry as write } from "../support/entries.ts";
+import { restoreEntry, saveEntry as write } from "../support/entries.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -181,12 +181,15 @@ describe("Two tabs at once", () => {
 	});
 });
 
-describe("restoreEntry", () => {
+describe("restoreEntries", () => {
 	it("M-17: puts the deleted entry back over its own deletion", async () => {
 		await write(DAY, TARGET_X, withNotes("a"));
 		const deletion = await deleteEntry(DAY, TARGET_X);
 		const result = await restoreEntry(DAY, TARGET_X, deletion!.entry, deletion!.stamp);
-		expect(result).toEqual({ status: "written", stamp: await opened() });
+		expect(result).toEqual({
+			status: "written",
+			cells: [{ date: DAY, targetId: TARGET_X, entry: withNotes("a"), stamp: await opened() }],
+		});
 		expect((await cell()).entry).toEqual(withNotes("a"));
 	});
 
@@ -200,7 +203,6 @@ describe("restoreEntry", () => {
 		const now = await everything();
 		expect(await restoreEntry(DAY, TARGET_X, deletion!.entry, deletion!.stamp)).toEqual({
 			status: "changed",
-			stamp: await opened(),
 		});
 		expect(await everything()).toEqual(now);
 	});
@@ -215,6 +217,44 @@ describe("restoreEntry", () => {
 		expect(await restoreEntry(DAY, TARGET_X, null, copy.stamp)).toMatchObject({
 			status: "changed",
 		});
+	});
+
+	it("D-8: restores both cells of a move", async () => {
+		const OTHER = "2026-12-05";
+		await write(DAY, TARGET_X, withNotes("a"));
+		const move = async () => {
+			const moved = await saveEntry(OTHER, TARGET_X, { ...withNotes("a"), date: OTHER }, null);
+			const deletion = await deleteEntry(DAY, TARGET_X);
+			if (moved.status !== "written" || !deletion) throw new Error("expected a move");
+			return [
+				{ date: OTHER, targetId: TARGET_X, entry: null, stamp: moved.stamp },
+				{ date: DAY, targetId: TARGET_X, ...deletion },
+			];
+		};
+		expect(await restoreEntries(await move())).toMatchObject({
+			status: "written",
+			cells: [{ date: OTHER, entry: null }, { date: DAY }],
+		});
+		expect((await cell()).entry).toEqual(withNotes("a"));
+		const { stamp } = await readEntry(OTHER, TARGET_X);
+		expect(stamp?.deleted).toBe(true);
+	});
+
+	it("D-8: writes neither cell when the last one has changed since", async () => {
+		const OTHER = "2026-12-05";
+		const copy = await saveEntry(OTHER, TARGET_X, { ...withNotes("a"), date: OTHER }, null);
+		await write(DAY, TARGET_X, withNotes("a"));
+		const deletion = await deleteEntry(DAY, TARGET_X);
+		await elsewhere(withNotes("newer"));
+		const now = await everything();
+		if (copy.status !== "written") throw new Error("expected a write");
+		expect(
+			await restoreEntries([
+				{ date: OTHER, targetId: TARGET_X, entry: null, stamp: copy.stamp },
+				{ date: DAY, targetId: TARGET_X, ...deletion! },
+			])
+		).toEqual({ status: "changed" });
+		expect(await everything()).toEqual(now);
 	});
 });
 

@@ -70,7 +70,14 @@ const EntryModalContainer = ({
 						text: skippedSummary(target, date, draft.skipped),
 						undo:
 							result.status === "written"
-								? { entry: result.replaced ?? null, stamp: result.stamp }
+								? [
+										{
+											date,
+											targetId: target.id,
+											entry: result.replaced ?? null,
+											stamp: result.stamp,
+										},
+									]
 								: undefined,
 					});
 				// This render's `startPicking` is the one of the Tracker that showed the click. If the user left that page
@@ -90,7 +97,7 @@ const EntryModalContainer = ({
 					date,
 					targetId: target.id,
 					text: deletedSummary(target, deletion.entry),
-					undo: deletion,
+					undo: [{ date, targetId: target.id, ...deletion }],
 				});
 		});
 

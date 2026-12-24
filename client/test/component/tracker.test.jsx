@@ -237,7 +237,8 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
 		await pressEdit(userEvent, container.querySelector(".pill--activity"));
-		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
+		const dialog = await screen.findByRole("dialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Duplicate" }));
 		// The menu is gone and the cells wait for a pick
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(container.querySelectorAll(".pill--picking").length).toBeGreaterThan(0);

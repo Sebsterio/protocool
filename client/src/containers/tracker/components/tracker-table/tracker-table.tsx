@@ -23,6 +23,8 @@ interface TrackerTableProps {
 	sizes: TrackerSizes;
 	/** There is a cell for the keyboard to go to. */
 	hasCells: boolean;
+	/** A pick mode is on (D-1, D-7). */
+	isPicking: boolean;
 	/** The keyboard's way around the cells. */
 	handlers: Pick<HTMLAttributes<HTMLElement>, "onFocus" | "onBlur" | "onKeyDown">;
 }
@@ -36,6 +38,7 @@ const TrackerTable = ({
 	sizes,
 	hasCells,
 	handlers,
+	isPicking,
 }: TrackerTableProps) => {
 	const { cellWidth } = sizes;
 	const TABLE_X_PADDING = 15 * cellWidth;
@@ -141,7 +144,7 @@ const TrackerTable = ({
 
 	return (
 		<div
-			className="tracker-table"
+			className={`tracker-table ${isPicking ? "tracker-table--picking" : ""}`}
 			style={sizeStyles(sizes)}
 			ref={tableRef}
 			onScroll={handleScroll}

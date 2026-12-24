@@ -10,6 +10,7 @@ import { trackerSizes, useSelectedLines } from "./tracker.sizes";
 import { isSameCell } from "./tracker.utils";
 import { useDuplicate } from "./use-duplicate";
 import { useSelection } from "./use-selection";
+import { useTransfer } from "./use-transfer";
 
 // The container renders on every change of the modal and the toast; the grid needn't
 const Page = memo(TrackerPage);
@@ -18,27 +19,28 @@ const TrackerPageContainer = () => {
 	const { trackerScale, cellHeight, targetsExpanded } = useAppearance();
 	const sizes = useMemo(() => trackerSizes(trackerScale, cellHeight), [trackerScale, cellHeight]);
 	const selectedLines = useSelectedLines(sizes);
-	const { cancelOpening, isUndoing, toast, showToast } = useModal();
+	const { cancelOpening, isUndoing, showToast } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
 	const quickWrite = useCommit();
-	const { selected, pressCell, moveSelection, quickView, setQuickView } = useSelection(
+	const { selected, select, pressCell, moveSelection, quickView, setQuickView } = useSelection(
 		quickWrite.isPending
 	);
-	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } =
-		useDuplicate(pressCell);
+	const transfer = useTransfer({ write: quickWrite, select, pressCell });
+	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } = useDuplicate(
+		transfer.handleCell
+	);
+	const current = transfer.transfer;
+	const isWriting = isUndoing || quickWrite.isPending;
 	// A cell whose entry is still being read must not open over another page. A layout effect, so that its cleanup runs
 	// as the Tracker leaves and not some time after
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
 	// For development: what a long press does becomes a setting later (T-14)
-	// It must not replace a toast with Undo, which can be the only way back (M-17)
-	const isToastNeeded = isUndoing || !!toast?.undo;
 	const longPressCell = useCallback(
 		(cell: CellRef) => {
-			if (isToastNeeded) return;
 			const which = selected && isSameCell(selected, cell) ? "the selected cell" : "another cell";
 			showToast({ ...cell, text: `Long press on ${which}` });
 		},
-		[selected, isToastNeeded, showToast]
+		[selected, showToast]
 	);
 	return (
 		<>
@@ -51,13 +53,41 @@ const TrackerPageContainer = () => {
 				pressCell={handleCell}
 				longPressCell={longPressCell}
 				moveSelection={moveSelection}
-				isPickingDate={!!pick}
+				isPickingDate={!!pick || !!current}
+				pickRow={current?.kind === "move" ? current.source.targetId : null}
 			/>
 			{selected && (
-				<QuickBar cell={selected} view={quickView} setView={setQuickView} write={quickWrite} />
+				<QuickBar
+					cell={selected}
+					view={quickView}
+					setView={setQuickView}
+					write={quickWrite}
+					transfer={(kind) => transfer.start(kind, selected)}
+				/>
 			)}
 			<SyncStatus />
-			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} isPending={isUndoing} />}
+			{pick?.mode === "picking" && (
+				<PickBanner text="Pick a day to copy to" onCancel={cancelPicking} isPending={isUndoing} />
+			)}
+			{current && !current.confirming && (
+				<PickBanner
+					text={current.kind === "move" ? "Pick a day to move to" : "Pick a day to copy to"}
+					onCancel={transfer.cancel}
+					isPending={isWriting}
+				/>
+			)}
+			{current?.confirming && (
+				<ReplaceConfirm
+					// A new dialog per version, so a second question is announced like the first, with the focus on Cancel again
+					key={current.confirming.stamp?.hlc}
+					cell={current.confirming}
+					action={current.kind}
+					isAgain={current.isAgain}
+					onContinue={transfer.confirmReplace}
+					onCancel={transfer.cancelReplace}
+					isPending={isWriting}
+				/>
+			)}
 			{pick?.mode === "confirming" && (
 				<ReplaceConfirm
 					cell={pick.destination}

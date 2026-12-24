@@ -56,7 +56,7 @@ describe("Tracker rows", () => {
 			expect(cell).toHaveFocus();
 			await user.keyboard(key);
 			const edit = await findEdit();
-			await user.tab();
+			for (let i = 0; i < 9 && globalThis.document.activeElement !== edit; i++) await user.tab();
 			expect(edit).toHaveFocus();
 			await user.keyboard(key);
 			await screen.findByRole("heading", { name: "Add entry" });

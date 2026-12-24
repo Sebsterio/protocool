@@ -65,6 +65,11 @@
 		}
 	}
 
+	&--disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+
 	// Larger than its cell, over the cells around it (T-16). It grows down for more lines
 	&--selected {
 		position: absolute;
