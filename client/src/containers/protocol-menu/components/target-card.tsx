@@ -1,3 +1,4 @@
+import { useAppearance } from "@/data/appearance";
 import type { Target } from "@/data/protocol-targets";
 import type { ReactNode } from "react";
 
@@ -13,15 +14,18 @@ interface CardFrameProps {
 }
 
 // The buttons are beside the name where a phone has room for it, and otherwise under it, as on a wide screen (P-38)
-const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => (
-	<Card>
-		<div className="target-card">
-			<IconTile large icon={icon ? getTargetIcon(icon) : undefined} name={name} />
-			<h4 className="target-card__name">{name}</h4>
-			<div className="target-card__actions">{children}</div>
-		</div>
-	</Card>
-);
+const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => {
+	const { targetIcons } = useAppearance();
+	return (
+		<Card>
+			<div className="target-card">
+				<IconTile large icon={icon ? getTargetIcon(icon, targetIcons) : undefined} name={name} />
+				<h4 className="target-card__name">{name}</h4>
+				<div className="target-card__actions">{children}</div>
+			</div>
+		</Card>
+	);
+};
 
 interface TargetCardProps {
 	target: Target;

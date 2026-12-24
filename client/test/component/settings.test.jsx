@@ -37,6 +37,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "system",
 		trackerSkin: "classic",
+		targetIcons: "male",
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
@@ -48,6 +49,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "dark",
 		trackerSkin: "classic",
+		targetIcons: "male",
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
@@ -94,6 +96,16 @@ it("A-24, A-13: Tracker skin is Classic or Vivid, Classic by default, and applie
 	expect(skin.getByRole("radio", { name: "Vivid" })).toBeChecked();
 	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("vivid");
 	expect(JSON.parse(localStorage.getItem("appearance")).trackerSkin).toBe("vivid");
+});
+
+it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved immediately", async () => {
+	await renderApp("/settings");
+	const icons = within(await screen.findByRole("group", { name: "Target icons" }));
+	expect(icons.getAllByRole("radio")).toHaveLength(2);
+	expect(icons.getByRole("radio", { name: "Male" })).toBeChecked();
+	await userEvent.click(icons.getByRole("radio", { name: "Female" }));
+	expect(icons.getByRole("radio", { name: "Female" })).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).targetIcons).toBe("female");
 });
 
 it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {

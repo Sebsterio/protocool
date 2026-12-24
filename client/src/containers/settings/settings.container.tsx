@@ -1,6 +1,7 @@
 import {
 	CELL_HEIGHTS,
 	COLOR_MODES,
+	TARGET_ICON_SETS,
 	THEMES,
 	TRACKER_SCALE_MAX,
 	TRACKER_SCALE_MIN,
@@ -19,9 +20,10 @@ import "./settings.scss";
 const themeNames = { sky: "Sky", mint: "Mint", ember: "Ember" };
 const modeNames = { system: "System", light: "Light", dark: "Dark" };
 const skinNames = { classic: "Classic", vivid: "Vivid" };
+const iconSetNames = { male: "Male", female: "Female" };
 
 export const Settings = () => {
-	const { theme, colorMode, trackerSkin, trackerScale, cellHeight } = useAppearance();
+	const { theme, colorMode, trackerSkin, targetIcons, trackerScale, cellHeight } = useAppearance();
 	const scaleText = trackerScale + "%";
 	return (
 		<div className="settings">
@@ -51,6 +53,13 @@ export const Settings = () => {
 					value={trackerSkin}
 					onChange={(trackerSkin) => saveAppearance({ trackerSkin })}
 					label={(id) => skinNames[id]}
+				/>
+				<Picker
+					legend="Target icons"
+					options={TARGET_ICON_SETS}
+					value={targetIcons}
+					onChange={(targetIcons) => saveAppearance({ targetIcons })}
+					label={(id) => iconSetNames[id]}
 				/>
 			</div>
 			<div>
