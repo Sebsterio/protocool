@@ -171,6 +171,29 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(received.map(({ allowRepublish }) => allowRepublish)).toEqual([false]);
 	});
 
+	it("P-32: the question's own text names the choice, and a publish that failed is asked again as it was", async () => {
+		server.use(http.post("*/api/library", () => HttpResponse.error()));
+		await renderEditor();
+		let ask = await askToPublish();
+		expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+			/unless you untick the box/
+		);
+		await userEvent.click(ask.getByRole("checkbox"));
+		await userEvent.click(ask.getByRole("button", { name: "Publish" }));
+		await screen.findByRole("alert");
+		ask = await askToPublish();
+		expect(ask.getByRole("checkbox")).not.toBeChecked();
+	});
+
+	it("P-31: the question goes when the protocol is deleted elsewhere, and an unsaved draft stays", async () => {
+		await renderEditor();
+		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		await askToPublish();
+		await act(() => deleteProtocol("p1", undefined, { deleteData: true }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push draft");
+	});
+
 	it("#30: says before publishing that unsaved changes aren't in it", async () => {
 		await renderEditor();
 		let ask = await askToPublish();
@@ -184,6 +207,7 @@ describe("Protocol editor, publishing (#121)", () => {
 	it("P-14, P-32: shows the sources in order, and why Publish is disabled when one doesn't allow it", async () => {
 		const button = await renderWith({
 			sources: [source("Strength", "Bob"), source("Strength 2", "Cleo", false)],
+			targets: [{ ...arms, hidden: true }], // the source is what the user can't change, so it comes first
 		});
 		const list = screen.getByRole("list", { name: "Imported from" });
 		expect(within(list).getAllByRole("listitem")).toHaveLength(2);

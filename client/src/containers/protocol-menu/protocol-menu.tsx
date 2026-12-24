@@ -106,6 +106,8 @@ const ProtocolMenu = ({
 	const [showHidden, setShowHidden] = useState(false);
 
 	const [isAskingToPublish, setAskingToPublish] = useState(false);
+	// Ticked in each new question (P-32), but a publish that failed is asked again as it was
+	const [allowRepublish, setAllowRepublish] = useState(true);
 	const problem = canPublish && !isPublished ? publishProblem(protocol) : null;
 	// Something changed elsewhere while the dialog was open, so there is nothing to ask any more
 	if (isAskingToPublish && (!canPublish || problem)) setAskingToPublish(false);
@@ -261,8 +263,13 @@ const ProtocolMenu = ({
 				<PublishDialog
 					name={saved.name}
 					isDirty={isDirty}
-					onCancel={() => setAskingToPublish(false)}
-					publish={(allowRepublish) => {
+					allowRepublish={allowRepublish}
+					onAllowRepublish={setAllowRepublish}
+					onCancel={() => {
+						setAskingToPublish(false);
+						setAllowRepublish(true);
+					}}
+					publish={() => {
 						setAskingToPublish(false);
 						publish(allowRepublish);
 					}}
