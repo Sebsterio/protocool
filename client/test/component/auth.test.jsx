@@ -22,7 +22,7 @@ import { clearDevice } from "../unit/support/clear-device.ts";
 import { scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 import { saveProtocol } from "../unit/support/save-protocol.ts";
 
-import { renderAt } from "./render.jsx";
+import { renderAt, renderShell } from "./render.jsx";
 import { startAccount, startGuest, target, user } from "./seed.js";
 import { server } from "./server.js";
 import { failWrites, holdWrites } from "./writes.js";
@@ -708,6 +708,66 @@ describe("Sign up", () => {
 	});
 });
 
+describe("a start that can't join the session's account", () => {
+	const bob = { id: "u2", name: "Bob" };
+	const REPLACED = /the account in this browser changed in another tab/;
+	/** The device holds Bob's data, and the start's first lookup still finds Ann's session; `next` answers the later ones. */
+	const startOnBobsDevice = async (next) => {
+		await startAccount();
+		await setMeta("accountId", bob.id);
+		let hasFoundAnn = false;
+		const started = renderAt(Account, { url: "/account", user: bob });
+		server.use(
+			http.get("*/api/auth/get-session", () => {
+				if (hasFoundAnn) return next();
+				hasFoundAnn = true;
+				return HttpResponse.json({ user, session: { id: "s1" } });
+			})
+		);
+		// `renderAt` waits for its own answer to be asked for, which never happens here
+		void started;
+		await waitFor(() => expect(hasFoundAnn).toBe(true));
+	};
+	const alert = () => screen.findByRole("alert");
+
+	it("#253: says why when the device can't be written", async () => {
+		failWrites(db.meta);
+		await renderAt(Account, { url: "/account", user });
+		expect(await alert()).toHaveTextContent("disk full");
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+	});
+
+	it("#253, A-4: without a session a failed read is only the page's to show", async () => {
+		await startGuest();
+		globalThis.expectedConsole.push(/read failed/); // React logs what the error boundaries catch
+		const read = vi.spyOn(db.meta, "get").mockRejectedValue(new Error("read failed"));
+		await renderShell("/account");
+		expect((await screen.findAllByRole("button", { name: "Try again" })).length).toBeGreaterThan(0);
+		expect(read).toHaveBeenCalledWith("mode");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("#253, #222: says so when another tab has signed someone in since, and becomes theirs", async () => {
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		await startOnBobsDevice(() => HttpResponse.json({ user: bob, session: { id: "s2" } }));
+		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(await alert()).toHaveTextContent(REPLACED);
+		expect(await getMeta("accountId")).toBe(bob.id);
+	});
+
+	it.each([
+		["the session has ended since", () => HttpResponse.json(null), REPLACED],
+		["the connection drops", () => HttpResponse.error(), /nothing was deleted/],
+	])("#253: says so when %s, and keeps the data", async (_, next, text) => {
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		await startOnBobsDevice(next);
+		expect(await alert()).toHaveTextContent(text);
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await getMeta("accountId")).toBe(bob.id);
+		expect(await db.protocols.count()).toBe(1);
+	});
+});
+
 describe("a start while the server can't be reached", () => {
 	const start = () => renderAt(Account, { url: "/account", user, isUnreachable: true });
 	const backOnline = async (sessionUser) => {
@@ -715,30 +775,6 @@ describe("a start while the server can't be reached", () => {
 		answerSession(sessionUser);
 		globalThis.dispatchEvent(new Event("online"));
 	};
-
-	it("#253: says why when a session can't be joined because the device can't be written", async () => {
-		failWrites(db.meta);
-		await renderAt(Account, { url: "/account", user });
-		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
-		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
-	});
-
-	it("#253, #222: when another tab signs someone in while the start joins its session, the tab becomes theirs", async () => {
-		await startAccount();
-		await setMeta("accountId", "u2"); // Bob's device, by the other tab
-		await db.outbox.clear();
-		const started = renderAt(Account, { url: "/account", user: { id: "u2", name: "Bob" } });
-		// The first lookup still finds Ann's session, the next ones Bob's
-		server.use(
-			http.get("*/api/auth/get-session", () => HttpResponse.json({ user, session: { id: "s1" } }), {
-				once: true,
-			})
-		);
-		await started;
-		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
-		expect(screen.queryByRole("alert")).toBeNull();
-		expect(await getMeta("accountId")).toBe("u2");
-	});
 
 	it("#225: signs in and sends what is unsent once the browser is back online, without a reload", async () => {
 		await startAccount();

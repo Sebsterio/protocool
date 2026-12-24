@@ -81,7 +81,10 @@ async function joinAccount(user: SessionUser, activate: () => void): Promise<boo
 		)
 			return false;
 		// Another tab may have signed in since, and then the data is that session's: not ours to clear (#222)
-		if ((await authApi.getSession())?.id !== user.id) throw new OtherAccount();
+		const session = await authApi.getSession().catch((cause: unknown) => {
+			throw new Error(NOT_JOINED, { cause });
+		});
+		if (session?.id !== user.id) throw new OtherAccount();
 		await clearLocalData(device, unsent);
 	}
 	activate();
@@ -90,6 +93,8 @@ async function joinAccount(user: SessionUser, activate: () => void): Promise<boo
 	return true;
 }
 
+const NOT_JOINED =
+	"Couldn't sign you in, and nothing was deleted. Check your connection and log in again.";
 const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
@@ -327,10 +332,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// slow: the data is on the device, so the app doesn't wait for long. A guest has nothing to sync.
 	useEffect(() => {
 		let cancelled = false;
+		let hasSession = false;
 		(async () => {
 			try {
 				const session = await briefly(authApi.getSession()).catch(() => undefined);
 				if (cancelled) return;
+				hasSession = !!session;
 				const mode = await getMode();
 				if (session === undefined) {
 					setIsLoading(false);
@@ -364,9 +371,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			} catch (error) {
 				if (cancelled) return;
 				setIsLoading(false);
-				// Another tab has signed someone in since: this tab is theirs too, as after a sign-in here
+				// Why the user isn't signed in. Without a session nobody was to be, and what failed to be read is for the page
+				// to show (A-4)
+				if (hasSession) showAlert(errorMessage(error));
+				// The session has ended or been replaced in another tab since: whose this tab is now
 				if (error instanceof OtherAccount) follow();
-				else showAlert(errorMessage(error));
 			}
 		})();
 		return () => {
