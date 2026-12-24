@@ -172,10 +172,7 @@ describe("restoreEntries", () => {
 		await write(DAY, TARGET_X, withNotes("a"));
 		const deletion = await deleteEntry(DAY, TARGET_X);
 		const result = await restoreEntry(DAY, TARGET_X, deletion!.entry, deletion!.stamp);
-		expect(result).toEqual({
-			status: "written",
-			cells: [{ date: DAY, targetId: TARGET_X, entry: withNotes("a"), stamp: await opened() }],
-		});
+		expect(result).toEqual({ status: "written" });
 		expect((await cell()).entry).toEqual(withNotes("a"));
 	});
 
@@ -217,10 +214,7 @@ describe("restoreEntries", () => {
 				{ date: DAY, targetId: TARGET_X, ...deletion },
 			];
 		};
-		expect(await restoreEntries(await move())).toMatchObject({
-			status: "written",
-			cells: [{ date: OTHER, entry: null }, { date: DAY }],
-		});
+		expect(await restoreEntries(await move())).toEqual({ status: "written" });
 		expect((await cell()).entry).toEqual(withNotes("a"));
 		const { stamp } = await readEntry(OTHER, TARGET_X);
 		expect(stamp?.deleted).toBe(true);

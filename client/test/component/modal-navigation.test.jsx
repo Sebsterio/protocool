@@ -20,6 +20,7 @@ import {
 	stored,
 } from "./entry-support.js";
 import { renderAt } from "./render.jsx";
+import { failWrites } from "./writes.js";
 
 fixToday();
 afterEach(() => vi.restoreAllMocks());
@@ -57,6 +58,16 @@ describe("Navigation closes the modal", () => {
 
 		dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(notesOf(dialog)).toHaveValue("unsaved");
+	});
+
+	it("A-22, M-30: a link that closes the modal says when its last edits couldn't be stored", async () => {
+		const { container, user } = await setup();
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.type(notesOf(dialog), "lost");
+		failWrites();
+		await user.click(screen.getByRole("link", { name: "Away" }));
+		nothingOpen();
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
 	});
 
 	it("A-8: #252: Back and Forward close the open modal", async () => {

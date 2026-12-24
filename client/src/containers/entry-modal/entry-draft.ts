@@ -186,5 +186,14 @@ export const dropEdit = (target: Metrics, draft: EntryDraft, part: EntryPart): E
 	waiting: without(draft.waiting, [part]),
 });
 
-/** Cancel in the warning (M-24): nothing asks about these again before the next edit, or before the modal closes. */
-export const stopWaiting = (draft: EntryDraft): EntryDraft => ({ ...draft, waiting: NONE });
+/** Cancel in the warning (M-24): nothing asks about these parts again before their next edit, or before the modal closes. */
+export const stopWaiting = (draft: EntryDraft, parts: readonly EntryPart[]): EntryDraft => ({
+	...draft,
+	waiting: without(draft.waiting, parts),
+});
+
+/** Closing without saving (M-30): of a part that changed elsewhere, Undo has nothing of the user's to take back (M-28). */
+export const abandonEdits = (draft: EntryDraft): EntryDraft =>
+	[...draft.edited]
+		.filter((part) => !isSamePart(part, draft.stored, draft.expected))
+		.reduce((next, part) => ({ ...next, ...agreeTo(next, part, draft.stored) }), draft);

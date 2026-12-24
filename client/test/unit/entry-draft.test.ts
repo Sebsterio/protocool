@@ -31,9 +31,10 @@ const entry = (parts: Partial<EntryParts> = {}) => ({
 	...PARTS,
 	...parts,
 });
+let reads = 0;
 const read = (parts: Partial<EntryParts>) => ({
 	entry: entry(parts),
-	stamp: { hlc: remoteStamp(), deleted: false },
+	stamp: { hlc: remoteStamp(0, reads++), deleted: false },
 });
 const open = (parts?: Partial<EntryParts>) => openDraft(TARGET, entry(parts));
 

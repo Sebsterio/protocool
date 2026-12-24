@@ -1,3 +1,4 @@
+import { isSamePart } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@app/shared";
 import { useState } from "react";
@@ -17,7 +18,7 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 	const differsFrom = (other: EntryLevel | null) =>
 		custom.intensity !== other?.intensity || custom.recovery !== other?.recovery;
 	// The level has changed under the open row: the inputs follow, unless the user has typed in them (M-24)
-	if (level !== shownLevel) {
+	if (!isSamePart("level", { level }, { level: shownLevel })) {
 		setShownLevel(level);
 		if (!differsFrom(shownLevel)) setCustom(customInputs(target, level));
 	}

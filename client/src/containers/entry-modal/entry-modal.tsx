@@ -61,7 +61,7 @@ const EntryModal = ({
 			<Button text="Duplicate" handler={() => close("duplicate")} disabled={isEmpty} />
 			<Button text="Move" handler={() => close("move")} disabled={isEmpty} />
 			{/* Always there, so that nothing moves when it shows. It is announced once per opening (M-20) */}
-			<span className="entry-saved" data-shown={isStored} aria-hidden="true">
+			<span className="entry-saved" data-shown={isStored && !customLevel()} aria-hidden="true">
 				Saved
 			</span>
 			<span className="sr-only" aria-live="polite">

@@ -49,7 +49,7 @@ export default defineConfig({
 				},
 				test: {
 					name: "unit",
-					include: ["test/unit/**/*.test.js"],
+					include: ["test/unit/*.test.{js,ts}"],
 					environment: "node",
 				},
 			},

@@ -118,6 +118,10 @@ describe("When an edit is stored (M-30)", () => {
 		await user.tab();
 		await settleIo();
 		expect(writes).toHaveLength(0);
+		await user.click(button(dialog, "Add log"));
+		await waitFor(() => expect(writes).toHaveLength(1));
+		await settleIo();
+		expect(saved(dialog)).toBe(false); // the custom level isn't (M-20)
 		await pressDone(user, dialog);
 		expect((await now()).level).toEqual({ intensity: 8, recovery: 1, done: true });
 	});

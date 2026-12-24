@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import {
+	abandonEdits,
 	dropEdit,
 	editPart,
 	hasUnstored,
@@ -38,6 +39,8 @@ interface Question {
 	next: Next;
 	/** What had the focus before the save, which can block it. */
 	opener: Element | null;
+	/** The level that was tapped, or null from Clear level: it closes the modal (M-12). */
+	level?: EntryLevel | null;
 }
 /** An edited part that holds another version than expected (M-24). */
 export interface PartConflict extends Question {
@@ -45,6 +48,8 @@ export interface PartConflict extends Question {
 	/** A new one per question, so that each is announced. */
 	id: number;
 	part: Exclude<EntryPart, "level">;
+	/** All parts that do, this one first. */
+	conflicts: EntryPart[];
 	version: EntryParts;
 	isAgain: boolean;
 }
@@ -161,7 +166,7 @@ export function useEntryDraft({
 	/** `overwritten`: the user has just agreed to replace another version of this part. */
 	const askAbout = (
 		conflicts: EntryPart[],
-		{ next, opener }: Question,
+		{ next, opener, level }: Question,
 		overwritten?: EntryPart
 	) => {
 		const part = conflicts.find((p) => p !== "level");
@@ -170,9 +175,11 @@ export function useEntryDraft({
 			kind: "changed",
 			id: nextId++,
 			part,
+			conflicts,
 			version: latest.current.stored,
 			isAgain: part === overwritten,
 			next,
+			level,
 			opener: opener ?? document.activeElement,
 		});
 	};
@@ -228,38 +235,51 @@ export function useEntryDraft({
 		});
 	};
 
-	/** Stores every edit, and asks when it can't. */
-	const saveAndFinish = async (origin: Question, overwritten?: EntryPart) => {
+	/** The modal is no longer on screen: another page is. */
+	const isGone = useRef(false);
+
+	/** Stores every edit, and asks when it can't. `typed`: the level typed in Custom's inputs. */
+	const saveAndFinish = async (
+		origin: Question,
+		{ overwritten, typed }: { overwritten?: EntryPart; typed?: EntryLevel } = {}
+	) => {
 		isClosing.current = true;
 		try {
 			await enqueue(async () => {
 				clearFailure();
 				// Every edited part, also one that was stored: it may have changed elsewhere just now
-				const conflicts = await write(latest.current.edited);
+				const before = latest.current;
+				// Not in the draft unless it is stored, so that × can still discard it after a failure (M-15)
+				if (typed) latest.current = editPart(before, "level", { level: typed });
+				const conflicts = await write(latest.current.edited).catch((error: unknown) => {
+					latest.current = before;
+					throw error;
+				});
 				if (conflicts.length) return askAbout(conflicts, origin, overwritten);
 				ask(null);
 				finish(origin.next);
 			});
 		} catch (error) {
-			const { next, opener } = origin;
-			ask({ kind: "failed", next, opener, message: errorMessage(error) });
+			if (isGone.current) return showAlert(errorMessage(error)); // nobody is there to ask
+			const { next, opener, level } = origin;
+			ask({ kind: "failed", next, opener, level, message: errorMessage(error) });
 		} finally {
 			isClosing.current = false;
 		}
 	};
 
-	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from Clear level. */
-	const close = (
-		next: Next = "close",
-		level: EntryLevel | null | undefined = typedLevel.current()
-	) => {
-		// Before the save: it disables the modal, and the control loses the focus
-		const opener = document.activeElement;
+	const begin = (origin: Question) => {
+		const { level, next } = origin;
+		const typed = level === undefined ? typedLevel.current() : undefined;
 		if (level !== undefined) change(editPart(latest.current, "level", { level }));
 		stopTimer();
-		if (!latest.current.edited.size) return finish(next);
-		void commit(() => saveAndFinish({ next, opener }));
+		if (!latest.current.edited.size && !typed) return finish(next);
+		void commit(() => saveAndFinish(origin, { typed }));
 	};
+	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from Clear level. */
+	const close = (next: Next = "close", level?: EntryLevel | null) =>
+		// The focus before the save: it disables the modal, and the control loses it
+		begin({ next, level, opener: document.activeElement });
 
 	const answer = (conflict: PartConflict, isOverwriting: boolean) => {
 		const { part, version } = conflict;
@@ -269,7 +289,8 @@ export function useEntryDraft({
 				: dropEdit(target, latest.current, part)
 		);
 		const overwritten = isOverwriting ? part : undefined;
-		if (conflict.next !== "stay") return void commit(() => saveAndFinish(conflict, overwritten));
+		if (conflict.next !== "stay")
+			return void commit(() => saveAndFinish(conflict, { overwritten }));
 		void commit(() =>
 			enqueue(async () => {
 				const { waiting } = latest.current;
@@ -303,6 +324,7 @@ export function useEntryDraft({
 	useEffect(() => {
 		const entryHold = holdEntry(date, target.id);
 		hold.current = entryHold;
+		isGone.current = false;
 		const onVisibility = () => {
 			actions.current.store();
 			// After the save, so that it is sent too (M-29)
@@ -314,6 +336,7 @@ export function useEntryDraft({
 		return () => {
 			document.removeEventListener("visibilitychange", onVisibility);
 			window.removeEventListener("pagehide", onPageHide);
+			isGone.current = true;
 			actions.current.storeRest();
 			void enqueue(entryHold.release);
 		};
@@ -337,13 +360,15 @@ export function useEntryDraft({
 		takeNewer: (conflict: PartConflict) => answer(conflict, false),
 		/** Back to the modal with its edits. */
 		cancelQuestion: () => {
-			// After a failure, the next edit tries again
-			if (question?.kind === "changed") change(stopWaiting(latest.current));
 			ask(null);
+			if (question?.kind !== "changed") return; // after a failure, the next edit tries again
+			change(stopWaiting(latest.current, question.conflicts));
+			store(); // another part, whose time came while the warning was open
 		},
-		retryClosing: (failed: CloseFailure) => void commit(() => saveAndFinish(failed)),
+		retryClosing: (failed: CloseFailure) => begin(failed),
 		closeAnyway: () => {
 			ask(null);
+			change(abandonEdits(latest.current));
 			finish("close");
 		},
 	};

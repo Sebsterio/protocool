@@ -71,6 +71,26 @@ describe("holdEntry", () => {
 		expect(await heldEntries()).toEqual(new Set());
 	});
 
+	it("M-29: the sync before a logout sends the held entry too, and the next ones don't", async () => {
+		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X, { notes: "mine" }));
+		const hold = holdEntry(DAY, TARGET_X);
+		fake.nothingNewAfter(0);
+		harness.start();
+		await syncNow();
+		expect(pushedIds()).toEqual([]);
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		await syncNow({ withHeld: true });
+		expect(pushedIds()).toEqual([[ENTRY]]);
+		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X, { notes: "more" }));
+		await syncNow();
+		expect(pushedIds()).toEqual([[ENTRY]]);
+		hold.release();
+		fake.push(1, storedFrom(2));
+		fake.nothingNewAfter(2);
+		await until(() => fake.pushes().length === 2);
+	});
+
 	it("M-29: a release when nothing is held starts no sync", async () => {
 		fake.nothingNewAfter(0);
 		harness.start();

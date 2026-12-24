@@ -150,6 +150,38 @@ describe("The Entry modal", () => {
 		}
 	);
 
+	it("M-15, M-30: a typed custom level that closing couldn't store can still be discarded", async () => {
+		const { dialog, user } = await openEdited();
+		await user.click(button(dialog, "Custom"));
+		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "8");
+		const recover = failWrites();
+		await user.click(button(dialog, "Done"));
+		await user.click(button(await question(), "Cancel"));
+		expect(intensity).toHaveValue(8);
+		await user.click(button(dialog, "Discard custom level"));
+		recover();
+		await user.click(button(dialog, "Done"));
+		await gone("dialog");
+		await expectStored(EDITED);
+	});
+
+	it("M-30: Try again stores a typed custom level", async () => {
+		const { dialog, user } = await openEdited();
+		await user.click(button(dialog, "Custom"));
+		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "8");
+		const recover = failWrites();
+		await user.click(button(dialog, "Done"));
+		const failed = await question();
+		recover();
+		await user.click(button(failed, "Try again"));
+		await gone("dialog");
+		await expectStored({ ...EDITED, level: { intensity: 8, recovery: 1, done: true } });
+	});
+
 	it("M-30: Close without saving closes the modal and leaves the entry as it was", async () => {
 		const { user } = await openEdited();
 		failWrites();

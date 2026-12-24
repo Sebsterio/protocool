@@ -1,7 +1,8 @@
 // The protocol preview (shown in the modal over the Protocols page; container: containers/protocol-preview).
 import { useCommit } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
 import { getProtocol } from "@/data/protocols.ts";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -76,6 +77,19 @@ describe("Protocol preview", () => {
 		await renderPreview();
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		expect(await screen.findByRole("button", { name: "Saved" })).toBeDisabled();
+	});
+
+	it("P-12, A-8: Back closes the preview", async () => {
+		await startGuest();
+		const Opener = () => {
+			const { openModal } = useModal();
+			return <button onClick={() => openModal({ mode: "protocol", protocol })}>View</button>;
+		};
+		await renderAt(Opener, { url: "/protocols/public" });
+		await userEvent.click(screen.getByRole("button", { name: "View" }));
+		const dialog = await screen.findByRole("dialog");
+		await userEvent.click(await within(dialog).findByRole("button", { name: "Back" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("A-7: exposes the scrollable details as a focusable, named region (#115)", async () => {

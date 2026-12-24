@@ -111,13 +111,12 @@ export interface CellUndo {
 
 /**
  * Undo: puts back what the cells of one write held before it: all of them or none (D-8). Anything newer than
- * that write in one of them stops it, also another deletion (M-17, D-6). Returns the cells that it wrote, with their new
- * stamps.
+ * that write in one of them stops it, also another deletion (M-17, D-6).
  */
 export const restoreEntries = (
 	cells: CellUndo[],
 	database: AppDatabase = db
-): Promise<{ status: "written"; cells: CellUndo[] } | { status: "changed" }> =>
+): Promise<{ status: "written" | "changed" }> =>
 	write(database, async () => {
 		const found = [];
 		for (const cell of cells) {
@@ -126,13 +125,11 @@ export const restoreEntries = (
 			if (!isSameVersion(read.stamp, cell.stamp)) return { status: "changed" };
 			found.push({ date, targetId, read, entry: storedForm(date, targetId, cell.entry) });
 		}
-		const written: CellUndo[] = [];
 		for (const { date, targetId, read, entry } of found) {
 			if (!entry && !holdsEntry(read.stamp)) continue;
-			const { stamp } = await replaceEntry(database, date, targetId, entry, read.entry);
-			written.push({ date, targetId, entry, stamp });
+			await replaceEntry(database, date, targetId, entry, read.entry);
 		}
-		return { status: "written", cells: written };
+		return { status: "written" };
 	});
 
 /**

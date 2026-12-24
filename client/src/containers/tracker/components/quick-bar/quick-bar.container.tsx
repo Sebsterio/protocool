@@ -64,7 +64,7 @@ const QuickBarContainer = ({
 		});
 	};
 
-	// As the modal's Delete (M-17)
+	// Deletes the entry (M-17). When it is already gone, there is nothing to say
 	const clear = () => {
 		cancelOpening();
 		return commit(async () => {

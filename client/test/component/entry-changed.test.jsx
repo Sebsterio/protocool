@@ -16,6 +16,7 @@ import {
 	SQUATS,
 	SQUATS_LINE,
 	TODAY,
+	cellButton,
 	clearCell,
 	dayDate,
 	entryOf,
@@ -30,7 +31,7 @@ import {
 	setupTracker,
 	stored,
 } from "./entry-support.js";
-import { countEntryWrites, holdWrites } from "./writes.js";
+import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
 
 // `performance` too: the warning measures how long it has been open with it
 fixToday({ also: ["performance"] });
@@ -345,6 +346,43 @@ describe("The warning about the part being edited (M-24)", () => {
 	});
 });
 
+describe("Edits that a warning or a failure leaves behind", () => {
+	it("M-24, M-30: Cancel in the warning about the lines doesn't keep the notes from being stored", async () => {
+		const { dialog, user } = await open();
+		const release = await holdWrites(() =>
+			seedEntry(NOW, SQUATS.id, { ...SEED, details: [THEIR_LINE] })
+		);
+		await user.click(within(lineItems(dialog)[0]).getByRole("checkbox", { name: "Done" }));
+		await user.type(notes(), ", mine");
+		await release();
+		const asked = await warning();
+		await user.click(button(asked, "Cancel"));
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).notes).toBe("before, mine"));
+		noWarning();
+		await expectStored({ ...SEED, details: [THEIR_LINE], notes: "before, mine" });
+	});
+
+	it("M-28, M-30: Close without saving offers no Undo over a change from elsewhere", async () => {
+		const { dialog, user } = await open();
+		const recover = failWrites();
+		await user.type(notes(), ", mine");
+		await user.click(within(lineItems(dialog)[0]).getByRole("checkbox", { name: "Done" }));
+		await screen.findByRole("alert");
+		recover();
+		await changeElsewhere({ notes: "theirs" });
+		await settleIo();
+		failWrites();
+		await user.click(button(dialog, "Done"));
+		const question = await screen.findByRole("alertdialog", {
+			name: "Your last edits aren't saved",
+		});
+		await user.click(button(question, "Close without saving"));
+		await gone("dialog");
+		expect(toast()).toBeNull();
+		await expectStored({ ...SEED, notes: "theirs" });
+	});
+});
+
 describe("A deletion and its Undo (M-17)", () => {
 	it("M-17: Clear deletes a changed entry as it is now, which Undo restores", async () => {
 		const { container, user } = await setupTracker([[NOW, SQUATS.id, SEED]]);
@@ -356,6 +394,19 @@ describe("A deletion and its Undo (M-17)", () => {
 		await expectStored(null);
 		await undo(user);
 		await expectStored({ level: MEDIUM_LEVEL, notes: "theirs" });
+	});
+
+	it("M-17: #219: Clear of an entry that is already gone writes nothing and shows no toast", async () => {
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, SEED]]);
+		await user.click(cellButton(container, NOW, ROW.squats));
+		await settleIo(); // the bar has read the entry
+		const release = await holdWrites(() => saveEntry(dayDate(NOW), SQUATS.id, null));
+		const writes = countEntryWrites();
+		await clearCell(user, container, NOW, ROW.squats);
+		await release();
+		await settleIo();
+		expect(toast()).toBeNull();
+		expect(writes).toHaveLength(0);
 	});
 
 	const theirs = { ...SEED, notes: "theirs" };

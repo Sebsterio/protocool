@@ -139,9 +139,16 @@ function scheduleSync() {
 	}, scheduled.debounceMs);
 }
 
-/** Runs one sync now (or queues one behind the running one). Never rejects; failures set the status. */
-export function syncNow(): Promise<void> {
+/** Set for the next run: it also sends the entries that are held back. */
+let isHoldIgnored = false;
+
+/**
+ * Runs one sync now (or queues one behind the running one). Never rejects; failures set the status. `withHeld`: also send
+ * the entries that are being edited (M-29), before a logout that would lose them.
+ */
+export function syncNow({ withHeld = false } = {}): Promise<void> {
 	if (!config) return Promise.resolve();
+	if (withHeld) isHoldIgnored = true;
 	setProgress({ isStopped: false });
 	return request();
 }
@@ -237,6 +244,8 @@ function request(): Promise<void> {
 }
 
 async function runOnce() {
+	const withHeld = isHoldIgnored;
+	isHoldIgnored = false;
 	await ready;
 	const current = config;
 	const userId = current?.userId();
@@ -252,7 +261,7 @@ async function runOnce() {
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
-		await push(run);
+		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
 		setProgress({ status: "idle", hasFailed: false });
 	} catch (error) {
@@ -306,8 +315,8 @@ interface Run {
 	signal: () => AbortSignal;
 }
 
-async function push(run: Run) {
-	const changes = await pendingChanges(run.device, await heldEntries());
+async function push(run: Run, held: ReadonlySet<string>) {
+	const changes = await pendingChanges(run.device, held);
 	for (const changesOfRequest of batch(changes, await getCursor()))
 		await send(run, changesOfRequest);
 }

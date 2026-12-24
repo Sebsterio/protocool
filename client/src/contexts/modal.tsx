@@ -110,8 +110,10 @@ interface ModalValue extends ModalState {
 	openCell: (cell: CellRef, options?: OpenOptions) => void;
 	/** Forgets a cell that is still being read. */
 	cancelOpening: () => void;
-	/** Closes the modal; with `only`, unless something else is open by now. The toast stays. */
-	closeModal: (only?: Menu) => void;
+	/** Closes the modal. The toast stays. */
+	closeModal: () => void;
+	/** Closes this menu, unless something else is open by now. */
+	closeMenu: (menu: Menu) => void;
 	/** Starts the pick mode in the Tracker on screen (D-1); null on the other pages. */
 	startPicking: StartPicking | null;
 	/** For the Tracker, which owns the pick mode: sets `startPicking` while it is on screen. */
@@ -204,8 +206,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	);
 
 	const openModal = useCallback((menu: PageMenu) => setState((s) => ({ ...s, view: menu })), []);
-	const closeModal = useCallback(
-		(only?: Menu) => setState((s) => (only && s.view !== only ? s : { ...s, view: CLOSED })),
+	const closeModal = useCallback(() => setState((s) => ({ ...s, view: CLOSED })), []);
+	const closeMenu = useCallback(
+		(menu: Menu) => setState((s) => (s.view === menu ? { ...s, view: CLOSED } : s)),
 		[]
 	);
 	// Wrapped, because React would call a bare function to get the state
@@ -242,6 +245,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			openCell,
 			cancelOpening,
 			closeModal,
+			closeMenu,
 			startPicking,
 			setStartPicking,
 			showToast,
@@ -256,6 +260,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			openCell,
 			cancelOpening,
 			closeModal,
+			closeMenu,
 			startPicking,
 			setStartPicking,
 			showToast,
