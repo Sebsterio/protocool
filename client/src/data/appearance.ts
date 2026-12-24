@@ -22,6 +22,7 @@ export const PRESS_FUNCTIONS = [
 	"doneNext",
 	"duplicate",
 	"move",
+	"note",
 	"edit",
 	"nothing",
 ] as const;

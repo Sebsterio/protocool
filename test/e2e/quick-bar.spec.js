@@ -1,4 +1,4 @@
-// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-12). What each action writes is in
+// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-13). What each action writes is in
 // client/test/component/quick-bar.test.jsx.
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
@@ -240,3 +240,58 @@ for (const [width, fits] of [
 		await expect(tracker.quickButton("Log/Plan")).toBeInViewport({ ratio: 0.98 });
 	});
 }
+
+test("Q-13, T-22: a long press set to Note opens the note over the page's end, by keyboard too", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await page.setViewportSize({ width: 360, height: 640 });
+	await new Appearance(page).saveBeforeLoad({ longPress: "note", longPressSelected: "note" });
+	await openAsGuest(page);
+	await days.longPressKey("calves", 0);
+	await expect(tracker.noteBox).toBeFocused();
+	await page.keyboard.type("Slow\nand steady");
+
+	// The higher bar still leaves the cell and the sync status in view
+	const { bar, sync } = await tracker.bottomBoxes();
+	expect(sync.bottom).toBeLessThan(bar.top);
+	await expect
+		.poll(async () => {
+			const cell = await tracker.todayCell("calves").boundingBox();
+			return cell.y + cell.height;
+		})
+		.toBeLessThanOrEqual(bar.top);
+
+	await tracker.tabTo(tracker.quickButton("OK"));
+	await page.keyboard.press("Enter");
+	await expect(tracker.noteBox).toHaveCount(0);
+	await expect(tracker.todayCell("calves")).toBeFocused();
+	await page.keyboard.press("Shift+Enter");
+	await expect(tracker.noteBox).toHaveValue("Slow\nand steady");
+});
+
+test("Q-13, T-14: the note keeps the focus as the finger or the mouse button that opened it lifts", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	for (const options of [
+		{ hasTouch: true, isMobile: true, viewport: { width: 390, height: 667 } },
+		// So low that the grid scrolls under the held button
+		{ viewport: { width: 1280, height: 420 } },
+	]) {
+		const context = await browser.newContext({ baseURL, ...options });
+		const page = await context.newPage();
+		watch(page);
+		const tracker = new TrackerPage(page);
+		const cell = new TrackerDays(page).cell("calves", 0);
+		await new Appearance(page).saveBeforeLoad({ longPress: "note" });
+		await openAsGuest(page);
+		if (options.hasTouch) await tracker.longTouch(cell);
+		else await tracker.holdMouse(cell, 1200);
+		await page.waitForTimeout(400); // for the click that must not come
+		await expect(tracker.noteBox).toBeFocused();
+		await context.close();
+	}
+});

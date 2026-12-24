@@ -6,8 +6,8 @@ import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { isSameCell } from "./tracker.utils";
 
-/** What the quick bar shows (Q-6, Q-8, Q-9). */
-export type QuickView = "actions" | "level" | "input";
+/** What the quick bar shows (Q-6, Q-8, Q-9, Q-13). */
+export type QuickView = "actions" | "level" | "input" | "note";
 
 /** A press on these doesn't end the selection (T-15). The table marks its cells as grid cells. */
 const KEEPS_SELECTION =
@@ -57,6 +57,16 @@ export function useSelection(isBusy: boolean) {
 		[]
 	);
 
+	/** Selects the cell, if it isn't, and shows its note (Q-13). */
+	const openNote = useCallback(
+		(cell: CellRef) => {
+			cancelOpening(); // an Edit that still reads the entry would open over the note
+			if (!isSelected(cell)) select(cell);
+			setQuickView("note");
+		},
+		[cancelOpening, isSelected, select, setQuickView]
+	);
+
 	/** The arrow keys move the focus to this cell, and the selection with it when there is one. */
 	const moveSelection = useCallback(
 		(next: CellRef) => {
@@ -84,7 +94,10 @@ export function useSelection(isBusy: boolean) {
 			if (!isKept) select(null);
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
+			if (e.key !== "Escape" || e.isComposing) return;
+			// A question over the bar takes its own (Q-13)
+			if (e.composedPath().some((node) => node instanceof Element && node.matches(".modal")))
+				return;
 			// Back to the quick actions first (Q-10)
 			if (quickView !== "actions") return setQuickView("actions");
 			// The focus would be lost with the bar
@@ -102,5 +115,14 @@ export function useSelection(isBusy: boolean) {
 		};
 	}, [selected, isBlocked, quickView, select, setQuickView]);
 
-	return { selected, isSelected, select, pressCell, moveSelection, quickView, setQuickView };
+	return {
+		selected,
+		isSelected,
+		select,
+		openNote,
+		pressCell,
+		moveSelection,
+		quickView,
+		setQuickView,
+	};
 }

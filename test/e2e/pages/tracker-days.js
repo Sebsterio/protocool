@@ -30,6 +30,11 @@ export class TrackerDays {
 		await this.cell(target, offset).click();
 	}
 
+	/** A long press by keyboard (T-19). */
+	async longPressKey(target, offset) {
+		await this.cell(target, offset).press("Shift+Enter");
+	}
+
 	/** Opens the Entry modal: selects the cell and presses Edit in the quick bar (Q-12). */
 	async open(target, offset) {
 		await this.press(target, offset);

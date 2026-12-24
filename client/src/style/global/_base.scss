@@ -13,6 +13,11 @@ body {
 	&:has(.quick-bar, .pill--selected) {
 		--quick-bar-height: 5.5rem;
 	}
+
+	// The note is higher (Q-13)
+	&:has(.quick-bar textarea) {
+		--quick-bar-height: 7.25rem;
+	}
 }
 
 html {

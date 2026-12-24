@@ -57,10 +57,12 @@ interface PressFunctionOptions {
 	write: Commit;
 	/** Starts the pick of a destination (D-7, D-8). */
 	startTransfer: (kind: TransferKind, cell: CellRef) => void;
+	/** Shows the cell's note in the quick bar (Q-13). */
+	openNote: (cell: CellRef) => void;
 }
 
 /** Runs a press's function on a cell, at once (T-20, T-22). */
-export function usePressFunctions({ write, startTransfer }: PressFunctionOptions) {
+export function usePressFunctions({ write, startTransfer, openNote }: PressFunctionOptions) {
 	const { openCell, cancelOpening, showToast, isUndoing } = useModal();
 	const protocol = useCurrentProtocol();
 	const targets = useMemo(() => visibleTargets(protocol), [protocol]);
@@ -75,6 +77,8 @@ export function usePressFunctions({ write, startTransfer }: PressFunctionOptions
 			switch (name) {
 				case "nothing":
 					return;
+				case "note":
+					return openNote(cell);
 				case "edit":
 					return openCell(cell);
 				case "duplicate":
@@ -102,6 +106,16 @@ export function usePressFunctions({ write, startTransfer }: PressFunctionOptions
 				});
 			});
 		},
-		[targets, isPending, isUndoing, openCell, cancelOpening, commit, showToast, startTransfer]
+		[
+			targets,
+			isPending,
+			isUndoing,
+			openCell,
+			cancelOpening,
+			commit,
+			showToast,
+			startTransfer,
+			openNote,
+		]
 	);
 }

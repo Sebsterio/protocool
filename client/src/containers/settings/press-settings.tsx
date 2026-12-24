@@ -14,6 +14,7 @@ const NAMES: Record<SecondPressFunction, string> = {
 	doneNext: "Done next",
 	duplicate: "Duplicate",
 	move: "Move",
+	note: "Note",
 	edit: "Edit",
 	nothing: "Nothing",
 };
@@ -25,6 +26,7 @@ const HELP: Record<SecondPressFunction, string> = {
 	doneNext: "Ticks the first line that isn't done.",
 	duplicate: "Copies the entry to a day that you pick.",
 	move: "Moves the entry to another day that you pick.",
+	note: "Opens the entry's note in the quick bar.",
 	edit: "Opens the entry.",
 	nothing: "Does nothing.",
 };
