@@ -21,6 +21,13 @@ export const fromLocalDate = (localDate: string): Date => {
 	return new Date(year, month - 1, day);
 };
 
+/** The date `days` days after a `YYYY-MM-DD` date, or before it when negative. */
+export const addDays = (localDate: string, days: number): string => {
+	const date = fromLocalDate(localDate);
+	date.setDate(date.getDate() + days);
+	return toLocalDate(date);
+};
+
 /** Whole days from one `YYYY-MM-DD` date to another; negative when the second is earlier. */
 export const daysBetween = (from: string, to: string): number =>
 	// Rounded: a day on which the clocks change is an hour longer or shorter
