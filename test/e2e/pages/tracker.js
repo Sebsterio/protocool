@@ -490,6 +490,14 @@ export class TrackerPage {
 		await control.click();
 	}
 
+	/** Clear, Move or Duplicate, which a phone has behind More (Q-6). */
+	async pressMore(name) {
+		const more = this.quickButton("More");
+		await expect(this.quickButton("Edit")).toBeVisible();
+		if (await more.count()) await this.pressQuick(more);
+		await this.pressQuick(this.quickButton(name));
+	}
+
 	get pickBanner() {
 		return this.page.getByRole("status").filter({ hasText: /^Pick a day/ });
 	}
