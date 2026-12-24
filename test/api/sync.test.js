@@ -1561,7 +1561,7 @@ describe("POST /api/sync: clamped stamps", () => {
 			expect(retry.body.changes).toEqual([
 				expect.objectContaining({
 					hlc: y.hlc,
-					rev: 2,
+					rev: 3, // a revision of its own, so that A gets the record even if it skipped it before (#135)
 					data: expect.objectContaining({ level: entryLevel(2) }),
 				}),
 			]);
@@ -1596,6 +1596,43 @@ describe("POST /api/sync: clamped stamps", () => {
 					data: expect.objectContaining({ level: entryLevel(1) }),
 				}),
 			]);
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	it("#135: a device whose clamped change lost gets the stored record again, also one it had pulled before", async () => {
+		const user = await registerUser();
+		const t = Date.now();
+		const now = vi.spyOn(Date, "now");
+		try {
+			now.mockReturnValue(t);
+			const kept = entryChange(day(0), TARGET, stampAt(t + 60_000, 5, "cccccccccccccccc"), {
+				level: entryLevel(1),
+			});
+			const { cursor } = await pushOnly(user, [kept]);
+			const x = entryChange(day(0), TARGET, stampAt(t + 3_600_000, 0, FAST), {
+				level: entryLevel(2),
+			});
+			// Once because the clamped stamp loses, once as a retry
+			let seen = cursor;
+			for (let i = 0; i < 2; i++) {
+				const { body } = await post(user, { cursor: seen, changes: [x] });
+				expect(body.ignored).toEqual([refOf(x)]);
+				expect(body.changes).toEqual([
+					expect.objectContaining({
+						hlc: kept.hlc,
+						data: expect.objectContaining({ level: entryLevel(1) }),
+					}),
+				]);
+				seen = body.cursor;
+			}
+			// A change that is simply older isn't sent back: its device knows that it lost
+			const old = entryChange(day(0), TARGET, stampAt(t - 1000), { level: entryLevel(3) });
+			expect((await post(user, { cursor: seen, changes: [old] })).body).toMatchObject({
+				ignored: [refOf(old)],
+				changes: [],
+			});
 		} finally {
 			now.mockRestore();
 		}

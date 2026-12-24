@@ -3,7 +3,7 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { readEntry, saveEntry } from "@/data/entries.ts";
+import { readEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
 import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
 import {
@@ -14,7 +14,7 @@ import {
 } from "@/data/protocols.ts";
 import { syncNow } from "@/sync/sync-service.ts";
 import { clampHlc, parseHlc } from "@app/shared";
-import type { Hlc, PulledChange } from "@app/shared";
+import type { Hlc, PulledChange, SyncRequest, SyncResponse } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -337,6 +337,118 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		expect(await countPending()).toBe(0); // marked as sent
 		expect(await readEntry(DAY, TARGET_X)).toEqual({ entry: mine, stamp });
 		expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "written" });
+	});
+
+	describe("#135: this device's clock is 5 minutes fast", () => {
+		const FAST = 300_000;
+		/** What the server stores for a pushed change: its stamp cut to at most 60 s ahead. */
+		const cut = (change: PulledChange): PulledChange => ({
+			...change,
+			hlc: clampHlc(change.hlc, Date.now() - FAST),
+		});
+		const storedCut =
+			(firstRev: number) =>
+			(request: SyncRequest): SyncResponse => {
+				const answer = storedFrom(firstRev)(request);
+				return { ...answer, changes: answer.changes.map(cut) };
+			};
+		/** Another device's change, made 2 minutes later by the right time: earlier than this device's own stamp. */
+		const theirs = (rev: number) =>
+			live(rev, ID_A, "Theirs", remoteStamp(120_000, 0, Date.now() - FAST));
+
+		it("ADR 0020: a later edit from another device replaces the synced one", async () => {
+			await saveProtocol(ID_A, protocolData("Mine"));
+			const mine = (await db.protocols.get(ID_A))!.hlc;
+			fake.push(0, storedCut(1));
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			const change = theirs(2);
+			expect(change.hlc < mine).toBe(true);
+			await syncPulling(change);
+			expect(await getProtocol(ID_A)).toMatchObject({ name: "Theirs" });
+			// The next local edit is still newer than both
+			await saveProtocol(ID_A, protocolData("Mine again"));
+			expect((await db.protocols.get(ID_A))!.hlc > mine).toBe(true);
+			fake.push(2, storedCut(3));
+			fake.nothingNewAfter(3);
+			await syncNow();
+		});
+
+		it("the other edit wins too when it reaches the server before this device has pulled its own back", async () => {
+			await saveProtocol(ID_A, protocolData("Mine"));
+			fake.push(0, (request) => ({
+				...storedFrom(1)(request),
+				changes: [],
+				cursor: 0,
+				more: true,
+			}));
+			fake.pull(0, page([theirs(2)], 2));
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(await getProtocol(ID_A)).toMatchObject({ name: "Theirs" });
+		});
+
+		it("a change that the server ignored gives way to the stored record", async () => {
+			await saveProtocol(ID_A, protocolData("Mine"));
+			fake.push(0, (request) => ({
+				accepted: [],
+				ignored: storedFrom(1)(request).accepted,
+				...{ changes: [theirs(2)], cursor: 2, more: false },
+			}));
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(await getProtocol(ID_A)).toMatchObject({ name: "Theirs" });
+		});
+
+		it("an edit made while the push was out is kept and sent", async () => {
+			await saveProtocol(ID_A, protocolData("Mine"));
+			fake.push(0, async (request) => {
+				await saveProtocol(ID_A, protocolData("Newer"));
+				return storedCut(1)(request);
+			});
+			fake.pull(1, page([], 1));
+			fake.push(1, storedCut(2));
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(await getProtocol(ID_A)).toMatchObject({ name: "Newer" });
+			expect(fake.pushes()).toMatchObject([
+				{ changes: [{ data: { name: "Mine" } }] },
+				{ changes: [{ data: { name: "Newer" } }] },
+			]);
+		});
+
+		it("M-24, M-17: its own entry coming back on a later page is no change, and another device's edit is", async () => {
+			const DAY = "2026-12-04";
+			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
+			await saveEntry(DAY, TARGET_X, mine, null);
+			const { stamp } = await readEntry(DAY, TARGET_X);
+			let own: PulledChange[] = [];
+			fake.push(0, (request) => {
+				own = storedCut(1)(request).changes;
+				return { ...storedFrom(1)(request), changes: [], cursor: 0, more: true };
+			});
+			fake.pull(0, () => page(own, 1));
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			expect((await db.entries.get(`${DAY}:${TARGET_X}`))?.hlc).toBe(own[0]?.hlc);
+			expect(await readEntry(DAY, TARGET_X)).toEqual({ entry: mine, stamp });
+
+			await syncPulling({
+				type: "entry",
+				id: `${DAY}:${TARGET_X}`,
+				hlc: theirs(2).hlc,
+				deleted: false,
+				data: entryData(DAY, TARGET_X, { notes: "theirs" }),
+				rev: 2,
+			});
+			expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "changed" });
+			expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "changed" });
+		});
 	});
 
 	it("M-24: an entry pulled from another device is a change", async () => {

@@ -1,8 +1,8 @@
 // What the sync service (`@/sync/sync-service.ts`) reads and writes on the device: the outbox, the pulled records, the
 // clock and the cursor. Nothing here goes through `write()`, so a sync never triggers another one. Only `sync/` may import
 // this file (ADR 0034).
-import { isNewer, mergeHlc } from "@app/shared";
-import type { Change, ChangeRef, PulledChange, SyncResponse } from "@app/shared";
+import { isNewer, mergeHlc, parseHlc } from "@app/shared";
+import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/shared";
 
 import { db, outboxKey } from "./db.ts";
 import { isStill } from "./device.ts";
@@ -70,11 +70,16 @@ export async function applyResponse(device: Device, response: SyncResponse, push
 	await db.transaction("rw", db.allTables, async () => {
 		if (!(await isStill(device, db))) throw new AccountChanged();
 
-		for (const { type, id, hlc } of pushed) {
+		// The changes that the server has now answered for, by outbox key
+		const answered = new Map<string, ChangeRef>();
+		for (const ref of pushed) {
+			const { type, id, hlc } = ref;
 			// Only if the entry still holds the stamp that was pushed. An edit made during the push replaced the entry
 			// with a newer stamp, and that change hasn't been sent.
 			const key = outboxKey(type, id);
-			if ((await db.outbox.get(key))?.hlc === hlc) await db.outbox.delete(key);
+			if ((await db.outbox.get(key))?.hlc !== hlc) continue;
+			await db.outbox.delete(key);
+			answered.set(key, ref);
 		}
 
 		const node = await nodeIn(db);
@@ -82,8 +87,11 @@ export async function applyResponse(device: Device, response: SyncResponse, push
 		for (const change of response.changes) {
 			// Every pulled stamp goes into the clock, so the next local stamp is newer than all of them.
 			clock = mergeHlc(clock, change.hlc, node, Date.now());
-			await applyPulledChange(change);
+			await applyPulledChange(change, answered.delete(outboxKey(change.type, change.id)));
 		}
+		// Their records come with a later page
+		for (const { type, id } of answered.values())
+			await db.recordTables[type].update(id, { isAnswered: true });
 		if (clock) await setMeta("clock", clock, db);
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
@@ -91,18 +99,43 @@ export async function applyResponse(device: Device, response: SyncResponse, push
 	});
 }
 
-/** Last write wins by stamp, except that a pending local change beats an older pulled one. Inside a transaction. */
-async function applyPulledChange(change: PulledChange) {
+/** Whether the server's stamp is this one with an earlier time: it cuts the time of a fast clock (`clampHlc`). */
+function isCut(stored: Hlc, sent: Hlc): boolean {
+	const [a, b] = [parseHlc(stored), parseHlc(sent)];
+	return a.node === b.node && a.counter === b.counter && a.wall < b.wall;
+}
+
+/**
+ * Last write wins by stamp, except that a pending local change beats an older pulled one. Inside a transaction.
+ *
+ * `isAnswered`: the server has compared this device's version with its own, and this is the winner. It replaces the local
+ * version whatever the stamps say: the server may have stored ours under an earlier stamp, which another device's change
+ * can beat although it looks older than ours here (#135).
+ */
+async function applyPulledChange(change: PulledChange, isAnswered: boolean) {
 	const pending = await db.outbox.get(outboxKey(change.type, change.id));
 	if (pending && pending.hlc >= change.hlc) return; // ours is newer and will be pushed
 	const table = db.recordTables[change.type];
-	if (!isNewer(change.hlc, (await table.get(change.id))?.hlc)) return;
+	const local = await table.get(change.id);
+	const isWinner = isAnswered || !!local?.isAnswered;
+	if (local?.hlc === change.hlc) {
+		if (local.isAnswered) await table.update(change.id, { isAnswered: undefined });
+		return;
+	}
+	if (!isWinner && !isNewer(change.hlc, local?.hlc)) return;
 
 	// The pulled change replaces the record, so a pending (older) local change of it is obsolete
 	await db.outbox.delete(outboxKey(change.type, change.id));
 	const { id, hlc, deleted } = change;
 	// A tombstone keeps no data.
-	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };
+	const row = {
+		id,
+		hlc,
+		deleted,
+		...(change.deleted ? {} : { data: change.data }),
+		// Our own version, back under an earlier stamp
+		...(isWinner && local && isCut(hlc, local.hlc) ? { stampedAs: local.hlc } : {}),
+	};
 	if (change.type === "entry") {
 		const separator = id.indexOf(":");
 		await table.put({ ...row, date: id.slice(0, separator), targetId: id.slice(separator + 1) });
