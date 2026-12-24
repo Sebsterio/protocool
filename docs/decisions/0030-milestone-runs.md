@@ -40,7 +40,7 @@ commands that only mentioned `.env` or `.claude/`, and plan files under `~/.clau
   The user reviews it and rebase-merges it ([ADR 0029](0029-merge-methods.md)), so `main` keeps one commit per step.
 - **Runbook:** the `milestone-run` skill, with `disable-model-invocation: true` so its description costs no context
   outside a run. Precedence during a run: the step issue > the ADRs > the runbook > CLAUDE.md. The start and end
-  checklist is [docs/milestone-runs.md](../milestone-runs.md).
+  checklist is `docs/milestone-runs.md` *(removed since)*.
 
 ## Consequences
 - Any later milestone can run unattended by following the checklist; the only GitHub change is the branch itself.

@@ -25,7 +25,7 @@ spec; before it, the code said program, field, param and log entry).
 | Starter protocol | The built-in protocol (id `standard`) that the app saves on first start ([P-8](protocols.md)). | `starter-protocol.ts` |
 | Target | One item of a protocol, and of that protocol only ([P-5](protocols.md)), shown as one tracker row. It can stand for a body part (arms), a muscle group (chest, core), a type of activity (cardio, yoga) or a specific exercise (squats). It has a name, an optional description, an icon, metrics and levels. | `Target`, `targetId` |
 | Hidden target | A target kept in its protocol but not shown in the tracker, and restorable ([P-22](protocols.md)). | `hidden` |
-| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | `archivedTarget` *(from M6)* |
+| Archived target | A target removed from its protocol whose entries are kept ([P-21](protocols.md)). | `archivedTarget` |
 | Sources | The protocols a protocol was imported from, with their authors; not editable ([P-14](protocols.md)). | `sources` |
 | Metric | A measurable detail of a target, such as sets, reps, weight, duration or distance: a number or a checkbox, with a default value. | `Metric`, `metrics` |
 | Level | One of a target's intensity options: a label, an intensity, and the days of recovery it requires. | `levels` (`intensity`, `recovery`) |
@@ -37,10 +37,10 @@ spec; before it, the code said program, field, param and log entry).
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
-| Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` *(from M4b)* |
-| Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` *(from M4b)* |
+| Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` |
+| Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
-| Device settings | Theme, mode, cell size and whether the tracker's target column is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` *(from M4b)* |
+| Device settings | Theme, mode, cell size and whether the tracker's target column is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -95,7 +95,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   first saved protocol by name. With no protocol saved there is no current one until the starter is saved again (P-8).
   *(today)*
 - **A-6** In guest mode, the user's data stays on the device: it survives a reload, and no sync request is made.
-  *(today)*
+  *(today)* Guest mode also holds at the next start when the browser still has an account's session: the data goes to an
+  account only when the user logs in or signs up. *(derived)*
 - **A-7** A scrollable area, such as the tracker's grid or a preview's details, can be reached with the keyboard and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it (user, 2026-12-12).
@@ -106,7 +107,10 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
   and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
   account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings
-  (A-13) are the exception: they stay.
+  (A-13) are the exception: they stay. A session that the browser still has ends first, so that it doesn't open the
+  account at the next start. When ending it fails or takes over 3 seconds, nothing is deleted and the page says so.
+  When the app can't find out within 3 seconds whether there is a session, for example without a network, leaving still
+  works, but a session that goes on opens the account at the next start. *(the last three sentences are derived)*
 - **A-10** The **Settings** page offers three themes: **Sky** (blue, the default), **Mint** (close to the colours before
   M4b) and **Ember** (warm). A theme sets a plain background colour, an accent colour, a done colour and a planned
   colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14)
@@ -122,12 +126,16 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
-  data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and
-  [ADR 0026](../decisions/0026-pwa-vite-plugin-pwa.md))*
-- **A-17** When a new version is ready, the app says so and offers **Reload**. No tab reloads until the user accepts in
-  that tab, so no edit is lost, and a tab still on the old version keeps working,
-  pages it hasn't opened yet included. When a sync fails, the app also looks for a new version. *(derived from ADR 0026)*
+  data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
+  0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with
+  the data on the device and, except in guest mode, goes on asking who is signed in. *(derived)*
+- **A-17** When a new version is ready, the app says so and offers **Reload** and **Later**. No tab reloads until the user
+  accepts in that tab, so no edit is lost, and a tab still on the old version keeps working, pages it hasn't opened yet
+  included. Later hides the offer in that tab until the next load, or until another tab accepts or a still newer version
+  is ready. The app also looks for a new version when the user comes back to it, when a sync fails and when the server
+  refuses changes. *(derived from ADR 0026)*
 - **A-18** In guest mode, the Account page says that the data is only on this device, that some browsers delete a site's
-  data when it isn't used for a while, and that an account keeps a copy. Where the browser lets the app offer it, there is
-  an **Install** button too. On an iPhone or iPad the page doesn't suggest installing to a guest: the installed app
-  has its own storage there and would open without the guest's data. *(derived)*
+  data when it isn't used for a while, and that an account keeps a copy. Where the browser lets the app offer it, there
+  is an **Install** button too, also for a signed-in user. When the device also holds an account's data (A-9), the page
+  says so, and that logging in to that account keeps a copy. On an iPhone or iPad the page doesn't suggest installing to
+  a guest: the installed app has its own storage there and would open without the guest's data. *(derived)*

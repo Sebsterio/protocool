@@ -153,7 +153,7 @@ a line's values are keyed by metric id *(added by the whole-branch review of M4a
 - **Publishing** (P-31, P-32): `POST /api/library` takes `{ protocol: ProtocolData, allowRepublish: boolean }`. The
   server publishes only the visible targets (without `hidden`), the sources as sent, and the account's name as the
   author. The request schema refuses (400) a protocol with a source that disallows republishing. Until M6 adds the
-  checkbox, the client sends `allowRepublish: true`, its default.
+  checkbox, the client sends `allowRepublish: true`, its default. *(Added 2026-12-24.)*
 
 ### What the schema enforces, and what only the UI does
 The shared Zod schemas check every record on the server and in the client's writes, so the schema rules hold on every
@@ -235,7 +235,8 @@ then the shapes in #161.
   stands: per-record last write wins, tombstones, the outbox, the clamp, the cursor, paging and batching.
 - Nothing stores an archived target's definition (its name, icon, metrics and levels) once no saved protocol holds
   it, nor the labels of removed metrics. So statistics can't label those entries until M6 decides how (user,
-  2026-12-05; #168). Targets archived before then may stay unlabelled.
+  2026-12-05; #168). Targets archived before then may stay unlabelled. *(Decided in
+  [0039](0039-archived-targets.md): an archived target keeps its definition in a record of its own.)*
 - Statistics (S-*) read details and levels as separate sets.
 - From M5 on, any change to these shapes needs a migration.
 - #164 corrects PRODUCT.md's description of the old log entry.

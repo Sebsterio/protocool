@@ -38,3 +38,6 @@ Options considered:
 - The records count towards an account's storage ([0038](0038-account-limits.md)), and account deletion removes them.
 - An app from before this change can't read the new type, so its sync fails until it runs the new version. So this is
   built before the service worker, which could keep an old version open for long (A-17).
+- *(Added 2026-12-24.)* A tab that still runs such an app and empties the device (log out, for example) leaves the
+  archived targets on it, for the next account to take over. Accepted for this version, because no users are expected
+  before v1. [ADR 0022](0022-state-dexie.md)'s last addendum says what the next new table needs.

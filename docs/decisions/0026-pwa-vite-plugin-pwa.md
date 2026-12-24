@@ -1,7 +1,7 @@
 # 0026. PWA: vite-plugin-pwa for the app shell
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-24 (see Amendment)
+- Status: Accepted, amended 2026-12-24 (see the amendments)
 
 ## Context
 PRODUCT.md asks for an installable PWA that works offline after the first visit. Today:
@@ -46,3 +46,16 @@ Facts checked on 2026-12-03:
 The Context gives Safari's eviction as a reason to make installing easy. On an iPhone or iPad the installed app has its own
 storage, so a guest who installs it starts without their data. So the app suggests an account to guests instead
 ([A-18](../spec/general.md)). *(From general knowledge of iOS, not tested; check it on a device when this is built.)*
+
+## Amendment (2026-12-24): the app registers the service worker itself
+As built in M6 ([#343](https://github.com/Sebsterio/protocool/pull/343)). The plugin still builds the service worker
+(`client/vite.config.js`).
+- **Registration is our own,** in `client/src/utils/service-worker.ts` (`injectRegister: false`), and not the plugin's.
+  Once one tab accepts a new version, the plugin's code reloads every tab that offers it, so an edit there would be lost,
+  which [A-17](../spec/general.md) rules out. It also reloads nothing in the tab that installed the first version.
+- **Every tab loads all pages soon after its start** (`preloadPages` in `client/src/containers/pages.ts`), because the
+  files of its version are gone once a new one has replaced it.
+- **A release can't go back to a commit from before the service worker:** browsers that have it would keep the newer app
+  ([README](../../README.md#releases)).
+- **Not tested on a device yet** (2026-12-24): installing on an iPhone, which the amendment above asks for, and Safari and
+  Firefox.

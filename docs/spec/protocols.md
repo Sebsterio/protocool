@@ -40,13 +40,13 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
-  View button. **More** loads the next 20, and hides when none are left. (Today, More fetches the same 20 again.)
+  View button. **More** loads the next 20, and hides when none are left.
 - **P-10** Protocols the user has already saved are greyed out. *(today)*
 - **P-11** Browsing and saving need the network, not an account. An empty library shows an empty list; a failed load
-  shows an error. *(today)*
-- **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and
-  the targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
-  protocol current and goes to the Private list. *(today, except the sources)*
+  shows an error. *(today)* When nothing could be loaded, **Try again** loads the list again. *(derived)*
+- **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and the
+  targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
+  protocol current and goes to the Private list. *(today; showing the sources is P-14's)*
 - **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
   published copy's id, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy on the first edit,
   only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a
@@ -107,12 +107,12 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-25** The name is 1 to 50 characters and unique within the protocol. The description is optional, up to 1000.
   *(today)*
 - **P-26** The icon comes from a fixed set. *(today)*
-- **P-27** Up to 3 metrics (4 today), so a line holds at most 3 values besides its Done box (M-4). Each has a label (1
-  to 30 characters, unique within the target), a type (number or checkbox) and a default value. A new number metric
-  defaults to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole numbers
-  from 0 to 999. Done is built into every line (M-4), so it isn't a metric, and the label "done" is no longer
-  reserved. *(derived)* Changing a metric's type gives it a new identity, so the values stored under the old type count
-  as a removed metric's (M-21) (user, 2026-12-12).
+- **P-27** Up to 3 metrics, so a line holds at most 3 values besides its Done box (M-4). Each has a label (1 to 30
+  characters, unique within the target), a type (number or checkbox) and a default value. A new number metric defaults
+  to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole numbers from 0 to
+  999. Done is built into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved.
+  *(derived)* Changing a metric's type gives it a new identity, so the values stored under the old type count as a
+  removed metric's (M-21) (user, 2026-12-12).
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
   intensity 1 and recovery 1. The order here is the order in the Entry modal (M-10). *(today; the order is derived)*
@@ -124,13 +124,15 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-31** The protocol editor shows **Publish** to signed-in users only. Publishing copies the name, the description,
   the visible targets (not hidden ones) and the sources to the library, as a new copy with the user's name as author.
   The copy can't be changed afterwards: each Publish makes another copy, and v1 has no update and no unpublish. The
-  button reads "Published" until the page reloads. *(today, except the hidden targets and the sources)* The description
-  may be empty. *(today)* A protocol with no visible target can't be published: the server refuses it (user,
-  2026-12-12), and the editor disables Publish, with the reason (M6). When publishing fails, the editor shows the
-  server's message as an alert and offers Publish again. *(today)* An account can publish 10 copies in 24 hours and 50 in
-  total. *(derived; the numbers are provisional)*
-- **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. When it's off, a copy
-  imported from it (and that copy's duplicates) can be edited, but its Publish button is disabled, with the reason.
+  button reads "Published" until the user leaves the editor. *(today; leaving out hidden targets is P-22's, and the
+  sources are P-14's)* The app asks for confirmation first, because publishing can't be taken back, and says when
+  unsaved edits won't be in the copy. *(derived)* The description may be empty. *(today)* A protocol with no visible
+  target can't be published: the server refuses it (user, 2026-12-12), and the editor disables Publish, with the reason.
+  When publishing fails, the editor shows the server's message as an alert and offers Publish again. *(today)* An
+  account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)*
+- **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. *(asking it in P-31's
+  confirmation is derived)* When it's off, a copy imported from it (and that copy's duplicates) can be edited, but its
+  Publish button is disabled, with the reason.
 - **P-36** *(later: v2)* The author can unpublish or update a published protocol. Copies that others saved are theirs:
   they stay, and they don't follow the original. (user, 2026-12-24)
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).

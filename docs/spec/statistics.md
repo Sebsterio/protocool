@@ -25,19 +25,22 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
   nor in the longest streak. The page shows the current streak in days with its first day, the longest one with its
   dates, and a calendar of five weeks, Monday to Sunday, ending with this week. The calendar tells trained, recovering
   and other days apart, not by colour alone, and marks the days after today as none of these. Without a current streak
-  the page shows 0 days and no first day; before the first training day it shows no longest streak either.
+  the page shows 0 days and no first day; before the first training day it shows no longest streak either. Of two equally
+  long streaks, the first is the longest. A day with training that is also a recovery day shows as trained. Entries dated
+  after today don't count yet, here and in the other statistics.
 
 ## Plans completed
 - **S-4** For each day, the done lines divided by all lines, logs included that were never planned: 4 logs and 2 open
   plans make 67%. Levels don't count. (user) *(everything below is derived)* A day without lines has no value. The chart
-  shows the last 14 days, today included, and their total. Future days don't show.
+  shows the last 14 days, today included, and their total. Future days don't show. It says 100% only when every line is
+  done. A line with only values of a removed metric (S-10) counts here.
 
 ## By target
 - **S-9** A menu picks the target: the current protocol's targets in their order, hidden ones included, then
   **Archived**. *(everything below is derived)* Archived lists every archived target that has entries
   ([ADR 0039](../decisions/0039-archived-targets.md)), with its name as it was when it was archived, and its protocol's
-  name when that isn't the current one. The first target is picked when the page opens. A target without number metrics
-  says that it has no values to chart.
+  name when that isn't the current one, sorted by the target's name. The first target is picked when the page opens. A
+  target without number metrics says that it has no numbers to chart.
 - **S-5** Volume: a line's volume is the product of its number metrics, and a day's is the sum over its logs. Empty and
   zero values are left out of the product, so 3 sets of 10 with 0 kg count 30. A week runs from Monday to Sunday and
   adds up its days. (user) The rule is the same for every target, also where the product means little, as with
@@ -45,6 +48,6 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
   the last 14 days, and Weekly, the last 8 weeks with this week so far. A line with no value left has a volume of 0, and
   so has a day or a week without logs. Checkboxes don't count.
 - **S-6** Highest per day: for one metric, the highest value in a day's logs (user). *(everything below is derived)*
-  Buttons pick the metric. The chart covers the last 8 weeks. Empty and zero values are left out here too, and a day
-  with no value has no point.
+  Buttons pick the metric; at first it is the last one that has values, such as kg. The chart covers the last 8 weeks
+  (56 days, today included). Empty and zero values are left out here too, and a day with no value has no point.
 - **S-10** Both use the target's current metrics. Values of a removed metric (M-21) don't count. *(derived)*

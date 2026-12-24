@@ -40,4 +40,4 @@ The numbers are in `server/limits.ts`.
 - The sync panel says that changes were refused, not that the storage is full.
 - A person with several accounts can use more: sign-up is limited only per IP address.
 - The library shows the 20 newest copies, so one account can still fill it within two days. That belongs to the hardened
-  public library on the roadmap.
+  public library on the roadmap. *(2026-12-24: it now loads 20 at a time (P-9), so this is about its first page.)*

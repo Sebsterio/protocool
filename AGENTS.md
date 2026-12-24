@@ -42,7 +42,7 @@ npm workspaces `server/`, `client/` and `shared/`, all TypeScript (strict, no JS
 - Server (`server/`): Express API; its layout, `.env` variables and run modes are in `.claude/rules/server.md`.
 - Client (`client/src/`, Vite + React): `data/` Dexie layer (the only code touching IndexedDB), `sync/`, `api/`,
   `contexts/`, `containers/*` pages and features (`x.page.tsx` is a route's page; `x.container.tsx` connects data and
-  contexts to the presentational `x.tsx`), `components/*`, `style/`.
+  contexts to the presentational `x.tsx`), `components/*`, `style/`, `utils/` (incl. the service worker's registration).
 - Tests: `test/api`, `test/e2e`, `shared/test`, `client/test/unit` (incl. `data/`, `sync/`), `client/test/component`.
 
 ## Commands (more in the README)
