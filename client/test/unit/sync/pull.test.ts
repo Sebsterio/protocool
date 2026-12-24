@@ -503,6 +503,32 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		});
 	});
 
+	it("#135: an answer that comes after another tab's for the same change doesn't bring this device's version back", async () => {
+		await saveProtocol(ID_A, protocolData("Mine"));
+		const mine = (await db.protocols.get(ID_A))!.hlc;
+		const theirs = shiftStamp(mine, -1000);
+		fake.push(0, async (request) => {
+			// The other tab's answer: another device's version won
+			await db.outbox.clear();
+			await db.protocols.put({
+				id: ID_A,
+				hlc: theirs,
+				deleted: false,
+				data: protocolData("Theirs"),
+			});
+			const answer = storedFrom(1)(request);
+			const cut = clampHlc(mine, parseHlc(mine).wall - 120_000);
+			return { ...answer, changes: answer.changes.map((change) => ({ ...change, hlc: cut })) };
+		});
+		fake.nothingNewAfter(1);
+		harness.start();
+		await syncNow();
+		expect(await db.protocols.get(ID_A)).toMatchObject({
+			hlc: theirs,
+			data: protocolData("Theirs"),
+		});
+	});
+
 	it("#135: a server restored from a backup doesn't replace newer local data", async () => {
 		await saveProtocol(ID_A, protocolData("Local"));
 		const local = (await db.protocols.get(ID_A))!.hlc;
@@ -515,8 +541,9 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		fake.nothingNewAfter(7);
 		harness.start();
 		await syncNow();
-		fake.pull(7, page([live(1, ID_A, "From the backup", shiftStamp(local, -5000))], 1));
-		fake.nothingNewAfter(1);
+		// Also when its revision is new: another device has pushed since the restore
+		fake.pull(7, page([live(8, ID_A, "From the backup", shiftStamp(local, -5000))], 8));
+		fake.nothingNewAfter(8);
 		await syncNow();
 		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: local, data: protocolData("Local") });
 	});

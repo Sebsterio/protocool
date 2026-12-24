@@ -119,7 +119,8 @@ async function applyPulledChange(change: PulledChange, isAnswered: boolean) {
 	if (pending && pending.hlc >= change.hlc) return; // ours is newer and will be pushed
 	const table = db.recordTables[change.type];
 	const local = await table.get(change.id);
-	// A page that was read before the push, in another tab, holds only earlier revisions
+	// Another tab may bring a page that was read before the push. Its revisions are earlier, and mostly at or below this
+	// one; a later one can bring the older version back until the record itself comes
 	const isWinner =
 		isAnswered || (local?.answeredAfter !== undefined && change.rev > local.answeredAfter);
 	if (local?.hlc === change.hlc) {

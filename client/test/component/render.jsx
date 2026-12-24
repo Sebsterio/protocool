@@ -70,13 +70,18 @@ const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}
 	);
 };
 
-// Answers the session lookup; resolves when the app has asked.
-const answerSession = (user) => {
+// Answers the session lookup, or fails it when the server `isUnreachable` (a promise: once that
+// resolves); resolves when the app has asked.
+const answerSession = (user, isUnreachable) => {
 	let asked;
 	const answered = new Promise((resolve) => (asked = resolve));
 	server.use(
-		http.get("*/api/auth/get-session", () => {
+		http.get("*/api/auth/get-session", async () => {
 			asked();
+			if (isUnreachable) {
+				await isUnreachable;
+				return HttpResponse.error();
+			}
 			return HttpResponse.json(user ? { user, session: { id: "s1" } } : null);
 		})
 	);
@@ -115,9 +120,12 @@ export const renderShell = async (url = "/", { user = null } = {}) => {
 // Renders one component `ui` (a component function) at `url`, mounted on the route pattern `path` (default: the
 // url itself), without the guards. `Startup` is a component beside it that renders nothing, for what the app starts once
 // and keeps when the device's data is replaced.
-export const renderAt = async (ui, { url = "/", path = url, user = null, Startup } = {}) => {
+export const renderAt = async (
+	ui,
+	{ url = "/", path = url, user = null, isUnreachable = false, Startup } = {}
+) => {
 	const Ui = ui;
-	const answered = answerSession(user);
+	const answered = answerSession(user, isUnreachable);
 	const { promise: loaded, resolve } = Promise.withResolvers();
 	const utils = render(
 		wrap(

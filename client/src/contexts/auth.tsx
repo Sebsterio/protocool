@@ -170,8 +170,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
 	const unconfirmedDeletion = useRef<string | null>(null);
 
+	// The start couldn't reach the server, and nothing has told since who the user is
+	const isUnanswered = useRef(false);
+
 	const setSessionUser = useCallback((next: SessionUser | null) => {
 		decisions.current++;
+		isUnanswered.current = false;
 		userRef.current = next;
 		setUser(next);
 	}, []);
@@ -212,9 +216,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				const isGuest = (await getMode()) === "guest";
 				if (isOvertaken()) return overtaken();
 				// Signed in before, but no session (#124) or another account's (#222) now: say so, keep the local data and the
-				// outbox. When the data is gone too, there is nothing left to sync.
+				// outbox. When the data is gone too, there is nothing left to sync. After a start without an answer (#225), the
+				// device's account is all that is known of who was signed in.
 				const previous = userRef.current;
-				if (previous && previous.id === owner && session?.id !== owner)
+				const wasOwner = previous ? previous.id === owner : isUnanswered.current && !isGuest;
+				if (owner && wasOwner && session?.id !== owner)
 					showAlert(
 						session
 							? SESSION_REPLACED
@@ -249,10 +255,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		if (follows === 0) return;
 		let stopped = false;
 		let retry: ReturnType<typeof setTimeout> | undefined;
+		// From the start: a request from before the connection came back may hang
+		window.addEventListener("online", follow);
 		void lookUp().then((isDone) => {
-			if (isDone || stopped) return;
-			retry = setTimeout(follow, LOOKUP_RETRY_MS);
-			window.addEventListener("online", follow);
+			if (stopped) return;
+			if (isDone) window.removeEventListener("online", follow);
+			else retry = setTimeout(follow, LOOKUP_RETRY_MS);
 		});
 		return () => {
 			stopped = true;
@@ -299,14 +307,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	}, [follow, setSessionUser, userId]);
 
 	// The first lookup. A session without account mode (the database was cleared, the browser dropped it) joins the
-	// account like a sign-in.
+	// account like a sign-in. When the server can't be reached, the app opens with the device's data, and the lookup is
+	// made again until there is an answer, so that the sync starts without a reload (#225). A guest has nothing to sync.
 	useEffect(() => {
 		let cancelled = false;
 		(async () => {
 			try {
-				const session = await authApi.getSession();
+				const session = await authApi.getSession().catch(() => undefined);
 				if (cancelled) return;
 				const mode = await getMode();
+				if (session === undefined) {
+					setIsLoading(false);
+					// Unless the user has signed in or chosen guest mode meanwhile
+					if (mode === "guest" || userRef.current) return;
+					isUnanswered.current = true;
+					follow();
+					return;
+				}
 				// Loading ends only once the session user is set (or there is none), so a signed-in start never shows the
 				// signed-out screens
 				if (!session) {
@@ -335,7 +352,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [setSessionUser, showAlert, abandon]);
+	}, [setSessionUser, showAlert, abandon, follow]);
 
 	const join = useCallback(
 		async (user: SessionUser) => {
@@ -371,6 +388,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[lookUp]
 	);
 
+	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
+	const clearSessionAlerts = useCallback(() => {
+		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
+	}, [clearAlert]);
+
 	const continueAsGuest = useCallback(async () => {
 		const device = await readShownDevice();
 		// Guest mode would stop the sync of an account that is signed in again. Without an owner there is nothing to ask
@@ -384,7 +406,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			follow(); // another tab has changed the device
 			throw error;
 		}
-	}, [follow, lookUpBriefly, setSessionUser, userId]);
+		clearSessionAlerts();
+	}, [clearSessionAlerts, follow, lookUpBriefly, setSessionUser, userId]);
 
 	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so
 	// only the server can end it: if signing out fails (offline, server down) the user stays signed in and sees an
@@ -492,8 +515,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (userId() !== null) throw new Error(SIGNED_IN_AGAIN);
 			if (!isKnown) throw new Error(SESSION_UNKNOWN);
 			if ((await clearLocalData(device, agreed)) !== "cleared") throw new Error(DEVICE_CHANGED);
+			clearSessionAlerts();
 		},
-		[lookUpBriefly, userId]
+		[clearSessionAlerts, lookUpBriefly, userId]
 	);
 
 	const value = useMemo(
