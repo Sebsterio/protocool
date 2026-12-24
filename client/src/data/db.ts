@@ -21,7 +21,7 @@ interface StoredRecord<Data = unknown> {
 	 */
 	stampedAs?: Hlc;
 	/**
-	 * The server has answered for this version, and its record comes on a later page, with a revision after this one: that
+	 * The server has answered for this version, and if its record is still to come, it has a revision after this one: that
 	 * record replaces this version, also with an earlier stamp (#135). Every write and every pulled version clears it.
 	 */
 	answeredAfter?: number;

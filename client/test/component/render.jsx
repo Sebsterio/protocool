@@ -70,14 +70,18 @@ const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}
 	);
 };
 
-// Answers the session lookup, or fails it when the server `isUnreachable`; resolves when the app has asked.
+// Answers the session lookup, or fails it when the server `isUnreachable` (a promise: once that
+// resolves); resolves when the app has asked.
 const answerSession = (user, isUnreachable) => {
 	let asked;
 	const answered = new Promise((resolve) => (asked = resolve));
 	server.use(
-		http.get("*/api/auth/get-session", () => {
+		http.get("*/api/auth/get-session", async () => {
 			asked();
-			if (isUnreachable) return HttpResponse.error();
+			if (isUnreachable) {
+				await isUnreachable;
+				return HttpResponse.error();
+			}
 			return HttpResponse.json(user ? { user, session: { id: "s1" } } : null);
 		})
 	);

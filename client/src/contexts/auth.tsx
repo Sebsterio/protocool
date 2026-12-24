@@ -255,10 +255,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		if (follows === 0) return;
 		let stopped = false;
 		let retry: ReturnType<typeof setTimeout> | undefined;
+		// From the start: a request from before the connection came back may hang
+		window.addEventListener("online", follow);
 		void lookUp().then((isDone) => {
-			if (isDone || stopped) return;
-			retry = setTimeout(follow, LOOKUP_RETRY_MS);
-			window.addEventListener("online", follow);
+			if (stopped) return;
+			if (isDone) window.removeEventListener("online", follow);
+			else retry = setTimeout(follow, LOOKUP_RETRY_MS);
 		});
 		return () => {
 			stopped = true;
@@ -386,6 +388,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[lookUp]
 	);
 
+	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
+	const clearSessionAlerts = useCallback(() => {
+		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
+	}, [clearAlert]);
+
 	const continueAsGuest = useCallback(async () => {
 		const device = await readShownDevice();
 		// Guest mode would stop the sync of an account that is signed in again. Without an owner there is nothing to ask
@@ -399,7 +406,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			follow(); // another tab has changed the device
 			throw error;
 		}
-	}, [follow, lookUpBriefly, setSessionUser, userId]);
+		clearSessionAlerts();
+	}, [clearSessionAlerts, follow, lookUpBriefly, setSessionUser, userId]);
 
 	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so
 	// only the server can end it: if signing out fails (offline, server down) the user stays signed in and sees an
@@ -507,8 +515,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			if (userId() !== null) throw new Error(SIGNED_IN_AGAIN);
 			if (!isKnown) throw new Error(SESSION_UNKNOWN);
 			if ((await clearLocalData(device, agreed)) !== "cleared") throw new Error(DEVICE_CHANGED);
+			clearSessionAlerts();
 		},
-		[lookUpBriefly, userId]
+		[clearSessionAlerts, lookUpBriefly, userId]
 	);
 
 	const value = useMemo(

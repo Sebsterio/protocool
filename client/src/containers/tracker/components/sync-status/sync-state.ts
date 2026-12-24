@@ -4,7 +4,7 @@ export type SyncState =
 	| { kind: "off" }
 	/**
 	 * The device holds an account's data, but the app doesn't know that its user is signed in: the session ended, the app
-	 * started offline, or the server turned the last sync away. Nothing syncs by itself.
+	 * started offline, or the server turned the last sync away. Nothing syncs until it does.
 	 */
 	| { kind: "unconfirmed"; unsent: number }
 	/** The server refused changes: they aren't sent again before the app's next start. `unsent`: the others. */

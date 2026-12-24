@@ -1,5 +1,6 @@
 // Signing in and out, and deleting the account, with the local data (the successors of the Redux logout and
 // closeAccount thunk tests: #36 sign-out failures, #44 absolute paths, the delete flow).
+import { useAlert } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { db } from "@/data/db.ts";
 import { readDevice } from "@/data/device.ts";
@@ -754,6 +755,83 @@ describe("a start while the server can't be reached", () => {
 		expect(await screen.findByText(/signed in to another account now/)).toBeVisible();
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("#225: signs in once the browser is back online, also while an earlier lookup hangs", async () => {
+		await startAccount();
+		await start();
+		await flushIo();
+		let asked = 0;
+		server.use(
+			http.get("*/api/auth/get-session", async () => {
+				asked++;
+				await delay("infinite");
+			})
+		);
+		globalThis.dispatchEvent(new Event("online"));
+		await waitFor(() => expect(asked).toBe(1));
+		await backOnline(user);
+		await waitFor(
+			() => expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible(),
+			{ timeout: 2000 }
+		);
+	});
+
+	it("#225: says only once that the session has ended", async () => {
+		await startAccount();
+		let refresh;
+		let clearAlert;
+		const Probe = () => {
+			({ refresh } = useAuth());
+			({ clearAlert } = useAlert());
+			return null;
+		};
+		await renderAt(Account, { url: "/account", isUnreachable: true, Startup: Probe });
+		await backOnline(null);
+		expect(await screen.findByText(/session has expired/)).toBeVisible();
+		await act(async () => clearAlert());
+		await act(refresh);
+		expect(screen.queryByText(/session has expired/)).toBeNull();
+	});
+
+	it("#225: a user who chooses guest mode first isn't told that the session has ended", async () => {
+		await startAccount();
+		await start();
+		await flushIo();
+		answerSession(null); // back, but the browser says nothing
+		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		await flushIo();
+		expect(await getMode()).toBe("guest");
+		expect(screen.queryByText(/session has expired/)).toBeNull();
+	});
+
+	it("#225: a start whose lookup fails after a sign-in leaves the user signed in", async () => {
+		await startAccount();
+		const first = Promise.withResolvers();
+		let user1;
+		let signIn;
+		const Probe = () => {
+			({ signIn, user: user1 } = useAuth());
+			return null;
+		};
+		const rendered = renderAt(Account, {
+			url: "/account",
+			user,
+			isUnreachable: first.promise,
+			Startup: Probe,
+		});
+		await waitFor(() => expect(signIn).toBeDefined());
+		server.use(
+			http.post("*/api/auth/sign-in/email", () =>
+				HttpResponse.json({ user: { ...user, email: "ann@example.com" }, token: "t" })
+			)
+		);
+		await act(() => signIn({ email: "ann@example.com", password: "secret-pass-1" }));
+		first.resolve();
+		await rendered;
+		await flushIo();
+		expect(user1).toMatchObject(user);
 	});
 
 	it("#225, A-6: a guest's start asks once, and never says that a session has ended", async () => {
