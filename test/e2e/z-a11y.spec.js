@@ -23,6 +23,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
 //   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
 //   background found, that would be a measured contrast that's too low.
+// - The lines of the selected cell (T-16), whose pill lies over other cells. They have the colours of the other cells' lines.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
 const isCoveredElsewhere = (node) =>
 	node.any.some(
@@ -36,6 +37,7 @@ const isCoveredElsewhere = (node) =>
 				(node.html.includes('class="pill__line') ||
 					node.html.includes('class="pill__more') ||
 					node.html.includes('class="level-button__'))) ||
+			(data?.messageKey === "bgOverlap" && node.html.includes('class="pill__line')) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);
 
@@ -197,6 +199,10 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.expectLevel("core", 0, "done");
 	await days.expectLevel("arms", 1, "planned");
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
+
+	// The selected pill, its row's header and its date (T-16, T-17)
+	await days.press("core", 0);
+	expect(await violatedRules(page, "tracker-selected")).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {
@@ -220,7 +226,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.expectPicking(true);
 	expect(await violatedRules(page, "pick-banner")).toEqual([]);
 
-	await days.open("back", 0);
+	await days.press("back", 0);
 	await expect(modal.confirm).toBeVisible();
 	expect(await violatedRules(page, "confirmation")).toEqual([]);
 	await page.keyboard.press("Escape"); // back to picking

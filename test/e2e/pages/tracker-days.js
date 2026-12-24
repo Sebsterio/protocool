@@ -23,8 +23,15 @@ export class TrackerDays {
 		return this.column(offset).getByRole("button", { name, includeHidden: true });
 	}
 
-	async open(target, offset) {
+	/** One press: selects the cell, or picks it in the pick mode (T-14, D-1). */
+	async press(target, offset) {
 		await this.cell(target, offset).click();
+	}
+
+	/** Opens the Entry modal: the second press on the same cell does (T-14). */
+	async open(target, offset) {
+		await this.press(target, offset);
+		await this.press(target, offset);
 	}
 
 	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1)
@@ -32,7 +39,7 @@ export class TrackerDays {
 		await this.open(target, offset);
 		await modal.duplicate();
 		await modal.expectPicking(true);
-		await this.open(toTarget, toOffset);
+		await this.press(toTarget, toOffset);
 		await modal.expectPicking(false);
 	}
 

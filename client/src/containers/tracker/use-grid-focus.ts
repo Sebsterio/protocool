@@ -18,10 +18,19 @@ interface GridFocusOptions {
 	inView: ColumnRange | null;
 	/** Today's local date. */
 	today: string;
+	/** The arrow keys move the focus to this cell. */
+	onMove: (cell: CellRef) => void;
 }
 
 /** The keyboard in the grid of cells (T-12): one Tab stop, and the arrow keys move between the cells. */
-export const useGridFocus = ({ cellWidth, dates, targetIds, inView, today }: GridFocusOptions) => {
+export const useGridFocus = ({
+	cellWidth,
+	dates,
+	targetIds,
+	inView,
+	today,
+	onMove,
+}: GridFocusOptions) => {
 	const [lastCell, setLastCell] = useState<CellRef | null>(null);
 	const [hasFocus, setHasFocus] = useState(false);
 	// A cell to focus as soon as it is drawn
@@ -85,12 +94,14 @@ export const useGridFocus = ({ cellWidth, dates, targetIds, inView, today }: Gri
 		// With the key held down, the next step can come before the last one's cell is drawn
 		const from = pending.current ?? tabStop;
 		if (isOnTable && !pending.current) {
+			onMove(from);
 			focusCell(from);
 			return;
 		}
 		const targetId = targetIds[targetIds.indexOf(from.targetId) + step.y];
 		if (targetId === undefined) return;
 		const { date } = getDateInfo(fromLocalDate(from.date), step.x);
+		onMove({ date, targetId });
 		focusCell({ date, targetId });
 	};
 

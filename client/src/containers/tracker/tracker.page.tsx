@@ -24,13 +24,28 @@ interface TrackerPageProps {
 	sizes: TrackerSizes;
 	/** The target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
-	/** A click on a cell: opens it, or picks it as Duplicate's destination. */
-	openCell: (cell: CellRef) => void;
+	/** How many lines the selected pill has room for (T-16). */
+	selectedLines: number;
+	selected: CellRef | null;
+	/** A press on a cell: selects it, opens it when it is selected, or picks it as Duplicate's destination. */
+	pressCell: (cell: CellRef) => void;
+	longPressCell: (cell: CellRef) => void;
+	/** The arrow keys move the focus to this cell. */
+	leaveCell: (next: CellRef) => void;
 	/** Duplicate's pick mode is on (D-1). */
 	isPickingDate: boolean;
 }
 
-const TrackerPage = ({ sizes, targetsExpanded, openCell, isPickingDate }: TrackerPageProps) => {
+const TrackerPage = ({
+	sizes,
+	targetsExpanded,
+	selectedLines,
+	selected,
+	pressCell,
+	longPressCell,
+	leaveCell,
+	isPickingDate,
+}: TrackerPageProps) => {
 	const { cellWidth } = sizes;
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
@@ -102,54 +117,68 @@ const TrackerPage = ({ sizes, targetsExpanded, openCell, isPickingDate }: Tracke
 		targetIds: targets.map((target) => target.id),
 		inView,
 		today,
+		onMove: leaveCell,
 	});
+	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 
 	return (
-		<TrackerTable
-			hasCells={!!tabStop}
-			handlers={tableHandlers}
-			tableRef={tableRef}
-			setFirstDayRendered={setFirstDayRendered}
-			setInView={setInView}
-			sizes={sizes}
-			sideColumn={
-				<Side
-					protocol={protocol}
-					isExpanded={targetsExpanded}
-					isPickingDate={isPickingDate}
-					isLow={sizes.lines === 1}
-				/>
-			}
-		>
-			{dates.map((date) => (
-				<Day
-					date={date}
-					isToday={date === today}
-					// Not the offset from today: when the days move after midnight, a cell keeps its date, and the focus
-					key={date}
-					targets={targets}
-					byCell={byCell}
-					byTarget={byTarget}
-					openCell={openCell}
-					isPickingDate={isPickingDate}
-					lineCount={sizes.lines}
-					tabStopTargetId={tabStop?.date === date ? tabStop.targetId : null}
-					onCellFocus={onCellFocus}
-				/>
-			))}
-			{/* The page is drawn by column, but a grid is made of rows: these empty ones take in the cells */}
-			{tabStop && (
-				<div role="grid" aria-label="Entries by day">
-					{targets.map(({ id }) => (
-						<div
-							role="row"
-							key={id}
-							aria-owns={dates.map((date) => trackerGridCellId(date, id)).join(" ")}
-						/>
-					))}
-				</div>
-			)}
-		</TrackerTable>
+		<>
+			<TrackerTable
+				hasCells={!!tabStop}
+				handlers={tableHandlers}
+				tableRef={tableRef}
+				setFirstDayRendered={setFirstDayRendered}
+				setInView={setInView}
+				sizes={sizes}
+				sideColumn={
+					<Side
+						protocol={protocol}
+						isExpanded={targetsExpanded}
+						isPickingDate={isPickingDate}
+						isLow={sizes.lines === 1}
+						selectedTargetId={selectedTarget?.id ?? null}
+					/>
+				}
+			>
+				{dates.map((date) => (
+					<Day
+						date={date}
+						isToday={date === today}
+						// Not the offset from today: when the days move after midnight, a cell keeps its date, and the focus
+						key={date}
+						targets={targets}
+						byCell={byCell}
+						byTarget={byTarget}
+						pressCell={pressCell}
+						longPressCell={longPressCell}
+						isPickingDate={isPickingDate}
+						lineCount={sizes.lines}
+						selectedLines={selectedLines}
+						selectedTargetId={selected?.date === date ? (selectedTarget?.id ?? null) : null}
+						tabStopTargetId={tabStop?.date === date ? tabStop.targetId : null}
+						onCellFocus={onCellFocus}
+					/>
+				))}
+				{/* The page is drawn by column, but a grid is made of rows: these empty ones take in the cells */}
+				{tabStop && (
+					<div role="grid" aria-label="Entries by day">
+						{targets.map(({ id }) => (
+							<div
+								role="row"
+								key={id}
+								aria-owns={dates.map((date) => trackerGridCellId(date, id)).join(" ")}
+							/>
+						))}
+					</div>
+				)}
+			</TrackerTable>
+			{/* Not a status role, which is the toast's */}
+			<p className="sr-only" aria-live="polite">
+				{selected &&
+					selectedTarget &&
+					`Selected: ${selectedTarget.name}, ${fromLocalDate(selected.date).toDateString()}`}
+			</p>
+		</>
 	);
 };
 

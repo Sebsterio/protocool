@@ -357,13 +357,14 @@ describe("The Delete toast's Undo (M-17)", () => {
 	it("M-17: #212: the first toast's timer can't remove the toast of a second Delete", async () => {
 		const { container, user, seeded } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
-		// The first toast's time runs out right after the second one is in the page, before React has run the first one's
+		await wait(5_000); // half of the first toast's time
+		// The rest of it runs out right after the second one is in the page, before React has run the first one's
 		// cleanup. `act` would run it at once, so this goes without, as in a browser
 		const ranOut = Promise.withResolvers();
 		const observer = new globalThis.MutationObserver(() => {
 			if (!toast()?.textContent.includes("Wed Dec 09 2026")) return;
 			observer.disconnect();
-			vi.advanceTimersByTime(10_000);
+			vi.advanceTimersByTime(5_000);
 			ranOut.resolve();
 		});
 		observer.observe(globalThis.document.body, { childList: true, subtree: true });

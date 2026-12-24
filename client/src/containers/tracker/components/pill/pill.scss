@@ -38,8 +38,11 @@
 	// A planned level and its tail differ in colour from a done one (T-6, T-7).
 	&--recovery {
 		background: linear-gradient(to right, var(--color-done), var(--color-cell-empty));
-		background-size: calc(var(--background-width-multiplier) * var(--cell-width)) 100%;
-		background-position-x: calc(var(--background-pos-x-multiplier) * var(--cell-width) * -1);
+		// Each day is as wide as the pill, which can be the selected one. A position in percent is a part of what overflows
+		background-size: calc(var(--background-width-multiplier) * 100%) 100%;
+		background-position-x: calc(
+			100% * var(--background-pos-x-multiplier) / max(var(--background-width-multiplier) - 1, 1)
+		);
 	}
 
 	&--recovery-planned {
@@ -54,11 +57,35 @@
 		background: var(--color-planned);
 	}
 
-	&--selecting {
+	&--picking {
 		filter: saturate(0.25);
 
 		&:hover {
 			filter: brightness(1.2);
+		}
+	}
+
+	// Larger than its cell, over the cells around it (T-16). It grows down for more lines
+	&--selected {
+		position: absolute;
+		left: 50%;
+		translate: -50%;
+		top: calc((1 - var(--selected-growth)) / 2 * 100%);
+		width: max-content;
+		min-width: calc(var(--selected-growth) * var(--cell-width));
+		max-width: var(--selected-max-width);
+		height: auto;
+		min-height: calc(var(--selected-growth) * var(--cell-height));
+		box-shadow:
+			0 0 0 2px var(--color-accent),
+			0 4px 14px 2px var(--color-cell-hover-shadow);
+		transition: none; // its place is measured, to scroll it into view
+
+		&:hover {
+			transform: none;
+			box-shadow:
+				0 0 0 2px var(--color-accent),
+				0 4px 14px 2px var(--color-cell-hover-shadow);
 		}
 	}
 
@@ -117,6 +144,20 @@
 		&--signed {
 			padding-right: $sign-size;
 			box-sizing: border-box;
+		}
+	}
+
+	// These lines set the pill's size
+	&--selected &__details {
+		position: static;
+		height: auto;
+		padding-block: calc(9px * var(--tracker-scale));
+		padding-left: calc(6px * var(--tracker-scale));
+		padding-right: calc(6px * var(--tracker-scale));
+		box-sizing: border-box;
+
+		&--signed {
+			padding-right: calc($sign-size + 6px * var(--tracker-scale));
 		}
 	}
 

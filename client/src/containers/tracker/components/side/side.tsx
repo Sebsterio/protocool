@@ -15,9 +15,11 @@ interface SideProps {
 	isPickingDate: boolean;
 	/** The rows are one line high (A-20). */
 	isLow: boolean;
+	/** The selected cell's row, whose header grows (T-17). */
+	selectedTargetId: string | null;
 }
 
-const Side = ({ protocol, isExpanded, isPickingDate, isLow }: SideProps) => {
+const Side = ({ protocol, isExpanded, isPickingDate, isLow, selectedTargetId }: SideProps) => {
 	const targets = visibleTargets(protocol);
 	const [lastFocused, setLastFocused] = useState<string | null>(null);
 	// The row headers are one Tab stop, and the arrow keys move between them (T-12)
@@ -57,6 +59,7 @@ const Side = ({ protocol, isExpanded, isPickingDate, isLow }: SideProps) => {
 								isExpanded={isExpanded}
 								isPickingDate={isPickingDate}
 								isLow={isLow}
+								isSelected={target.id === selectedTargetId}
 								isTabStop={target.id === tabStop?.id}
 								onFocus={() => setLastFocused(target.id)}
 							/>

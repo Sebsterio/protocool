@@ -312,7 +312,7 @@ test.describe("Guest", () => {
 		const tracker = new TrackerPage(page);
 		await tracker.addEntry({ target: "arms", level: "Light" });
 		await tracker.expectEntry("arms");
-		await tracker.todayCell("arms").click();
+		await new TrackerDays(page).open("arms", 0);
 		const modal = new EntryModal(page);
 		await modal.duplicate();
 		await expect(modal.pickBanner).toBeVisible();

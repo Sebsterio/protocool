@@ -2,10 +2,13 @@ import type { CellRef } from "@/contexts/modal";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
+import { useLayoutEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
-import { trackerCellId } from "@/utils/tracker-cell";
+import { revealTrackerCell, trackerCellId } from "@/utils/tracker-cell";
+
+import { useLongPress } from "../../use-long-press";
 
 import { cellName, getIntensity, getRecoveryLevelStyles, shownLines } from "./pill.utils";
 
@@ -18,8 +21,11 @@ export interface PillProps {
 	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
 	entry?: EntryData;
 	recoveryLevel: RecoveryLevel | null;
-	/** Opens the cell, or picks it as Duplicate's destination; its entry is read then. */
-	openCell: (cell: CellRef) => void;
+	/** Selects the cell, opens it, or picks it as Duplicate's destination; its entry is read then. */
+	pressCell: (cell: CellRef) => void;
+	longPressCell: (cell: CellRef) => void;
+	/** The pill is larger, over its neighbours (T-16). */
+	isSelected: boolean;
 	isPickingDate: boolean;
 	/** How many lines there is room for (A-20). */
 	lineCount: number;
@@ -36,7 +42,9 @@ const Pill = ({
 	target,
 	entry,
 	recoveryLevel,
-	openCell,
+	pressCell,
+	longPressCell,
+	isSelected,
 	isPickingDate,
 	lineCount,
 	isTabStop,
@@ -49,7 +57,8 @@ const Pill = ({
 
 	let pillClass = "pill";
 	let pillStyles: CSSProperties = {};
-	if (isPickingDate) pillClass += " pill--selecting";
+	if (isSelected) pillClass += " pill--selected";
+	if (isPickingDate) pillClass += " pill--picking";
 	if (state) pillClass += ` pill--activity pill--${state}`;
 	else if (tail) {
 		pillClass += ` pill--recovery pill--recovery-${tail.done ? "done" : "planned"}`;
@@ -59,15 +68,29 @@ const Pill = ({
 	const lines = shownLines(target, entry, lineCount);
 	const hasNote = !!entry?.notes;
 
+	const pressHandlers = useLongPress(
+		() => pressCell({ date, targetId: target.id }),
+		// In the pick mode every press picks at once (T-15)
+		isPickingDate ? undefined : () => longPressCell({ date, targetId: target.id })
+	);
+
+	// The selected pill shows in full, also when it grows for new lines (T-16)
+	const pill = useRef<HTMLButtonElement>(null);
+	const shownCount = lines.shown.length;
+	useLayoutEffect(() => {
+		if (isSelected && pill.current) revealTrackerCell(pill.current);
+	}, [isSelected, shownCount]);
+
 	return (
 		<button
 			type="button"
+			ref={pill}
 			id={trackerCellId(date, target.id)}
 			tabIndex={isTabStop ? 0 : -1}
 			className={pillClass}
 			style={pillStyles}
 			onFocus={() => onFocus({ date, targetId: target.id })}
-			onClick={() => openCell({ date, targetId: target.id })}
+			{...pressHandlers}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}

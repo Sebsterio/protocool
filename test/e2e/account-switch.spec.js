@@ -8,6 +8,7 @@ import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 import { createUser, replaceSession, sessionUserId } from "./pages/session.js";
+import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 const NOTHING_DONE = "Nothing was done: the account in this browser changed in another tab.";
@@ -145,6 +146,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 			app: new App(other),
 			account: new AccountPage(other),
 			tracker: new TrackerPage(other),
+			days: new TrackerDays(other),
 			modal: new EntryModal(other),
 		};
 		await second.account.goto();
@@ -182,7 +184,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		watch,
 	}) => {
 		const { second, bob, change } = await setUp({ page, context, request, baseURL, watch });
-		await second.tracker.todayCell("chest").click();
+		await second.days.open("chest", 0);
 		await expect(second.modal.dialog).toBeVisible();
 		await change();
 
@@ -207,7 +209,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		);
 		await change();
 
-		await second.tracker.todayCell("arms").click();
+		await second.days.open("arms", 0);
 		await second.modal.tapLevel("Light");
 		await expect(second.app.alertText()).toHaveText(NOTHING_SAVED);
 		await expect(second.modal.dialog).toBeVisible();

@@ -249,7 +249,7 @@ export class TrackerPage {
 
 	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
 	async addEntry({ target, level }) {
-		await this.todayCell(target).click();
+		await new TrackerDays(this.page).open(target, 0);
 		await expect(this.modalTitle).toHaveText("Add entry");
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		await this.page.getByRole("button", { name: new RegExp(`^${level} Recovery:`) }).click();
@@ -262,6 +262,59 @@ export class TrackerPage {
 
 	async expectNoEntry(target) {
 		await expect(this.todayCell(target)).not.toHaveClass(/pill--activity/);
+	}
+
+	// ---------------- Selection (T-14 to T-17) ----------------
+
+	get selectedPill() {
+		return this.table.locator(".pill--selected");
+	}
+
+	async selectToday(target) {
+		await this.todayCell(target).click();
+		await this.expectSelected(target);
+	}
+
+	async expectSelected(target) {
+		// eslint-disable-next-line no-restricted-syntax -- #34: the target name is escaped
+		await expect(this.selectedPill).toHaveAccessibleName(new RegExp("^" + RegExp.escape(target)));
+	}
+
+	async expectNoneSelected() {
+		await expect(this.selectedPill).toHaveCount(0);
+	}
+
+	/** The selected cell's pill, its row's header and its date. */
+	async selectedSizes() {
+		return this.table.evaluate((table) => {
+			const size = (selector) => {
+				const { width, height } = table.querySelector(selector).getBoundingClientRect();
+				return { width, height };
+			};
+			return {
+				pill: size(".pill--selected"),
+				header: size(".tracker-target--selected"),
+				date: size(".tracker-column--selected .tracker-column__head"),
+			};
+		});
+	}
+
+	async expectSelectedInView() {
+		expect(await this.hiddenPart(this.selectedPill)).toBeLessThan(1);
+	}
+
+	async expectToast(text) {
+		await expect(this.page.locator(".toast")).toContainText(text);
+	}
+
+	/** Touches the cell for longer than a press. */
+	async longTouch(cell) {
+		const { x, y, width, height } = await cell.boundingBox();
+		const point = { x: x + width / 2, y: y + height / 2 };
+		const client = await this.page.context().newCDPSession(this.page);
+		await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+		await this.page.waitForTimeout(700);
+		await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	}
 
 	// Number of cells with an exercise logged, across all rendered days

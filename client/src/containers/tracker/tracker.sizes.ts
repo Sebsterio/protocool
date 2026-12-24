@@ -1,5 +1,6 @@
 // The tracker's sizes (A-19, A-20), in px at a scale of 100%. Change one here and everything follows: the stylesheets get
 // them as custom properties, which the table sets.
+import { useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
 /** A day's column (A-19). */
@@ -8,6 +9,10 @@ const CELL_WIDTH = 90;
 const LINE_HEIGHT = 18;
 /** What a cell's height adds to its lines. */
 const CELL_PADDING = 18;
+/** The selected cell's pill, its row's header and its date grow by this (T-16, T-17). */
+const SELECTED_GROWTH = 1.5;
+/** The selected pill grows further for its lines, up to this part of the screen each way (T-16). */
+const SELECTED_MAX_SCREEN = 0.25;
 
 export interface TrackerSizes {
 	/** 1 at 100%. */
@@ -36,4 +41,20 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	"--cell-width": `${sizes.cellWidth}px`,
 	"--cell-height": `${sizes.cellHeight}px`,
 	"--line-height": `${sizes.lineHeight}px`,
+	"--selected-growth": String(SELECTED_GROWTH),
+	"--selected-max-width": `max(${SELECTED_GROWTH * sizes.cellWidth}px, ${SELECTED_MAX_SCREEN * 100}vw)`,
 });
+
+/** How many lines the selected pill has room for on a screen of this height (T-16). */
+export const selectedLines = ({ scale, cellHeight, lineHeight }: TrackerSizes, height: number) =>
+	Math.floor(
+		(Math.max(SELECTED_GROWTH * cellHeight, SELECTED_MAX_SCREEN * height) - CELL_PADDING * scale) /
+			lineHeight
+	);
+
+const onResize = (update: () => void) => {
+	window.addEventListener("resize", update);
+	return () => window.removeEventListener("resize", update);
+};
+export const useSelectedLines = (sizes: TrackerSizes) =>
+	useSyncExternalStore(onResize, () => selectedLines(sizes, window.innerHeight));

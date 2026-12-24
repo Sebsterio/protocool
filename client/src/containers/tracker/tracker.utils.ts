@@ -5,6 +5,9 @@ import type { SavedProtocol } from "@/data/protocols";
 export const visibleTargets = (protocol: SavedProtocol | null | undefined) =>
 	(protocol?.targets ?? []).filter((target) => !target.hidden);
 
+export const isSameCell = (a: CellRef, b: CellRef) =>
+	a.date === b.date && a.targetId === b.targetId;
+
 /** Indexes of the first and the last column of a range. */
 export interface ColumnRange {
 	first: number;
