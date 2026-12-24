@@ -1,15 +1,18 @@
 import { ALERT_ID } from "@/containers/alert/alert";
 
+import { setDialogBack } from "./dialog-history";
 import { TOAST_ID } from "./undo-toast";
 
 /**
  * The open dialogs, the last one on top (A-8). Only the top one can be used: the parts of the page marked `data-page`
  * and the dialogs below it are inert. It also owns the alert and the toast, which stay reachable above every
- * dialog, and it alone gets Escape. This sets the attributes itself, because the dialogs open in different parts of the tree.
+ * dialog, and it alone gets Escape and Back (A-22). This sets the attributes itself, because the dialogs open in
+ * different parts of the tree.
  */
 interface OpenDialog {
 	overlay: HTMLElement;
 	card: HTMLElement;
+	/** Escape or the browser's Back. */
 	onEscape: () => void;
 }
 const stack: OpenDialog[] = [];
@@ -24,6 +27,7 @@ const update = () => {
 		if (dialog === top) dialog.card.setAttribute("aria-owns", `${ALERT_ID} ${TOAST_ID}`);
 		else dialog.card.removeAttribute("aria-owns");
 	}
+	setDialogBack(top ? top.onEscape : null);
 };
 
 // One listener for all of them: with one each, the Escape that closes the top dialog would also reach the next one,

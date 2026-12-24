@@ -9,6 +9,7 @@ import {
 import type { PublicProtocol } from "@app/shared";
 import { useNavigate } from "react-router";
 
+import { afterDialogStep } from "@/containers/modal/components";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 
 import ProtocolPreview from "./protocol-preview";
@@ -40,7 +41,7 @@ const ProtocolPreviewContainer = ({
 		commit(async () => {
 			await activateLibraryProtocol(protocol);
 			closeModal();
-			navigate(PRIVATE_PROTOCOLS_PATH, { replace: true });
+			afterDialogStep(() => navigate(PRIVATE_PROTOCOLS_PATH, { replace: true }));
 		});
 
 	return (

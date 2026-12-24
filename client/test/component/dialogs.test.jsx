@@ -1,15 +1,16 @@
 // What every dialog does with the page behind it, Escape, the focus and navigation (A-8, #220). jsdom knows the `inert`
 // attribute but not its effect: that Tab stays in the dialog is tested in test/e2e/dialogs.spec.js.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AskDialog } from "@/containers/modal/components";
 
-import { renderAt, renderShell } from "./render.jsx";
-import { startGuest, target, withProtocol } from "./seed.js";
+import { getPath, renderAt, renderShell } from "./render.jsx";
+import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
+import { failWrites, holdWrites } from "./writes.js";
 
 const P = "00000000-0000-4000-8000-0000000000a1";
 const ARMS = target("00000000-0000-4000-8000-000000000001", "arms");
@@ -44,18 +45,16 @@ describe("Dialogs", () => {
 		expect(isInert(nav)).toBe(false);
 	});
 
-	it("A-8: a dialog takes the focus, and gives it back when Escape closes it without saving", async () => {
+	it("A-8: a dialog takes the focus, and gives it back when Escape closes it", async () => {
 		await openEditor();
 		const edit = inRow("arms", "Edit");
 		await userEvent.click(edit);
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog).toHaveFocus();
-		await userEvent.type(await within(dialog).findByLabelText("name"), " v2");
-
+		await within(dialog).findByLabelText("name");
 		await userEvent.keyboard("{Escape}");
 		await closed("dialog");
 		expect(edit).toHaveFocus();
-		expect(screen.getByText("arms")).toBeVisible();
 	});
 
 	it.each(["Hide", "Archive", "Delete"])(
@@ -80,7 +79,7 @@ describe("Dialogs", () => {
 		await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
 	});
 
-	it("A-8: Back closes a page's own confirmation when the page itself stays", async () => {
+	it("A-8, A-22: a jump to another page closes a page's own confirmation when the page itself stays", async () => {
 		const Page = () => {
 			const [asking, setAsking] = useState(false);
 			const navigate = useNavigate();
@@ -101,5 +100,142 @@ describe("Dialogs", () => {
 		expect(await screen.findByRole("alertdialog")).toBeVisible();
 		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 		await closed("alertdialog");
+	});
+});
+
+// The browser's own history: the tests' router keeps its entries in memory, and doesn't see the dialogs' step either
+describe("Back while a dialog is open (A-22)", () => {
+	const { history } = globalThis;
+	const isOnStep = () => !!history.state?.dialogStep;
+	const popped = () =>
+		new Promise((resolve) => globalThis.addEventListener("popstate", resolve, { once: true }));
+	const pressBack = () =>
+		act(async () => {
+			const arrived = popped();
+			history.back();
+			await arrived;
+		});
+	const EDIT_PATH = `/protocols/${P}/edit`;
+
+	beforeEach(() => history.pushState({ idx: 3, key: "page" }, ""));
+	afterEach(() => waitFor(() => expect(isOnStep()).toBe(false)));
+
+	const openTarget = async () => {
+		await openEditor();
+		await userEvent.click(inRow("arms", "Edit"));
+		const dialog = await screen.findByRole("dialog");
+		await within(dialog).findByLabelText("name");
+		await waitFor(() => expect(isOnStep()).toBe(true));
+		return dialog;
+	};
+	const nameIn = (dialog) => within(dialog).getByLabelText("name");
+	const question = () => screen.findByRole("alertdialog", { name: "Save your changes?" });
+	const choose = async (name) =>
+		userEvent.click(within(await question()).getByRole("button", { name }));
+
+	it("A-22: Back closes only the dialog, and the page stays", async () => {
+		await openTarget();
+		await pressBack();
+		await closed("dialog");
+		expect(getPath()).toBe(EDIT_PATH);
+		expect(history.state).toEqual({ idx: 3, key: "page" });
+	});
+
+	it("A-22: a dialog that closes in another way leaves no step behind, and Forward opens nothing", async () => {
+		await openTarget();
+		await userEvent.keyboard("{Escape}");
+		await closed("dialog");
+		await waitFor(() => expect(history.state).toEqual({ idx: 3, key: "page" }));
+
+		const arrived = popped();
+		history.forward();
+		await arrived;
+		await waitFor(() => expect(isOnStep()).toBe(false));
+		expect(history.state).toEqual({ idx: 3, key: "page" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("A-22: Back does nothing while the save runs, and the edits stay when it fails", async () => {
+		const dialog = await openTarget();
+		await userEvent.type(nameIn(dialog), " v2");
+		const release = await holdWrites();
+		failWrites();
+		await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+		await pressBack();
+		expect(screen.getByRole("dialog")).toBe(dialog);
+		await waitFor(() => expect(isOnStep()).toBe(true));
+		await release();
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		expect(nameIn(dialog)).toHaveValue("arms v2");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await closed("dialog");
+	});
+
+	it("A-22, A-23: with unsaved edits Back asks, and the next Back closes only the question", async () => {
+		const dialog = await openTarget();
+		await userEvent.type(nameIn(dialog), " v2");
+		await pressBack();
+		expect(within(await question()).getByRole("button", { name: "Keep editing" })).toHaveFocus();
+		await waitFor(() => expect(isOnStep()).toBe(true));
+		await pressBack();
+		await closed("alertdialog");
+		expect(nameIn(dialog)).toHaveValue("arms v2");
+		await waitFor(() => expect(isOnStep()).toBe(true));
+		await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" })); // never asks
+		await closed("dialog");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect((await savedProtocol(P)).data.targets[0].name).toBe("arms");
+	});
+
+	it.each([
+		["Escape", () => userEvent.keyboard("{Escape}")],
+		["a press outside", () => userEvent.click(globalThis.document.querySelector(".modal__bg"))],
+	])("A-23: %s asks too; Keep editing, Discard and Save do what they say", async (_, close) => {
+		const dialog = await openTarget();
+		await userEvent.type(nameIn(dialog), " v2");
+		await close();
+		await choose("Keep editing");
+		await closed("alertdialog");
+		expect(nameIn(dialog)).toHaveValue("arms v2");
+		await close();
+		await choose("Discard");
+		await closed("dialog");
+		expect((await savedProtocol(P)).data.targets[0].name).toBe("arms");
+
+		await userEvent.click(inRow("arms", "Edit"));
+		const again = await screen.findByRole("dialog");
+		await userEvent.type(await within(again).findByLabelText("name"), " v3");
+		await close();
+		await choose("Save");
+		await closed("dialog");
+		expect((await savedProtocol(P)).data.targets[0].name).toBe("arms v3");
+	});
+
+	it("A-23, P-25: Save in the question returns to the editor when it can't save", async () => {
+		const dialog = await openTarget();
+		await userEvent.clear(nameIn(dialog));
+		await userEvent.type(nameIn(dialog), "back");
+		await userEvent.keyboard("{Escape}");
+		await choose("Save");
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Another target in this protocol has that name."
+		);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(nameIn(dialog)).toHaveValue("back");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await closed("dialog");
+	});
+
+	it("A-23: doesn't ask after an edit that was taken back or a change of tab, nor for a blank new target", async () => {
+		const dialog = await openTarget();
+		await userEvent.type(nameIn(dialog), "x{Backspace}");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Levels" }));
+		await userEvent.keyboard("{Escape}");
+		await closed("dialog");
+		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+		await screen.findByRole("dialog");
+		await userEvent.keyboard("{Escape}");
+		await closed("dialog");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 	});
 });

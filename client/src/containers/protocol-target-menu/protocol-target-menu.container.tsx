@@ -21,6 +21,8 @@ interface TargetRef {
 
 interface ProtocolTargetMenuContainerProps extends TargetRef, Commit {
 	closeModal: () => void;
+	/** Sets what Escape, a press outside and Back do. */
+	setMenuClose: (close: (() => void) | null) => void;
 }
 
 interface LoadTargetProps extends TargetRef {
@@ -44,6 +46,7 @@ const ProtocolTargetMenuContainer = ({
 	protocolId,
 	targetId,
 	closeModal,
+	setMenuClose,
 	...commit
 }: ProtocolTargetMenuContainerProps) => {
 	const { showAlert } = useAlert();
@@ -69,6 +72,7 @@ const ProtocolTargetMenuContainer = ({
 		<ProtocolTargetMenu
 			{...commit}
 			closeModal={closeModal}
+			setMenuClose={setMenuClose}
 			target={target}
 			isNew={isNew}
 			addTarget={(added) => addTargetTo(protocolId, added)}

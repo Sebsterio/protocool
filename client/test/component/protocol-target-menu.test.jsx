@@ -24,6 +24,7 @@ const renderMenu = async (menuTarget = arms) => {
 			protocolId="p1"
 			targetId={menuTarget.id}
 			closeModal={closeModal}
+			setMenuClose={closeModal}
 			{...useCommit()}
 		/>
 	);

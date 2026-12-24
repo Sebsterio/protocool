@@ -20,7 +20,7 @@ import {
 	TextArea,
 	TextInput,
 } from "@/components";
-import { AskDialog } from "@/containers/modal/components";
+import { AskDialog, afterDialogStep } from "@/containers/modal/components";
 import NotFound from "@/containers/not-found";
 import { ProtocolSources } from "@/containers/protocol-sources";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
@@ -166,7 +166,9 @@ const ProtocolMenu = ({
 
 	// With no in-app history to go back to (a deep link or reload), go to the protocols list
 	const goBack = () =>
-		window.history.state?.idx > 0 ? navigate(-1) : navigate(PRIVATE_PROTOCOLS_PATH);
+		afterDialogStep(() =>
+			window.history.state?.idx > 0 ? navigate(-1) : navigate(PRIVATE_PROTOCOLS_PATH)
+		);
 
 	// Deleted elsewhere, with nothing left here to lose
 	if (isDeleted && !isDirty && !deleting) return <NotFound />;
