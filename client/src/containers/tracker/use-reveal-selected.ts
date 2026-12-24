@@ -28,13 +28,15 @@ export const useRevealSelected = (
 			return;
 		}
 		// Not at once: the second press of a double press must still find the pill (T-14)
-		const { scrollLeft, scrollTop } = table;
 		const button = pill.current;
+		// Its place on the screen, not the table's scroll position: that also changes when more days are drawn
+		const { left, top } = button.getBoundingClientRect();
 		let timer: ReturnType<typeof setTimeout>;
 		const start = () => {
 			clearTimeout(timer);
 			timer = setTimeout(() => {
-				const hasScrolled = table.scrollLeft !== scrollLeft || table.scrollTop !== scrollTop;
+				const box = button.getBoundingClientRect();
+				const hasScrolled = Math.abs(box.left - left) > 1 || Math.abs(box.top - top) > 1;
 				if (!hasScrolled) revealTrackerCell(button);
 			}, DOUBLE_PRESS_MS);
 		};

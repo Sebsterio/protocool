@@ -86,12 +86,19 @@ test("T-15, T-16: the arrow keys move the selection, also to days that aren't dr
 	await tracker.keyToToday("chest");
 	await page.keyboard.press("Enter");
 	await tracker.expectSelected("chest");
-	for (let day = 1; day <= 12; day++) {
-		await page.keyboard.press("ArrowRight");
-		await expect.poll(() => tracker.focusedCell()).toEqual({ target: "chest", day, hidden: 0 });
-		await expect(tracker.selectedPill).toBeFocused();
+	// Far enough that the table draws more days, both ways
+	for (const [key, step, times] of [
+		["ArrowRight", 1, 22],
+		["ArrowLeft", -1, 44],
+	]) {
+		const start = (await tracker.focusedCell()).day;
+		for (let i = 1; i <= times; i++) {
+			await page.keyboard.press(key);
+			await expect.poll(async () => (await tracker.focusedCell()).day).toBe(start + step * i);
+			await expect(tracker.selectedPill).toBeFocused();
+			if (i > times - 3) await tracker.expectSelectedInView();
+		}
 	}
-	await tracker.expectSelectedInView();
 	for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown");
 	await expect(tracker.selectedPill).toBeFocused();
 	await tracker.expectSelectedInView();

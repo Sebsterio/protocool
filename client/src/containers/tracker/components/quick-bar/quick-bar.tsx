@@ -132,7 +132,8 @@ interface QuickBarProps {
 	day: Day;
 	target: Target;
 	cellName: string;
-	/** None also while it loads. The other actions don't wait for it, or they would blink as the selection moves. */
+	/** The entry isn't known yet. The actions don't show it, or they would blink as the selection moves. */
+	isLoading: boolean;
 	entry: EntryData | undefined;
 	view: QuickView;
 	setView: (view: QuickView) => void;
@@ -150,6 +151,7 @@ const QuickBar = ({
 	day,
 	target,
 	cellName,
+	isLoading,
 	entry,
 	view,
 	setView,
@@ -161,6 +163,8 @@ const QuickBar = ({
 }: QuickBarProps) => {
 	const keyboardOffset = useKeyboardOffset();
 	const goBack = () => setView("actions");
+	// The level view starts from the stored level
+	const isViewLoading = view === "level" && isLoading;
 
 	// Another view replaces the control that was pressed. The focus goes to the first one of the new view, and back to the
 	// action that opened it. Not before a write has ended, because the controls are blocked until then
@@ -171,14 +175,14 @@ const QuickBar = ({
 		// Another cell is selected: the focus is there
 		if (lastCell.current !== cellName) lastView.current = view;
 		lastCell.current = cellName;
-		if (isPending || lastView.current === view) return;
+		if (isPending || isViewLoading || lastView.current === view) return;
 		const next = view === "actions" ? `[data-opens=${lastView.current}]` : "button";
 		lastView.current = view;
 		const active = document.activeElement;
 		// Escape can also come from the cell, which keeps the focus
 		if (active === document.body || root.current?.contains(active))
 			root.current?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
-	}, [view, cellName, isPending]);
+	}, [view, cellName, isPending, isViewLoading]);
 
 	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
 	// clicks have no `detail`
@@ -227,7 +231,7 @@ const QuickBar = ({
 							/>
 						</>
 					)}
-					{view === "level" && (
+					{view === "level" && !isLoading && (
 						<LevelView
 							// Opened anew when the level changes elsewhere: its inputs start from the stored one
 							key={JSON.stringify(entry?.level)}
