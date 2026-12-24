@@ -157,6 +157,24 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
 	});
 
+	it.each(KINDS)("D-7: Undo of %s selects the source again", async (kind) => {
+		const { container, user, pick } = await start(kind);
+		await pick(PAST);
+		await user.click(await undo());
+		await waitFor(() => expectSelected(cellButton(container, NOW, ROW.squats)));
+		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
+	});
+
+	it("D-7: Undo leaves a cell alone that the user has selected since, and selects none by itself", async () => {
+		const { container, user, pick } = await start("Move");
+		await pick(PAST);
+		await undo();
+		await user.click(cellButton(container, NOW, ROW.stretch));
+		await user.click(await undo());
+		await waitFor(async () => expect(await stored(PAST, SQUATS.id)).toBeFalsy());
+		expectSelected(cellButton(container, NOW, ROW.stretch));
+	});
+
 	it("D-8: Undo restores neither cell when the source's cell was filled since", async () => {
 		const { user, pick } = await start("Move");
 		await pick(PAST);

@@ -145,17 +145,14 @@ describe("Selecting a cell", () => {
 		await waitFor(() => expectSelected(cellButton(container, PAST, ROW.squats)));
 	});
 
-	it("T-17: the row header and the date of the selected cell are marked; the name shows from height 2", async () => {
+	it("T-17: the row header and the date of the selected cell are marked, and the name shows at every height", async () => {
 		const { container, user } = await setupTracker();
 		await user.click(cellButton(container, FUTURE, ROW.stretch));
 		const column = cellWrapper(container, FUTURE, 0).closest(".tracker-column");
 		expect([...container.querySelectorAll(".tracker-column--selected")]).toEqual([column]);
 		expect([...container.querySelectorAll(".tracker-target--selected")]).toEqual([row("stretch")]);
-		// Height 1: the name shows on hover, unlike in the other rows
-		expect(row("stretch")).not.toHaveClass("tracker-target--named");
-		expect(row("stretch")).not.toHaveClass("tracker-target--icon-only");
 		expect(row("squats")).toHaveClass("tracker-target--icon-only");
-		for (const cellHeight of [2, 3]) {
+		for (const cellHeight of [1, 2, 3]) {
 			act(() => saveAppearance({ cellHeight }));
 			expect(row("stretch")).toHaveClass("tracker-target--named");
 			expect(row("squats")).not.toHaveClass("tracker-target--named");

@@ -46,8 +46,8 @@ export const TrackerTarget = ({
 	let buttonClass = "tracker-target";
 	if (isSelected) buttonClass += " tracker-target--selected";
 	if (isExpanded) buttonClass += " tracker-target--expanded";
-	else if (isSelected && !isLow) buttonClass += " tracker-target--named";
-	else if (!isSelected && isLow && icon) buttonClass += " tracker-target--icon-only";
+	else if (isSelected) buttonClass += " tracker-target--named";
+	else if (isLow && icon) buttonClass += " tracker-target--icon-only";
 
 	return (
 		<button

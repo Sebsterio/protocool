@@ -43,7 +43,7 @@ const TrackerPageContainer = () => {
 		quickView,
 		setQuickView,
 	} = useSelection(quickWrite.isPending);
-	const transfer = useTransfer({ write: quickWrite, select });
+	const transfer = useTransfer({ write: quickWrite, select, isSelected });
 	const { pickCell, start: startTransfer } = transfer;
 	const runFunction = usePressFunctions({ write: quickWrite, startTransfer, openNote });
 	const pressOrSelect = useCallback(
