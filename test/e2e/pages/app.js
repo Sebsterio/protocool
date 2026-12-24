@@ -42,6 +42,36 @@ export class App {
 		await this.page.getByRole("button", { name: "Try again" }).click();
 	}
 
+	// The service worker is in place, with every file of the app
+	async expectWorksOffline() {
+		await expect
+			.poll(() => this.page.evaluate(() => navigator.serviceWorker.controller?.state))
+			.toBe("activated");
+	}
+
+	// The bar that offers a new version (A-17)
+	updateOffer() {
+		return this.page.getByText("A new version of the app is ready.");
+	}
+	async reloadToUpdate() {
+		await this.page.getByRole("button", { name: "Reload" }).click();
+	}
+	async updateLater() {
+		await this.page.getByRole("button", { name: "Later" }).click();
+	}
+
+	// The version that DeployedApp.deploy gave the page of this tab; null for the first one
+	version() {
+		return this.page.locator("html").getAttribute("data-version");
+	}
+
+	// Coming back to the tab makes the app look for a new version. Headless tabs are always visible, so this only tells it
+	async returnToTab() {
+		await this.page.evaluate(() =>
+			globalThis.document.dispatchEvent(new Event("visibilitychange"))
+		);
+	}
+
 	async expectComingSoon() {
 		await expect(this.page.getByRole("heading", { name: "Coming soon..." })).toBeVisible();
 	}

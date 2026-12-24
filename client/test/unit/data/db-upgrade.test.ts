@@ -4,7 +4,7 @@
 // empties the tables again). The device then starts as a fresh install. (An ADR rule, so the titles carry no spec ID.)
 import { openDatabase } from "@/data/db.ts";
 import Dexie from "dexie";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const names: string[] = [];
 let counter = 0;
@@ -181,6 +181,36 @@ describe("the Dexie upgrades", () => {
 			expect(await upgraded.archivedTargets.toArray()).toEqual([]);
 		} finally {
 			upgraded.close();
+		}
+	});
+
+	it("A-17: a tab on this version lets a newer one upgrade the database, and goes on reading and writing", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const name = uniqueName();
+		const old = openDatabase(name);
+		const later = new Dexie(name);
+		try {
+			await old.table("meta").put({ key: "cursor", value: 1 });
+			later.version(5).stores({
+				protocols: "id",
+				entries: "id, date, targetId, [targetId+date]",
+				settings: "id",
+				outbox: "key",
+				meta: "key",
+				archivedTargets: "id",
+				added: "id",
+			});
+			await later.open();
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining("Closing db now"));
+
+			await old.table("meta").put({ key: "cursor", value: 2 });
+			expect(await later.table("meta").get("cursor")).toEqual({ key: "cursor", value: 2 });
+			await later.table("meta").put({ key: "cursor", value: 3 });
+			expect(await old.table("meta").get("cursor")).toEqual({ key: "cursor", value: 3 });
+		} finally {
+			old.close();
+			later.close();
+			warn.mockRestore();
 		}
 	});
 

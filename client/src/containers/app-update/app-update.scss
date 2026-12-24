@@ -1,0 +1,14 @@
+.app-update {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem 1rem;
+	padding: 0.5rem 1rem;
+	background-color: var(--color-accent-soft);
+
+	&__buttons {
+		display: flex;
+		gap: 0.5rem;
+	}
+}

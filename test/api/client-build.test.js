@@ -16,7 +16,8 @@ beforeAll(() => {
 	dist = mkdtempSync(path.join(tmpdir(), "protocool-dist-"));
 	mkdirSync(path.join(dist, "assets"));
 	writeFileSync(path.join(dist, "index.html"), PAGE);
-	writeFileSync(path.join(dist, "manifest.json"), "{}");
+	writeFileSync(path.join(dist, "manifest.webmanifest"), "{}");
+	writeFileSync(path.join(dist, "sw.js"), "// service worker");
 	writeFileSync(path.join(dist, "appearance.js"), "// theme");
 	writeFileSync(path.join(dist, "assets", "index-abc123.js"), "// app");
 	app = createApp({ logger: createLogger({ level: "silent" }), clientDist: dist });
@@ -30,7 +31,14 @@ describe("cache headers of the client build (ADR 0031)", () => {
 		expect(res.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
 	});
 
-	it.each(["/", "/index.html", "/protocols/some-id", "/manifest.json", "/appearance.js"])(
+	it.each([
+		"/",
+		"/index.html",
+		"/protocols/some-id",
+		"/manifest.webmanifest",
+		"/appearance.js",
+		"/sw.js",
+	])(
 		"ADR 0031: %s is asked for again at each load, and answers 304 when it hasn't changed",
 		async (url) => {
 			const res = await request(app).get(url);

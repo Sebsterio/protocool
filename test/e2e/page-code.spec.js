@@ -4,9 +4,12 @@ import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
 
 test.use({
+	// It would have the file from the start, and requests that go through it can't be blocked
+	serviceWorkers: "block",
 	allowConsole: [
 		{
-			pattern: /ERR_FAILED|Failed to fetch dynamically imported module/,
+			pattern:
+				/ERR_FAILED|Failed to fetch dynamically imported module|Service Worker registration blocked/,
 			issue: "https://github.com/Sebsterio/protocool/issues/30",
 		},
 	],
