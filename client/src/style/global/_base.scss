@@ -14,7 +14,8 @@ body {
 		--quick-bar-height: 5.5rem;
 	}
 
-	&:has(.quick-bar__note) {
+	// The note is higher (Q-13)
+	&:has(.quick-bar textarea) {
 		--quick-bar-height: 7.25rem;
 	}
 }
