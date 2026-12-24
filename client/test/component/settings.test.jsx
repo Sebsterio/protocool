@@ -6,6 +6,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { getPath, renderApp } from "./render.jsx";
 import { startGuest } from "./seed.js";
 
+const PRESS_DEFAULTS = {
+	secondPress: "deselect",
+	longPress: "edit",
+	longPressSelected: "doneNext",
+};
+
 beforeEach(async () => {
 	vi.stubGlobal("matchMedia", () => new EventTarget());
 	startAppearance();
@@ -33,6 +39,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
+		...PRESS_DEFAULTS,
 	});
 	await userEvent.click(mode.getByRole("radio", { name: "Dark" }));
 	expect(globalThis.document.documentElement.dataset.mode).toBe("dark");
@@ -42,6 +49,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
+		...PRESS_DEFAULTS,
 	});
 	expect(theme.getByRole("radio", { name: "Mint" })).toBeChecked();
 	expect(mode.getByRole("radio", { name: "Dark" })).toBeChecked();
@@ -82,4 +90,48 @@ it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immed
 	await userEvent.click(height.getByRole("radio", { name: "3 lines" }));
 	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
 	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(3);
+});
+
+it("A-21, T-19: what three presses do can be chosen, each from its own list, and is saved at once", async () => {
+	await renderApp("/settings");
+	const presses = within(await screen.findByRole("group", { name: "Presses in the Tracker" }));
+	const names = (select) =>
+		within(select)
+			.getAllByRole("option")
+			.map((o) => o.textContent);
+	const FUNCTIONS = [
+		"Cycle level",
+		"Done all",
+		"Done next",
+		"Duplicate",
+		"Move",
+		"Edit",
+		"Nothing",
+	];
+	for (const [label, initial, options, key, choice, saved] of [
+		[
+			"Press on the selected cell",
+			"Deselect",
+			["Deselect", ...FUNCTIONS],
+			"secondPress",
+			"Edit",
+			"edit",
+		],
+		["Long press on another cell", "Edit", FUNCTIONS, "longPress", "Cycle level", "cycleLevel"],
+		[
+			"Long press on the selected cell",
+			"Done next",
+			FUNCTIONS,
+			"longPressSelected",
+			"Nothing",
+			"nothing",
+		],
+	]) {
+		const select = presses.getByRole("combobox", { name: label });
+		expect(select).toHaveDisplayValue(initial);
+		expect(names(select)).toEqual(options);
+		await userEvent.selectOptions(select, choice);
+		expect(JSON.parse(localStorage.getItem("appearance"))[key]).toBe(saved);
+		expect(select).toHaveDisplayValue(choice);
+	}
 });

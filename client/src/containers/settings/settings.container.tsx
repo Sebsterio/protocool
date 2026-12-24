@@ -11,6 +11,8 @@ import {
 
 import { Picker } from "@/components";
 
+import { PressSettings } from "./press-settings";
+
 import "./settings.scss";
 
 const themeNames = { sky: "Sky", mint: "Mint", ember: "Ember" };
@@ -61,6 +63,7 @@ export const Settings = () => {
 				onChange={(cellHeight) => saveAppearance({ cellHeight })}
 				label={(lines) => (lines === 1 ? "1 line" : `${lines} lines`)}
 			/>
+			<PressSettings />
 		</>
 	);
 };

@@ -1,4 +1,4 @@
-// The device settings (A-13, ADR 0036): theme, mode, and the tracker's scale, cell height and sidebar, as one JSON value
+// The device settings (A-13, ADR 0036): theme, mode, and the tracker's scale, cell height, presses and sidebar, as one JSON value
 // in localStorage. Nothing else reads or writes it, except public/appearance.js, which sets the theme and the mode before
 // the first paint as applyAppearance() does: the key, the allowed values and the defaults are repeated there. The rest is
 // the tracker's, which only the app draws. The cell size that A-19 and A-20 replaced can still be stored; it is ignored.
@@ -15,6 +15,21 @@ export const TRACKER_SCALE_STEP = 10;
 /** The cell heights: how many lines a cell has room for (A-20). */
 export const CELL_HEIGHTS = [1, 2, 3] as const;
 
+/** What a press on a tracker cell can do (T-20). */
+export const PRESS_FUNCTIONS = [
+	"cycleLevel",
+	"doneAll",
+	"doneNext",
+	"duplicate",
+	"move",
+	"edit",
+	"nothing",
+] as const;
+/** Only the press on the selected cell can also deselect it (T-19). */
+export const SECOND_PRESS_FUNCTIONS = ["deselect", ...PRESS_FUNCTIONS] as const;
+export type PressFunction = (typeof PRESS_FUNCTIONS)[number];
+export type SecondPressFunction = (typeof SECOND_PRESS_FUNCTIONS)[number];
+
 export interface Appearance {
 	/** In percent. */
 	trackerScale: number;
@@ -23,6 +38,12 @@ export interface Appearance {
 	colorMode: (typeof COLOR_MODES)[number];
 	/** The tracker's target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
+	/** The presses on a cell that can be set (T-19, A-21): on the selected one, */
+	secondPress: SecondPressFunction;
+	/** a long one on a cell that isn't selected, */
+	longPress: PressFunction;
+	/** and a long one on the selected cell. */
+	longPressSelected: PressFunction;
 }
 
 const DEFAULTS: Appearance = {
@@ -31,6 +52,9 @@ const DEFAULTS: Appearance = {
 	trackerScale: 100,
 	cellHeight: 1,
 	targetsExpanded: false,
+	secondPress: "deselect",
+	longPress: "edit",
+	longPressSelected: "doneNext",
 };
 const listeners = new Set<() => void>();
 let current: Appearance | undefined;
@@ -59,6 +83,12 @@ function loadAppearance(): Appearance {
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
 		targetsExpanded: stored.targetsExpanded === true,
+		secondPress:
+			SECOND_PRESS_FUNCTIONS.find((name) => name === stored.secondPress) ?? DEFAULTS.secondPress,
+		longPress: PRESS_FUNCTIONS.find((name) => name === stored.longPress) ?? DEFAULTS.longPress,
+		longPressSelected:
+			PRESS_FUNCTIONS.find((name) => name === stored.longPressSelected) ??
+			DEFAULTS.longPressSelected,
 	};
 }
 

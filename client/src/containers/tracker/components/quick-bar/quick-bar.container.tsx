@@ -14,7 +14,7 @@ import { useToday } from "../../use-today";
 import type { TransferKind } from "../../use-transfer";
 
 import QuickBar from "./quick-bar";
-import { markAllDone, withLevel, withLine } from "./quick-bar.utils";
+import { withLevel, withLine } from "./quick-bar.utils";
 
 interface QuickBarContainerProps {
 	/** Starts the pick of where the cell's entry goes (D-7, D-8). */
@@ -23,11 +23,20 @@ interface QuickBarContainerProps {
 	cell: CellRef;
 	view: QuickView;
 	setView: (view: QuickView) => void;
+	/** Sets everything in its entry to done (Q-7). */
+	setDone: () => void;
 	/** Its writes, which the selection waits for. */
 	write: Commit;
 }
 
-const QuickBarContainer = ({ cell, view, setView, write, transfer }: QuickBarContainerProps) => {
+const QuickBarContainer = ({
+	cell,
+	view,
+	setView,
+	setDone,
+	write,
+	transfer,
+}: QuickBarContainerProps) => {
 	const { date, targetId } = cell;
 	const { toast, showToast, dismissToast, openCell, cancelOpening, isUndoing } = useModal();
 	const { isPending, commit } = write;
@@ -38,21 +47,14 @@ const QuickBarContainer = ({ cell, view, setView, write, transfer }: QuickBarCon
 	const cellName = `${target.name}, ${fromLocalDate(date).toDateString()}`;
 
 	// Writes the change, and then takes the next step. A failure shows the alert, and the bar stays as it is
-	const act = (change: (entry: EntryData) => EntryData | null, isUndoable = false) => {
+	const act = (change: (entry: EntryData) => EntryData | null) => {
 		// Edit may still be reading the cell, and would open what was there before this write
 		cancelOpening();
 		return commit(async () => {
 			const result = await updateEntry(date, targetId, change);
 			setView("actions");
-			if (result.status !== "written") return;
-			if (isUndoable)
-				showToast({
-					...cell,
-					text: `Set to done: ${cellName}.`,
-					undo: [{ date, targetId, entry: result.replaced ?? null, stamp: result.stamp }],
-				});
 			// The Undo of an earlier write is no longer possible
-			else if (toast && isCellOf(toast, cell)) dismissToast(toast);
+			if (result.status === "written" && toast && isCellOf(toast, cell)) dismissToast(toast);
 		});
 	};
 
@@ -84,7 +86,7 @@ const QuickBarContainer = ({ cell, view, setView, write, transfer }: QuickBarCon
 			move={() => transfer("move")}
 			duplicate={() => transfer("duplicate")}
 			edit={() => openCell(cell)}
-			setDone={() => act(markAllDone, true)}
+			setDone={setDone}
 			setLevel={(level) => act((entry) => withLevel(entry, level))}
 			addLine={(line) => act((entry) => withLine(entry, line))}
 		/>
