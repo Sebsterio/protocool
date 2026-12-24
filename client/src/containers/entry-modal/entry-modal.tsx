@@ -39,7 +39,8 @@ const EntryModal = ({
 	done,
 }: EntryModalProps) => {
 	const { draft, isStored, setNotes, setRows, leaveField, touch, close } = entryDraft;
-	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = levelDraft;
+	const { known, custom, setCustom, customLevel, pressCustom, discardCustom, followTap } =
+		levelDraft;
 	const { rows, notes, level } = draft;
 	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
 
@@ -106,7 +107,10 @@ const EntryModal = ({
 							<Separator text="Level" />
 							<LevelsSection
 								{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
-								onTap={(tapped) => close("close", tapped)}
+								onTap={(tapped) => {
+									followTap(tapped);
+									close("close", tapped);
+								}}
 								onCustom={() => pressCustom(() => close())}
 								onDiscard={discardCustom}
 							/>

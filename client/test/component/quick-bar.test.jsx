@@ -256,10 +256,13 @@ describe("The quick bar", () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
 		await user.click(button("Level"));
 		await user.click(button("Custom"));
-		expect(within(bar()).getByLabelText("Intensity")).toBeVisible();
+		// By role: the closed inputs are still in the page, but inert
+		const intensity = () => within(bar()).queryByRole("spinbutton", { name: "Intensity" });
+		expect(intensity()).toBeVisible();
 		await act(() => seedEntry(NOW, STRETCH.id, { notes: "elsewhere" }));
+		await screen.findByRole("button", { name: /^stretch, Thu Dec 10 2026, .*note/i });
 		await settleIo();
-		expect(within(bar()).getByLabelText("Intensity")).toBeVisible();
+		expect(intensity()).toBeVisible();
 	});
 
 	it.each([

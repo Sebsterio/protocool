@@ -39,6 +39,8 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 			if (custom.open && changed) save();
 			else setCustom({ ...custom, open: !custom.open });
 		},
+		/** Another level was tapped, or this one marked done: what was typed in the inputs goes (M-23). */
+		followTap: (tapped: EntryLevel | null) => setCustom(customInputs(target, tapped)),
 		discardCustom: () => setCustom({ ...customInputs(target, level), open: false }),
 	};
 }
