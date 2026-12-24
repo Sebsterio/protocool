@@ -39,15 +39,22 @@ export function useSelection(isBusy: boolean) {
 		[cancelOpening, setQuickView]
 	);
 
+	/** Takes a press on a cell. False leaves it to the function of a press on the selected cell (T-19). */
 	const pressCell = useCallback(
 		(cell: CellRef) => {
-			if (isBusy) return;
+			if (isBusy) return true;
 			if (!latest.current || !isSameCell(latest.current, cell)) select(cell);
 			// Back to the quick actions first, as with Escape
 			else if (latestView.current !== "actions") setQuickView("actions");
-			else select(null);
+			else return false;
+			return true;
 		},
 		[isBusy, select, setQuickView]
+	);
+
+	const isSelected = useCallback(
+		(cell: CellRef) => !!latest.current && isSameCell(latest.current, cell),
+		[]
 	);
 
 	/** The arrow keys move the focus to this cell, and the selection with it when there is one. */
@@ -95,5 +102,5 @@ export function useSelection(isBusy: boolean) {
 		};
 	}, [selected, isBlocked, quickView, select, setQuickView]);
 
-	return { selected, select, pressCell, moveSelection, quickView, setQuickView };
+	return { selected, isSelected, select, pressCell, moveSelection, quickView, setQuickView };
 }

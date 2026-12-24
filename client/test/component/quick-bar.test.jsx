@@ -1,4 +1,4 @@
-// The tracker's quick bar (spec: tracker.md, Q-6 to Q-11). Its layout: test/e2e/quick-bar.spec.js.
+// The tracker's quick bar (spec: tracker.md, Q-6 to Q-12). Its layout: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -139,6 +139,17 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Back")).toHaveFocus());
 		expect(button("Clear level")).toBeVisible();
 		spy.mockRestore();
+	});
+
+	it("Q-11, Q-12: Clear right after Edit keeps the modal closed and its toast with Undo", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const read = holdCellRead();
+		await user.click(button("Edit"));
+		await user.click(button("Clear"));
+		await read.release();
+		expect(await screen.findByRole("button", { name: "Undo" })).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
 	it("Q-11: Done right after Edit keeps the modal closed and its toast with Undo", async () => {

@@ -60,3 +60,32 @@
 		}
 	}
 }
+
+.press-settings {
+	margin: $spacing-l 0 0;
+	padding: 0;
+	border: 0;
+
+	legend {
+		padding: 0;
+		font-weight: 500;
+	}
+
+	p {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--color-text-weak);
+	}
+
+	&__item {
+		display: grid;
+		gap: $spacing-xxs;
+		margin: $spacing-s 0 $spacing-m;
+	}
+
+	select {
+		width: 100%;
+		min-height: 2.75rem;
+		padding: 0 $spacing-xs;
+	}
+}

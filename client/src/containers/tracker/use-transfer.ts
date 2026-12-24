@@ -47,12 +47,10 @@ interface TransferOptions {
 	/** The Tracker's writes: while one runs, nothing else is picked. */
 	write: Commit;
 	select: (cell: CellRef | null) => void;
-	/** Takes a press on a cell outside this pick mode. */
-	pressCell: (cell: CellRef) => void;
 }
 
 /** The pick mode of the quick bar's Duplicate and Move, and their write. It ends when the Tracker leaves. */
-export function useTransfer({ write, select, pressCell }: TransferOptions) {
+export function useTransfer({ write, select }: TransferOptions) {
 	const { showToast, isUndoing } = useModal();
 	const [transfer, setTransfer] = useState<Transfer | null>(null);
 	// The same state, already before it renders: a second click must not act on the old one
@@ -123,18 +121,20 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 		[commit, change, end, showToast]
 	);
 
-	const handleCell = useCallback(
+	/** Takes a press on a cell while the user picks; false otherwise. */
+	const pickCell = useCallback(
 		(cell: CellRef) => {
 			const current = latest.current;
-			if (!current) return pressCell(cell);
+			if (!current) return false;
 			// An Undo that then failed would have lost its toast to this write's
-			if (current.confirming || isUndoing || isPending) return;
-			if (isSameCell(current.source, cell)) return cancel();
+			if (current.confirming || isUndoing || isPending) return true;
+			if (isSameCell(current.source, cell)) cancel();
 			// An entry moves only in its own row (D-8)
-			if (current.kind === "move" && cell.targetId !== current.source.targetId) return;
-			void writeTo(cell, null);
+			else if (current.kind === "duplicate" || cell.targetId === current.source.targetId)
+				void writeTo(cell, null);
+			return true;
 		},
-		[pressCell, cancel, writeTo, isUndoing, isPending]
+		[cancel, writeTo, isUndoing, isPending]
 	);
 
 	const confirmReplace = useCallback(() => {
@@ -149,7 +149,7 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 		change({ kind, source });
 	}, [change]);
 
-	return { transfer, start, handleCell, cancel, confirmReplace, cancelReplace };
+	return { transfer, start, pickCell, cancel, confirmReplace, cancelReplace };
 }
 
 function focusCell({ date, targetId }: CellRef) {

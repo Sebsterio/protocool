@@ -10,10 +10,10 @@ import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
 import { scrollDistance } from "@/utils/tracker-cell";
 
+import { hasPlans } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
 
-import { hasPlans } from "./quick-bar.utils";
 import { useKeyboardOffset } from "./use-keyboard-offset";
 
 import "./quick-bar.scss";

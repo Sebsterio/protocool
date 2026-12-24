@@ -7,8 +7,8 @@ import { memo, useCallback, useLayoutEffect, useMemo } from "react";
 import { PickBanner, QuickBar, ReplaceConfirm, SyncStatus } from "./components";
 import TrackerPage from "./tracker.page";
 import { trackerSizes, useSelectedLines } from "./tracker.sizes";
-import { isSameCell } from "./tracker.utils";
 import { useDuplicate } from "./use-duplicate";
+import { usePressFunctions } from "./use-press-functions";
 import { useSelection } from "./use-selection";
 import { useTransfer } from "./use-transfer";
 
@@ -16,32 +16,37 @@ import { useTransfer } from "./use-transfer";
 const Page = memo(TrackerPage);
 
 const TrackerPageContainer = () => {
-	const { trackerScale, cellHeight, targetsExpanded } = useAppearance();
+	const { trackerScale, cellHeight, targetsExpanded, secondPress, longPress, longPressSelected } =
+		useAppearance();
 	const sizes = useMemo(() => trackerSizes(trackerScale, cellHeight), [trackerScale, cellHeight]);
 	const selectedLines = useSelectedLines(sizes);
-	const { cancelOpening, isUndoing, showToast } = useModal();
+	const { cancelOpening, isUndoing } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
 	const quickWrite = useCommit();
-	const { selected, select, pressCell, moveSelection, quickView, setQuickView } = useSelection(
-		quickWrite.isPending
+	const { selected, isSelected, select, pressCell, moveSelection, quickView, setQuickView } =
+		useSelection(quickWrite.isPending);
+	const transfer = useTransfer({ write: quickWrite, select });
+	const { pickCell, start: startTransfer } = transfer;
+	const runFunction = usePressFunctions({ write: quickWrite, startTransfer });
+	const pressOrSelect = useCallback(
+		(cell: CellRef) => {
+			if (pickCell(cell) || pressCell(cell)) return;
+			if (secondPress === "deselect") select(null);
+			else runFunction(secondPress, cell);
+		},
+		[pickCell, pressCell, secondPress, select, runFunction]
 	);
-	const transfer = useTransfer({ write: quickWrite, select, pressCell });
-	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } = useDuplicate(
-		transfer.handleCell
+	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } =
+		useDuplicate(pressOrSelect);
+	const longPressCell = useCallback(
+		(cell: CellRef) => runFunction(isSelected(cell) ? longPressSelected : longPress, cell),
+		[runFunction, isSelected, longPress, longPressSelected]
 	);
 	const current = transfer.transfer;
 	const isWriting = isUndoing || quickWrite.isPending;
 	// A cell whose entry is still being read must not open over another page. A layout effect, so that its cleanup runs
 	// as the Tracker leaves and not some time after
 	useLayoutEffect(() => cancelOpening, [cancelOpening]);
-	// For development: what a long press does becomes a setting later (T-14)
-	const longPressCell = useCallback(
-		(cell: CellRef) => {
-			const which = selected && isSameCell(selected, cell) ? "the selected cell" : "another cell";
-			showToast({ ...cell, text: `Long press on ${which}` });
-		},
-		[selected, showToast]
-	);
 	return (
 		<>
 			<Page
@@ -62,7 +67,8 @@ const TrackerPageContainer = () => {
 					view={quickView}
 					setView={setQuickView}
 					write={quickWrite}
-					transfer={(kind) => transfer.start(kind, selected)}
+					transfer={(kind) => startTransfer(kind, selected)}
+					setDone={() => runFunction("doneAll", selected)}
 				/>
 			)}
 			<SyncStatus />

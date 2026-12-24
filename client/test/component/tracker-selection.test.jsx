@@ -1,7 +1,7 @@
 // Selecting a cell of the tracker (spec: tracker.md, T-14 to T-18). Sizes and scrolling need a layout, which jsdom doesn't
 // have: test/e2e/selection.spec.js checks them.
 import { saveAppearance } from "@/data/appearance.ts";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -16,11 +16,8 @@ import {
 	fixToday,
 	line,
 	openCell,
-	pressEdit,
 	setupTracker,
-	stored,
 } from "./entry-support.js";
-import { holdWrites } from "./writes.js";
 
 fixToday();
 beforeEach(() => saveAppearance({ cellHeight: 1, targetsExpanded: false }));
@@ -191,72 +188,5 @@ describe("Selecting a cell", () => {
 		expect(marked).toEqual([cellWrapper(container, NOW, ROW.squats)]);
 		await user.keyboard("{Escape}");
 		expect(screen.queryByText(/^Selected:/)).toBeNull();
-	});
-});
-
-describe("A long press", () => {
-	const hold = (cell, ms, during = () => {}) => {
-		vi.useFakeTimers();
-		fireEvent.pointerDown(cell, { isPrimary: true, button: 0, pointerType: "touch" });
-		during();
-		act(() => vi.advanceTimersByTime(ms));
-		vi.useRealTimers();
-		fireEvent.pointerUp(cell, { isPrimary: true });
-		fireEvent.click(cell, { detail: 1 });
-	};
-	const toast = () => screen.queryByText(/^Long press on/)?.textContent;
-
-	it("T-14: shows which kind it was, and neither selects nor opens", async () => {
-		const { container, user } = await setupTracker();
-		const cell = cellButton(container, NOW, ROW.squats);
-		hold(cell, 500);
-		expect(toast()).toBe("Long press on another cell");
-		expectSelected(null);
-
-		await user.click(cell);
-		hold(cell, 500);
-		expect(toast()).toBe("Long press on the selected cell");
-		expectSelected(cell);
-		noDialog();
-		// The next press counts again
-		await user.click(cell);
-		expectSelected(null);
-	});
-
-	it("T-14: a shorter press, or one that moves, isn't long", async () => {
-		const { container } = await setupTracker();
-		const cell = cellButton(container, NOW, ROW.squats);
-		hold(cell, 499);
-		expectSelected(cell);
-		const other = cellButton(container, NOW, ROW.stretch);
-		hold(other, 600, () => fireEvent.pointerMove(other, { clientX: 0, clientY: 11 }));
-		hold(other, 600, () => fireEvent.pointerCancel(other));
-		expect(toast()).toBeUndefined();
-	});
-
-	it("M-17: leaves a toast with Undo alone, also while that is written", async () => {
-		const { container, user, seeded } = await setupTracker([FILLED]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
-		const undo = await screen.findByRole("button", { name: "Undo" });
-		hold(cellButton(container, NOW, ROW.stretch), 600);
-		expect(toast()).toBeUndefined();
-		const release = await holdWrites();
-		await user.click(undo);
-		hold(cellButton(container, NOW, ROW.yoga), 600);
-		expect(toast()).toBeUndefined();
-		await release();
-		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
-	});
-
-	it("T-15, D-1: in the pick mode it picks like any press", async () => {
-		const { container, user } = await setupTracker([FILLED]);
-		await pressEdit(user, cellButton(container, NOW, ROW.squats));
-		const dialog = await screen.findByRole("dialog");
-		await user.click(within(dialog).getByRole("button", { name: "Duplicate" }));
-		await screen.findByText("Pick a day to copy to");
-		hold(cellButton(container, PAST, ROW.squats), 600);
-		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();
-		expect(toast()).toBeUndefined();
 	});
 });

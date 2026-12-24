@@ -107,7 +107,7 @@ for (const [delay, hold] of [
 	});
 }
 
-test("T-14, T-15: a touch selects, a second deselects, and a long touch shows the toast", async ({
+test("T-14, T-15: a touch selects, a second deselects, and a long touch opens the cell", async ({
 	browser,
 	baseURL,
 	watch,
@@ -122,11 +122,16 @@ test("T-14, T-15: a touch selects, a second deselects, and a long touch shows th
 	watch(page);
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
 	await openAsGuest(page);
 	await days.cell("chest", 0).tap();
 	await tracker.expectSelected("chest");
 	await tracker.longTouch(days.cell("back", 0));
-	await tracker.expectToast("Long press on another cell");
+	await modal.expectOpen("Add entry");
+	await expect(modal.dialog).toContainText("back");
+	await modal.cancelButton.tap();
+	await tracker.expectNoneSelected();
+	await days.cell("chest", 0).tap();
 	await tracker.expectSelected("chest");
 	await days.cell("chest", 0).tap();
 	await tracker.expectNoneSelected();

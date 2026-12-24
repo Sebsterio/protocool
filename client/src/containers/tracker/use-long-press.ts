@@ -53,7 +53,12 @@ export const useLongPress = (onPress: () => void, onLongPress?: () => void) => {
 		},
 		onKeyDown: (e: KeyboardEvent) => {
 			wasLong.current = false; // the click that follows is the key's
-			if (e.key === "Enter" && e.repeat) e.preventDefault();
+			if (e.key !== "Enter") return;
+			// Shift+Enter is the keyboard's long press (T-19)
+			if (e.shiftKey && onLongPress) {
+				e.preventDefault();
+				if (!e.repeat) onLongPress();
+			} else if (e.repeat) e.preventDefault();
 		},
 		onClick: () => {
 			if (wasLong.current) wasLong.current = false;

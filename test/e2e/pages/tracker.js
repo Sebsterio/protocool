@@ -335,10 +335,6 @@ export class TrackerPage {
 		await this.page.mouse.up();
 	}
 
-	async expectToast(text) {
-		await expect(this.page.locator(".toast")).toContainText(text);
-	}
-
 	/** Touches the cell for longer than a press. */
 	async longTouch(cell) {
 		const { x, y, width, height } = await cell.boundingBox();
@@ -349,7 +345,7 @@ export class TrackerPage {
 		await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	}
 
-	// ---------------- Quick bar (Q-6 to Q-11) ----------------
+	// ---------------- Quick bar (Q-6 to Q-12) ----------------
 
 	get quickBar() {
 		return this.page.getByRole("region", { name: /^Quick actions: / });

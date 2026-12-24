@@ -35,7 +35,17 @@ function applied(run: () => void) {
 }
 
 const DEFAULTS = { theme: "sky", colorMode: "system" };
-const TRACKER_DEFAULTS = { trackerScale: 100, cellHeight: 1, targetsExpanded: false };
+const PRESS_DEFAULTS = {
+	secondPress: "deselect",
+	longPress: "edit",
+	longPressSelected: "doneNext",
+};
+const TRACKER_DEFAULTS = {
+	trackerScale: 100,
+	cellHeight: 1,
+	targetsExpanded: false,
+	...PRESS_DEFAULTS,
+};
 const themes = ["sky", "mint", "ember"];
 const modes = ["system", "light", "dark"];
 
@@ -127,6 +137,7 @@ describe("A-13: the saved appearance", () => {
 			trackerScale: 70,
 			cellHeight: 2,
 			targetsExpanded: false,
+			...PRESS_DEFAULTS,
 		});
 	});
 
@@ -144,6 +155,16 @@ describe("A-13: the saved appearance", () => {
 			theme: "mint",
 			targetsExpanded: expected,
 		});
+	});
+
+	it.each([
+		[{ secondPress: "edit", longPress: "move", longPressSelected: "nothing" }, {}],
+		[{ longPress: "deselect" }, { longPress: "edit" }], // only the press on the selected cell has it
+		[{ secondPress: "fly", longPress: 1, longPressSelected: null }, PRESS_DEFAULTS],
+	])("T-19, A-21: saved presses of %j load, or else the default", (saved, corrected) => {
+		localStorage.setItem("appearance", JSON.stringify(saved));
+		startAppearance();
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...TRACKER_DEFAULTS, ...saved, ...corrected });
 	});
 
 	it("A-13: keeps applying changes when storage refuses writes", () => {

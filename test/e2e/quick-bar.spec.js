@@ -1,4 +1,4 @@
-// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-11). What each action writes is in
+// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-12). What each action writes is in
 // client/test/component/quick-bar.test.jsx.
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
@@ -99,7 +99,7 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await days.expectLines("arms", 0, [["plan", "1-12-20"]]);
 	await expect(tracker.quickButton("Log/Plan")).toBeFocused();
 
-	// Escape leaves Input first, and then the selection
+	// Escape leaves the new line first, and then the selection
 	await page.keyboard.press("Enter");
 	await expect(tracker.quickButton("Discard line")).toBeFocused();
 	await page.keyboard.press("Escape");
