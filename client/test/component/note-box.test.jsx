@@ -115,6 +115,19 @@ describe("The note in the quick bar", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("Q-13, Q-12: OK right after a long press set to Edit keeps the modal closed", async () => {
+		const { user, cell } = await setup(ENTRY);
+		await user.keyboard("er");
+		act(() => saveAppearance({ longPressSelected: "edit" }));
+		const read = holdCellRead();
+		longPress(cell);
+		await user.click(ok());
+		await waitFor(() => expect(box()).toBeNull());
+		await read.release();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect((await stored(NOW, SQUATS.id)).notes).toBe("Slower");
+	});
+
 	it("Q-13: × and Escape discard the change and bring the actions back", async () => {
 		const { user, cell } = await setup(ENTRY);
 		for (const leave of [() => user.click(discard()), () => user.keyboard("{Escape}")]) {

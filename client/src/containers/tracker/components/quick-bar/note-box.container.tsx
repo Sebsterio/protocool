@@ -1,4 +1,5 @@
 import type { Commit } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
 import { updateEntry } from "@/data/entries";
 import { useState } from "react";
@@ -35,6 +36,7 @@ export const NoteBoxContainer = ({
 	onSaved,
 	onBack,
 }: NoteBoxContainerProps) => {
+	const { cancelOpening } = useModal();
 	const [text, setText] = useState(opening);
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 	// The note as the box opened. Later ones count as changes from elsewhere
@@ -46,6 +48,7 @@ export const NoteBoxContainer = ({
 		const expected = warned ? warned.note : base;
 		const notes = text.trim() ? text : "";
 		if (notes === base && !warned) return onSaved(false); // nothing to write, so nothing to ask (M-24)
+		cancelOpening(); // Edit would open the version before the write
 		void write.commit(async () => {
 			let newer: string | null = null;
 			const result = await updateEntry(cell.date, cell.targetId, (entry) => {
