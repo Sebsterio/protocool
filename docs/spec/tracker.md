@@ -109,7 +109,7 @@ What the presses that the user can set do (T-19). Each function works on the pre
   | Press | Default |
   |---|---|
   | A press on the selected cell | Deselect (T-14); only this press has it as a choice |
-  | A long press on a cell that isn't selected | Details |
+  | A long press on a cell that isn't selected | Edit |
   | A long press on the selected cell | Done next |
 
   The first press, a press on another cell, moving with the arrow keys and closing the Entry modal can't be set. On
@@ -123,7 +123,7 @@ What the presses that the user can set do (T-19). Each function works on the pre
     derived)*
   - **Duplicate** and **Move:** D-7 and D-8.
   - **Note:** Q-13.
-  - **Details:** opens the Entry modal.
+  - **Edit:** opens the Entry modal.
 - **T-21** **Cycle level** changes the entry's level by one step and leaves its lines and notes as they are. It takes
   over the rules of the retired Quick level mode. *(derived)*
   - On today or a past day, a planned level becomes done.
@@ -136,7 +136,7 @@ What the presses that the user can set do (T-19). Each function works on the pre
   selected leaves the selection as it is, except that Note selects the cell. *(derived)*
 
 ## Entry modal
-Details in the quick bar (Q-12) opens the Entry modal for the selected cell's target and day. So can a press or a long
+Edit in the quick bar (Q-12) opens the Entry modal for the selected cell's target and day. So can a press or a long
 press (T-19).
 
 Header and notes:
@@ -278,7 +278,7 @@ Buttons:
 A bar with quick actions for the selected cell.
 - **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
   ends. On a wide screen it has a maximum width and is centred. It holds seven actions, each an icon with its name, from
-  left to right: **Clear**, **Move**, **Duplicate**, **Details**, **Done**, **Level** and **Log/Plan** (Q-9). (user,
+  left to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Level** and **Log/Plan** (Q-9). (user,
   2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done
   and Level leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
@@ -300,7 +300,7 @@ A bar with quick actions for the selected cell.
   selected, so it never warns as in M-24. Undo follows M-17: if something newer has replaced the change, it writes
   nothing and the toast says so. *(derived)*
 - **Q-12** **Clear** removes the whole entry, as the modal's Delete does, with the same toast and **Undo** (M-17).
-  **Move** and **Duplicate** start pick mode (D-7, D-8). **Details** opens the Entry modal. (the actions: user,
+  **Move** and **Duplicate** start pick mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user,
   2026-12-24) Clear, Move and Duplicate are disabled on an empty cell. *(what Clear removes and
   when they are disabled is derived)*
 - **Q-13** The **Note** function (T-20) replaces the bar's content with a text box that holds the entry's note, with "×"
