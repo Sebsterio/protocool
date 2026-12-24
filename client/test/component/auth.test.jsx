@@ -900,17 +900,64 @@ describe("a start while the server can't be reached", () => {
 		expect(screen.queryByText(/session has expired/)).toBeNull();
 	});
 
-	it("A-6, #297: guest mode chosen while the server was slow holds at the next start, and nothing is sent", async () => {
-		const seen = record();
-		await startGuest();
-		await saveProtocol(P1, { name: "Guest's own", description: "", targets: [], sources: [] });
-		await renderAt(Account, { url: "/account", user });
-		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
-		await flushIo();
-		expect(await getMode()).toBe("guest");
-		expect(await getMeta("accountId")).toBeUndefined();
-		expect(seen).not.toContain("POST /api/sync");
-		expect(screen.queryByRole("alert")).toBeNull();
+	it.each([
+		["an empty device", undefined],
+		["a device that holds the account's data", "u1"],
+	])(
+		"A-6, #297: guest mode chosen on %s while the server was slow holds at the next start, and nothing is sent",
+		async (_, owner) => {
+			const seen = record();
+			await startGuest();
+			if (owner) await setMeta("accountId", owner);
+			await saveProtocol(P1, { name: "Guest's own", description: "", targets: [], sources: [] });
+			await renderAt(Account, { url: "/account", user });
+			expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+			await flushIo();
+			expect(await getMode()).toBe("guest");
+			expect(await getMeta("accountId")).toBe(owner);
+			expect(seen).not.toContain("POST /api/sync");
+			expect(screen.queryByRole("alert")).toBeNull();
+		}
+	);
+
+	describe("Leave guest mode while the browser still has a session", () => {
+		const leave = async () => {
+			await startGuest();
+			await renderAt(Account, { url: "/account", user });
+			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+		};
+
+		it("A-9: ends the session, so that the next start shows the start page and not the account", async () => {
+			const account = Promise.withResolvers();
+			server.use(
+				http.post("*/api/auth/sign-out", ({ request }) => {
+					account.resolve(request.headers.get(ACCOUNT_HEADER));
+					answerSession(null);
+					return HttpResponse.json({ success: true });
+				})
+			);
+			await leave();
+			expect(await account.promise).toBe("u1");
+			expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeVisible();
+			expect(await getMode()).toBeUndefined();
+		});
+
+		it("A-9: deletes nothing when the session can't be ended", async () => {
+			server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
+			await leave();
+			expect(await screen.findByText(/you're still logged in to an account/)).toBeVisible();
+			expect(await getMode()).toBe("guest");
+		});
+
+		it("A-9: a guest without a connection can leave", async () => {
+			server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
+			await startGuest();
+			await renderAt(Account, { url: "/account", isUnreachable: true });
+			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+			expect(await screen.findByRole("button", { name: "Continue as guest" })).toBeVisible();
+		});
 	});
 
 	it("#225: a start whose lookup fails after a sign-in leaves the user signed in", async () => {

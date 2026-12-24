@@ -3,7 +3,6 @@ import { useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
 import { useMode, useOwner, usePendingCount } from "@/data/meta";
-import { leaveGuestMode } from "@/sync/sync-service";
 import { useState, useSyncExternalStore } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
@@ -12,7 +11,7 @@ import { install, installStore } from "@/utils/install";
 import AccountPage from "./account.page";
 
 const AccountPageContainer = () => {
-	const { user, signOut, continueAsGuest, clearDevice } = useAuth();
+	const { user, signOut, continueAsGuest, leaveGuest, clearDevice } = useAuth();
 	const mode = useMode();
 	const owner = useOwner();
 	const { showAlert, clearAlert } = useAlert();
@@ -46,7 +45,7 @@ const AccountPageContainer = () => {
 
 	const confirm = ({ action, device }: { action: "leave" | "clear"; device: Device }) =>
 		void commit(async () => {
-			await (action === "leave" ? leaveGuestMode(device) : clearDevice(device));
+			await (action === "leave" ? leaveGuest(device) : clearDevice(device));
 			setAsking(null);
 		});
 

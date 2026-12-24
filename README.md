@@ -94,7 +94,7 @@ means the newest. Right after a merge, the workflow first waits for CI, about 5 
 visitors only once it works. To go back, release the earlier commit: the summary of each release names the version before
 it (`.github/workflows/release.yml`). That works for commits of the last 30 days and for the newest 10, because older
 images are deleted. Don't go back to a commit from before the service worker (M6, December 2026):
-browsers that have it would keep showing the newer app, and the older server refuses some of its changes.
+browsers that have it would keep showing the newer app, and an older server may refuse some of its changes.
 
 ### Backups
 A Cloud Run job dumps the production database every night into a private bucket, which keeps each backup for 30 days

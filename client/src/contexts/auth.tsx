@@ -11,7 +11,7 @@ import { joinDevice, startGuest } from "@/data/local-data.ts";
 import { OtherAccount, getMeta, getMode, listPending } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import { ensureStarter } from "@/data/protocols.ts";
-import { clearLocalData, syncNow } from "@/sync/sync-service.ts";
+import { clearLocalData, leaveGuestMode, syncNow } from "@/sync/sync-service.ts";
 import {
 	createContext,
 	useCallback,
@@ -49,6 +49,9 @@ interface AuthValue {
 	/** Uses the device without an account: the same database, no sync (ADR 0022). When the session turns out to be the
 	 * account's whose data the device holds, the user is signed in instead. */
 	continueAsGuest: () => Promise<void>;
+	/** "Leave guest mode" (A-9). Ends a session that went on meanwhile, which would open the account at the next start.
+	 * `device` is what it held when the user was asked. Throws when nothing was deleted. */
+	leaveGuest: (device: Device) => Promise<void>;
 	/** Rejects with an error that says so when the account is, or may be, deleted but the device still holds its data. */
 	deleteAccount: (password: string) => Promise<void>;
 	/** "Clear this device": deletes the data of an account whose session has ended. `device` is what it held when the user
@@ -114,6 +117,8 @@ const UNKNOWN_IF_DELETED =
 	"The server didn't answer properly, so your account may or may not be deleted. Try again in a moment.";
 const SESSION_UNKNOWN =
 	"Nothing was deleted: couldn't check whether you're still logged in. Check your connection and try again.";
+const STILL_SESSION =
+	"Nothing was deleted: you're still logged in to an account, and logging out didn't work. Check your connection and try again.";
 const SIGNED_IN_AGAIN =
 	"Nothing was deleted: you're signed in again. Log out to clear this device.";
 const DEVICE_CHANGED = "Nothing was deleted: the data on this device changed meanwhile.";
@@ -326,8 +331,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		);
 	}, [follow, setSessionUser, userId]);
 
-	// The first lookup. A session without account mode (the database was cleared, the browser dropped it) joins the
-	// account like a sign-in. When the server can't be reached, the app opens with the device's data, and the lookup is
+	// The first lookup. A session on a device without a mode (the database was cleared, the browser dropped it) or
+	// with another account's data joins the account like a sign-in. When the server can't be reached, the app opens with the device's data, and the lookup is
 	// made again until there is an answer, so that the sync starts without a reload (#225). The same when the server is
 	// slow: the data is on the device, so the app doesn't wait for long. A guest has nothing to sync.
 	useEffect(() => {
@@ -533,6 +538,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[dropUser, forAccount, refresh]
 	);
 
+	const leaveGuest = useCallback(async (device: Device) => {
+		// Guests can be offline for long, so without an answer it goes on
+		const session = await briefly(authApi.getSession()).catch(() => undefined);
+		// Not the session of a user who is logging in, in another tab: then the device isn't a guest's any more
+		if (session && (await getMode()) === "guest")
+			await authApi.signOut(session.id).catch((cause: unknown) => {
+				throw new Error(STILL_SESSION, { cause });
+			});
+		await leaveGuestMode(device);
+	}, []);
+
 	const clearDevice = useCallback(
 		async (device: Device) => {
 			const agreed = await listPending();
@@ -557,6 +573,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signUp,
 			signOut,
 			continueAsGuest,
+			leaveGuest,
 			deleteAccount,
 			clearDevice,
 		}),
@@ -570,6 +587,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signUp,
 			signOut,
 			continueAsGuest,
+			leaveGuest,
 			deleteAccount,
 			clearDevice,
 		]
