@@ -1,6 +1,6 @@
 // An entry that changes elsewhere (in another tab, or by a sync) while its modal is open (spec: tracker.md, M-24, M-28):
 // what shows, what warns, and what Undo goes back to; and a deletion's Undo (M-17). "Elsewhere" writes straight to the
-// database, as a second tab does. The rules without React: entry-draft.test.ts; the write: entry-parts.test.ts.
+// database, as a second tab does. The rules without React: entry-draft.test.ts; the write: entry-versions.test.ts.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
