@@ -74,7 +74,9 @@ npm run client-build
 $env:NODE_ENV='production'; npm start
 ```
 
-The API then serves the built client from `client/dist` at http://localhost:5000. Run
+The API then serves the built client from `client/dist` at http://localhost:5000. This build has the service worker, so
+the browser keeps showing the old version after a rebuild until you press **Reload** in the bar that offers the new one.
+`npm run dev` has no service worker. Run
 `Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
 mode.
 
