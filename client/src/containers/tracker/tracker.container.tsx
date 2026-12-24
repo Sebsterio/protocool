@@ -7,7 +7,6 @@ import { memo, useCallback, useLayoutEffect, useMemo } from "react";
 import { PickBanner, QuickBar, ReplaceConfirm, SyncStatus } from "./components";
 import TrackerPage from "./tracker.page";
 import { trackerSizes, useIsWide, useSelectedLines } from "./tracker.sizes";
-import { useDuplicate } from "./use-duplicate";
 import { usePressFunctions } from "./use-press-functions";
 import { useSelection } from "./use-selection";
 import { useTransfer } from "./use-transfer";
@@ -55,8 +54,6 @@ const TrackerPageContainer = () => {
 		},
 		[pickCell, pressCell, secondPress, select, runFunction]
 	);
-	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } =
-		useDuplicate(pressOrSelect);
 	const longPressCell = useCallback(
 		(cell: CellRef) => runFunction(isSelected(cell) ? longPressSelected : longPress, cell),
 		[runFunction, isSelected, longPress, longPressSelected]
@@ -75,10 +72,10 @@ const TrackerPageContainer = () => {
 				targetsExpanded={targetsExpanded}
 				selectedLines={selectedLines}
 				selected={selected}
-				pressCell={handleCell}
+				pressCell={pressOrSelect}
 				longPressCell={longPressCell}
 				moveSelection={moveSelection}
-				isPickingDate={!!pick || !!current}
+				isPickingDate={!!current}
 				pickRow={current?.kind === "move" ? current.source.targetId : null}
 			/>
 			{selected && (
@@ -92,9 +89,6 @@ const TrackerPageContainer = () => {
 				/>
 			)}
 			<SyncStatus />
-			{pick?.mode === "picking" && (
-				<PickBanner text="Pick a day to copy to" onCancel={cancelPicking} isPending={isUndoing} />
-			)}
 			{current && !current.confirming && (
 				<PickBanner
 					text={current.kind === "move" ? "Pick a day to move to" : "Pick a day to copy to"}
@@ -109,17 +103,9 @@ const TrackerPageContainer = () => {
 					cell={current.confirming}
 					action={current.kind}
 					isAgain={current.isAgain}
-					onContinue={transfer.confirmReplace}
+					onReplace={transfer.confirmReplace}
 					onCancel={transfer.cancelReplace}
 					isPending={isWriting}
-				/>
-			)}
-			{pick?.mode === "confirming" && (
-				<ReplaceConfirm
-					cell={pick.destination}
-					onContinue={confirmReplace}
-					onCancel={cancelReplace}
-					isPending={isUndoing}
 				/>
 			)}
 		</>

@@ -25,6 +25,8 @@ import { SYNC_LIMITS, sync } from "@app/shared";
 import type { Change } from "@app/shared";
 import { useSyncExternalStore } from "react";
 
+import { heldEntries, lockEntry } from "./entry-locks.ts";
+
 export type SyncStatus = "idle" | "syncing" | "error";
 
 export interface SyncOptions {
@@ -137,11 +139,51 @@ function scheduleSync() {
 	}, scheduled.debounceMs);
 }
 
-/** Runs one sync now (or queues one behind the running one). Never rejects; failures set the status. */
-export function syncNow(): Promise<void> {
+/** Set for the next run: it also sends the entries that are held back. */
+let isHoldIgnored = false;
+
+/**
+ * Runs one sync now (or queues one behind the running one). Never rejects; failures set the status. `withHeld`: also send
+ * the entries that are being edited (M-29), before a logout that would lose them.
+ */
+export function syncNow({ withHeld = false } = {}): Promise<void> {
 	if (!config) return Promise.resolve();
+	if (withHeld) isHoldIgnored = true;
 	setProgress({ isStopped: false });
 	return request();
+}
+
+/** An open entry is sent once the user has left it alone for this long (M-29). */
+export const HOLD_IDLE_MS = 30_000;
+
+export interface EntryHold {
+	/** The user does something with the entry: the time starts again, and so does a hold that had ended. */
+	touch: () => void;
+	/** Ends the hold, and starts a sync. */
+	release: () => void;
+}
+
+/** Holds back the changes of the cell's entry while the user edits it (M-29). Everything else syncs as usual. */
+export function holdEntry(date: string, targetId: string): EntryHold {
+	let unlock: (() => Promise<void>) | null = null;
+	let idle: ReturnType<typeof setTimeout> | undefined;
+	const release = () => {
+		clearTimeout(idle);
+		const ended = unlock?.();
+		unlock = null;
+		void ended?.then(() => {
+			if (!config || progress.isStopped) return;
+			clearTimeout(debounceTimer); // this run sends what that one would
+			void request();
+		});
+	};
+	const touch = () => {
+		clearTimeout(idle);
+		idle = setTimeout(release, HOLD_IDLE_MS);
+		unlock ??= lockEntry(`${date}:${targetId}`);
+	};
+	touch();
+	return { touch, release };
 }
 
 /**
@@ -202,6 +244,8 @@ function request(): Promise<void> {
 }
 
 async function runOnce() {
+	const withHeld = isHoldIgnored;
+	isHoldIgnored = false;
 	await ready;
 	const current = config;
 	const userId = current?.userId();
@@ -217,7 +261,7 @@ async function runOnce() {
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
-		await push(run);
+		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
 		setProgress({ status: "idle", hasFailed: false });
 	} catch (error) {
@@ -271,8 +315,8 @@ interface Run {
 	signal: () => AbortSignal;
 }
 
-async function push(run: Run) {
-	const changes = await pendingChanges(run.device);
+async function push(run: Run, held: ReadonlySet<string>) {
+	const changes = await pendingChanges(run.device, held);
 	for (const changesOfRequest of batch(changes, await getCursor()))
 		await send(run, changesOfRequest);
 }

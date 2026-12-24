@@ -4,9 +4,9 @@
 // #160's brief.
 import { db } from "@/data/db.ts";
 import { listSavedProtocols } from "@/data/protocols.ts";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
@@ -241,8 +241,24 @@ export const findEdit = async () => {
 
 /** Selects the cell and presses Edit, which opens the Entry modal (Q-12). */
 export const pressEdit = async (user, cell) => {
-	await user.click(cell);
+	if (!cell.matches(".pill--selected")) await user.click(cell);
 	await user.click(await findEdit());
+};
+
+/** Selects the cell and presses Clear in the quick bar, which deletes its entry (Q-12, M-17). */
+export const clearCell = async (user, container, offset, row) => {
+	const cell = cellButton(container, offset, row);
+	if (!cell.matches(".pill--selected")) await user.click(cell);
+	const bar = await screen.findByRole("region", { name: /^Quick actions: / });
+	const clear = within(bar).getByRole("button", { name: "Clear" });
+	await waitFor(() => expect(clear).not.toHaveAttribute("aria-disabled", "true")); // the bar has read the entry
+	await user.click(clear);
+};
+
+/** Presses Done, which stores the edits and closes the modal (M-20). */
+export const pressDone = async (user, dialog) => {
+	await user.click(within(dialog).getByRole("button", { name: "Done" }));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 };
 
 /** Opens the cell and returns the Entry modal's element. */

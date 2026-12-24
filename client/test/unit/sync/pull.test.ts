@@ -3,7 +3,7 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { readEntry, saveEntry } from "@/data/entries.ts";
+import { readEntry } from "@/data/entries.ts";
 import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
 import {
@@ -30,7 +30,7 @@ import {
 	shiftStamp,
 	target,
 } from "../support/builders.ts";
-import { restoreEntry } from "../support/entries.ts";
+import { restoreEntry, saveEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
@@ -337,10 +337,10 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		expect((await getCurrentProtocol())?.id).toBe(ID_A);
 	});
 
-	it("M-24: #135: the app's own entry coming back, also with a clamped stamp, is no change", async () => {
+	it("M-17: #135: the app's own entry coming back, also with a clamped stamp, is no change", async () => {
 		const DAY = "2026-12-04";
 		const mine = entryData(DAY, TARGET_X, { notes: "mine" });
-		await saveEntry(DAY, TARGET_X, mine, null);
+		await saveEntry(DAY, TARGET_X, mine);
 		const { stamp } = await readEntry(DAY, TARGET_X);
 		// The server stores a stamp from a fast clock as an earlier one, and names the sent one in `accepted`
 		fake.push(0, (request) => {
@@ -358,7 +358,7 @@ describe("applying a pulled change: last write wins by stamp", () => {
 
 		expect(await countPending()).toBe(0); // marked as sent
 		expect(await readEntry(DAY, TARGET_X)).toEqual({ entry: mine, stamp });
-		expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "written" });
+		expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "written" });
 	});
 
 	describe("#135: this device's clock is 5 minutes fast", () => {
@@ -443,10 +443,10 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			]);
 		});
 
-		it("M-24, M-17: another device's entry that won is a change", async () => {
+		it("M-17: another device's entry that won is a change", async () => {
 			const DAY = "2026-12-04";
 			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
-			await saveEntry(DAY, TARGET_X, mine, null);
+			await saveEntry(DAY, TARGET_X, mine);
 			const { stamp } = await readEntry(DAY, TARGET_X);
 			fake.push(0, (request) => ({
 				...storedFrom(2)(request),
@@ -465,14 +465,13 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			fake.nothingNewAfter(3);
 			harness.start();
 			await syncNow();
-			expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "changed" });
 			expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "changed" });
 		});
 
-		it("M-24, M-17: its own entry coming back on a later page is no change, and another device's edit is", async () => {
+		it("M-17: its own entry coming back on a later page is no change, and another device's edit is", async () => {
 			const DAY = "2026-12-04";
 			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
-			await saveEntry(DAY, TARGET_X, mine, null);
+			await saveEntry(DAY, TARGET_X, mine);
 			const { stamp } = await readEntry(DAY, TARGET_X);
 			let own: PulledChange[] = [];
 			fake.push(0, (request) => {
@@ -494,7 +493,6 @@ describe("applying a pulled change: last write wins by stamp", () => {
 				data: entryData(DAY, TARGET_X, { notes: "theirs" }),
 				rev: 2,
 			});
-			expect(await saveEntry(DAY, TARGET_X, mine, stamp)).toMatchObject({ status: "changed" });
 			expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "changed" });
 		});
 	});
@@ -569,9 +567,9 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		expect(await db.protocols.get(ID_A)).toMatchObject({ hlc: local, data: protocolData("Local") });
 	});
 
-	it("M-24: an entry pulled from another device is a change", async () => {
+	it("M-17: an entry pulled from another device is a change", async () => {
 		const DAY = "2026-12-04";
-		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X), null);
+		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X));
 		const { stamp } = await readEntry(DAY, TARGET_X);
 		fake.push(0, storedFrom(1));
 		fake.nothingNewAfter(1);
@@ -587,7 +585,7 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			rev: 2,
 		});
 
-		expect(await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X), stamp)).toMatchObject({
+		expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({
 			status: "changed",
 		});
 		expect((await readEntry(DAY, TARGET_X)).entry).toEqual(theirs);
@@ -624,7 +622,7 @@ describe("P-35: entries deleted with their protocol or target, when another devi
 	/** Deletes the data with its protocol or target and syncs that; returns the entry's tombstone stamp and the cursor. */
 	async function deleteAndSync(remove: () => Promise<void>) {
 		await saveProtocol(ID_A, protocolData("A", [target(TARGET_X), target(TARGET_Y, "Back")]));
-		await saveEntry(KNOWN, TARGET_X, entryData(KNOWN, TARGET_X), null);
+		await saveEntry(KNOWN, TARGET_X, entryData(KNOWN, TARGET_X));
 		await remove();
 		const tombstone = (await db.entries.get(knownId))!;
 		expect(tombstone.deleted).toBe(true);

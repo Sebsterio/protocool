@@ -46,6 +46,9 @@ export function holdGeneration(generation: string | undefined, database: AppData
 	database.heldGeneration = generation;
 }
 
+/** The data that this tab shows now, for a write that may only come once other data is on screen. */
+export const shownGeneration = (database: AppDatabase = db) => database.heldGeneration;
+
 /** Whether this tab itself made this generation, by emptying the database. */
 export const isMadeHere = (generation: string, database: AppDatabase = db) =>
 	database.madeGeneration === generation;

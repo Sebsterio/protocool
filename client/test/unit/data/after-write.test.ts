@@ -4,7 +4,6 @@
 import { db } from "@/data/db.ts";
 import { readDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
-import { saveEntry } from "@/data/entries.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, setMeta } from "@/data/meta.ts";
 import { getProtocol } from "@/data/protocols.ts";
@@ -21,6 +20,7 @@ import Dexie from "dexie";
 import { describe, expect, it, vi } from "vitest";
 
 import { ID_A, ID_B, TARGET_X, entryData, protocolData, remoteStamp } from "../support/builders.ts";
+import { saveEntry } from "../support/entries.ts";
 import { page } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
@@ -53,7 +53,7 @@ describe("the data layer's callback", () => {
 		expect(afterWrite).toHaveBeenCalledTimes(1);
 		expect(await seen).toBe(2);
 
-		await saveEntry(DATE, TARGET_X, entryData(DATE, TARGET_X), null);
+		await saveEntry(DATE, TARGET_X, entryData(DATE, TARGET_X));
 		expect(afterWrite).toHaveBeenCalledTimes(2);
 	});
 

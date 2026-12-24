@@ -1,6 +1,6 @@
 // Pure helpers the tracker needs, on the entry model (ADR 0032): the recovery tail reads the entry's level snapshot
 // (M-21), never the protocol's levels.
-import type { EntryData, Line } from "@app/shared";
+import type { EntryData, EntryLevel, Line } from "@app/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
 
@@ -10,6 +10,52 @@ import type { Target } from "./protocol-targets.ts";
  * never stored (M-22). */
 export const isEmptyEntry = (data: EntryData): boolean =>
 	data.details.length === 0 && data.level === null && !data.notes?.trim();
+
+/** The parts of an entry that the Entry modal stores apart from each other (M-30). An entry without notes has "". */
+export interface EntryParts {
+	details: Line[];
+	level: EntryLevel | null;
+	notes: string;
+}
+export type EntryPart = keyof EntryParts;
+export const ENTRY_PARTS: readonly EntryPart[] = ["level", "details", "notes"];
+
+/** The parts of a cell's entry; a cell without one has empty parts. */
+export const partsOf = (entry: EntryData | undefined): EntryParts => ({
+	details: entry?.details ?? [],
+	level: entry?.level ?? null,
+	notes: entry?.notes ?? "",
+});
+
+const isSameLine = (a: Line, b: Line): boolean => {
+	const ids = Object.keys(a.values);
+	return (
+		a.done === b.done &&
+		ids.length === Object.keys(b.values).length &&
+		ids.every((id) => a.values[id] === b.values[id])
+	);
+};
+
+const isSame: { [P in EntryPart]: (a: EntryParts[P], b: EntryParts[P]) => boolean } = {
+	details: (a, b) =>
+		a.length === b.length && a.every((line, i) => !!b[i] && isSameLine(line, b[i])),
+	level: (a, b) =>
+		a === b ||
+		(!!a &&
+			!!b &&
+			a.levelId === b.levelId &&
+			a.intensity === b.intensity &&
+			a.recovery === b.recovery &&
+			a.done === b.done),
+	notes: (a, b) => a === b,
+};
+
+/** Whether both hold the same in this part. The order of a line's values doesn't count. */
+export const isSamePart = <P extends EntryPart>(
+	part: P,
+	a: Pick<EntryParts, P>,
+	b: Pick<EntryParts, P>
+): boolean => isSame[part](a[part], b[part]);
 
 /** How many days back the recovery display looks: the longest recovery of the target's levels or of its entries' levels. */
 export const recoveryTailDays = (target: Pick<Target, "levels">, entries: EntryData[]): number =>
@@ -79,7 +125,7 @@ export interface SkippedValues {
 	count: number;
 }
 
-/** What Duplicate brings to its destination, and the values it skipped (D-2, D-6). */
+/** What Duplicate and Move bring to the destination, and the values it skipped (D-2, D-6). */
 export interface EntryCopy extends Pick<EntryData, "details" | "level" | "notes"> {
 	skipped: SkippedValues[];
 }

@@ -486,7 +486,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					return clear(await readDevice(), []);
 				}
 				if (device.owner !== id) throw new OtherAccount();
-				await syncNow();
+				await syncNow({ withHeld: true });
 				const unsent = await listPending();
 				if (unsent.length > 0) {
 					// Don't ask about losing changes when the server would refuse to sign out. Offline, it can't be known

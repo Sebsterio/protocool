@@ -312,12 +312,14 @@ export class TrackerPage {
 	}
 
 	// Opens the Entry modal ("Add entry", M-1) on today's cell and picks a level (which saves and closes, M-12)
+	/** Its toast (M-28) is dismissed, so it isn't taken for the next one's. */
 	async addEntry({ target, level }) {
 		await new TrackerDays(this.page).open(target, 0);
 		await expect(this.modalTitle).toHaveText("Add entry");
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		await this.page.getByRole("button", { name: new RegExp(`^${level} Recovery:`) }).click();
 		await expect(this.modalTitle).toHaveCount(0);
+		await this.page.getByRole("button", { name: "Dismiss", exact: true }).click();
 	}
 
 	async expectEntry(target) {
@@ -441,10 +443,11 @@ export class TrackerPage {
 		return this.quickBar.getByRole("textbox", { name: "Note" });
 	}
 
-	/** Selects the focused cell and opens it with Edit, by keyboard. */
+	/** Selects the focused cell, unless it is, and opens it with Edit, by keyboard. */
 	async keyToEdit(key) {
-		await this.page.keyboard.press(key);
 		const edit = this.quickButton("Edit");
+		if (!(await this.selectedPill.and(this.page.locator(":focus")).count()))
+			await this.page.keyboard.press(key);
 		await expect(edit).toBeVisible();
 		await this.tabTo(edit);
 		await this.page.keyboard.press(key);

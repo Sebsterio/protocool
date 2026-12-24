@@ -49,7 +49,8 @@ export default defineConfig({
 				},
 				test: {
 					name: "unit",
-					include: ["test/unit/**/*.test.js"],
+					include: ["test/unit/**/*.test.{js,ts}"],
+					exclude: ["test/unit/data/**", "test/unit/sync/**"],
 					environment: "node",
 				},
 			},

@@ -1,6 +1,6 @@
 import type { Commit } from "@/contexts/alert";
 import { isCellOf, useModal } from "@/contexts/modal";
-import type { CellRef } from "@/contexts/modal";
+import type { CellRef, TransferKind } from "@/contexts/modal";
 import { deleteEntry, updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
@@ -12,7 +12,6 @@ import { findTrackerCell } from "@/utils/tracker-cell";
 import { visibleTargets } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
 import { useToday } from "../../use-today";
-import type { TransferKind } from "../../use-transfer";
 
 import { NoteBoxContainer } from "./note-box.container";
 import QuickBar from "./quick-bar";
@@ -65,7 +64,7 @@ const QuickBarContainer = ({
 		});
 	};
 
-	// As the modal's Delete (M-17)
+	// Deletes the entry (M-17). When it is already gone, there is nothing to say
 	const clear = () => {
 		cancelOpening();
 		return commit(async () => {

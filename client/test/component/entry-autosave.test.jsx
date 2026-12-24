@@ -1,0 +1,230 @@
+// The Entry modal stores every edit by itself (spec: tracker.md, M-20, M-28, M-30). What it does when the entry changes
+// elsewhere: entry-changed.test.jsx; when a write fails on closing: await-commit.test.jsx.
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { TYPING_MS } from "@/containers/entry-modal/use-entry-draft";
+
+import {
+	FUTURE,
+	MEDIUM_LEVEL,
+	NOW,
+	ROW,
+	SQUATS,
+	SQUATS_LINE,
+	TODAY,
+	entryOf,
+	fixToday,
+	levelButton,
+	line,
+	lineItems,
+	openCell,
+	pressDone,
+	settleIo,
+	setupTracker,
+	stored,
+} from "./entry-support.js";
+import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
+
+fixToday();
+
+const SEED = { details: [SQUATS_LINE], level: MEDIUM_LEVEL, notes: "before" };
+const button = (scope, name) => within(scope).getByRole("button", { name });
+const notesOf = (dialog) => within(dialog).getByRole("textbox", { name: "Notes" });
+const field = (dialog, name, i = 0) =>
+	within(lineItems(dialog)[i]).getByRole("spinbutton", { name });
+const saved = (dialog) =>
+	within(dialog).getByText("Saved", { selector: ".entry-saved" }).dataset.shown === "true";
+const toast = () => screen.queryByRole("status");
+const undo = async (user) => {
+	await user.click(button(toast(), "Undo"));
+	await waitFor(() => expect(toast()).toBeNull());
+};
+const now = () => stored(NOW, SQUATS.id);
+
+const open = async (seed = SEED, { timers = false } = {}) => {
+	const setup = await setupTracker(seed ? [[NOW, SQUATS.id, seed]] : []);
+	const dialog = await openCell(setup.user, setup.container, NOW, ROW.squats);
+	if (timers) {
+		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest)
+		vi.useRealTimers();
+		vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+		vi.setSystemTime(TODAY);
+	}
+	return { ...setup, dialog };
+};
+
+describe("When an edit is stored (M-30)", () => {
+	it.each([
+		["a tick", (d) => within(lineItems(d)[0]).getByRole("checkbox", { name: "Done" }), [false]],
+		["a new line", (d) => button(d, "Add plan"), [true, false]],
+		["a removed line", (d) => button(d, "Remove line 1"), []],
+	])("M-30: %s is stored at once, and the modal stays usable", async (_, control, done) => {
+		const { dialog, user } = await open();
+		const release = await holdWrites();
+		await user.click(control(dialog));
+		expect(notesOf(dialog)).toBeEnabled(); // storing never blocks
+		await release();
+		await waitFor(async () => expect((await now()).details.map((l) => l.done)).toEqual(done));
+		expect(screen.getByRole("dialog")).toBe(dialog);
+	});
+
+	it("M-30: typed text is stored one second after the last key, in one write", async () => {
+		const { dialog } = await open(SEED, { timers: true });
+		const writes = countEntryWrites();
+		const type = (input, value) => fireEvent.change(input, { target: { value } });
+		const wait = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
+		type(notesOf(dialog), "a");
+		await wait(TYPING_MS - 1);
+		type(notesOf(dialog), "ab");
+		type(field(dialog, "sets"), "4");
+		await wait(TYPING_MS - 1);
+		expect(writes).toHaveLength(0);
+		await wait(1);
+		await settleIo();
+		expect(writes).toHaveLength(1);
+		expect(await now()).toMatchObject({
+			notes: "ab",
+			details: [line({ "m-sets": 4, "m-reps": 10, "m-kg": 20 })],
+		});
+	});
+
+	it("M-30: leaving a field stores it", async () => {
+		const { dialog, user } = await open();
+		await user.clear(field(dialog, "sets"));
+		await user.type(field(dialog, "sets"), "7");
+		await user.tab();
+		await waitFor(async () => expect((await now()).details[0].values["m-sets"]).toBe(7));
+	});
+
+	it.each([
+		["visibilitychange", () => globalThis.document],
+		["pagehide", () => globalThis.window],
+	])("M-30: %s stores what was typed", async (event, target) => {
+		const { dialog, user } = await open();
+		await user.type(notesOf(dialog), "!");
+		if (event === "visibilitychange")
+			vi.spyOn(globalThis.document, "hidden", "get").mockReturnValue(true);
+		fireEvent(target(), new globalThis.Event(event));
+		await waitFor(async () => expect((await now()).notes).toBe("before!"));
+		vi.restoreAllMocks();
+	});
+
+	it("M-30: Custom's inputs are stored only by Custom or closing", async () => {
+		const { dialog, user } = await open();
+		const writes = countEntryWrites();
+		await user.click(button(dialog, "Custom"));
+		await user.type(within(dialog).getByRole("spinbutton", { name: "Intensity" }), "{Backspace}8");
+		await user.tab();
+		await settleIo();
+		expect(writes).toHaveLength(0);
+		await user.click(button(dialog, "Add log"));
+		await waitFor(() => expect(writes).toHaveLength(1));
+		await settleIo();
+		expect(saved(dialog)).toBe(false); // the custom level isn't (M-20)
+		await pressDone(user, dialog);
+		expect((await now()).level).toEqual({ intensity: 8, recovery: 1, done: true });
+	});
+
+	it("M-30: an edit that was taken back isn't written", async () => {
+		const { dialog, user } = await open();
+		const writes = countEntryWrites();
+		await user.type(notesOf(dialog), "x{Backspace}");
+		await pressDone(user, dialog);
+		expect(writes).toHaveLength(0);
+		expect(toast()).toBeNull();
+	});
+
+	it("M-30, M-20: a failed write says so and keeps the edits; the next edit tries again", async () => {
+		const { dialog, user } = await open();
+		const recover = failWrites();
+		await user.click(button(dialog, "Add log"));
+		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+		expect(lineItems(dialog)).toHaveLength(2);
+		expect(saved(dialog)).toBe(false);
+		recover();
+		await user.type(notesOf(dialog), "!");
+		await user.tab();
+		await waitFor(async () => expect(await now()).toMatchObject({ notes: "before!" }));
+		expect((await now()).details).toHaveLength(2);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await waitFor(() => expect(saved(dialog)).toBe(true));
+	});
+});
+
+describe("Done and Saved (M-20)", () => {
+	it("M-20: Saved shows once an edit is stored, goes while one waits, and is announced once", async () => {
+		const { dialog, user } = await open();
+		const live = dialog.querySelector("[aria-live=polite]");
+		expect(saved(dialog)).toBe(false);
+		expect(live).toHaveTextContent("");
+		await user.click(button(dialog, "Add log"));
+		await waitFor(() => expect(saved(dialog)).toBe(true));
+		expect(live).toHaveTextContent("Saved");
+		await user.type(notesOf(dialog), "!");
+		expect(saved(dialog)).toBe(false);
+		expect(live).toHaveTextContent("Saved"); // unchanged, so not announced again
+		await user.tab();
+		await waitFor(() => expect(saved(dialog)).toBe(true));
+	});
+
+	it.each([
+		["Escape", (user) => user.keyboard("{Escape}")],
+		["a press outside", () => fireEvent.click(globalThis.document.querySelector(".modal__bg"))],
+	])("M-20: %s stores what waits and closes, like Done", async (_, leave) => {
+		const { dialog, user } = await open();
+		await user.type(notesOf(dialog), "!");
+		await leave(user);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect((await now()).notes).toBe("before!");
+	});
+});
+
+describe("Undo after closing (M-28)", () => {
+	it("M-28: the toast says that the entry was saved; Undo takes back every edit", async () => {
+		const { dialog, user, seeded } = await open();
+		await user.type(notesOf(dialog), "!");
+		await user.click(button(dialog, "Add log"));
+		await user.click(levelButton(dialog, "Light"));
+		await waitFor(() => expect(toast()).toHaveTextContent("Saved squats, Thu Dec 10 2026."));
+		expect(await now()).toMatchObject({ notes: "before!", level: { levelId: "l-light" } });
+		await undo(user);
+		expect(await now()).toEqual(seeded[0]);
+	});
+
+	it("M-28: Undo of a new entry empties the cell, and of an emptied one brings it back", async () => {
+		const { container, dialog, user } = await open(null);
+		await user.type(notesOf(dialog), "new");
+		await pressDone(user, dialog);
+		await undo(user);
+		expect(await now()).toBeFalsy();
+
+		const again = await openCell(user, container, NOW, ROW.squats);
+		await user.type(notesOf(again), "kept");
+		await pressDone(user, again);
+		const third = await openCell(user, container, NOW, ROW.squats);
+		await user.clear(notesOf(third));
+		await pressDone(user, third);
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026: notes.");
+		await undo(user);
+		expect(await now()).toEqual(entryOf(NOW, SQUATS.id, { notes: "kept" }));
+	});
+
+	it("M-28, M-21: Undo brings back the values of a removed metric", async () => {
+		const old = { details: [line({ "m-sets": 3, "m-old": 7 })] };
+		const { dialog, user, seeded } = await open(old);
+		await user.click(within(lineItems(dialog)[0]).getByRole("checkbox", { name: "Done" }));
+		await pressDone(user, dialog);
+		expect((await now()).details[0].values).toEqual({ "m-sets": 3 });
+		await undo(user);
+		expect(await now()).toEqual(seeded[0]);
+	});
+
+	it("M-28: closing without an edit shows no toast, and leaves another cell's", async () => {
+		const { container, dialog, user } = await open();
+		await user.type(notesOf(dialog), "!");
+		await pressDone(user, dialog);
+		await pressDone(user, await openCell(user, container, FUTURE, ROW.squats));
+		expect(toast()).toHaveTextContent("Saved squats, Thu Dec 10 2026.");
+	});
+});

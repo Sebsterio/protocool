@@ -1,6 +1,6 @@
 // The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-24; ADR 0032, "The entry"): the day rules,
-// the lines' inputs and what Save writes from them, the notes' text, and the toast's text.
-import type { EntryCopy, SkippedValues } from "@/data/entry-utils";
+// the lines' inputs and what is stored from them, the notes' text, and the toast's text.
+import type { SkippedValues } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import { DATA_LIMITS } from "@app/shared";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
@@ -34,19 +34,6 @@ export const doneOn = (day: Day, logging: boolean): boolean =>
 /** How a level button or a cell shows a level (M-11, T-6). */
 export const levelState = (level: EntryLevel | null | undefined) =>
 	level ? (level.done ? "done" : "planned") : null;
-
-/**
- * What the modal opens on: the cell's entry, or the copy a Duplicate brings (D-2), as the day takes it (D-4).
- */
-export function openingEntry(
-	entry: EntryData | undefined,
-	draft: EntryCopy | undefined,
-	day: Day
-): Pick<EntryData, "details" | "level" | "notes"> {
-	const source = draft ?? entry;
-	if (!source) return { details: [], level: null };
-	return draft ? copyForDay(source, day) : source;
-}
 
 /** A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). */
 export function copyForDay<T extends Pick<EntryData, "details" | "level">>(copy: T, day: Day): T {
@@ -103,7 +90,7 @@ export const newRow = (target: Pick<Target, "metrics">, done: boolean): Row =>
 	rowOf(target, { values: Object.fromEntries(target.metrics.map((m) => [m.id, m.default])), done });
 
 /**
- * The line Save writes (M-21): only the current metrics' values. An input the user changed (its final state differs
+ * The line as it is stored (M-21): only the current metrics' values. An input the user changed (its final state differs
  * from how it opened) writes its state, and an emptied number box nothing; an unchanged one keeps the stored value, if
  * any. So ticking and unticking a checkbox stores nothing, and the values of removed metrics go.
  */
@@ -129,8 +116,8 @@ export function toNumber(text: string, max: number): number | undefined {
 
 /**
  * The notes as typed or pasted, cut to 1000 characters (M-3). They keep line feeds and tabs and drop every other
- * control character and any lone surrogate, which the record's string rule refuses (ADR 0032), so Save can't fail on
- * them.
+ * control character and any lone surrogate, which the record's string rule refuses (ADR 0032), so storing
+ * them can't fail on it.
  */
 export const cleanNotes = (text: string): string =>
 	truncate(cleanInput(text, { multiline: true }), MAX_NOTES);
@@ -141,7 +128,7 @@ export const cleanNotes = (text: string): string =>
 const listOf = (parts: string[]) =>
 	parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
-/** The Delete toast's text: which cell, and what its entry held (its lines, level and notes) (M-17). */
+/** The toast's text after a deletion: which cell, and what its entry held (its lines, level and notes) (M-17). */
 export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): string {
 	const parts: string[] = [];
 	const lines = entry.details.length;
@@ -152,15 +139,9 @@ export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): 
 	return `Deleted ${target.name}, ${day}: ${listOf(parts)}.`;
 }
 
-/** The toast's text after a copy that skipped values: which cell, and how many values of which metrics (D-6). */
-export function skippedSummary(
-	target: Pick<Target, "name">,
-	date: string,
-	skipped: SkippedValues[]
-): string {
-	const day = fromLocalDate(date).toDateString();
-	return `Copy to ${target.name}, ${day}: skipped ${skippedValues(target, skipped)}.`;
-}
+/** The toast's text after the modal has closed: which cell's edits were stored (M-28). */
+export const savedSummary = (target: Pick<Target, "name">, date: string): string =>
+	`Saved ${target.name}, ${fromLocalDate(date).toDateString()}.`;
 
 /** How many values of which metrics a copy left out, and why (D-6). */
 export function skippedValues(target: Pick<Target, "name">, skipped: SkippedValues[]): string {

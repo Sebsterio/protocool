@@ -219,7 +219,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 		])
 			await modal.fillMetric(i, label, value);
 	}
-	await modal.save();
+	await modal.close();
 	await modal.expectClosed();
 	for (const lines of [1, 2, 3]) {
 		await settings.open();
@@ -240,7 +240,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 
 	await days.open("chest", 0);
 	for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
-	await modal.save();
+	await modal.close();
 	await modal.expectClosed();
 	await settings.open();
 	await settings.trackerScale.press("Home");
@@ -253,7 +253,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 	await days.open("chest", 0);
 	for (let i = 0; i < 10; i++) await modal.addLog();
 	await modal.notes.fill("A note");
-	await modal.save();
+	await modal.close();
 	await modal.expectClosed();
 	await days.expectHidden("chest", 0, 11);
 	await days.expectSignsClear("chest", 0);

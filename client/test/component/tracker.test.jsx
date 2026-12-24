@@ -148,13 +148,13 @@ describe("Tracker page", () => {
 	};
 	const notesBox = () => screen.getByRole("textbox", { name: "Notes" });
 
-	it("M-22: saving an untouched new entry writes nothing", async () => {
+	it("M-22, M-30: an untouched new entry writes nothing", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
 
 		await openArms(container);
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(await db.entries.count()).toBe(0);
 	});
@@ -174,7 +174,7 @@ describe("Tracker page", () => {
 
 		await openArms(container);
 		await userEvent.type(notesBox(), "!");
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 
 		await waitFor(async () =>
 			expect((await getEntry(today(), "standard-arms")).notes).toBe("kept!")
@@ -220,12 +220,12 @@ describe("Tracker page", () => {
 		const notes = notesBox();
 		await userEvent.clear(notes);
 		await userEvent.type(notes, "   ");
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 
 		await waitFor(async () => expect(await getEntry(today(), "standard-arms")).toBeUndefined());
 	});
 
-	it("M-17: deletes an entry from its menu", async () => {
+	it("M-17, Q-12: Clear deletes an entry", async () => {
 		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -236,13 +236,13 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await pressEdit(userEvent, container.querySelector(".pill--activity"));
-		await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+		await userEvent.click(container.querySelector(".pill--activity"));
+		await userEvent.click(await screen.findByRole("button", { name: "Clear" }));
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(0));
 		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
 	});
 
-	it("D-1, D-2: duplicates an entry to another day: pick the day, then save", async () => {
+	it("D-1, D-7: duplicates an entry to another day: pick the day", async () => {
 		await startGuest();
 		await saveEntry(today(), "standard-arms", {
 			date: today(),
@@ -267,12 +267,6 @@ describe("Tracker page", () => {
 			yesterdayColumn.querySelectorAll(".tracker-column__cell")[1].querySelector(".pill")
 		);
 
-		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();
-		// The menu starts from the copied values
-		expect(within(globalThis.document.querySelector(".modal")).getByLabelText("sets")).toHaveValue(
-			5
-		);
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await waitFor(async () =>
 			expect((await getEntry(dayOffset(-1), "standard-arms"))?.details[0].values["arms-sets"]).toBe(
 				5

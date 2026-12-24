@@ -1,6 +1,6 @@
 import { useCommit } from "@/contexts/alert";
 import type { Menu, ModalView, Toast } from "@/contexts/modal";
-import { useId } from "react";
+import { useCallback, useId, useRef } from "react";
 
 import { ErrorBoundary } from "@/components";
 import EntryModal from "@/containers/entry-modal";
@@ -37,14 +37,14 @@ const menuKey = (menu: Menu) => {
 
 export interface ModalProps {
 	view: ModalView;
-	closeModal: () => void;
+	closeMenu: (menu: Menu) => void;
 	toast: Toast | null;
 	undoToast: (toast: Toast) => void;
 	isUndoing: boolean;
 	dismissToast: (toast: Toast) => void;
 }
 
-const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: ModalProps) => {
+const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: ModalProps) => {
 	const titleId = useId();
 	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
 	const { isPending: isSaving, commit } = useCommit();
@@ -52,12 +52,20 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 	// so a write of either blocks both
 	const isPending = isSaving || isUndoing;
 	const menu = view.mode === "closed" ? null : view;
+	// Only this menu: a save that ends late must not close what has opened since
+	const close = useCallback(() => menu && closeMenu(menu), [closeMenu, menu]);
+	// Escape and a press outside, for a menu that has something to do before it closes
+	const menuClose = useRef<(() => void) | null>(null);
+	const setMenuClose = useCallback((close: (() => void) | null) => {
+		menuClose.current = close;
+	}, []);
+	const requestClose = useCallback(() => (menuClose.current ?? close)(), [close]);
 
 	return (
 		<>
 			{menu && (
 				<Dialog
-					onClose={closeModal}
+					onClose={requestClose}
 					isPending={isPending}
 					{...(menu.mode === "entry"
 						? {
@@ -69,20 +77,16 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 					<ErrorBoundary
 						key={menuKey(menu)}
 						fallback={(retry) => (
-							<BrokenMenu
-								titleId={titleId}
-								onRetry={retry}
-								onClose={closeModal}
-								isPending={isPending}
-							/>
+							<BrokenMenu titleId={titleId} onRetry={retry} onClose={close} isPending={isPending} />
 						)}
 					>
 						{menu.mode === "entry" && (
 							<EntryModal
 								cell={menu.cell}
-								draft={menu.draft}
+								resume={menu.resume}
 								titleId={titleId}
-								closeModal={closeModal}
+								closeModal={close}
+								setMenuClose={setMenuClose}
 								isPending={isPending}
 								commit={commit}
 							/>
@@ -91,7 +95,7 @@ const Modal = ({ view, closeModal, toast, undoToast, isUndoing, dismissToast }: 
 							<ProtocolTargetMenu
 								protocolId={menu.protocolId}
 								targetId={menu.targetId}
-								closeModal={closeModal}
+								closeModal={close}
 								isPending={isPending}
 								commit={commit}
 							/>

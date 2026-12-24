@@ -15,6 +15,7 @@ import {
 	PROTOCOL_ID,
 	ROW,
 	SQUATS,
+	clearCell,
 	entryRecords,
 	fixToday,
 	openCell,
@@ -67,7 +68,7 @@ describe("another tab clears the device while something is open here", () => {
 
 	it("#222: the Undo toast goes", async () => {
 		const { container, user } = await setupTracker([source]);
-		await user.click(button(await openCell(user, container, NOW, ROW.squats), "Delete"));
+		await clearCell(user, container, NOW, ROW.squats);
 		expect(button(await screen.findByRole("status"), "Undo")).toBeVisible();
 		await nextAccount();
 
@@ -104,12 +105,12 @@ describe("another tab clears the device while something is open here", () => {
 
 // The clear commits just before the click's write, and this tab hasn't heard of it: the write's own check stops it
 describe("a click in a tab that doesn't know yet that the device was cleared", () => {
-	it("#222: Save writes nothing", async () => {
+	it("#222: Done writes nothing", async () => {
 		const { container, user } = await setupTracker([source]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), " and more");
 		const release = await holdWrites(nextAccount);
-		await user.click(button(dialog, "Save"));
+		await user.click(button(dialog, "Done"));
 		await release();
 
 		expect(await screen.findByRole("alert")).toHaveTextContent(/cleared in another tab/);
@@ -119,7 +120,7 @@ describe("a click in a tab that doesn't know yet that the device was cleared", (
 
 	it("#222: Undo writes nothing", async () => {
 		const { container, user } = await setupTracker([source]);
-		await user.click(button(await openCell(user, container, NOW, ROW.squats), "Delete"));
+		await clearCell(user, container, NOW, ROW.squats);
 		const undo = button(await screen.findByRole("status"), "Undo");
 		const release = await holdWrites(nextAccount);
 		await user.click(undo);

@@ -47,7 +47,7 @@ test("T-16: on a phone the pill grows for its lines and scrolls into view, clear
 	await openAsGuest(page);
 	await days.open("calves", 1);
 	for (let i = 0; i < 9; i++) await modal.addPlan();
-	await modal.save();
+	await modal.close();
 	await modal.expectClosed();
 
 	await days.press("calves", 1);
@@ -73,7 +73,7 @@ for (const direction of ["future", "past"]) {
 		await openAsGuest(page);
 		await days.open("chest", 0);
 		for (let i = 0; i < 4; i++) await modal.addLog();
-		await modal.save();
+		await modal.close();
 		await modal.expectClosed();
 		await tracker.selectToday("chest");
 		await tracker.expectSelectedInView();
@@ -130,7 +130,7 @@ test("T-14: lifting the finger after a long touch presses nothing in the modal u
 		await page.waitForTimeout(400); // for the click that must not come
 		await modal.expectOpen("Add entry");
 		await expect(modal.lines()).toHaveCount(0);
-		await modal.cancelButton.tap();
+		await modal.doneButton.tap();
 		await modal.expectClosed();
 	}
 	await context.close();
@@ -158,7 +158,7 @@ test("T-14, T-15: a touch selects, a second deselects, and a long touch opens th
 	await tracker.longTouch(days.cell("back", 0));
 	await modal.expectOpen("Add entry");
 	await expect(modal.dialog).toContainText("back");
-	await modal.cancelButton.tap();
+	await modal.doneButton.tap();
 	await tracker.expectNoneSelected();
 	await days.cell("chest", 0).tap();
 	await tracker.expectSelected("chest");

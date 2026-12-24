@@ -252,6 +252,19 @@ describe("The quick bar", () => {
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
 	});
 
+	it("Q-8, M-15: Custom's inputs stay as they are when another entry of the day changes", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
+		await user.click(button("Level"));
+		await user.click(button("Custom"));
+		// By role: the closed inputs are still in the page, but inert
+		const intensity = () => within(bar()).queryByRole("spinbutton", { name: "Intensity" });
+		expect(intensity()).toBeVisible();
+		await act(() => seedEntry(NOW, STRETCH.id, { notes: "elsewhere" }));
+		await screen.findByRole("button", { name: /^stretch, Thu Dec 10 2026, .*note/i });
+		await settleIo();
+		expect(intensity()).toBeVisible();
+	});
+
 	it.each([
 		[PAST, true, true],
 		[NOW, false, true],

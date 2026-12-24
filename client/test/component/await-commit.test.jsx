@@ -1,5 +1,5 @@
 // What follows a write waits until the write has committed on the device (#212, audit A1-02; ADR 0034, section 4): the
-// Entry modal, the Delete toast's Undo, the library preview and deleting a protocol. Until then everything in the dialog
+// Entry modal, the toast's Undo, the library preview and deleting a protocol. Until then everything in the dialog
 // or the toast is blocked; a failed write leaves it as it was, with the reason in the alert, and it can be tried again.
 // The writes are held or failed, not timed. The protocol editor and the target editor: protocol-edits.test.jsx.
 import { AlertProvider } from "@/contexts/alert.tsx";
@@ -26,6 +26,7 @@ import {
 	SQUATS_LINE,
 	TODAY,
 	cellButton,
+	clearCell,
 	entryOf,
 	findEdit,
 	fixToday,
@@ -39,8 +40,6 @@ import { getPath, renderApp } from "./render.jsx";
 import { startGuest, target, withProtocol } from "./seed.js";
 import { server } from "./server.js";
 import { countEntryWrites, failWrites, holdWrites } from "./writes.js";
-
-const BANNER = "Pick a day to copy to";
 
 const button = (scope, name) => within(scope).getByRole("button", { name });
 const outside = () => globalThis.document.querySelector(".modal__bg");
@@ -67,48 +66,34 @@ describe("The Entry modal", () => {
 	const notes = () => within(screen.getByRole("dialog")).getByRole("textbox", { name: "Notes" });
 
 	const openEdited = async () => {
-		const { container, user, seeded } = await setupTracker([[NOW, SQUATS.id, SEED]]);
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, SEED]]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.type(notes(), ", edited");
-		return { container, user, seeded, dialog };
+		return { user, dialog };
 	};
-	const closed = async () => {
+	const saved = async () => {
 		await gone("dialog");
-		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.getByRole("status")).toHaveTextContent("Saved squats, Thu Dec 10 2026.");
+	};
+	const picking = async (kind) => {
+		expect(await screen.findByText(`Pick a day to ${kind} to`)).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	};
 	const tapped = { levelId: LIGHT.id, intensity: LIGHT.intensity, recovery: 0, done: true };
 
 	// The action, what it stores, and what follows it
 	const ACTIONS = [
-		["M-20", "Save", (d) => button(d, "Save"), EDITED, closed],
-		["M-12", "a level tap", (d) => levelButton(d, "Light"), { ...EDITED, level: tapped }, closed],
-		["M-14", "Clear level", (d) => button(d, "Clear level"), { ...EDITED, level: null }, closed],
-		[
-			"M-17",
-			"Delete",
-			(d) => button(d, "Delete"),
-			null,
-			async () => {
-				expect(await screen.findByRole("status")).toHaveTextContent("Undo");
-				expect(screen.queryByRole("dialog")).toBeNull();
-			},
-		],
-		[
-			"D-1, D-5",
-			"Duplicate",
-			(d) => button(d, "Duplicate"),
-			EDITED,
-			async () => {
-				expect(await screen.findByText(BANNER)).toBeVisible();
-				expect(screen.queryByRole("dialog")).toBeNull();
-			},
-		],
+		["M-20", "Done", (d) => button(d, "Done"), EDITED, saved],
+		["M-20", "Escape", null, EDITED, saved],
+		["M-12", "a level tap", (d) => levelButton(d, "Light"), { ...EDITED, level: tapped }, saved],
+		["M-14", "Clear level", (d) => button(d, "Clear level"), { ...EDITED, level: null }, saved],
+		["D-1", "Duplicate", (d) => button(d, "Duplicate"), EDITED, () => picking("copy")],
+		["D-1", "Move", (d) => button(d, "Move"), EDITED, () => picking("move")],
 	];
-	const expectStored = async (data) => {
-		const entry = await stored(NOW, SQUATS.id);
-		if (data) expect(entry).toEqual(entryOf(NOW, SQUATS.id, data));
-		else expect(entry).toBeFalsy();
-	};
+	const act = (user, dialog, control) =>
+		control ? user.dblClick(control(dialog)) : user.keyboard("{Escape}{Escape}");
+	const expectStored = async (data) =>
+		expect(await stored(NOW, SQUATS.id)).toEqual(entryOf(NOW, SQUATS.id, data));
 
 	it.each(ACTIONS)(
 		"%s: #212: %s blocks the modal until its write commits, moves on only then, and writes once",
@@ -116,7 +101,7 @@ describe("The Entry modal", () => {
 			const { dialog, user } = await openEdited();
 			const release = await holdWrites();
 			const writes = countEntryWrites();
-			await user.dblClick(control(dialog));
+			await act(user, dialog, control);
 
 			expect(screen.getByRole("dialog")).toBe(dialog);
 			expect(notes()).toHaveValue(EDITED.notes);
@@ -129,69 +114,103 @@ describe("The Entry modal", () => {
 			await release();
 			await followUp();
 			await expectStored(result);
-			expect(writes).toHaveLength(1);
+			expect(writes.length).toBeLessThanOrEqual(2); // leaving the notes, and closing
 			expect(alert()).toBeNull();
 		}
 	);
 
+	const question = () => screen.findByRole("alertdialog", { name: "Your last edits aren't saved" });
+
 	it.each(ACTIONS)(
-		"%s: #212: when %s can't be written, the draft stays with the reason, and a retry works",
-		async (_id, _name, control, result, followUp) => {
+		"%s, M-30: when %s can't store the edits, it asks: Cancel keeps them, Try again stores them",
+		async (_id, name, control, result, followUp) => {
 			const { dialog, user } = await openEdited();
 			const recover = failWrites();
-			await user.click(control(dialog));
+			await act(user, dialog, control);
 
-			expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
-			expect(screen.getByRole("dialog")).toBe(dialog);
+			const first = await question();
+			expect(first).toHaveTextContent("disk full");
+			expect(button(first, "Cancel")).toHaveFocus();
+			await user.click(button(first, "Cancel"));
+			await gone("alertdialog");
 			expect(notes()).toHaveValue(EDITED.notes);
 			expect(notes()).toBeEnabled();
-			expect(control(dialog)).toBeEnabled();
-			expect(control(dialog)).toHaveFocus();
 			expect(screen.queryByRole("status")).toBeNull();
 			await expectStored(SEED);
 
+			// The cleared level is one of the edits that are still there
+			await act(user, dialog, name === "Clear level" ? (d) => button(d, "Done") : control);
+			const second = await question();
 			recover();
-			await user.click(control(dialog));
+			await user.click(button(second, "Try again"));
 			await followUp();
+			await gone("alertdialog");
 			await expectStored(result);
-			expect(alert()).toBeNull(); // the failure is over
+			expect(alert()).toBeNull();
 		}
 	);
 
-	it("#212: a second Save before the next render writes nothing", async () => {
-		const { dialog } = await openEdited();
-		const writes = countEntryWrites();
-		const save = button(dialog, "Save");
-		// In one act, so React renders only after both
-		await act(async () => {
-			save.click();
-			save.click();
-		});
+	it("M-15, M-30: a typed custom level that closing couldn't store can still be discarded", async () => {
+		const { dialog, user } = await openEdited();
+		await user.click(button(dialog, "Custom"));
+		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "8");
+		const recover = failWrites();
+		await user.click(button(dialog, "Done"));
+		await user.click(button(await question(), "Cancel"));
+		expect(intensity).toHaveValue(8);
+		await user.click(button(dialog, "Discard custom level"));
+		recover();
+		await user.click(button(dialog, "Done"));
 		await gone("dialog");
-		expect(writes).toHaveLength(1);
+		await expectStored(EDITED);
 	});
 
-	it("D-2: #212: when the copy can't be written, its modal stays with the copy, and a retry writes it", async () => {
-		const { container, dialog, user } = await openEdited();
-		await user.click(button(dialog, "Duplicate"));
-		await screen.findByText(BANNER);
-		await user.click(cellButton(container, PAST, ROW.squats));
-		const copy = await screen.findByRole("dialog");
+	it("M-23, M-30: after a Mark done that failed, closing doesn't store what was typed in Custom", async () => {
+		const planned = { intensity: 4, recovery: 3, done: false };
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { ...SEED, level: planned }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "8");
 		const recover = failWrites();
-		await user.click(button(copy, "Save"));
-
-		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
-		expect(notes()).toHaveValue(EDITED.notes);
-		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
-
+		await user.click(button(dialog, "Mark done"));
+		await user.click(button(await question(), "Cancel"));
 		recover();
-		await user.click(button(copy, "Save"));
+		await user.click(button(dialog, "Done"));
 		await gone("dialog");
-		expect(await stored(PAST, SQUATS.id)).toEqual(entryOf(PAST, SQUATS.id, EDITED));
+		await expectStored({ ...SEED, level: { ...planned, done: true } });
+	});
+
+	it("M-30: Try again stores a typed custom level", async () => {
+		const { dialog, user } = await openEdited();
+		await user.click(button(dialog, "Custom"));
+		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "8");
+		const recover = failWrites();
+		await user.click(button(dialog, "Done"));
+		const failed = await question();
+		recover();
+		await user.click(button(failed, "Try again"));
+		await gone("dialog");
+		await expectStored({ ...EDITED, level: { intensity: 8, recovery: 1, done: true } });
+	});
+
+	it("M-30: Close without saving closes the modal and leaves the entry as it was", async () => {
+		const { user } = await openEdited();
+		failWrites();
+		await user.keyboard("{Escape}");
+		await user.click(button(await question(), "Close without saving"));
+		await gone("dialog");
+		await gone("alertdialog");
+		await expectStored(SEED);
+		expect(screen.queryByRole("status")).toBeNull();
 	});
 });
 
-describe("The Delete toast's Undo (M-17)", () => {
+describe("The Undo toast (M-17)", () => {
 	fixToday();
 
 	const SEED = { details: [SQUATS_LINE], notes: "deleted by mistake" };
@@ -199,12 +218,11 @@ describe("The Delete toast's Undo (M-17)", () => {
 
 	const deleteOne = async (others = []) => {
 		const setup = await setupTracker([[NOW, SQUATS.id, SEED], ...others]);
-		const dialog = await openCell(setup.user, setup.container, NOW, ROW.squats);
 		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest); time still advances by itself
 		vi.useRealTimers();
 		vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
 		vi.setSystemTime(TODAY);
-		await setup.user.click(button(dialog, "Delete"));
+		await clearCell(setup.user, setup.container, NOW, ROW.squats);
 		await screen.findByRole("status");
 		return setup;
 	};
@@ -309,8 +327,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 	});
 
 	it("#212: the entry's cell can't be opened during the restore, so a failure keeps the toast", async () => {
-		const { container, user } = await deleteOne();
-		await user.click(cellButton(container, NOW, ROW.squats));
+		const { user } = await deleteOne();
 		const edit = await findEdit();
 		const release = await holdWrites();
 		const recover = failWrites();
@@ -345,13 +362,14 @@ describe("The Delete toast's Undo (M-17)", () => {
 		expect(notes).toHaveValue("other, edited");
 	});
 
-	it("#212: Undo is blocked during another Delete, whose toast then replaces this one", async () => {
+	it("#212: another Clear's toast replaces this one", async () => {
 		const { container, user } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
-		const dialog = await openCell(user, container, PAST, ROW.squats);
+		await user.click(cellButton(container, PAST, ROW.squats));
+		const clear = await screen.findByRole("button", { name: "Clear" });
+		await waitFor(() => expect(clear).not.toHaveAttribute("aria-disabled", "true"));
 		const release = await holdWrites();
-		await user.click(button(dialog, "Delete"));
+		await user.click(clear);
 		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026");
-		expectBlocked(toast());
 		await release();
 
 		await waitFor(() => expect(toast()).toHaveTextContent("Deleted squats, Wed Dec 09 2026"));
@@ -400,7 +418,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 		]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 		await user.click(button(dialog, "Duplicate"));
-		await screen.findByText(BANNER);
+		await screen.findByText("Pick a day to copy to");
 		await user.click(cellButton(container, NOW, ROW.stretch));
 		const ask = await screen.findByRole("alertdialog");
 		const release = await holdWrites();
@@ -409,7 +427,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 		await tryToLeave();
 		expect(ask).toBeVisible();
 		await release();
-		await waitFor(() => expect(button(ask, "Continue")).toBeEnabled());
+		await waitFor(() => expect(button(ask, "Replace")).toBeEnabled());
 	});
 });
 
@@ -562,7 +580,7 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
 		await user.type(notes, "my draft");
 		const recover = failWrites();
-		await user.click(button(dialog, "Save"));
+		await user.click(button(dialog, "Add log")); // stored at once (M-30)
 		await screen.findByRole("alert");
 		const dismiss = screen.getByRole("button", { name: "Dismiss message" });
 		return { user, dialog, notes, recover, dismiss };
@@ -599,7 +617,7 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		expect(dialog).toContainElement(globalThis.document.activeElement); // the focus isn't lost with the button
 
 		recover();
-		await user.click(button(dialog, "Save"));
+		await user.click(button(dialog, "Done"));
 		await gone("dialog");
 		expect((await stored(NOW, SQUATS.id)).notes).toBe("my draft");
 	});
@@ -608,8 +626,8 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		const { user, dialog } = await failSave();
 		const first = alert();
 		const release = await holdWrites();
-		await user.click(button(dialog, "Save"));
-		expect(alert()).toBeNull();
+		await user.click(button(dialog, "Add log"));
+		await waitFor(() => expect(alert()).toBeNull());
 		await release();
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");

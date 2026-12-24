@@ -189,7 +189,7 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	await tracker.addEntry({ target: "chest", level: "Medium" });
 	await days.open("chest", -1);
 	await modal.notes.fill("There");
-	await modal.save();
+	await modal.close();
 	await modal.expectClosed();
 
 	const ask = async () => {
@@ -208,12 +208,10 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	const page2 = await context.newPage();
 	watch(page2);
 	const days2 = new TrackerDays(page2);
-	const modal2 = new EntryModal(page2);
 	await page2.goto("/");
 	await new TrackerPage(page2).expectVisible();
-	await days2.open("chest", 0);
-	await modal2.deleteButton.click();
-	await modal2.expectClosed();
+	await days2.clear("chest", 0);
+	await days2.expectEmpty("chest", 0);
 	await modal.replaceButton.click();
 	await expect(modal.confirm).toHaveCount(0);
 	await tracker.expectSelected("chest");

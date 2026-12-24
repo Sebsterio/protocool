@@ -13,16 +13,17 @@ interface DetailsSectionProps {
 	target: Target;
 	day: Day;
 	rows: LineRow[];
-	setRows: (update: (rows: LineRow[]) => LineRow[]) => void;
+	/** `isTyped`: a key press in a number box, which more will probably follow. */
+	setRows: (update: (rows: LineRow[]) => LineRow[], isTyped: boolean) => void;
 }
 
 // The entry's lines (M-4 to M-9): one input per metric and a Done box each, a Remove button, and Add log / Add plan
 // under the list. A ticked line is a log, an unticked one a plan.
 export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionProps) => {
-	const update = (key: number, change: (row: LineRow) => LineRow) =>
-		setRows((all) => all.map((row) => (row.key === key ? change(row) : row)));
+	const update = (key: number, change: (row: LineRow) => LineRow, isTyped: boolean) =>
+		setRows((all) => all.map((row) => (row.key === key ? change(row) : row)), isTyped);
 	const add = (done: boolean) =>
-		setRows((all) => (all.length < MAX_LINES ? [...all, newRow(target, done)] : all));
+		setRows((all) => (all.length < MAX_LINES ? [...all, newRow(target, done)] : all), false);
 	const full = rows.length >= MAX_LINES;
 
 	return (
@@ -37,13 +38,13 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 							target={target}
 							day={day}
 							row={row}
-							onChange={(change) => update(row.key, change)}
+							onChange={(change, isTyped) => update(row.key, change, isTyped)}
 						/>
 						<Button
 							compact
 							text="×"
 							aria-label={`Remove line ${index + 1}`}
-							handler={() => setRows((all) => all.filter((r) => r.key !== row.key))}
+							handler={() => setRows((all) => all.filter((r) => r.key !== row.key), false)}
 						/>
 					</li>
 				))}

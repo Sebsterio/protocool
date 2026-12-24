@@ -211,9 +211,9 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 
 		await second.days.open("arms", 0);
 		await second.modal.tapLevel("Light");
-		await expect(second.app.alertText()).toHaveText(NOTHING_SAVED);
-		await expect(second.modal.dialog).toBeVisible();
-		await second.modal.cancel();
+		await expect(second.modal.saveFailed).toContainText(NOTHING_SAVED);
+		await second.modal.closeWithoutSaving();
+		await second.modal.expectClosed();
 
 		await second.app.goTo("Account");
 		await second.account.logOut();

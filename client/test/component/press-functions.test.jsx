@@ -13,10 +13,10 @@ import {
 	SQUATS,
 	STRETCH,
 	cellButton,
+	clearCell,
 	entryRecords,
 	fixToday,
 	line,
-	openCell,
 	settleIo,
 	setupTracker,
 	stored,
@@ -69,7 +69,7 @@ describe("Which press runs which function", () => {
 		expect(dialog).toHaveTextContent("squats");
 		expectSelected(other);
 		// T-22: after Edit the selection ends when the modal closes
-		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		await user.click(within(dialog).getByRole("button", { name: "Done" }));
 		expectSelected(null);
 		expect(cell).toHaveFocus();
 	});
@@ -236,8 +236,7 @@ describe("What the functions write", () => {
 			[[NOW, STRETCH.id, { notes: "deleted" }]],
 			{ longPress: "doneNext" }
 		);
-		const dialog = await openCell(user, container, NOW, ROW.stretch);
-		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		await clearCell(user, container, NOW, ROW.stretch);
 		await undo();
 		hold(cell);
 		await settleIo();
@@ -253,8 +252,7 @@ describe("What the functions write", () => {
 			],
 			{ longPress: "doneNext" }
 		);
-		const dialog = await openCell(user, container, NOW, ROW.stretch);
-		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		await clearCell(user, container, NOW, ROW.stretch);
 		const button = await undo();
 		const release = await holdWrites();
 		const recover = failWrites();
