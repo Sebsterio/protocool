@@ -23,8 +23,11 @@ export const revealTrackerCell = (element: HTMLElement, offsetX = 0) => {
 	const side = table?.querySelector(".tracker-table__side");
 	if (!table || !side) return;
 
-	// The button is a little smaller than its cell, and larger while the pointer is on it
-	const cell = (element.closest(".tracker-column__cell") ?? element).getBoundingClientRect();
+	// The button is a little smaller than its cell, and larger while the pointer is on it. The selected one is larger, and
+	// shows in full (T-16)
+	const isSelected = element.matches(".pill--selected");
+	const box = isSelected ? element : (element.closest(".tracker-column__cell") ?? element);
+	const cell = box.getBoundingClientRect();
 	const view = table.getBoundingClientRect();
 	const top = view.top + (parseFloat(getComputedStyle(element).scrollMarginTop) || 0);
 	const bottom =

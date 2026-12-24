@@ -10,6 +10,7 @@ import { toLocalDate } from "@/utils/date";
 
 import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
+import { pressTwice } from "./entry-support.js";
 import { renderAt } from "./render.jsx";
 import { startGuest } from "./seed.js";
 
@@ -125,7 +126,7 @@ describe("Tracker page", () => {
 		const cell = container
 			.querySelectorAll(".tracker-column--today .tracker-column__cell")[1]
 			.querySelector(".pill");
-		await userEvent.click(cell);
+		await pressTwice(userEvent, cell);
 		await screen.findByRole("heading", { name: /entry$/ });
 	};
 	const notesBox = () => screen.getByRole("textbox", { name: "Notes" });
@@ -218,7 +219,7 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await userEvent.click(container.querySelector(".pill--activity"));
+		await pressTwice(userEvent, container.querySelector(".pill--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(0));
 		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
@@ -235,11 +236,11 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await userEvent.click(container.querySelector(".pill--activity"));
+		await pressTwice(userEvent, container.querySelector(".pill--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
 		// The menu is gone and the cells wait for a pick
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
-		expect(container.querySelectorAll(".pill--selecting").length).toBeGreaterThan(0);
+		expect(container.querySelectorAll(".pill--picking").length).toBeGreaterThan(0);
 
 		// Yesterday's arms cell: the column before today's, same row
 		const todayColumn = container.querySelector(".tracker-column--today");

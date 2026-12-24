@@ -3,6 +3,8 @@ import type { CellRef, OpenedCell, SourceCell, UndoneCell } from "@/contexts/mod
 import { copyEntry } from "@/data/entry-utils";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
+import { isSameCell } from "./tracker.utils";
+
 interface Copying {
 	/** What is copied: the entry as it was when Duplicate was pressed (D-5). */
 	source: SourceCell;
@@ -20,8 +22,6 @@ interface Confirming extends Copying {
 }
 type Pick = Picking | Confirming;
 
-const isSameCell = (a: CellRef, b: CellRef) => a.date === b.date && a.targetId === b.targetId;
-
 /**
  * The pick after the toast's Undo wrote a cell that it holds. The user did that here, so it is no change from elsewhere,
  * which M-24 would warn about. A destination that is empty now needs no question, and the user picks again.
@@ -38,9 +38,9 @@ function afterUndo(pick: Pick, { entry, stamp, ...cell }: UndoneCell): Pick {
 
 /**
  * Duplicate's pick mode and its confirmation (D-1 to D-3). They are the Tracker's own state, so leaving the Tracker
- * ends them, and the source's modal doesn't return.
+ * ends them, and the source's modal doesn't return. `pressCell` takes a press on a cell outside the pick mode.
  */
-export function useDuplicate() {
+export function useDuplicate(pressCell: (cell: CellRef) => void) {
 	const { openCell, openEntry, setStartPicking, undone } = useModal();
 	const [pick, setPick] = useState<Pick | null>(null);
 	// The same state, already before it renders: a click or a read's result in between must not act on the old one
@@ -65,11 +65,11 @@ export function useDuplicate() {
 		if (undone && latest.current) moveTo(afterUndo(latest.current, undone));
 	}, [undone, moveTo]);
 
-	// Opens the cell, or in the pick mode takes it as the destination: a filled one asks first (D-3), an empty one opens
+	// A press on a cell. In the pick mode it takes the cell as the destination: a filled one asks first (D-3), an empty one opens
 	// the copy (D-2)
 	const handleCell = useCallback(
 		(cell: CellRef) => {
-			if (!latest.current) return openCell(cell);
+			if (!latest.current) return pressCell(cell);
 			if (latest.current.mode !== "picking") return;
 			openCell(cell, (destination) => {
 				if (latest.current?.mode !== "picking") return;
@@ -79,7 +79,7 @@ export function useDuplicate() {
 				openEntry(destination, copyEntry(source, destination.target));
 			});
 		},
-		[openCell, openEntry, moveTo]
+		[pressCell, openCell, openEntry, moveTo]
 	);
 
 	// Leaves the pick mode, and the source's modal returns (D-1)

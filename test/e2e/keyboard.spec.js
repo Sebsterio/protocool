@@ -102,7 +102,9 @@ test("T-12: Tab returns to the last cell, also after the arrow keys scrolled the
 	}
 });
 
-test("T-2: the first click after midnight opens the cell that was clicked", async ({ page }) => {
+test("T-2, T-14: the first click after midnight selects the cell that was clicked, and the next opens it", async ({
+	page,
+}) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 	const modal = new EntryModal(page);
@@ -111,7 +113,7 @@ test("T-2: the first click after midnight opens the cell that was clicked", asyn
 	await account.continueAsGuest();
 	await tracker.expectVisible();
 	await page.clock.setFixedTime(new Date("2026-12-09T07:00:00Z"));
-	await tracker.todayCell("cardio").click();
+	await new TrackerDays(page).open("cardio", 0);
 	await modal.expectOpen("Add entry");
 	await expect(modal.dialog).toContainText("Tue Dec 08 2026");
 });
@@ -148,19 +150,24 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	const today = days.cell("arms", 0);
 	const yesterday = days.cell("arms", -1);
 	const press = (key) => page.keyboard.press(key);
+	// The first press selects the cell (T-14)
+	const openWith = async (key) => {
+		await press(key);
+		await press(key);
+	};
 	const activate = async (control, key = "Enter") => {
 		await tracker.tabTo(control);
 		await press(key);
 	};
 
 	await tracker.keyToToday("arms");
-	await press("Enter");
+	await openWith("Enter");
 	await modal.expectOpen("Add entry");
 	await activate(modal.level("Medium"), "Space");
 	await expect(today).toBeFocused();
 	await days.expectLevel("arms", 0, "done");
 
-	await press("Enter");
+	await openWith("Enter");
 	await modal.expectOpen("Edit entry");
 	await tracker.tabTo(modal.notes);
 	await page.keyboard.type("First session");
@@ -168,7 +175,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(today).toBeFocused();
 
 	const startPick = async () => {
-		await press("Space");
+		await openWith("Space");
 		await modal.expectOpen("Edit entry");
 		await expect(modal.notes).toHaveValue("First session");
 		await activate(modal.duplicateButton);
@@ -207,7 +214,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(modal.dialog).toBeFocused();
 	await activate(modal.saveButton, "Space");
 	await expect(yesterday).toBeFocused();
-	await press("Enter");
+	await openWith("Enter");
 	await modal.expectOpen("Edit entry");
 	await expect(modal.notes).toHaveValue("First session");
 	await press("Escape");

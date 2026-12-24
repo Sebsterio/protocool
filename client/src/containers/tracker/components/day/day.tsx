@@ -16,10 +16,15 @@ interface DayProps {
 	isToday: boolean;
 	byCell: Map<string, EntryData>;
 	byTarget: Map<string, EntryData[]>;
-	openCell: (cell: CellRef) => void;
+	pressCell: (cell: CellRef) => void;
+	longPressCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
 	/** How many lines a pill has room for (A-20). */
 	lineCount: number;
+	/** The same for the selected pill (T-16). */
+	selectedLines: number;
+	/** The target whose cell on this day is selected. */
+	selectedTargetId: string | null;
 	/** The target whose cell on this day is the grid's Tab stop. */
 	tabStopTargetId: string | null;
 	onCellFocus: (cell: CellRef) => void;
@@ -31,9 +36,12 @@ const Day = ({
 	isToday,
 	byCell,
 	byTarget,
-	openCell,
+	pressCell,
+	longPressCell,
 	isPickingDate,
 	lineCount,
+	selectedLines,
+	selectedTargetId,
 	tabStopTargetId,
 	onCellFocus,
 }: DayProps) => {
@@ -43,6 +51,8 @@ const Day = ({
 		<Column
 			isToday={isToday}
 			head={[weekDay, monthDay]}
+			isSelected={!!selectedTargetId}
+			selectedCell={targets.findIndex((target) => target.id === selectedTargetId)}
 			gridCellIds={targets.map((target) => trackerGridCellId(date, target.id))}
 			body={targets.map((target) => {
 				const targetEntries = byTarget.get(target.id) ?? [];
@@ -53,9 +63,11 @@ const Day = ({
 						date={date}
 						target={target}
 						entry={entry}
-						openCell={openCell}
+						pressCell={pressCell}
+						longPressCell={longPressCell}
 						isPickingDate={isPickingDate}
-						lineCount={lineCount}
+						isSelected={target.id === selectedTargetId}
+						lineCount={target.id === selectedTargetId ? selectedLines : lineCount}
 						isTabStop={target.id === tabStopTargetId}
 						onFocus={onCellFocus}
 						recoveryLevel={getRecoveryLevel(

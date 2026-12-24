@@ -233,9 +233,15 @@ export const cellButton = (container, offset, row) => {
 	return wrapper.querySelector(".pill") ?? wrapper;
 };
 
-/** Clicks the cell and returns the Entry modal's element. */
+/** Opens the cell: the first press selects it, the second opens it (T-14). */
+export const pressTwice = async (user, cell) => {
+	await user.click(cell);
+	await user.click(cell);
+};
+
+/** Opens the cell and returns the Entry modal's element. */
 export const openCell = async (user, container, offset, row) => {
-	await user.click(cellButton(container, offset, row));
+	await pressTwice(user, cellButton(container, offset, row));
 	return screen.findByRole("dialog");
 };
 

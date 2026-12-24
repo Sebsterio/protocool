@@ -26,6 +26,7 @@ import {
 	fixToday,
 	lineItems,
 	openCell,
+	pressTwice,
 	setupTracker,
 	stored,
 } from "./entry-support.js";
@@ -116,7 +117,7 @@ describe("The Entry modal's draft", () => {
 	it("#214: a cell whose target was removed just before the click opens nothing, and the alert says why", async () => {
 		const { container, user } = await setupTracker([source]);
 		const release = await holdWrites(() => deleteTargetFrom(PROTOCOL_ID, SQUATS.id));
-		await user.click(cellButton(container, NOW, ROW.squats));
+		await pressTwice(user, cellButton(container, NOW, ROW.squats));
 		await release();
 
 		expect(await screen.findByText(TARGET_GONE)).toBeVisible();

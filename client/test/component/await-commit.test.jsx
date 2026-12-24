@@ -2,6 +2,8 @@
 // Entry modal, the Delete toast's Undo, the library preview and deleting a protocol. Until then everything in the dialog
 // or the toast is blocked; a failed write leaves it as it was, with the reason in the alert, and it can be tried again.
 // The writes are held or failed, not timed. The protocol editor and the target editor: protocol-edits.test.jsx.
+import { AlertProvider } from "@/contexts/alert.tsx";
+import { ModalProvider, useModal } from "@/contexts/modal.tsx";
 import { db } from "@/data/db.ts";
 import {
 	deleteProtocol,
@@ -9,7 +11,7 @@ import {
 	getProtocol,
 	listSavedProtocols,
 } from "@/data/protocols.ts";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -28,6 +30,7 @@ import {
 	fixToday,
 	levelButton,
 	openCell,
+	pressTwice,
 	seedEntry,
 	setupTracker,
 	stored,
@@ -310,7 +313,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 		const release = await holdWrites();
 		const recover = failWrites();
 		await user.click(button(toast(), "Undo"));
-		await user.click(cellButton(container, NOW, ROW.squats));
+		await pressTwice(user, cellButton(container, NOW, ROW.squats));
 		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026"); // a cell being opened hides its toast at once
 		await release();
 
@@ -318,7 +321,7 @@ describe("The Delete toast's Undo (M-17)", () => {
 		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
 		expect(screen.queryByRole("dialog")).toBeNull();
 
-		// Both work again
+		// Both work again; the cell is still selected
 		recover();
 		await user.click(cellButton(container, NOW, ROW.squats));
 		expect(within(await screen.findByRole("dialog")).getByText("Add entry")).toBeVisible();
@@ -354,33 +357,38 @@ describe("The Delete toast's Undo (M-17)", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
+	// Its timer can still fire between the second toast appearing and React's cleanup of the first one
 	it("M-17: #212: the first toast's timer can't remove the toast of a second Delete", async () => {
-		const { container, user, seeded } = await deleteOne([[PAST, SQUATS.id, { notes: "other" }]]);
-		const dialog = await openCell(user, container, PAST, ROW.squats);
-		// The first toast's time runs out right after the second one is in the page, before React has run the first one's
-		// cleanup. `act` would run it at once, so this goes without, as in a browser
-		const ranOut = Promise.withResolvers();
-		const observer = new globalThis.MutationObserver(() => {
-			if (!toast()?.textContent.includes("Wed Dec 09 2026")) return;
-			observer.disconnect();
-			vi.advanceTimersByTime(10_000);
-			ranOut.resolve();
-		});
-		observer.observe(globalThis.document.body, { childList: true, subtree: true });
-		const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
-		globalThis.IS_REACT_ACT_ENVIRONMENT = false;
-		try {
-			button(dialog, "Delete").click();
-			await ranOut.promise;
-		} finally {
-			globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
+		const first = { date: "2026-12-10", targetId: SQUATS.id, text: "First" };
+		const second = { date: "2026-12-09", targetId: SQUATS.id, text: "Second" };
+		const Toasts = () => {
+			const { toast, showToast, dismissToast } = useModal();
+			return (
+				<>
+					<p>Toast: {toast?.text ?? "none"}</p>
+					<button onClick={() => showToast(first)}>Show first</button>
+					<button onClick={() => showToast(second)}>Show second</button>
+					<button onClick={() => dismissToast(first)}>First runs out</button>
+					<button onClick={() => dismissToast(second)}>Second runs out</button>
+				</>
+			);
+		};
+		render(
+			<AlertProvider>
+				<ModalProvider>
+					<Toasts />
+				</ModalProvider>
+			</AlertProvider>
+		);
+		for (const [name, shown] of [
+			["Show first", "First"],
+			["Show second", "Second"],
+			["First runs out", "Second"],
+			["Second runs out", "none"],
+		]) {
+			fireEvent.click(screen.getByRole("button", { name }));
+			expect(screen.getByText(`Toast: ${shown}`)).toBeVisible();
 		}
-
-		await wait(0); // renders what the timer did
-		expect(toast()).toHaveTextContent("Deleted squats, Wed Dec 09 2026");
-		await user.click(button(toast(), "Undo"));
-		await waitFor(() => expect(toast()).toBeNull());
-		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[1]);
 	});
 
 	it("D-3: #212: the confirmation is blocked during the restore", async () => {

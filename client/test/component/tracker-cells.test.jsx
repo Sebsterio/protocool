@@ -54,6 +54,7 @@ describe("Tracker rows", () => {
 			await user.keyboard("{ArrowLeft}{ArrowLeft}");
 			expect(cell).toHaveFocus();
 			await user.keyboard(key);
+			await user.keyboard(key);
 			await screen.findByRole("heading", { name: "Add entry" });
 			await user.keyboard("{Escape}");
 			expect(cell).toHaveFocus();

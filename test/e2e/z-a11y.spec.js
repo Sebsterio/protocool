@@ -23,10 +23,14 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
 //   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
 //   background found, that would be a measured contrast that's too low.
+// - The lines of the selected cell (T-16), whose pill lies over other cells. They have the colours of the other cells' lines.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
-const isCoveredElsewhere = (node) =>
+const isCoveredElsewhere = (node, selectedCell) =>
 	node.any.some(
 		({ data }) =>
+			(selectedCell &&
+				data?.messageKey === "bgOverlap" &&
+				node.target.join(" ").includes(selectedCell)) ||
 			(data?.messageKey === "elmPartiallyObscured" &&
 				/\.snippet|\.level-button__/.test(node.target.join(" "))) ||
 			(data?.messageKey === "shortTextContent" &&
@@ -41,7 +45,7 @@ const isCoveredElsewhere = (node) =>
 
 // Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
 // entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
-async function violatedRules(page, label) {
+async function violatedRules(page, label, selectedCell) {
 	const appearance = new Appearance(page);
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 	for (const combination of COMBINATIONS) {
@@ -50,7 +54,7 @@ async function violatedRules(page, label) {
 		const result = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
 		violations.push(...result.violations.map((v) => ({ ...v, id })));
 		for (const v of result.incomplete) {
-			const nodes = v.nodes.filter((node) => !isCoveredElsewhere(node));
+			const nodes = v.nodes.filter((node) => !isCoveredElsewhere(node, selectedCell));
 			if (nodes.length) violations.push({ ...v, id: `incomplete ${id}`, nodes });
 		}
 	}
@@ -197,6 +201,12 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.expectLevel("core", 0, "done");
 	await days.expectLevel("arms", 1, "planned");
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
+
+	// The selected pill, its row's header and its date (T-16, T-17)
+	await days.press("core", 0);
+	expect(await violatedRules(page, "tracker-selected", "standard-core > .pill__details")).toEqual(
+		[]
+	);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {
@@ -220,7 +230,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.expectPicking(true);
 	expect(await violatedRules(page, "pick-banner")).toEqual([]);
 
-	await days.open("back", 0);
+	await days.press("back", 0);
 	await expect(modal.confirm).toBeVisible();
 	expect(await violatedRules(page, "confirmation")).toEqual([]);
 	await page.keyboard.press("Escape"); // back to picking
