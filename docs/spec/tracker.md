@@ -16,12 +16,13 @@
   its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a
   longer name wraps, and is cut after three lines. The day in the middle stays there when the column changes. *(the
   last two sentences are derived)* Assistive technology always gets the name (user, 2026-12-14).
-- **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
-  nothing (user, 2026-12-12).
+- **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's or Move's pick mode (D-1,
+  D-8), row headers do nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
-  header that opened it, or to the grid if that cell is no longer drawn. (user, 2026-12-14; *the names and the focus
-  are derived*)
+  header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
+  its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
+  2026-12-14; *the names and the focus are derived*)
 - **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the
   cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space count as a press (T-14). The row
   headers are one Tab stop and so are the cells: inside them the arrow keys move, up and down between row headers, in
@@ -73,18 +74,21 @@
   right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)*
 
 ## Selecting a cell
-- **T-14** A press on a cell that isn't selected selects it, and a press on the selected cell opens the Entry modal. At
-  most one cell is selected. A long press shows a toast that says which kind it was: on the selected cell or on another
-  one. The toasts are for development; what each of the three does (the second press and the two long presses) becomes
-  a setting later. (user, 2026-12-24) *(everything below is derived)* The second press can come at any time, so
-  selecting never waits for a double press. A press is long after half a second, and moving the finger to scroll
-  cancels it. A long press doesn't also count as a press, and doesn't change the selection.
-- **T-15** The selection ends with Escape, a press outside the grid, a move of the focus to another cell with the arrow
-  keys, and when the Entry modal closes. Tab keeps it and goes to the quick bar. (user, 2026-12-24) *(everything below
-  is derived)* The arrow keys don't select the cell they go to. A press on the dates or on the empty space beside the
-  cells also ends the selection, because on a phone the grid fills the page. A press on the quick bar, a toast or the
-  sync status doesn't. A press on a row header ends it and opens the target's editor (T-5). In Duplicate's pick mode a
-  press picks the destination at once and nothing is selected (D-1). Leaving the Tracker ends the selection.
+- **T-14** A press on a cell that isn't selected selects it, also while another cell is selected. A press on the
+  selected cell deselects it, unless Settings gives that press another function (T-19). At most one cell is selected.
+  (user, 2026-12-24) *(everything below is derived)* While the quick bar shows Level, the new line or the note, a press
+  on the selected cell first brings the quick actions back, as Escape does (Q-10). The second press can come at any
+  time, so selecting never waits for a double press. A press is long after half a second, and moving the finger to
+  scroll cancels it. A long press doesn't also count as a press.
+- **T-15** The selection ends with Escape, a press outside the grid, a press on the selected cell (T-14), and when the
+  Entry modal closes. While a cell is selected, the arrow keys select the cell they go to. Tab keeps the selection and
+  goes to the quick bar. (user, 2026-12-24) *(everything below is derived)* While no cell is selected, the arrow keys
+  move only the focus, so the grid can be crossed without the quick bar. While the selection moves, the quick bar stays
+  in place and only its content changes. A press on the dates or on the empty space beside the cells also ends the
+  selection, because on a phone the grid fills the page. A press on the quick bar, a toast or the sync status doesn't.
+  A press on a row header ends it and opens the target's editor (T-5). In Duplicate's or Move's pick mode a press picks
+  the destination at once and nothing is selected (D-1). Leaving the Tracker ends the selection. When the selection
+  changes or ends, what was typed in the quick bar and not confirmed is dropped.
 - **T-16** The selected cell's pill grows over part of its neighbours: to 1.5 times the cell's width and height, and
   further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of the
   screen. The 1.5 and the 25% are each one value in the code. (user, 2026-12-24) *(everything below is derived)* Where
@@ -98,8 +102,46 @@
 - **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
   *(derived)*
 
+## Interaction functions
+What the presses that the user can set do (T-19). Each function works on the pressed cell, at once.
+- **T-19** Three presses can be set in Settings (A-21), each to one of the functions of T-20 or to nothing (user,
+  2026-12-24):
+
+  | Press | Default |
+  |---|---|
+  | A press on the selected cell | Deselect (T-14); only this press has it as a choice |
+  | A long press on a cell that isn't selected | Edit |
+  | A long press on the selected cell | Done next |
+
+  The first press, a press on another cell, moving with the arrow keys and closing the Entry modal can't be set. On
+  the keyboard, Shift+Enter does what a long press on that cell does. In pick mode (D-1) there are no long presses.
+  *(everything after the table is derived)*
+- **T-20** The functions are (user, 2026-12-24):
+  - **Cycle level:** T-21.
+  - **Done all:** the same as the quick bar's Done (Q-7), so it also sets a planned level to done. *(the level is
+    derived)*
+  - **Done next:** ticks the entry's first line that isn't done. It doesn't change the level. *(the second sentence is
+    derived)*
+  - **Duplicate** and **Move:** D-7 and D-8.
+  - **Note:** Q-13.
+  - **Edit:** opens the Entry modal.
+- **T-21** **Cycle level** changes the entry's level by one step and leaves its lines and notes as they are. It takes
+  over the rules of the retired Quick level mode. *(derived)*
+  - On today or a past day, a planned level becomes done.
+  - Otherwise it goes to the target's next level in order, and after the last one to no level. From no level, or from a
+    level that isn't one of the target's (M-21), it goes to the first.
+  - The new level is done on today and past days, and planned on future days (M-12).
+  - For a target without levels, a planned level still becomes done on today or a past day. Otherwise there is nothing to
+    do (T-22).
+- **T-22** Cycle level, Done all and Done next show a toast that says what changed, with **Undo**, as in Q-11. Undo takes
+  back only the last change. A function that has nothing to do, such as Done next on an empty cell or on a future day,
+  changes nothing and says so in a toast. That toast never replaces one with Undo. A long press on a cell that isn't
+  selected leaves the selection as it is, with these exceptions: Note selects the cell, Duplicate and Move end the
+  selection and go on as in D-7, and after Edit it ends when the modal closes (T-15). *(derived)*
+
 ## Entry modal
-A press on the selected cell opens the Entry modal for that target and day (T-14).
+Edit in the quick bar (Q-12) opens the Entry modal for the selected cell's target and day. So can a press or a long
+press (T-19).
 
 Header and notes:
 - **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise.
@@ -225,12 +267,27 @@ Buttons:
   restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
   Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes
   nothing and the toast says so. *(derived from M-17)*
+- **D-7** Duplicate in the quick bar (Q-12) or as a function (T-20) works without the modal: the grid goes into pick
+  mode at once, and picking a destination writes the copy there at once. A toast with **Undo** follows. A destination that
+  already holds an entry asks first, as in D-3. (user, 2026-12-24) *(everything below is derived)* D-2's rules for
+  another target's row and D-4's for a future day apply, and the toast also says which values were skipped (D-6). The
+  copy is of the source as it is when it is written. If the source is gone by then, or the copy would
+  hold nothing (M-22) because all its values were skipped, nothing is written, the destination stays as it is and
+  the toast says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected.
+  After the write, the destination is selected.
+- **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
+  another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
+  the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
+  nothing. So a move never skips values. The banner reads "Pick a day to move to". Undo restores both cells; if something
+  newer has replaced either of them, it writes nothing and the toast says so.
 
 ## Quick bar
 A bar with quick actions for the selected cell.
 - **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
-  ends. On a wide screen it has a maximum width and is centred. It holds three actions: **Done**, **Level** and
-  **Input**, each an icon with its name. (user, 2026-12-24) An action leaves the cell selected. *(derived)*
+  ends. On a wide screen it has a maximum width and is centred. It holds seven actions, each an icon with its name, from
+  left to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Level** and **Log/Plan** (Q-9). (user,
+  2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done,
+  Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Delete (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
@@ -238,23 +295,33 @@ A bar with quick actions for the selected cell.
   Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
   saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
   Lines and notes stay as they are, and a back button on the left returns without a change. *(derived)*
-- **Q-9** **Input** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the far
-  left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
+- **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
+  far left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
   actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a
-  past day, and is unticked and disabled on a future one (M-8). The metrics start at their default values. Input is
-  disabled for a target without metrics and for an entry that already has 20 lines (M-4).
+  past day, and is unticked and disabled on a future one (M-8). The metrics start at their default values. The
+  button is disabled for a target without metrics and for an entry that already has 20 lines (M-4). It reads "Log" on a
+  past day, "Plan" on a future one and "Log/Plan" today.
 - **Q-10** Escape first brings the quick actions back, and then ends the selection. The bar stays above a phone's
   on-screen keyboard. *(derived)*
 - **Q-11** A quick action changes the entry as it is at that moment, also when it changed elsewhere since the cell was
   selected, so it never warns as in M-24. Undo follows M-17: if something newer has replaced the change, it writes
   nothing and the toast says so. *(derived)*
+- **Q-12** **Clear** removes the whole entry, as the modal's Delete does, with the same toast and **Undo** (M-17).
+  **Move** and **Duplicate** start pick mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user,
+  2026-12-24) Clear, Move and Duplicate are disabled on an empty cell. *(what Clear removes and
+  when they are disabled is derived)*
+- **Q-13** The **Note** function (T-20) replaces the bar's content with a text box that holds the entry's note, with "×"
+  on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24). *(everything below is derived)* OK saves the
+  note, also an emptied one (M-22), and × discards the change. Both bring the quick actions back. The box shows several
+  lines, up to 1000 characters (M-3). If the note changed elsewhere since the box opened, OK
+  warns before overwriting it, as in M-24, because a note can be long: this is the exception to Q-11.
 
 ## Quick level mode *(retired)*
-Replaced by the quick bar (Q-8) (user, 2026-12-24). It was a Tracker mode in which a click on a cell set its level.
+Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in
+which a click on a cell set its level.
 - **Q-1** to **Q-5** *(retired)*
 
 ## Open questions
-- What the second press and the long presses can be set to do (T-14), and how the keyboard does what a long press does.
-- *(later)* T-8's value format, in another epic.
+- None for v1. *(later)* T-8's value format, in another epic.
 - Settled elsewhere: switching protocols keeps every entry, and each protocol's targets have their own history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.
