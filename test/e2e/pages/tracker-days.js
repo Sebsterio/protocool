@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
 
+import { TrackerPage } from "./tracker.js";
+
 // Cells of the tracker grid in any day column, for the Entry modal journeys (#162). A day is an offset from today
 // (-2 is two days ago).
 // The cell element carries `data-level` ("planned" | "done") and `data-tail` (T-6, T-7); each text line is an element
@@ -28,10 +30,10 @@ export class TrackerDays {
 		await this.cell(target, offset).click();
 	}
 
-	/** Opens the Entry modal: the second press on the same cell does (T-14). */
+	/** Opens the Entry modal: selects the cell and presses Edit in the quick bar (Q-12). */
 	async open(target, offset) {
 		await this.press(target, offset);
-		await this.press(target, offset);
+		await new TrackerPage(this.page).quickButton("Edit").click();
 	}
 
 	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1)

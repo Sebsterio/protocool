@@ -18,11 +18,12 @@ import {
 	STRETCH,
 	cellButton,
 	entryRecords,
+	findEdit,
 	fixToday,
 	holdCellRead,
 	line,
 	openCell,
-	pressTwice,
+	pressEdit,
 	scrollAhead,
 	seedEntry,
 	seedTracker,
@@ -80,7 +81,7 @@ describe("Opening a cell", () => {
 		const { container, user, seeded } = await setupTracker([far]);
 		const cell = scrollAhead(container, ROW.squats);
 		expect(cell).toHaveAccessibleName(/, empty$/); // drawn as empty
-		await pressTwice(user, cell);
+		await pressEdit(user, cell);
 
 		const dialog = await screen.findByRole("dialog");
 		expect(heading(dialog)).toHaveTextContent("Edit entry");
@@ -94,7 +95,7 @@ describe("Opening a cell", () => {
 		const { container, user } = await setupTracker([far]);
 		const cell = scrollAhead(container, ROW.squats);
 		const read = holdCellRead();
-		await pressTwice(user, cell);
+		await pressEdit(user, cell);
 		nothingOpen();
 
 		await read.release();
@@ -104,7 +105,7 @@ describe("Opening a cell", () => {
 	it("M-5: an empty cell opens with no lines once the read says it is empty", async () => {
 		const { container, user } = await setupTracker();
 		const read = holdCellRead();
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await pressEdit(user, cellButton(container, NOW, ROW.squats));
 		nothingOpen();
 
 		await read.release();
@@ -117,12 +118,12 @@ describe("Opening a cell", () => {
 		const { container, user } = await setupTracker([far]);
 		const cell = scrollAhead(container, ROW.squats);
 		const read = holdCellRead();
-		await pressTwice(user, cell);
+		await pressEdit(user, cell);
 		await read.fail("The database is gone");
 
 		expect(screen.getByText("The database is gone")).toBeVisible();
 		nothingOpen();
-		await user.click(cell);
+		await user.click(await findEdit());
 		expect(notesOf(await screen.findByRole("dialog"))).toHaveValue("far ahead");
 	});
 
@@ -130,8 +131,8 @@ describe("Opening a cell", () => {
 		const { container, user } = await setupTracker([source]);
 		const cell = cellButton(container, NOW, ROW.squats);
 		const first = holdCellRead();
-		await pressTwice(user, cell);
-		await user.click(cell);
+		await pressEdit(user, cell);
+		await user.click(await findEdit());
 
 		const dialog = await screen.findByRole("dialog"); // the second click's
 		expect(screen.getAllByRole("dialog")).toEqual([dialog]);
@@ -144,7 +145,7 @@ describe("Opening a cell", () => {
 		const { container, user } = await setupTracker([source, [NOW, STRETCH.id, { notes: "other" }]]);
 		for (const deliver of ["release", "fail"]) {
 			const first = holdCellRead();
-			await pressTwice(user, cellButton(container, NOW, ROW.squats));
+			await pressEdit(user, cellButton(container, NOW, ROW.squats));
 			const dialog = await openCell(user, container, NOW, ROW.stretch);
 			await first[deliver]("Too late");
 
@@ -160,7 +161,7 @@ describe("Opening a cell", () => {
 		const other = [NOW, STRETCH.id, { notes: "other" }];
 		const { container, user, seeded } = await setupTracker([source, other]);
 		const read = holdCellRead();
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await pressEdit(user, cellButton(container, NOW, ROW.squats));
 		await clickBeforeRender(read, cellButton(container, NOW, ROW.stretch));
 
 		const dialog = screen.getByRole("dialog");
@@ -190,7 +191,7 @@ describe("Opening a cell", () => {
 		const user = userEvent.setup({ delay: null });
 
 		const read = holdCellRead();
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await pressEdit(user, cellButton(container, NOW, ROW.squats));
 		await user.click(screen.getByRole("button", { name: "Leave" }));
 		expect(screen.getByText("Another page")).toBeVisible();
 		await read.release();
@@ -205,7 +206,7 @@ describe("Opening a cell", () => {
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeUndefined());
 
 		const read = holdCellRead();
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await pressEdit(user, cellButton(container, NOW, ROW.squats));
 		nothingOpen();
 		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 		await read.fail("The database is gone");

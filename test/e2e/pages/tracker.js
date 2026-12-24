@@ -368,6 +368,16 @@ export class TrackerPage {
 		return this.quickBar.getByLabel(label, { exact: true });
 	}
 
+	/** Selects the focused cell and opens it with Edit, by keyboard. */
+	async keyToEdit(key) {
+		await this.page.keyboard.press(key);
+		const edit = this.quickButton("Edit");
+		await expect(edit).toBeVisible();
+		await this.page.keyboard.press("Tab");
+		await expect(edit).toBeFocused();
+		await this.page.keyboard.press(key);
+	}
+
 	/** Presses a control of the bar, after the time in which it would count as a double press. */
 	async pressQuick(control) {
 		await this.page.waitForTimeout(450);

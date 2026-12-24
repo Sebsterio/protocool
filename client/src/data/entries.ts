@@ -195,5 +195,12 @@ export async function listEntries(
 		.flatMap((row) => (row.data ? [row.data] : []));
 }
 
+/** After its dates change, it returns the earlier dates' entries until the new ones have loaded. */
 export const useEntries = (fromDate: string, toDate: string) =>
 	useLiveQuery(() => listEntries(fromDate, toDate), [fromDate, toDate]);
+
+/** The live entries of one day; undefined while they load, also after `date` changes. */
+export const useDayEntries = (date: string): EntryData[] | undefined => {
+	const read = useLiveQuery(async () => ({ date, entries: await listEntries(date, date) }), [date]);
+	return read?.date === date ? read.entries : undefined;
+};

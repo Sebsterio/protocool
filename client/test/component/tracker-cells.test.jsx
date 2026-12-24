@@ -18,6 +18,7 @@ import {
 	cellButton,
 	cellWrapper,
 	entryLevel,
+	findEdit,
 	fixToday,
 	line,
 	scrollAhead,
@@ -54,6 +55,9 @@ describe("Tracker rows", () => {
 			await user.keyboard("{ArrowLeft}{ArrowLeft}");
 			expect(cell).toHaveFocus();
 			await user.keyboard(key);
+			const edit = await findEdit();
+			await user.tab();
+			expect(edit).toHaveFocus();
 			await user.keyboard(key);
 			await screen.findByRole("heading", { name: "Add entry" });
 			await user.keyboard("{Escape}");

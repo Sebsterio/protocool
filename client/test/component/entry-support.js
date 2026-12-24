@@ -233,15 +233,21 @@ export const cellButton = (container, offset, row) => {
 	return wrapper.querySelector(".pill") ?? wrapper;
 };
 
-/** Opens the cell: the first press selects it, the second opens it (T-14). */
-export const pressTwice = async (user, cell) => {
+/** Edit in the quick bar of the selected cell. */
+export const findEdit = async () => {
+	const bar = await screen.findByRole("region", { name: /^Quick actions: / });
+	return within(bar).getByRole("button", { name: "Edit" });
+};
+
+/** Selects the cell and presses Edit, which opens the Entry modal (Q-12). */
+export const pressEdit = async (user, cell) => {
 	await user.click(cell);
-	await user.click(cell);
+	await user.click(await findEdit());
 };
 
 /** Opens the cell and returns the Entry modal's element. */
 export const openCell = async (user, container, offset, row) => {
-	await pressTwice(user, cellButton(container, offset, row));
+	await pressEdit(user, cellButton(container, offset, row));
 	return screen.findByRole("dialog");
 };
 

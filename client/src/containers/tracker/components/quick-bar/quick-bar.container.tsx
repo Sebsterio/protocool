@@ -1,7 +1,7 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
-import { updateEntry, useEntries } from "@/data/entries";
+import { updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 
@@ -26,17 +26,19 @@ interface QuickBarContainerProps {
 
 const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProps) => {
 	const { date, targetId } = cell;
-	const { toast, showToast, dismissToast, isUndoing } = useModal();
+	const { toast, showToast, dismissToast, openCell, cancelOpening, isUndoing } = useModal();
 	const { isPending, commit } = write;
 	const today = useToday();
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
-	const entries = useEntries(date, date);
+	const entries = useDayEntries(date);
 	if (!target) return null; // hidden or removed, here or on another device
 	const cellName = `${target.name}, ${fromLocalDate(date).toDateString()}`;
 
 	// Writes the change, and then takes the next step. A failure shows the alert, and the bar stays as it is
-	const act = (change: (entry: EntryData) => EntryData | null, isUndoable = false) =>
-		commit(async () => {
+	const act = (change: (entry: EntryData) => EntryData | null, isUndoable = false) => {
+		// Edit may still be reading the cell, and would open what was there before this write
+		cancelOpening();
+		return commit(async () => {
 			const result = await updateEntry(date, targetId, change);
 			setView("actions");
 			if (result.status !== "written") return;
@@ -49,6 +51,7 @@ const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProp
 			// The Undo of an earlier write is no longer possible
 			else if (toast && isSameCell(toast, cell)) dismissToast(toast);
 		});
+	};
 
 	return (
 		<QuickBar
@@ -60,6 +63,7 @@ const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProp
 			view={view}
 			setView={setView}
 			isPending={isPending || isUndoing}
+			edit={() => openCell(cell)}
 			setDone={() => act(markAllDone, true)}
 			setLevel={(level) => act((entry) => withLevel(entry, level))}
 			addLine={(line) => act((entry) => withLine(entry, line))}

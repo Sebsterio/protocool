@@ -1,7 +1,7 @@
 // The tracker's quick bar (spec: tracker.md, Q-6 to Q-11). Its layout: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -17,6 +17,7 @@ import {
 	entryLevel,
 	entryRecords,
 	fixToday,
+	holdCellRead,
 	line,
 	seedEntry,
 	settleIo,
@@ -52,7 +53,7 @@ const setup = async (entries, offset = NOW, row = ROW.squats) => {
 };
 
 describe("The quick bar", () => {
-	it("Q-6, T-18: shows while a cell is selected, is named for it and has three actions", async () => {
+	it("Q-6, T-18: shows while a cell is selected, is named for it and has its actions", async () => {
 		const { container, user } = await setupTracker();
 		expect(bar()).toBeNull();
 		await select(user, container, NOW, ROW.squats);
@@ -61,11 +62,92 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent)
-		).toEqual(["Done", "Level", "Input"]);
+		).toEqual(["Edit", "Done", "Level", "Input"]);
 		await select(user, container, FUTURE, ROW.yoga);
 		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
 		await user.keyboard("{Escape}");
 		expect(bar()).toBeNull();
+	});
+
+	it("T-15: the bar stays while the selection moves, shows the next cell and drops what was typed", async () => {
+		const { user, seeded } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const before = bar();
+		await user.click(button("Input"));
+		await user.type(within(bar()).getByLabelText("reps"), "5");
+		act(() => screen.getByRole("button", { name: /^squats, Thu/ }).focus());
+		await user.keyboard("{ArrowLeft}");
+		expect(bar()).toBe(before);
+		expect(bar()).toHaveAccessibleName("Quick actions: squats, Wed Dec 09 2026");
+		// Already before the day's entries have loaded: today's plan isn't yesterday's
+		expect(isDisabled("Done")).toBe(true);
+		await settleIo();
+		expect(isDisabled("Done")).toBe(true);
+		await user.keyboard("{ArrowRight}");
+		await waitFor(() => expect(isDisabled("Done")).toBe(false));
+		expect(await entryRecords()).toHaveLength(1);
+		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
+	});
+
+	it.each(["Level", "Input"])(
+		"T-14: a press on the selected cell first leaves %s, and the next one deselects it",
+		async (view) => {
+			const { container, user } = await setup([]);
+			await user.click(button(view));
+			expect(within(bar()).queryByRole("button", { name: view })).toBeNull();
+			await user.click(cellButton(container, NOW, ROW.squats));
+			expect(button(view)).toBeVisible();
+			await user.click(cellButton(container, NOW, ROW.squats));
+			expect(bar()).toBeNull();
+		}
+	);
+
+	it.each(["Level", "Input"])(
+		"T-15: selecting another cell while %s is open doesn't move the focus into the bar",
+		async (view) => {
+			const { container, user } = await setup([]);
+			await user.click(button(view));
+			// As in browsers where a click doesn't focus a button
+			act(() => globalThis.document.activeElement.blur());
+			fireEvent.click(cellButton(container, NOW, ROW.stretch));
+			expect(button(view)).toBeVisible();
+			expect(globalThis.document.body).toHaveFocus();
+		}
+	);
+
+	it("Q-8: Level waits for the entry, and then shows its level and takes the focus", async () => {
+		const { container, user } = await setupTracker([[PAST, SQUATS.id, { level: MEDIUM_LEVEL }]]);
+		await select(user, container, NOW, ROW.squats);
+		const read = db.entries.where.bind(db.entries);
+		let release;
+		const gate = new Promise((resolve) => (release = resolve));
+		const spy = vi.spyOn(db.entries, "where").mockImplementation((index) => ({
+			between: (...range) => ({
+				toArray: () =>
+					gate.then(() =>
+						read(index)
+							.between(...range)
+							.toArray()
+					),
+			}),
+		}));
+		await user.click(cellButton(container, PAST, ROW.squats));
+		await user.click(button("Level"));
+		expect(within(bar()).queryByRole("button", { name: "Back" })).toBeNull();
+		await act(async () => release());
+		await waitFor(() => expect(button("Back")).toHaveFocus());
+		expect(button("Clear level")).toBeVisible();
+		spy.mockRestore();
+	});
+
+	it("Q-11: Done right after Edit keeps the modal closed and its toast with Undo", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const read = holdCellRead();
+		await user.click(button("Edit"));
+		await user.click(button("Done"));
+		await read.release();
+		expect(await screen.findByRole("button", { name: "Undo" })).toBeVisible();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect((await stored(NOW, SQUATS.id)).details).toEqual([LOG]);
 	});
 
 	it("Q-7: Done sets the lines and the level to done; Undo puts back what was there", async () => {

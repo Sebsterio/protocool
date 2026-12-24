@@ -16,7 +16,7 @@ import {
 	fixToday,
 	line,
 	openCell,
-	pressTwice,
+	pressEdit,
 	setupTracker,
 	stored,
 } from "./entry-support.js";
@@ -33,7 +33,7 @@ const row = (name) => screen.getByRole("button", { name: `Edit ${name}` });
 const noDialog = () => expect(screen.queryByRole("dialog")).toBeNull();
 
 describe("Selecting a cell", () => {
-	it("T-14: the first press selects one cell, and the second press on it opens the modal", async () => {
+	it("T-14: the first press selects one cell, and the second press on it deselects it", async () => {
 		const { container, user } = await setupTracker([FILLED]);
 		const squats = cellButton(container, NOW, ROW.squats);
 		const stretch = cellButton(container, NOW, ROW.stretch);
@@ -43,7 +43,21 @@ describe("Selecting a cell", () => {
 		expectSelected(squats);
 		noDialog();
 		await user.click(squats);
-		expect(await screen.findByRole("dialog")).toHaveTextContent("squats");
+		expectSelected(null);
+		noDialog();
+		await user.dblClick(squats);
+		expectSelected(null);
+	});
+
+	it("Q-12, T-10, T-15: Edit opens the modal, and closing it gives the focus to the cell and ends the selection", async () => {
+		const { container, user } = await setupTracker([FILLED]);
+		const cell = cellButton(container, NOW, ROW.squats);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(dialog).toHaveTextContent("squats");
+		await user.keyboard("{Escape}");
+		await waitFor(noDialog);
+		expect(cell).toHaveFocus();
+		expectSelected(null);
 	});
 
 	it("T-14: a held Enter only selects", async () => {
@@ -94,7 +108,7 @@ describe("Selecting a cell", () => {
 		expectSelected(cell);
 	});
 
-	it("T-15: the arrow keys end the selection without selecting; at the last row, and with Tab, it stays", async () => {
+	it("T-15: the arrow keys move the selection; at the last row, and with Tab, it stays", async () => {
 		const { container, user } = await setupTracker();
 		const cell = cellButton(container, NOW, ROW.twins);
 		await user.click(cell);
@@ -102,11 +116,18 @@ describe("Selecting a cell", () => {
 		expectSelected(cell);
 		await screen.findByRole("region", { name: /^Quick actions/ });
 		await user.tab();
-		expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+		expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
 		expectSelected(cell);
 		await user.tab({ shift: true });
 		await user.keyboard("{ArrowUp}");
-		expect(cellButton(container, NOW, ROW.plain)).toHaveFocus();
+		const plain = cellButton(container, NOW, ROW.plain);
+		expect(plain).toHaveFocus();
+		expectSelected(plain);
+		await user.keyboard("{ArrowRight}");
+		expectSelected(cellButton(container, FUTURE, ROW.plain));
+		// Without a selection they only move the focus
+		await user.keyboard("{Escape}{ArrowLeft}");
+		expect(plain).toHaveFocus();
 		expectSelected(null);
 	});
 
@@ -199,7 +220,7 @@ describe("A long press", () => {
 		noDialog();
 		// The next press counts again
 		await user.click(cell);
-		await screen.findByRole("dialog");
+		expectSelected(null);
 	});
 
 	it("T-14: a shorter press, or one that moves, isn't long", async () => {
@@ -230,7 +251,7 @@ describe("A long press", () => {
 
 	it("T-15, D-1: in the pick mode it picks like any press", async () => {
 		const { container, user } = await setupTracker([FILLED]);
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await pressEdit(user, cellButton(container, NOW, ROW.squats));
 		await user.click(await screen.findByRole("button", { name: "Duplicate" }));
 		await screen.findByText("Pick a day to copy to");
 		hold(cellButton(container, PAST, ROW.squats), 600);

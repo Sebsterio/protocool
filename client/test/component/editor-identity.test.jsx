@@ -23,10 +23,10 @@ import {
 	SQUATS_LINE,
 	cellButton,
 	entryOf,
+	findEdit,
 	fixToday,
 	lineItems,
 	openCell,
-	pressTwice,
 	setupTracker,
 	stored,
 } from "./entry-support.js";
@@ -48,7 +48,8 @@ describe("The Entry modal's draft", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(button(dialog, "Duplicate"));
 		await screen.findByText(BANNER);
-		return openCell(user, container, offset, ROW.squats);
+		await user.click(cellButton(container, offset, ROW.squats));
+		return screen.findByRole("dialog");
 	};
 
 	it("#214: M-19: the same cell opened again starts from its entry, not from the dropped draft", async () => {
@@ -116,8 +117,10 @@ describe("The Entry modal's draft", () => {
 
 	it("#214: a cell whose target was removed just before the click opens nothing, and the alert says why", async () => {
 		const { container, user } = await setupTracker([source]);
+		await user.click(cellButton(container, NOW, ROW.squats));
+		const edit = await findEdit();
 		const release = await holdWrites(() => deleteTargetFrom(PROTOCOL_ID, SQUATS.id));
-		await pressTwice(user, cellButton(container, NOW, ROW.squats));
+		await user.click(edit);
 		await release();
 
 		expect(await screen.findByText(TARGET_GONE)).toBeVisible();

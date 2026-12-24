@@ -95,19 +95,19 @@ for (const [delay, hold] of [
 	[60, 30],
 	[330, 150],
 ]) {
-	test(`T-14: a double press opens a cell that is partly out of view, ${delay} ms apart and held for ${hold} ms`, async ({
+	test(`T-14: a double press selects and deselects a cell that is partly out of view, ${delay} ms apart and held for ${hold} ms`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
-		const modal = new EntryModal(page);
 		await page.setViewportSize({ width: 390, height: 300 });
 		await openAsGuest(page);
 		await tracker.doublePressAtBottom(delay, hold);
-		await modal.expectOpen("Add entry");
+		await tracker.expectNoneSelected();
+		await expect(tracker.quickBar).toHaveCount(0);
 	});
 }
 
-test("T-14, T-15: a touch selects, a second opens, and a long touch shows the toast", async ({
+test("T-14, T-15: a touch selects, a second deselects, and a long touch shows the toast", async ({
 	browser,
 	baseURL,
 	watch,
@@ -122,7 +122,6 @@ test("T-14, T-15: a touch selects, a second opens, and a long touch shows the to
 	watch(page);
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
-	const modal = new EntryModal(page);
 	await openAsGuest(page);
 	await days.cell("chest", 0).tap();
 	await tracker.expectSelected("chest");
@@ -130,6 +129,6 @@ test("T-14, T-15: a touch selects, a second opens, and a long touch shows the to
 	await tracker.expectToast("Long press on another cell");
 	await tracker.expectSelected("chest");
 	await days.cell("chest", 0).tap();
-	await modal.expectOpen("Add entry");
+	await tracker.expectNoneSelected();
 	await context.close();
 });

@@ -21,7 +21,7 @@ const TrackerPageContainer = () => {
 	const { cancelOpening, isUndoing, toast, showToast } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
 	const quickWrite = useCommit();
-	const { selected, pressCell, leaveCell, quickView, setQuickView } = useSelection(
+	const { selected, pressCell, moveSelection, quickView, setQuickView } = useSelection(
 		quickWrite.isPending
 	);
 	const { pick, handleCell, cancelPicking, confirmReplace, cancelReplace } =
@@ -50,17 +50,11 @@ const TrackerPageContainer = () => {
 				selected={selected}
 				pressCell={handleCell}
 				longPressCell={longPressCell}
-				leaveCell={leaveCell}
+				moveSelection={moveSelection}
 				isPickingDate={!!pick}
 			/>
 			{selected && (
-				<QuickBar
-					key={`${selected.date}:${selected.targetId}`}
-					cell={selected}
-					view={quickView}
-					setView={setQuickView}
-					write={quickWrite}
-				/>
+				<QuickBar cell={selected} view={quickView} setView={setQuickView} write={quickWrite} />
 			)}
 			<SyncStatus />
 			{pick?.mode === "picking" && <PickBanner onCancel={cancelPicking} isPending={isUndoing} />}
