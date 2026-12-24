@@ -16,4 +16,13 @@
 	&--wide &__content {
 		max-width: 65rem;
 	}
+
+	&--top {
+		align-items: flex-start;
+	}
+
+	&--top &__content {
+		max-width: 72.5rem;
+		margin-block: 0;
+	}
 }

@@ -1,0 +1,42 @@
+@use "@/style/library" as *;
+
+.icon-tile {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: $radius-field;
+	color: var(--color-accent);
+	background: var(--color-background);
+
+	&--large {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	&__image {
+		width: 70%;
+	}
+
+	&__letter {
+		font-weight: 700;
+
+		// Not text in the page: the name says it already
+		&::before {
+			content: attr(data-letter);
+		}
+	}
+
+	// The image as a mask, in the theme's colour. Forced colours would fill it, so there it stays the image
+	@media (forced-colors: none) {
+		&__image {
+			background: currentcolor;
+			mask: var(--icon-image) center / var(--icon-size) no-repeat;
+		}
+
+		.icon {
+			visibility: hidden;
+		}
+	}
+}

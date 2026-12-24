@@ -38,6 +38,7 @@
 	--color-background: light-dark(#f5f9fe, #0f141a);
 	--color-accent: light-dark(#1a66c2, #82b9f5);
 	--color-accent-soft: light-dark(#dfeaf8, #202d3b);
+	--color-surface-card: light-dark(#e9f0f8, #19202a);
 	--color-on-accent: light-dark(#ffffff, #0b1a2a);
 	--color-done: light-dark(#82bdf7, #1d5a94);
 	--color-planned: light-dark(#b3b8fa, #4a4a96);
@@ -51,6 +52,7 @@
 	--color-background: light-dark(#f6fcf9, #0e1513);
 	--color-accent: light-dark(#0b7457, #6eddaf);
 	--color-accent-soft: light-dark(#dfeee9, #1c332a);
+	--color-surface-card: light-dark(#e8f3ee, #17211d);
 	--color-on-accent: light-dark(#ffffff, #06241a);
 	--color-done: light-dark(#6eddaf, #17654a);
 	--color-planned: light-dark(#7fdbe3, #195d6b);
@@ -64,6 +66,7 @@
 	--color-background: light-dark(#fef8f3, #18120f);
 	--color-accent: light-dark(#ab4410, #f7a872);
 	--color-accent-soft: light-dark(#f6e6dc, #39291e);
+	--color-surface-card: light-dark(#f8ece2, #251c17);
 	--color-on-accent: light-dark(#ffffff, #2e1405);
 	--color-done: light-dark(#f9ab73, #8a4216);
 	--color-planned: light-dark(#f7cf78, #6f5412);

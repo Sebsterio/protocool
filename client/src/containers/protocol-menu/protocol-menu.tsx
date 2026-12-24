@@ -11,13 +11,11 @@ import { useNavigate } from "react-router";
 
 import {
 	Button,
+	Card,
+	Cards,
 	Fieldset,
 	Heading,
-	Menu,
 	Page,
-	Row,
-	Separator,
-	Stack,
 	Text,
 	TextArea,
 	TextInput,
@@ -28,7 +26,9 @@ import { ProtocolSources } from "@/containers/protocol-sources";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
 
-import { HiddenTargetSnippet, ProtocolTargetSnippet, PublishDialog } from "./components";
+import { HiddenTargetCard, PublishDialog, TargetCard } from "./components";
+
+import "./protocol-menu.scss";
 
 type Field = "name" | "description";
 /** An edited field: its text, and the saved value the edit started from. */
@@ -171,102 +171,106 @@ const ProtocolMenu = ({
 	// Deleted elsewhere, with nothing left here to lose
 	if (isDeleted && !isDirty && !deleting) return <NotFound />;
 
-	const menuHeader = <Heading>Edit Protocol</Heading>;
-
-	const menuFooter = (
-		<Stack compact>
-			{problem && <Text>{problem}</Text>}
-			<Row>
-				{canPublish && (
-					<Button
-						text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-						handler={() => {
-							onAskToPublish();
-							setAskingToPublish(true);
-						}}
-						disabled={!!problem}
-						busy={isPublishing || isPublished}
-					/>
-				)}
-				<Button text="Done" handler={goBack} />
-			</Row>
-		</Stack>
-	);
-
 	return (
-		<Page>
+		<Page top>
 			<Fieldset disabled={isPending}>
-				<Menu header={menuHeader} footer={menuFooter}>
-					<Stack>
-						<Row>
+				<div className="protocol-menu__header">
+					<Button iconOnly glyph="back" text="Done" handler={goBack} />
+					<Heading>Edit protocol</Heading>
+					{canPublish && (
+						<Button
+							outlined
+							text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
+							handler={() => {
+								onAskToPublish();
+								setAskingToPublish(true);
+							}}
+							disabled={!!problem}
+							busy={isPublishing || isPublished}
+						/>
+					)}
+				</div>
+
+				<div className="protocol-menu__body">
+					<div className="protocol-menu__column">
+						{problem && <Text>{problem}</Text>}
+						<Card>
 							<TextInput
 								name="name"
-								label="Protocol Name:"
+								label="Name"
 								value={name}
 								handler={(text) => handleEdit("name", cleanInput(text))}
 							/>
-						</Row>
-
-						<Row>
 							<TextArea
 								name="description"
-								label="Description:"
+								label="Description"
+								rows={4}
 								value={description}
 								handler={(text) => handleEdit("description", cleanInput(text, { multiline: true }))}
 							/>
-						</Row>
-
-						<Row>
-							<Button text="Cancel" handler={() => setDraft({})} disabled={!isDirty} />
-							<Button primary text="Save" handler={handleSubmit} disabled={!isDirty} />
-						</Row>
-
+							<div className="protocol-menu__save">
+								<Button outlined text="Cancel" handler={() => setDraft({})} disabled={!isDirty} />
+								<Button filled text="Save" handler={handleSubmit} disabled={!isDirty} />
+							</div>
+						</Card>
 						<ProtocolSources sources={protocol.sources} />
+					</div>
 
-						<Separator text="Targets" />
-
-						{visible.map((target) => (
-							<ProtocolTargetSnippet
-								key={target.id}
-								target={target}
-								canDuplicate={!full}
-								onDelete={() => setDeleting(target)}
-								onDuplicate={() => duplicateTarget(target.id)}
-								onMove={(direction) => moveTarget(target.id, direction)}
-								onEdit={() => editTarget(target.id)}
-							/>
-						))}
-
+					<div className="protocol-menu__column">
 						{/* A blank target at the end, saved only by its editor's Save (P-17); none past 30 (P-19) */}
-						<Row center>
-							<Button text="Add target" handler={() => editTarget(NEW_TARGET)} disabled={full} />
-						</Row>
+						<div className="protocol-menu__title">
+							<h3>Targets</h3>
+							<Button
+								plain
+								glyph="add"
+								text="Add target"
+								handler={() => editTarget(NEW_TARGET)}
+								disabled={full}
+							/>
+						</div>
+
+						<Cards columns={3}>
+							{visible.map((target) => (
+								<TargetCard
+									key={target.id}
+									target={target}
+									canDuplicate={!full}
+									onDelete={() => setDeleting(target)}
+									onDuplicate={() => duplicateTarget(target.id)}
+									onMove={(direction) => moveTarget(target.id, direction)}
+									onEdit={() => editTarget(target.id)}
+								/>
+							))}
+						</Cards>
 
 						{/* Hidden targets: a collapsed section, each with Show, Edit and Delete (P-20, P-22) */}
 						{!!hidden.length && (
 							<>
 								<button
 									type="button"
-									className="button"
+									className="button button--outlined protocol-menu__hidden"
 									aria-expanded={showHidden}
 									onClick={() => setShowHidden(!showHidden)}
 								>
 									Hidden ({hidden.length})
 								</button>
-								{showHidden &&
-									hidden.map((target) => (
-										<HiddenTargetSnippet
-											key={target.id}
-											target={target}
-											onShow={() => showTarget(target.id)}
-											onEdit={() => editTarget(target.id)}
-											onDelete={() => setDeleting(target)}
-										/>
-									))}
+								{showHidden && (
+									<Cards columns={3}>
+										{hidden.map((target) => (
+											<HiddenTargetCard
+												key={target.id}
+												target={target}
+												onShow={() => showTarget(target.id)}
+												onEdit={() => editTarget(target.id)}
+												onDelete={() => setDeleting(target)}
+											/>
+										))}
+									</Cards>
+								)}
 							</>
 						)}
-					</Stack>
-				</Menu>
+					</div>
+				</div>
 			</Fieldset>
 
 			{isAskingToPublish && (

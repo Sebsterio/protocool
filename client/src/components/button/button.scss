@@ -35,11 +35,58 @@
 		border-radius: 50%;
 	}
 
+	&--filled,
+	&--outlined,
+	&--plain,
+	&--iconOnly {
+		display: inline-flex;
+		justify-content: center;
+		align-items: center;
+		gap: $spacing-xxs;
+		margin: 0;
+		padding: 0 $spacing-m;
+		min-height: 2.75rem;
+		border-radius: $radius-pill;
+		font-weight: 500;
+	}
+
+	&--filled {
+		color: var(--color-on-accent);
+		background: var(--color-accent);
+		border-color: transparent;
+		font-weight: 600;
+	}
+
+	&--outlined {
+		border-color: var(--color-border);
+	}
+
+	&--plain,
+	&--iconOnly {
+		color: var(--color-accent);
+		border-color: transparent;
+	}
+
+	&--plain {
+		padding-inline: $spacing-xs;
+	}
+
+	&--iconOnly {
+		flex: none;
+		padding: 0;
+		width: 2.25rem;
+		min-height: 2.25rem;
+	}
+
+	&--filled:enabled:not([aria-disabled]):hover {
+		text-decoration: underline;
+	}
+
 	&--primary:enabled:not([aria-disabled]):hover {
 		text-decoration: underline;
 	}
 
-	&:enabled:not(&--primary, &--active, [aria-disabled]):hover {
+	&:enabled:not(&--primary, &--active, &--filled, [aria-disabled]):hover {
 		border-color: var(--color-border);
 		background-color: var(--color-surface-input);
 	}

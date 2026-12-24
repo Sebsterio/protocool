@@ -22,7 +22,7 @@ const openEditor = async (targets = [ARMS, BACK]) => {
 	await screen.findByText("arms");
 };
 const inRow = (text, name) =>
-	within(screen.getByText(text).closest(".snippet")).getByRole("button", { name });
+	within(screen.getByText(text).closest(".card")).getByRole("button", { name });
 const closed = (role) => waitFor(() => expect(screen.queryByRole(role)).toBeNull());
 const isInert = (element) => element.closest("[inert]") !== null;
 

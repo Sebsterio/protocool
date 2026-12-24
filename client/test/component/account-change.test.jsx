@@ -90,15 +90,15 @@ describe("another tab clears the device while something is open here", () => {
 	it("#222: the protocol and target editors start over from the new data", async () => {
 		await seedTracker();
 		await renderShell(`/protocols/${PROTOCOL_ID}/edit`);
-		const name = await screen.findByLabelText("Protocol Name:");
+		const name = await screen.findByLabelText("Name");
 		await userEvent.type(name, " by Ann");
-		await userEvent.click(button(screen.getByText("squats").closest(".snippet"), "Edit"));
+		await userEvent.click(button(screen.getByText("squats").closest(".card"), "Edit"));
 		await within(await screen.findByRole("dialog")).findByLabelText("name");
 		await nextAccount();
 
 		await screen.findByText(CLEARED);
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(await screen.findByLabelText("Protocol Name:")).toHaveValue("Mine");
+		expect(await screen.findByLabelText("Name")).toHaveValue("Mine");
 	});
 });
 
@@ -132,7 +132,7 @@ describe("a click in a tab that doesn't know yet that the device was cleared", (
 	it("#222: an edited protocol is not saved over the new account's", async () => {
 		await seedTracker();
 		await renderShell(`/protocols/${PROTOCOL_ID}/edit`);
-		await userEvent.type(await screen.findByLabelText("Protocol Name:"), " by Ann");
+		await userEvent.type(await screen.findByLabelText("Name"), " by Ann");
 		const release = await holdWrites(nextAccount);
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		await release();

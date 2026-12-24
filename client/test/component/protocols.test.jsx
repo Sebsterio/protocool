@@ -22,23 +22,30 @@ const libraryProtocol = (id, name, author) => ({
 	publishedAt: "2024-05-01T00:00:00.000Z",
 	allowRepublish: true,
 	sources: [],
-	targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
+	targets: [target(ARMS_ID, "arms")],
 });
 const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+const ARMS_ID = "7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6";
+const BACK_ID = "8e3f4a5b-6c7d-4e8f-9a91-a2b3c4d5e6f7";
 
 describe("Protocols page, private list", () => {
 	it("P-1, P-3, P-7: lists the saved protocols with their actions; the only (standard) protocol can't be deleted", async () => {
 		await startGuest();
 		await renderApp("/protocols/private");
 
-		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols" })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Public" })).toBeEnabled();
 		expect(await screen.findByText("Standard protocol")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Duplicate" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
-		await waitFor(() => expect(screen.getByRole("button", { name: "Activate" })).toBeDisabled());
+		await waitFor(() => expect(screen.getByRole("button", { name: "Active" })).toBeDisabled());
+		expect(
+			screen.getByRole("img", {
+				name: "Targets: cardio, arms, chest, core, back, glutes, quads, calves",
+			})
+		).toBeVisible();
 	});
 
 	it("P-1: redirects /protocols to the private list", async () => {
@@ -53,14 +60,14 @@ describe("Protocols page, private list", () => {
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
 		expect(getPath()).toBe("/protocols/standard/edit");
-		expect(await screen.findByRole("heading", { name: "Edit Protocol" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Edit protocol" })).toBeVisible();
 	});
 
 	it("A-2: shows the not-found view for a list that doesn't exist", async () => {
 		await startGuest();
 		await renderApp("/protocols/shared");
 		expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();
-		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Protocols" })).toBeNull();
 	});
 
 	it("P-2, P-4, P-5: duplicates a protocol (new id, ' (copy)' name) and activates another", async () => {
@@ -69,9 +76,7 @@ describe("Protocols page, private list", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
 
 		const copy = await screen.findByText("Standard protocol (copy)");
-		await userEvent.click(
-			within(copy.closest(".snippet")).getByRole("button", { name: "Activate" })
-		);
+		await userEvent.click(within(copy.closest(".card")).getByRole("button", { name: "Activate" }));
 		await waitFor(async () =>
 			expect((await listSavedProtocols())[0].name).toBe("Standard protocol (copy)")
 		);
@@ -81,11 +86,20 @@ describe("Protocols page, private list", () => {
 		]);
 	});
 
+	it("P-37: a card shows the protocol's targets, without the hidden ones", async () => {
+		await startGuest();
+		const targets = [target(ARMS_ID, "arms"), { ...target(BACK_ID, "back"), hidden: true }];
+		await withProtocol("p1", { name: "Mine", targets });
+		await renderApp("/protocols/private");
+		const card = (await screen.findByText("Mine")).closest(".card");
+		expect(within(card).getByRole("img", { name: "Targets: arms" })).toBeVisible();
+	});
+
 	it("P-6: deletes a protocol that isn't the last one", async () => {
 		await startGuest();
 		await withProtocol("p1", { name: "Mine", targets: [] });
 		await renderApp("/protocols/private");
-		const row = (await screen.findByText("Mine")).closest(".snippet");
+		const row = (await screen.findByText("Mine")).closest(".card");
 		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
 		// Delete asks first (P-6)
 		const ask = await screen.findByRole("alertdialog");
@@ -107,7 +121,7 @@ describe("Protocols page, private list", () => {
 		await deleteProtocol("standard");
 		await renderApp("/protocols/private");
 
-		const row = (await screen.findByText("Mine")).closest(".snippet");
+		const row = (await screen.findByText("Mine")).closest(".card");
 		const reset = within(row).getByRole("button", { name: "Reset" });
 		await userEvent.click(reset);
 		let ask = await screen.findByRole("alertdialog");
@@ -316,7 +330,7 @@ describe("Protocols page, public list", () => {
 		expect((await getProtocol(LIB_ID))?.name).toBe("Strength 5x5");
 		// The list marks it as saved (greyed out)
 		await waitFor(() =>
-			expect(screen.getByText("Strength 5x5").closest(".snippet")).toHaveClass("snippet--greyedOut")
+			expect(screen.getByText("Strength 5x5").closest(".card")).toHaveClass("card--greyedOut")
 		);
 	});
 });

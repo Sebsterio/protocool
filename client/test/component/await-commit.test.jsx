@@ -497,7 +497,7 @@ describe("Deleting a protocol from the Private list (P-6, P-7)", () => {
 		if (opener === "Reset") await deleteProtocol("standard");
 		await seedEntry(NOW, ARMS.id, { notes: "an entry" });
 		await renderApp("/protocols/private");
-		const row = (await screen.findByText("Mine")).closest(".snippet");
+		const row = (await screen.findByText("Mine")).closest(".card");
 		await userEvent.click(button(row, opener));
 		return screen.findByRole("alertdialog");
 	};
@@ -620,7 +620,7 @@ describe("The alert over an open dialog (#211, step 5)", () => {
 		await startGuest();
 		await withProtocol("p1", { name: "Mine", targets: [] });
 		await renderApp("/protocols/private");
-		const row = (await screen.findByText("Mine")).closest(".snippet");
+		const row = (await screen.findByText("Mine")).closest(".card");
 		await userEvent.click(button(row, "Delete"));
 		const ask = await screen.findByRole("alertdialog");
 		failWrites();

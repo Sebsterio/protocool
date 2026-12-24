@@ -1,0 +1,45 @@
+@use "@/style/library" as *;
+
+.protocol-card {
+	&__header {
+		display: flex;
+		align-items: center;
+		gap: $spacing-s;
+
+		.button {
+			flex: none;
+		}
+
+		.button--active[disabled] {
+			color: var(--color-on-accent);
+			background: var(--color-accent);
+		}
+	}
+
+	&__title {
+		flex: 1;
+		min-width: 0;
+	}
+
+	&__name {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+
+	&__targets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: $spacing-xxs;
+	}
+
+	// At the bottom of the card, also beside a taller one
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		margin: auto (-$spacing-xs) (-$spacing-xs);
+		padding-top: $spacing-xs;
+		border-top: 1px solid var(--color-border-weak);
+	}
+}
