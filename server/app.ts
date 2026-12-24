@@ -40,6 +40,9 @@ export const JSON_BODY_LIMIT = "100kb";
 // The CSP for the SPA: everything from this origin. fontSrc is spelled out because Helmet's default allows any https
 // font. Vite inlines small assets as data: URIs. upgrade-insecure-requests is off: it would break plain-http localhost
 // runs, and the production deployment terminates TLS at the proxy.
+// A browser that has opened the app before gets index.html from its service worker, with the headers it was stored with,
+// until the file itself changes and the user takes the new version (ADR 0026, A-17). So a change here alone reaches it
+// only with the next change to the client.
 export const CSP_DIRECTIVES = {
 	defaultSrc: ["'self'"],
 	scriptSrc: ["'self'"],

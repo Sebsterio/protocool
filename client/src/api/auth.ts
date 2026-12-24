@@ -84,8 +84,8 @@ export async function signIn({
 const meantFor = (userId: string) => ({ headers: { [ACCOUNT_HEADER]: userId } });
 
 /** Ends the session, if it is still this user's. */
-export async function signOut(userId: string): Promise<void> {
-	unwrap(await authClient.signOut({ fetchOptions: meantFor(userId) }));
+export async function signOut(userId: string, signal?: AbortSignal): Promise<void> {
+	unwrap(await authClient.signOut({ fetchOptions: { ...meantFor(userId), signal } }));
 }
 
 /** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
