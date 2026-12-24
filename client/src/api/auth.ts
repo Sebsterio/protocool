@@ -88,9 +88,13 @@ export async function signOut(userId: string): Promise<void> {
 	unwrap(await authClient.signOut({ fetchOptions: meantFor(userId) }));
 }
 
+/** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
+const SESSION_TIMEOUT_MS = 30_000;
+
 /** The signed-in user, or null when there is no session. */
 export async function getSession(): Promise<SessionUser | null> {
-	const data = unwrap(await authClient.getSession());
+	const signal = AbortSignal.timeout(SESSION_TIMEOUT_MS);
+	const data = unwrap(await authClient.getSession({ fetchOptions: { signal } }));
 	return data?.user ? { id: data.user.id, name: data.user.name } : null;
 }
 
