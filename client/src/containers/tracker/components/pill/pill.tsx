@@ -2,13 +2,14 @@ import type { CellRef } from "@/contexts/modal";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
-import { revealTrackerCell, trackerCellId } from "@/utils/tracker-cell";
+import { trackerCellId } from "@/utils/tracker-cell";
 
 import { useLongPress } from "../../use-long-press";
+import { useRevealSelected } from "../../use-reveal-selected";
 
 import { cellName, getIntensity, getRecoveryLevelStyles, shownLines } from "./pill.utils";
 
@@ -67,6 +68,9 @@ const Pill = ({
 
 	const lines = shownLines(target, entry, lineCount);
 	const hasNote = !!entry?.notes;
+	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {
+		"--count-digits": lines.more > 9 ? 2 : 1,
+	};
 
 	const pressHandlers = useLongPress(
 		() => pressCell({ date, targetId: target.id }),
@@ -74,12 +78,8 @@ const Pill = ({
 		isPickingDate ? undefined : () => longPressCell({ date, targetId: target.id })
 	);
 
-	// The selected pill shows in full, also when it grows for new lines (T-16)
 	const pill = useRef<HTMLButtonElement>(null);
-	const shownCount = lines.shown.length;
-	useLayoutEffect(() => {
-		if (isSelected && pill.current) revealTrackerCell(pill.current);
-	}, [isSelected, shownCount]);
+	useRevealSelected(pill, isSelected, lines.shown.length);
 
 	return (
 		<button
@@ -107,6 +107,7 @@ const Pill = ({
 			{lines.shown.length > 0 && (
 				<span
 					className={`pill__details ${hasNote || lines.more ? "pill__details--signed" : ""}`}
+					style={detailsStyles}
 					aria-hidden="true"
 				>
 					{lines.shown.map((line, i) => (

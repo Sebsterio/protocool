@@ -2,6 +2,8 @@ import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { findTrackerCell } from "@/utils/tracker-cell";
+
 import { isSameCell } from "./tracker.utils";
 
 /** What the quick bar shows (Q-6, Q-8, Q-9). */
@@ -12,9 +14,9 @@ const KEEPS_SELECTION = "[role=gridcell], .quick-bar, .sync-status, .toast, .ale
 
 /**
  * The one selected cell (T-14, T-15). It is the Tracker's own state, so leaving the Tracker ends it. In Duplicate's pick
- * mode nothing is selected: the press goes to `useDuplicate`.
+ * mode nothing is selected: the press goes to `useDuplicate`. While `isBusy`, the selection doesn't change.
  */
-export function useSelection() {
+export function useSelection(isBusy: boolean) {
 	const { view, openCell, cancelOpening } = useModal();
 	const [selected, setSelected] = useState<CellRef | null>(null);
 	const [quickView, setQuickView] = useState<QuickView>("actions");
@@ -33,18 +35,19 @@ export function useSelection() {
 
 	const pressCell = useCallback(
 		(cell: CellRef) => {
+			if (isBusy) return;
 			if (latest.current && isSameCell(latest.current, cell)) openCell(cell);
 			else select(cell);
 		},
-		[openCell, select]
+		[isBusy, openCell, select]
 	);
 
 	/** The focus has moved to a cell with the arrow keys. */
 	const leaveCell = useCallback(
 		(next: CellRef) => {
-			if (latest.current && !isSameCell(latest.current, next)) select(null);
+			if (!isBusy && latest.current && !isSameCell(latest.current, next)) select(null);
 		},
-		[select]
+		[isBusy, select]
 	);
 
 	// A layout effect: the pill has its own size again before the dialog's place shows it
@@ -55,9 +58,9 @@ export function useSelection() {
 		wasModalOpen.current = isModalOpen;
 	}, [isModalOpen, select]);
 
-	const isActive = !!selected && !isModalOpen;
+	const isBlocked = isModalOpen || isBusy;
 	useEffect(() => {
-		if (!isActive) return;
+		if (!selected || isBlocked) return;
 		const onClick = (e: MouseEvent) => {
 			// The path and not the target's ancestors: the press can have removed what it was on
 			const isKept = e
@@ -68,8 +71,13 @@ export function useSelection() {
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key !== "Escape") return;
 			// Back to the quick actions first (Q-10)
-			if (quickView === "actions") select(null);
-			else setQuickView("actions");
+			if (quickView !== "actions") return setQuickView("actions");
+			// The focus would be lost with the bar
+			if (document.activeElement?.closest(".quick-bar")) {
+				const cell = findTrackerCell(selected.date, selected.targetId);
+				if (cell instanceof HTMLElement) cell.focus({ preventScroll: true });
+			}
+			select(null);
 		};
 		document.addEventListener("click", onClick);
 		document.addEventListener("keydown", onKeyDown);
@@ -77,7 +85,7 @@ export function useSelection() {
 			document.removeEventListener("click", onClick);
 			document.removeEventListener("keydown", onKeyDown);
 		};
-	}, [isActive, quickView, select]);
+	}, [selected, isBlocked, quickView, select]);
 
 	return { selected, pressCell, leaveCell, quickView, setQuickView };
 }

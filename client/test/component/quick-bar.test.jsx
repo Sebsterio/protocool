@@ -1,7 +1,7 @@
 // The tracker's quick bar (spec: tracker.md, Q-6 to Q-11). Its layout: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -23,9 +23,15 @@ import {
 	setupTracker,
 	stored,
 } from "./entry-support.js";
+import { holdWrites } from "./writes.js";
 
 fixToday();
-beforeEach(() => saveAppearance({ cellHeight: 3 }));
+beforeEach(() => {
+	saveAppearance({ cellHeight: 3 });
+	// Each look at the clock comes a second after the last one, so that no press counts as a double press
+	let now = 0;
+	vi.spyOn(performance, "now").mockImplementation(() => (now += 1000));
+});
 afterEach(() => vi.restoreAllMocks());
 
 const VALUES = { "m-sets": 3, "m-reps": 10, "m-kg": 20 };
@@ -147,7 +153,6 @@ describe("The quick bar", () => {
 		await user.click(button("Level"));
 		// A custom level opens in Custom
 		await user.click(button("Discard custom level"));
-		await new Promise((resolve) => setTimeout(resolve, 550)); // the guard against a double tap
 		await user.click(button("Clear level"));
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
 	});
@@ -228,7 +233,7 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
 	});
 
-	it("a failed write shows the alert and keeps the line", async () => {
+	it("ADR 0034: a failed write shows the alert and keeps the line", async () => {
 		const { user } = await setup([]);
 		await user.click(button("Input"));
 		const reps = within(bar()).getByLabelText("reps");
@@ -239,6 +244,72 @@ describe("The quick bar", () => {
 		expect(await screen.findByText("The disk is full")).toBeVisible();
 		expect(within(bar()).getByLabelText("reps")).toHaveValue(12);
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
+	it("Q-7 to Q-9: the second tap of a double tap does nothing", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const before = await entryRecords();
+		// The next view is up, and the clock stands still
+		performance.now.mockReturnValue(1e6);
+		await user.click(button("Input"));
+		await user.click(button("OK"));
+		await user.click(button("Discard line"));
+		expect(button("OK")).toBeVisible();
+		performance.now.mockReturnValue(2e6);
+		await user.click(button("Discard line"));
+		await user.click(button("Done"));
+		await settleIo();
+		expect(await entryRecords()).toEqual(before);
+		performance.now.mockReturnValue(3e6);
+		await user.click(button("Level"));
+		await user.click(button(/^Medium /));
+		await settleIo();
+		expect(await entryRecords()).toEqual(before);
+		// The keyboard has no double tap
+		button(/^Medium /).focus();
+		await user.keyboard("{Enter}");
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level?.levelId).toBe("l-med"));
+	});
+
+	it("ADR 0034: the cell stays selected while a write runs", async () => {
+		const { container, user } = await setup([]);
+		await user.click(button("Input"));
+		const release = await holdWrites();
+		await user.click(button("OK"));
+		await user.keyboard("{Escape}");
+		await user.click(cellButton(container, NOW, ROW.stretch));
+		await user.click(globalThis.document.body);
+		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
+		expect(button("OK")).toBeDisabled();
+		await release();
+		await waitFor(() => expect(button("Input")).toBeVisible());
+	});
+
+	it("Q-8, Q-11: Level starts anew from a level that changes elsewhere", async () => {
+		const custom = (intensity) => ({ intensity, recovery: 1, done: true });
+		const { user } = await setup([[NOW, SQUATS.id, { level: custom(3) }]]);
+		await user.click(button("Level"));
+		const intensity = () => within(bar()).getByLabelText("Intensity");
+		expect(intensity()).toHaveValue(3);
+		await seedEntry(NOW, SQUATS.id, { level: custom(8) });
+		await waitFor(() => expect(intensity()).toHaveValue(8));
+	});
+
+	it("Q-11, M-21: a quick action keeps the values of a metric that the target no longer has", async () => {
+		const old = line({ "m-mins": 5, "m-gone": 7 }, false);
+		const { user } = await setup([[NOW, STRETCH.id, { details: [old] }]], NOW, ROW.stretch);
+		await user.click(button("Done"));
+		await waitFor(async () =>
+			expect((await stored(NOW, STRETCH.id)).details).toEqual([{ ...old, done: true }])
+		);
+	});
+
+	it("T-2, Q-7: after midnight a cell of tomorrow follows today's rules", async () => {
+		await setup([[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE);
+		expect(isDisabled("Done")).toBe(true);
+		vi.setSystemTime(new Date(2026, 11, 11, 0, 1));
+		act(() => globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange")));
+		expect(isDisabled("Done")).toBe(false);
 	});
 
 	it("Q-7: a level alone can be set to done", async () => {

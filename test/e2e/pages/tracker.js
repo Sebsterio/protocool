@@ -120,6 +120,22 @@ export class TrackerPage {
 		await expect.poll(isShown).toBe(shown);
 	}
 
+	/** The name takes this many lines, all inside its row header, and the rest is cut (T-4). */
+	async expectNameLines(name, count) {
+		const { lines, isInside, isCut } = await this.target(name).evaluate((header) => {
+			const text = header.querySelector(".tracker-target__name");
+			const box = text.getBoundingClientRect();
+			const outer = header.getBoundingClientRect();
+			return {
+				lines: box.height / parseFloat(globalThis.getComputedStyle(text).lineHeight),
+				isInside: box.top >= outer.top && box.bottom <= outer.bottom,
+				isCut: text.scrollHeight > text.clientHeight,
+			};
+		});
+		expect(lines).toBeCloseTo(count, 1);
+		expect({ isInside, isCut }).toEqual({ isInside: true, isCut: true });
+	}
+
 	todayCell(target) {
 		return new TrackerDays(this.page).cell(target, 0);
 	}
@@ -300,7 +316,17 @@ export class TrackerPage {
 	}
 
 	async expectSelectedInView() {
-		expect(await this.hiddenPart(this.selectedPill)).toBeLessThan(1);
+		// It scrolls once a second press can no longer come (T-14)
+		await expect.poll(() => this.hiddenPart(this.selectedPill)).toBeLessThan(1);
+	}
+
+	/** Presses today's cell at the table's bottom edge twice, at the same point. */
+	async doublePressAtBottom() {
+		const [column, table] = await Promise.all([
+			new TrackerDays(this.page).today.boundingBox(),
+			this.table.boundingBox(),
+		]);
+		await this.page.mouse.dblclick(column.x + column.width / 2, table.y + table.height - 5);
 	}
 
 	async expectToast(text) {
@@ -334,6 +360,12 @@ export class TrackerPage {
 
 	quickInput(label) {
 		return this.quickBar.getByLabel(label, { exact: true });
+	}
+
+	/** Presses a control of the bar, after the time in which it would count as a double press. */
+	async pressQuick(control) {
+		await this.page.waitForTimeout(450);
+		await control.click();
 	}
 
 	get undoButton() {

@@ -79,7 +79,7 @@
 		box-shadow:
 			0 0 0 2px var(--color-accent),
 			0 4px 14px 2px var(--color-cell-hover-shadow);
-		transition: none; // its place is measured, to scroll it into view
+		transition: none; // its size is measured, to scroll it into view
 
 		&:hover {
 			transform: none;
@@ -140,9 +140,9 @@
 		align-items: center;
 		white-space: nowrap;
 
-		// Clear of the signs on the right
+		// Clear of the signs on the right. The count is as wide as its digits and the plus
 		&--signed {
-			padding-right: $sign-size;
+			padding-right: calc((2.5px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 			box-sizing: border-box;
 		}
 	}
@@ -179,7 +179,7 @@
 	&__more {
 		bottom: calc(2.5px * var(--tracker-scale));
 		color: var(--color-cell-log);
-		font-size: calc(12px * var(--tracker-scale));
+		font-size: calc(11px * var(--tracker-scale));
 		font-weight: 700;
 		line-height: $sign-size;
 	}

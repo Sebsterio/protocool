@@ -25,9 +25,12 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 //   background found, that would be a measured contrast that's too low.
 // - The lines of the selected cell (T-16), whose pill lies over other cells. They have the colours of the other cells' lines.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
-const isCoveredElsewhere = (node) =>
+const isCoveredElsewhere = (node, selectedCell) =>
 	node.any.some(
 		({ data }) =>
+			(selectedCell &&
+				data?.messageKey === "bgOverlap" &&
+				node.target.join(" ").includes(selectedCell)) ||
 			(data?.messageKey === "elmPartiallyObscured" &&
 				/\.snippet|\.level-button__/.test(node.target.join(" "))) ||
 			(data?.messageKey === "shortTextContent" &&
@@ -37,13 +40,12 @@ const isCoveredElsewhere = (node) =>
 				(node.html.includes('class="pill__line') ||
 					node.html.includes('class="pill__more') ||
 					node.html.includes('class="level-button__'))) ||
-			(data?.messageKey === "bgOverlap" && node.html.includes('class="pill__line')) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);
 
 // Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
 // entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
-async function violatedRules(page, label) {
+async function violatedRules(page, label, selectedCell) {
 	const appearance = new Appearance(page);
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 	for (const combination of COMBINATIONS) {
@@ -52,7 +54,7 @@ async function violatedRules(page, label) {
 		const result = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
 		violations.push(...result.violations.map((v) => ({ ...v, id })));
 		for (const v of result.incomplete) {
-			const nodes = v.nodes.filter((node) => !isCoveredElsewhere(node));
+			const nodes = v.nodes.filter((node) => !isCoveredElsewhere(node, selectedCell));
 			if (nodes.length) violations.push({ ...v, id: `incomplete ${id}`, nodes });
 		}
 	}
@@ -202,13 +204,14 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
-	expect(await violatedRules(page, "tracker-selected")).toEqual([]);
+	const selected = "standard-core > .pill__details";
+	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
 	const tracker = new TrackerPage(page);
-	await tracker.quickButton("Input").click();
-	expect(await violatedRules(page, "quick-bar-input")).toEqual([]);
-	await tracker.quickButton("Discard line").click();
-	await tracker.quickButton("Level").click();
-	expect(await violatedRules(page, "quick-bar-level")).toEqual([]);
+	await tracker.pressQuick(tracker.quickButton("Input"));
+	expect(await violatedRules(page, "quick-bar-input", selected)).toEqual([]);
+	await tracker.pressQuick(tracker.quickButton("Discard line"));
+	await tracker.pressQuick(tracker.quickButton("Level"));
+	expect(await violatedRules(page, "quick-bar-level", selected)).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {

@@ -1,14 +1,16 @@
-import { useCommit } from "@/contexts/alert";
+import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
 import { updateEntry, useEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 
+import { dayFrom } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 
 import { isSameCell, visibleTargets } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
+import { useToday } from "../../use-today";
 
 import QuickBar from "./quick-bar";
 import { markAllDone, withLevel, withLine } from "./quick-bar.utils";
@@ -18,12 +20,15 @@ interface QuickBarContainerProps {
 	cell: CellRef;
 	view: QuickView;
 	setView: (view: QuickView) => void;
+	/** Its writes, which the selection waits for. */
+	write: Commit;
 }
 
-const QuickBarContainer = ({ cell, view, setView }: QuickBarContainerProps) => {
+const QuickBarContainer = ({ cell, view, setView, write }: QuickBarContainerProps) => {
 	const { date, targetId } = cell;
 	const { toast, showToast, dismissToast, isUndoing } = useModal();
-	const { isPending, commit } = useCommit();
+	const { isPending, commit } = write;
+	const today = useToday();
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
 	const entries = useEntries(date, date);
 	if (!target) return null; // hidden or removed, here or on another device
@@ -47,7 +52,7 @@ const QuickBarContainer = ({ cell, view, setView }: QuickBarContainerProps) => {
 
 	return (
 		<QuickBar
-			date={date}
+			day={dayFrom(date, today)}
 			target={target}
 			cellName={cellName}
 			isLoading={!entries}

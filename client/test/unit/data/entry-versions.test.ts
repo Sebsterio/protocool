@@ -2,7 +2,7 @@
 // D-3). A version is the record's stamp, so the same text saved again is another version. "Elsewhere" is a second tab on
 // the same database; `support/entries.ts` writes there without comparing.
 import { db } from "@/data/db.ts";
-import { deleteEntry, readEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
+import { deleteEntry, readEntry, restoreEntry, saveEntry, updateEntry } from "@/data/entries.ts";
 import { describe, expect, it } from "vitest";
 
 import { TARGET_X, entryData } from "../support/builders.ts";
@@ -234,5 +234,48 @@ describe("deleteEntry", () => {
 		const now = await everything();
 		expect(await deleteEntry(DAY, TARGET_X)).toBeNull();
 		expect(await everything()).toEqual(now);
+	});
+});
+
+describe("updateEntry", () => {
+	it("Q-11: changes the entry as it is now; what it replaced and its stamp are good for Undo", async () => {
+		await write(DAY, TARGET_X, withNotes("a"));
+		await elsewhere(withNotes("b"));
+		const result = await updateEntry(DAY, TARGET_X, (entry) => ({
+			...entry,
+			notes: `${entry.notes}, changed`,
+		}));
+		expect(result).toEqual({
+			status: "written",
+			stamp: await opened(),
+			replaced: withNotes("b"),
+		});
+		expect((await cell()).entry).toEqual(withNotes("b, changed"));
+
+		if (result.status !== "written") throw new Error("Nothing was written");
+		await restoreEntry(DAY, TARGET_X, result.replaced ?? null, result.stamp);
+		expect((await cell()).entry).toEqual(withNotes("b"));
+	});
+
+	it("Q-11: gets an entry that holds nothing for an empty cell", async () => {
+		const result = await updateEntry(DAY, TARGET_X, (entry) => {
+			expect(entry).toEqual(EMPTY);
+			return withNotes("new");
+		});
+		expect(result).toEqual({ status: "written", stamp: await opened(), replaced: undefined });
+		expect((await cell()).entry).toEqual(withNotes("new"));
+	});
+
+	it("M-22: an entry left empty is deleted", async () => {
+		await write(DAY, TARGET_X, withNotes("a"));
+		await updateEntry(DAY, TARGET_X, () => EMPTY);
+		expect(await cell()).toEqual({ stamp: { hlc: expect.any(String), deleted: true } });
+	});
+
+	it("M-22, Q-11: writes nothing for no change, or when an empty cell stays empty", async () => {
+		const before = await everything();
+		expect(await updateEntry(DAY, TARGET_X, () => EMPTY)).toEqual({ status: "nothing-to-write" });
+		expect(await updateEntry(DAY, TARGET_X, () => null)).toEqual({ status: "nothing-to-write" });
+		expect(await everything()).toEqual(before);
 	});
 });

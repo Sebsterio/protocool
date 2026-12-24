@@ -1,20 +1,15 @@
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 
 import { Button, Fieldset } from "@/components";
 import { LevelsSection, LineInputs } from "@/containers/entry-modal/components";
-import {
-	MAX_LINES,
-	dayOf,
-	doneOn,
-	lineOf,
-	newRow,
-} from "@/containers/entry-modal/entry-modal.utils";
+import { MAX_LINES, doneOn, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
 
+import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
 
 import { hasPlans } from "./quick-bar.utils";
@@ -130,7 +125,7 @@ const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 };
 
 interface QuickBarProps {
-	date: string;
+	day: Day;
 	target: Target;
 	cellName: string;
 	/** The cell's entry isn't known yet. */
@@ -147,7 +142,7 @@ interface QuickBarProps {
 
 /** The quick actions for the selected cell (Q-6 to Q-11). */
 const QuickBar = ({
-	date,
+	day,
 	target,
 	cellName,
 	isLoading,
@@ -159,7 +154,6 @@ const QuickBar = ({
 	setLevel,
 	addLine,
 }: QuickBarProps) => {
-	const day = dayOf(date);
 	const keyboardOffset = useKeyboardOffset();
 	const goBack = () => setView("actions");
 
@@ -177,6 +171,21 @@ const QuickBar = ({
 			root.current?.querySelectorAll("button")[index]?.focus({ preventScroll: true });
 	}, [view, isPending]);
 
+	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
+	// clicks have no `detail`
+	const lastSeen = useRef(view);
+	const changedAt = useRef(-Infinity);
+	useLayoutEffect(() => {
+		if (lastSeen.current === view) return;
+		lastSeen.current = view;
+		changedAt.current = performance.now();
+	}, [view]);
+	const dropDoublePress = (e: MouseEvent) => {
+		if (!e.detail || performance.now() - changedAt.current >= DOUBLE_PRESS_MS) return;
+		e.preventDefault(); // OK would submit
+		e.stopPropagation();
+	};
+
 	const style: CSSProperties & Record<`--${string}`, string> = {
 		"--keyboard-offset": `${keyboardOffset}px`,
 	};
@@ -189,7 +198,7 @@ const QuickBar = ({
 			tabIndex={-1} // a click between the buttons keeps the focus here
 		>
 			<Fieldset disabled={isPending}>
-				<div className="quick-bar__content">
+				<div className="quick-bar__content" onClickCapture={dropDoublePress}>
 					{view === "actions" && (
 						<>
 							<Action
@@ -216,6 +225,8 @@ const QuickBar = ({
 					)}
 					{view === "level" && (
 						<LevelView
+							// Opened anew when the level changes elsewhere: its inputs start from the stored one
+							key={JSON.stringify(entry?.level)}
 							target={target}
 							day={day}
 							level={entry?.level ?? null}

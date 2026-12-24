@@ -18,13 +18,14 @@ export const MAX_VALUE = DATA_LIMITS.value;
 export const MAX_INTENSITY = DATA_LIMITS.intensity;
 export const MAX_RECOVERY = DATA_LIMITS.recovery;
 
-/** The day of a local date, by the device's calendar now: the day rules depend on it (M-6, M-8, M-12, M-13, D-4). */
+/** The day of a local date, seen from `today`: the day rules depend on it (M-6, M-8, M-12, M-13, D-4). */
 export type Day = "past" | "today" | "future";
-export const dayOf = (date: string): Day => {
-	const today = toLocalDate(new Date());
-	// ISO dates sort by time
-	return date < today ? "past" : date > today ? "future" : "today";
-};
+// ISO dates sort by time
+export const dayFrom = (date: string, today: string): Day =>
+	date < today ? "past" : date > today ? "future" : "today";
+
+/** The same by the device's calendar now. */
+export const dayOf = (date: string): Day => dayFrom(date, toLocalDate(new Date()));
 
 /** A level set now is done on a past day, planned on a future one, and as the switch says today (M-12, M-15). */
 export const doneOn = (day: Day, logging: boolean): boolean =>

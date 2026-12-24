@@ -62,6 +62,31 @@ test("T-16: on a phone the pill grows for its lines and scrolls into view, clear
 	await tracker.expectSelectedInView();
 });
 
+test("T-16: scrolling back to the selected cell doesn't move the grid", async ({ page }) => {
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await tracker.selectToday("chest");
+	await tracker.expectSelectedInView();
+	await page.waitForTimeout(500); // past the scroll into view
+	const start = await tracker.todayOffset();
+	// Far enough that the cell isn't drawn any more
+	await tracker.scrollToGaps(60, 20);
+	await tracker.expectNoneSelected();
+	await tracker.scrollToGaps(60, -20);
+	expect(await tracker.todayOffset()).toBeCloseTo(start, 0);
+	await tracker.expectSelected("chest");
+});
+
+test("T-14: a double press opens a cell that is partly out of view", async ({ page }) => {
+	const tracker = new TrackerPage(page);
+	const modal = new EntryModal(page);
+	await page.setViewportSize({ width: 390, height: 300 });
+	await openAsGuest(page);
+	await tracker.doublePressAtBottom();
+	await modal.expectOpen("Add entry");
+});
+
 test("T-14, T-15: a touch selects, a second opens, and a long touch shows the toast", async ({
 	browser,
 	baseURL,

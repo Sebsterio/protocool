@@ -25,8 +25,8 @@ for (const viewport of [
 		await page.setViewportSize(viewport);
 		await openAsGuest(page);
 		await days.press("chest", 0);
-		await tracker.quickButton("Input").click();
-		await tracker.quickButton("OK").click();
+		await tracker.pressQuick(tracker.quickButton("Input"));
+		await tracker.pressQuick(tracker.quickButton("OK"));
 		await days.expectLines("chest", 0, [["plan", "1-10-20"]]);
 
 		const { bar, sync } = await tracker.bottomBoxes();
@@ -35,7 +35,7 @@ for (const viewport of [
 		expect(bar.right - bar.left).toBeCloseTo(Math.min(viewport.width, 576), 0);
 		expect(sync.bottom).toBeLessThan(bar.top);
 
-		await tracker.quickButton("Done").click();
+		await tracker.pressQuick(tracker.quickButton("Done"));
 		await days.expectLines("chest", 0, [["log", "1-10-20"]]);
 		await expect(tracker.undoButton).toBeVisible();
 		const { toast } = await tracker.bottomBoxes();
@@ -58,8 +58,11 @@ test("T-16, Q-6: a cell in the last row scrolls clear of the bar", async ({ page
 	await openAsGuest(page);
 	await tracker.selectToday("calves");
 	const { bar } = await tracker.bottomBoxes();
-	const pill = await tracker.selectedPill.boundingBox();
-	expect(pill.y + pill.height).toBeLessThanOrEqual(bar.top);
+	const pillBottom = async () => {
+		const pill = await tracker.selectedPill.boundingBox();
+		return pill.y + pill.height;
+	};
+	await expect.poll(pillBottom).toBeLessThanOrEqual(bar.top);
 	await tracker.expectSelectedInView();
 });
 
@@ -99,4 +102,18 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await page.keyboard.press("Escape");
 	await tracker.expectNoneSelected();
 	await expect(tracker.quickBar).toHaveCount(0);
+	await expect(tracker.todayCell("arms")).toBeFocused();
+});
+
+test("Q-6, Q-9: a double press on Input only opens it", async ({ page }) => {
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 360, height: 640 });
+	await openAsGuest(page);
+	await tracker.selectToday("chest");
+	await tracker.pressQuick(tracker.quickButton("Level"));
+	await tracker.pressQuick(tracker.quickButton("Back"));
+	await page.waitForTimeout(450);
+	await tracker.quickButton("Input").dblclick();
+	await expect(tracker.quickButton("OK")).toBeVisible();
+	await new TrackerDays(page).expectEmpty("chest", 0);
 });
