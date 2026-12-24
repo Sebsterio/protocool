@@ -8,7 +8,10 @@ import { checkForUpdate } from "@/utils/service-worker";
 export const UpdateCheck = () => {
 	const { status, rejected } = useSyncStatus();
 	useEffect(() => {
-		if (status === "error" || rejected > 0) checkForUpdate();
-	}, [status, rejected]);
+		if (status === "error") checkForUpdate();
+	}, [status]);
+	useEffect(() => {
+		if (rejected > 0) checkForUpdate();
+	}, [rejected]);
 	return null;
 };

@@ -20,7 +20,9 @@ const test = base.extend({
 const openAsGuest = async (page) => {
 	await page.goto("/");
 	await new AccountPage(page).continueAsGuest();
-	await new App(page).expectWorksOffline();
+	const app = new App(page);
+	await app.expectHeaderVisible(); // the choice is saved
+	await app.expectWorksOffline();
 };
 
 test.describe("without a network", () => {

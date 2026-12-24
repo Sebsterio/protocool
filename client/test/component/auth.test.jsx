@@ -1180,7 +1180,8 @@ describe("the browser's session is another account's by now", () => {
 		await logOut();
 		await release();
 
-		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
+		// Not `findByText`: the page starts over with the cleared device, and the alert with it
+		await waitFor(() => expect(screen.getByText(/Couldn't sign out/)).toBeVisible());
 		// The session may go on, so once the server answers the tab shows it, as a reload would
 		answerSession(user);
 		globalThis.dispatchEvent(new Event("online"));

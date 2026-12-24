@@ -116,6 +116,8 @@ it("A-17: looks for a new version whenever a sync fails or the server refuses ch
 	syncIs("error", 0, 1);
 	syncIs("idle", 0, 0);
 	syncIs("idle", 2, 1); // a sync that ended, but for two changes
+	syncIs("syncing", 2, 0);
+	syncIs("idle", 2, 0);
 
 	globalThis.document.dispatchEvent(new Event("visibilitychange"));
 	expect(registration.update).toHaveBeenCalledTimes(looked + 1);
