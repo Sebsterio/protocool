@@ -245,8 +245,8 @@ describe("The quick bar's Duplicate and Move", () => {
 		await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toEqual(seeded[1]));
 	});
 
-	it("D-7, M-24: asks again when the destination changed after the question", async () => {
-		const { user, pick } = await start("Duplicate", [
+	it("D-7, M-24, T-10: asks again when the destination changed after the question", async () => {
+		const { container, user, pick } = await start("Duplicate", [
 			SOURCE,
 			[PAST, SQUATS.id, { notes: "there" }],
 		]);
@@ -257,6 +257,11 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(await screen.findByText(/has changed since you were asked/)).toBeVisible();
 		await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
 		expect(await stored(PAST, SQUATS.id)).toEqual(newer);
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(cellButton(container, PAST, ROW.squats)).toHaveFocus();
+
+		await pick(PAST);
+		await screen.findByRole("alertdialog");
 		await user.click(screen.getByRole("button", { name: "Replace" }));
 		await waitFor(async () => expect((await stored(PAST, SQUATS.id)).notes).toBe("Heavy day"));
 	});
@@ -293,6 +298,24 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(await entryRecords()).toEqual(before);
 		expectSelected(source);
 		expect(source).toHaveFocus();
+	});
+
+	it("D-7, M-21: values of a removed metric don't make a copy of empty lines", async () => {
+		const { pick } = await start("Duplicate", [
+			[NOW, SQUATS.id, { details: [line({ "m-gone": 5 })] }],
+		]);
+		await pick(NOW, ROW.plain);
+		expect(await screen.findByText(/^Nothing was copied/)).toBeVisible();
+		expect(await stored(NOW, PLAIN.id)).toBeFalsy();
+	});
+
+	it("T-22: it does replace a toast whose Undo restored nothing", async () => {
+		const { user, pick } = await afterDelete("Duplicate", null, { details: [LOG] });
+		await seedEntry(NOW, STRETCH.id, { notes: "newer" });
+		await user.click(await undo());
+		await screen.findByText(/Undo restored nothing/);
+		await pick(NOW, ROW.yoga);
+		expect(await screen.findByText(/^Nothing was copied/)).toBeVisible();
 	});
 
 	it("D-7: lines without matching values still go along with a level", async () => {

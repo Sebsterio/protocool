@@ -3,6 +3,7 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { Appearance } from "./pages/appearance.js";
+import { EntryModal } from "./pages/entry-modal.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -174,4 +175,47 @@ test("D-7: a double tap on Duplicate only starts the pick, also with a cell unde
 	await page.waitForTimeout(500);
 	await expect(tracker.pickBanner).toBeVisible();
 	await expect(tracker.activityCount()).toHaveCount(1);
+});
+
+test("D-7, T-10: after the question about a filled day, the focus goes to the cell that is selected", async ({
+	page,
+	context,
+	watch,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await tracker.addEntry({ target: "chest", level: "Medium" });
+	await days.open("chest", -1);
+	await modal.notes.fill("There");
+	await modal.save();
+	await modal.expectClosed();
+
+	const ask = async () => {
+		await tracker.selectToday("chest");
+		await tracker.quickButton("Duplicate").click();
+		await days.press("chest", -1);
+		await expect(modal.confirm).toBeVisible();
+	};
+	await ask();
+	await modal.replaceButton.click();
+	await days.expectLevel("chest", -1, "done");
+	await expect(days.cell("chest", -1)).toBeFocused();
+
+	// The source is deleted in another tab meanwhile, so nothing is written
+	await ask();
+	const page2 = await context.newPage();
+	watch(page2);
+	const days2 = new TrackerDays(page2);
+	const modal2 = new EntryModal(page2);
+	await page2.goto("/");
+	await new TrackerPage(page2).expectVisible();
+	await days2.open("chest", 0);
+	await modal2.deleteButton.click();
+	await modal2.expectClosed();
+	await modal.replaceButton.click();
+	await expect(modal.confirm).toHaveCount(0);
+	await tracker.expectSelected("chest");
+	await expect(tracker.todayCell("chest")).toBeFocused();
 });

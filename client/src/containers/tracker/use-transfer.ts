@@ -4,7 +4,7 @@ import type { CellRef, OpenedCell } from "@/contexts/modal";
 import { transferEntry } from "@/data/entries";
 import type { EntryStamp, TransferResult } from "@/data/entries";
 import { copyEntry } from "@/data/entry-utils";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { copyForDay, dayOf, skippedValues } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
@@ -62,6 +62,23 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 		setTransfer(next);
 	}, []);
 
+	// After the pick mode, the focus goes to the cell that is selected then (T-10). In an effect, because the question's
+	// dialog keeps the page inert until it has closed, and then gives the focus back itself
+	const toFocus = useRef<CellRef | null>(null);
+	useEffect(() => {
+		if (transfer || !toFocus.current) return;
+		focusCell(toFocus.current);
+		toFocus.current = null;
+	}, [transfer]);
+	const end = useCallback(
+		(cell: CellRef) => {
+			toFocus.current = cell;
+			change(null);
+			select(cell);
+		},
+		[change, select]
+	);
+
 	const start = useCallback(
 		(kind: TransferKind, source: CellRef) => {
 			// The quick bar, which has the focus, goes (T-10)
@@ -74,12 +91,8 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 
 	/** Ends the pick mode with nothing written, and the source is selected again. */
 	const cancel = useCallback(() => {
-		if (!latest.current) return;
-		const { source } = latest.current;
-		change(null);
-		focusCell(source);
-		select(source);
-	}, [select, change]);
+		if (latest.current) end(latest.current.source);
+	}, [end]);
 
 	const { commit, isPending } = write;
 	const writeTo = useCallback(
@@ -100,16 +113,14 @@ export function useTransfer({ write, select, pressCell }: TransferOptions) {
 						confirming: { ...to, ...result.destination },
 						isAgain: !!current.confirming,
 					});
-				change(null);
-				if (result.status !== "written") focusCell(source);
-				select(result.status === "written" ? to : source);
+				end(result.status === "written" ? to : source);
 				showToast({
 					...to,
 					text: summary(current, to, result),
 					undo: result.status === "written" ? result.undo : undefined,
 				});
 			}),
-		[commit, change, select, showToast]
+		[commit, change, end, showToast]
 	);
 
 	const handleCell = useCallback(

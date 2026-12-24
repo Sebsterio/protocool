@@ -1,4 +1,4 @@
-import type { EntryData, Hlc } from "@app/shared";
+import type { EntryData, Hlc, Line } from "@app/shared";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
@@ -233,15 +233,13 @@ export const transferEntry = (
 		const { skipped, ...copied } = copy({ ...source, entry: moved }, destination.target);
 		const { date, targetId } = to;
 		const entry = storedForm(date, targetId, { ...copied, date, targetId });
-		// Lines whose values were all skipped are worth nothing either
-		const hasOnlySkipped =
-			skipped.length > 0 &&
+		// Lines that have lost all their values are worth nothing either
+		const hasValues = (line: Line) => Object.keys(line.values).length > 0;
+		const hasLostAll =
 			!!entry &&
-			isEmptyEntry({
-				...entry,
-				details: entry.details.filter((line) => Object.keys(line.values).length > 0),
-			});
-		if (!entry || hasOnlySkipped) return { status: "empty", ...targets };
+			moved.details.some(hasValues) &&
+			isEmptyEntry({ ...entry, details: entry.details.filter(hasValues) });
+		if (!entry || hasLostAll) return { status: "empty", ...targets };
 		if (destination.entry && !isSameVersion(destination.stamp, replacing))
 			return { status: "occupied", destination };
 		const { stamp } = await replaceEntry(database, date, targetId, entry, destination.entry);

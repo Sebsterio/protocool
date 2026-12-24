@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 import { Fieldset } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
 import { fromLocalDate } from "@/utils/date";
+import { findTrackerCell } from "@/utils/tracker-cell";
 
 interface PickBannerProps {
 	text: string;
@@ -65,6 +66,7 @@ export const ReplaceConfirm = ({
 		title="Replace the entry?"
 		choices={[{ label: action ? "Replace" : "Continue", onChoose: onContinue }]}
 		onCancel={onCancel}
+		opener={findTrackerCell(cell.date, cell.targetId)}
 		isPending={isPending}
 	>
 		<p>
