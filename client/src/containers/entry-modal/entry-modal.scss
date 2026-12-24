@@ -32,11 +32,6 @@
 			@include min-width("s") {
 				flex-direction: row;
 				min-height: 2.75rem;
-				appearance: textfield; // the browser's arrows take the room of a digit
-
-				&::-webkit-inner-spin-button {
-					appearance: none;
-				}
 				padding-inline: $spacing-s;
 				font-size: 1rem;
 			}
@@ -86,6 +81,10 @@
 			margin: 0;
 			font-size: 1.125rem;
 			font-weight: 700;
+
+			label {
+				font-size: inherit;
+			}
 		}
 	}
 
