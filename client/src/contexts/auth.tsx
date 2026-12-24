@@ -25,7 +25,7 @@ import type { ReactNode } from "react";
 
 interface AuthValue {
 	user: SessionUser | null;
-	/** True until the first session lookup has finished. */
+	/** True until the first session lookup has finished, or has taken too long. */
 	isLoading: boolean;
 	/** The id of the user the sync may work for, without waiting for a render (the sync service asks at every trigger).
 	 * Null until the device's data has been joined to that user's account. Stable. */
@@ -186,15 +186,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		setUser(next);
 	}, []);
 	const userId = useCallback(() => userRef.current?.id ?? null, []);
-	// This user's session has ended. Someone else may have signed in, in another tab, while the server was ending it: then
-	// the tab is theirs, or is just finding out (#297)
-	const dropUser = useCallback(
-		(id: string) => {
-			if (userId() === id) setSessionUser(null);
-		},
-		[setSessionUser, userId]
-	);
-
 	// The user kept the previous account's unsent changes: end the new session and leave the data alone. If the sign-out
 	// fails the session stays, but the sync works only for the account the device holds, so nothing crosses over.
 	const abandon = useCallback(
@@ -282,6 +273,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			window.removeEventListener("online", follow);
 		};
 	}, [follows, follow, lookUp]);
+
+	// This user's session has ended. When the tab is another user's by then, or is still finding out, look again: the
+	// answer that ended the session has deleted the browser's cookie, whoever's it was (#297)
+	const dropUser = useCallback(
+		(id: string) => {
+			if (userId() === id) setSessionUser(null);
+			else follow();
+		},
+		[follow, setSessionUser, userId]
+	);
 
 	const forAccount = useCallback<AuthValue["forAccount"]>(
 		async (request) => {

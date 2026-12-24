@@ -788,6 +788,29 @@ describe("a start while the server can't be reached", () => {
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
+	it("#297: gives up a lookup that hangs, and makes it again", async () => {
+		await startAccount();
+		const timeouts = [];
+		vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+			const controller = new AbortController();
+			timeouts.push({ ms, controller });
+			return controller.signal;
+		});
+		await start();
+		await flushIo();
+		server.use(http.get("*/api/auth/get-session", () => delay("infinite")));
+		const before = timeouts.length;
+		globalThis.dispatchEvent(new Event("online"));
+		await waitFor(() => expect(timeouts.length).toBe(before + 1));
+		expect(timeouts.at(-1).ms).toBe(30_000);
+		answerSession(user);
+		timeouts.at(-1).controller.abort();
+		await waitFor(
+			() => expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible(),
+			{ timeout: 7000 }
+		);
+	}, 10_000);
+
 	it("#225: says only once that the session has ended", async () => {
 		await startAccount();
 		let refresh;
@@ -1369,11 +1392,13 @@ describe("another tab changes the device's data", () => {
 		return HttpResponse.json({ success: true });
 	};
 	it.each([
-		["Log out", signOutAsAnn, ({ signOut }) => signOut()],
-		["Delete account", deleteAnn, ({ deleteAccount }) => deleteAccount("secret-pass-1")],
+		// The answer deletes the browser's cookie, so in general nobody is signed in after it
+		["Log out", signOutAsAnn, ({ signOut }) => signOut(), null],
+		["Log out", signOutAsAnn, ({ signOut }) => signOut(), u2],
+		["Delete account", deleteAnn, ({ deleteAccount }) => deleteAccount("secret-pass-1"), null],
 	])(
-		"#297: a %s that the server answers after another user has signed in there leaves the tab theirs",
-		async (_, handler, act_) => {
+		"#297: a %s that the server answers after another user has signed in there: the tab shows whose session it is by then",
+		async (_, handler, act_, sessionAfter) => {
 			asked = Promise.withResolvers();
 			answer = Promise.withResolvers();
 			let auth;
@@ -1393,12 +1418,17 @@ describe("another tab changes the device's data", () => {
 			await clearedElsewhere();
 			await joinDevice("u2");
 			expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			answerSession(sessionAfter);
 			await act(async () => {
 				answer.resolve();
 				await done;
 			});
 			await flushIo();
-			expect(screen.getByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			if (sessionAfter) expect(screen.getByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			else {
+				expect(await screen.findByText(/session has expired/)).toBeVisible();
+				expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+			}
 			expect(await getMeta("accountId")).toBe("u2");
 		}
 	);
