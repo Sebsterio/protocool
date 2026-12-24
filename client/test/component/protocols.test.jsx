@@ -1,10 +1,11 @@
 // The Protocols page (routes "/protocols" -> redirect, "/protocols/private", "/protocols/public"; main container:
 // containers/protocols).
 import { deleteProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { flushIo } from "../unit/support/async.ts";
 
@@ -234,6 +235,36 @@ describe("Protocols page, public list", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(await screen.findByText("Strength 5x5")).toBeVisible();
+	});
+
+	it("P-11: offline, the first load and More fail at once, with an alert and a button to try again", async () => {
+		const online = () => onlineManager.setOnline(true);
+		onTestFinished(online);
+		const serveNothing = () =>
+			server.use(http.get("*/api/library", () => HttpResponse.error(), { once: true }));
+		serveLibrary(many(21));
+		serveNothing();
+		onlineManager.setOnline(false);
+		await startGuest();
+		await renderApp("/protocols/public");
+		expect(await screen.findByRole("alert")).toBeVisible();
+
+		await userEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+		await more();
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		serveNothing();
+		await userEvent.click(await more());
+		expect(await screen.findByRole("alert")).toBeVisible();
+		await userEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+
+		// Opening the list again doesn't bring the old error back
+		await userEvent.click(screen.getByRole("button", { name: "Private" }));
+		await userEvent.click(screen.getByRole("button", { name: "Public" }));
+		await more();
+		await act(() => flushIo());
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("P-10, P-12, P-13: opens the protocol preview in the modal when View is clicked, and Save keeps the protocol under its library id", async () => {

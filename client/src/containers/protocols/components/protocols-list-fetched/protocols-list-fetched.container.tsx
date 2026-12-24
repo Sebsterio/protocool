@@ -27,14 +27,17 @@ const ProtocolsListFetchedContainer = () => {
 	const { showAlert } = useAlert();
 	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
 		queryKey: ["library"],
+		// Offline it fails at once, with an error (P-11). By default it would wait without a word
+		networkMode: "always",
 		queryFn: ({ pageParam }) => getPage(pageParam),
 		initialPageParam: NONE,
 		getNextPageParam: (answer) => (answer.length > LIBRARY_PAGE ? pageOf(answer) : null),
 	});
 
 	useEffect(() => {
-		if (error) showAlert(errorMessage(error));
-	}, [error, showAlert]);
+		// Not the error of an earlier visit, which stays until this visit's request has ended
+		if (error && !isFetching) showAlert(errorMessage(error));
+	}, [error, isFetching, showAlert]);
 
 	return (
 		<ProtocolsListFetched

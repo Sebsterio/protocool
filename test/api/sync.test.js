@@ -1415,7 +1415,7 @@ describe("data model", () => {
 	});
 
 	describe("PublicProtocol", () => {
-		it("has a unique id and the indexes { publishedAt: -1, id: -1 } and { authorId: 1 }", async () => {
+		it("P-9: has a unique id and the indexes { publishedAt: -1, id: -1 } and { authorId: 1 }", async () => {
 			await PublicProtocol.init();
 			const indexes = await PublicProtocol.collection.indexes();
 			expect(byKey(indexes, { id: 1 })?.unique).toBe(true);

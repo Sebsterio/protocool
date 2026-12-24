@@ -131,7 +131,7 @@ const libraryItem = {
 };
 
 async function openLibrary(page, items = [libraryItem]) {
-	await page.route("**/api/library", (route) => route.fulfill({ json: items }));
+	await page.route("**/api/library?*", (route) => route.fulfill({ json: items }));
 	await new App(page).goTo("Protocols");
 	const protocols = new ProtocolsPage(page);
 	await protocols.openPublic();
@@ -339,7 +339,7 @@ test.describe("Guest", () => {
 		const app = new App(page);
 		const protocols = new ProtocolsPage(page);
 		const loading = Promise.withResolvers();
-		await page.route("**/api/library", async (route) => {
+		await page.route("**/api/library?*", async (route) => {
 			await loading.promise;
 			await route.fulfill({ json: [] });
 		});
