@@ -1,7 +1,7 @@
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, FocusEvent, MouseEvent } from "react";
+import type { CSSProperties, FocusEvent, MouseEvent, ReactNode } from "react";
 
 import { Button, Fieldset } from "@/components";
 import { LevelsSection, LineInputs } from "@/containers/entry-modal/components";
@@ -156,6 +156,10 @@ interface QuickBarProps {
 	entry: EntryData | undefined;
 	view: QuickView;
 	setView: (view: QuickView) => void;
+	/** The view of the entry's note (Q-13). */
+	noteBox: ReactNode;
+	/** Gives the cell the focus, for a view that no action here opened. */
+	focusCell: () => void;
 	/** A write is under way: the bar is blocked until it has committed or failed. */
 	isPending: boolean;
 	/** Removes the entry (Q-12). */
@@ -170,7 +174,7 @@ interface QuickBarProps {
 	addLine: (line: Line) => void;
 }
 
-/** The quick actions for the selected cell (Q-6 to Q-12). */
+/** The quick actions for the selected cell (Q-6 to Q-13). */
 const QuickBar = ({
 	day,
 	target,
@@ -179,6 +183,8 @@ const QuickBar = ({
 	entry,
 	view,
 	setView,
+	noteBox,
+	focusCell,
 	isPending,
 	clear,
 	move,
@@ -190,13 +196,13 @@ const QuickBar = ({
 }: QuickBarProps) => {
 	const keyboardOffset = useKeyboardOffset();
 	const goBack = () => setView("actions");
-	// The level view starts from the stored level
-	const isViewLoading = view === "level" && isLoading;
+	// These views start from what is stored
+	const isViewLoading = (view === "level" || view === "note") && isLoading;
 
 	// Another view replaces the control that was pressed. The focus goes to the first one of the new view, and back to the
 	// action that opened it. Not before a write has ended, because the controls are blocked until then
 	const root = useRef<HTMLElement>(null);
-	const lastView = useRef(view);
+	const lastView = useRef<QuickView>("actions");
 	const lastCell = useRef(cellName);
 	const toFocus = useRef<string | null>(null);
 	useLayoutEffect(() => {
@@ -213,11 +219,14 @@ const QuickBar = ({
 		}
 		if (!toFocus.current || isViewLoading) return;
 		const active = document.activeElement;
-		// Escape can also come from the cell, which keeps the focus
-		if (active === document.body || root.current?.contains(active))
-			root.current?.querySelector<HTMLElement>(toFocus.current)?.focus({ preventScroll: true });
+		// Escape can also come from the cell, which keeps the focus, and the note box takes it itself
+		if (view !== "note" && (active === document.body || root.current?.contains(active))) {
+			const control = root.current?.querySelector<HTMLElement>(toFocus.current);
+			if (control) control.focus({ preventScroll: true });
+			else focusCell();
+		}
 		toFocus.current = null;
-	}, [view, cellName, isPending, isViewLoading]);
+	}, [view, cellName, isPending, isViewLoading, focusCell]);
 
 	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
 	// clicks have no `detail`
@@ -283,6 +292,7 @@ const QuickBar = ({
 							onBack={goBack}
 						/>
 					)}
+					{view === "note" && !isLoading && noteBox}
 					{view === "input" && (
 						<InputView target={target} day={day} addLine={addLine} onBack={goBack} />
 					)}

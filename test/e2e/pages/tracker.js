@@ -345,7 +345,7 @@ export class TrackerPage {
 		await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	}
 
-	// ---------------- Quick bar (Q-6 to Q-12) ----------------
+	// ---------------- Quick bar (Q-6 to Q-13) ----------------
 
 	get quickBar() {
 		return this.page.getByRole("region", { name: /^Quick actions: / });
@@ -379,6 +379,10 @@ export class TrackerPage {
 
 	quickInput(label) {
 		return this.quickBar.getByLabel(label, { exact: true });
+	}
+
+	get noteBox() {
+		return this.quickBar.getByRole("textbox", { name: "Note" });
 	}
 
 	/** Selects the focused cell and opens it with Edit, by keyboard. */

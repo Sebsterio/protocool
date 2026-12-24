@@ -105,6 +105,7 @@ it("A-21, T-19: what three presses do can be chosen, each from its own list, and
 		"Done next",
 		"Duplicate",
 		"Move",
+		"Note",
 		"Edit",
 		"Nothing",
 	];

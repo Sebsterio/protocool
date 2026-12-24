@@ -13,6 +13,10 @@ body {
 	&:has(.quick-bar, .pill--selected) {
 		--quick-bar-height: 5.5rem;
 	}
+
+	&:has(.quick-bar__note) {
+		--quick-bar-height: 7.25rem;
+	}
 }
 
 html {

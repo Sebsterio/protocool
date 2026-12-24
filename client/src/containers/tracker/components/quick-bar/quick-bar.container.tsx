@@ -7,12 +7,14 @@ import type { EntryData } from "@app/shared";
 
 import { dayFrom, deletedSummary } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
+import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { visibleTargets } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
 import { useToday } from "../../use-today";
 import type { TransferKind } from "../../use-transfer";
 
+import { NoteBoxContainer } from "./note-box.container";
 import QuickBar from "./quick-bar";
 import { withLevel, withLine } from "./quick-bar.utils";
 
@@ -43,8 +45,15 @@ const QuickBarContainer = ({
 	const today = useToday();
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
 	const entries = useDayEntries(date);
+	const entry = entries?.find((e) => e.targetId === targetId);
 	if (!target) return null; // hidden or removed, here or on another device
 	const cellName = `${target.name}, ${fromLocalDate(date).toDateString()}`;
+
+	const leaveView = (hasWritten: boolean) => {
+		setView("actions");
+		// The Undo of an earlier write is no longer possible
+		if (hasWritten && toast && isCellOf(toast, cell)) dismissToast(toast);
+	};
 
 	// Writes the change, and then takes the next step. A failure shows the alert, and the bar stays as it is
 	const act = (change: (entry: EntryData) => EntryData | null) => {
@@ -52,9 +61,7 @@ const QuickBarContainer = ({
 		cancelOpening();
 		return commit(async () => {
 			const result = await updateEntry(date, targetId, change);
-			setView("actions");
-			// The Undo of an earlier write is no longer possible
-			if (result.status === "written" && toast && isCellOf(toast, cell)) dismissToast(toast);
+			leaveView(result.status === "written");
 		});
 	};
 
@@ -78,7 +85,22 @@ const QuickBarContainer = ({
 			target={target}
 			cellName={cellName}
 			isLoading={!entries}
-			entry={entries?.find((entry) => entry.targetId === targetId)}
+			entry={entry}
+			noteBox={
+				<NoteBoxContainer
+					key={`${date} ${targetId}`} // Note on another cell starts from that cell's note
+					cell={cell}
+					targetName={target.name}
+					note={entry?.notes ?? ""}
+					write={write}
+					onSaved={leaveView}
+					onBack={() => setView("actions")}
+				/>
+			}
+			focusCell={() => {
+				const button = findTrackerCell(date, targetId);
+				if (button instanceof HTMLElement) button.focus({ preventScroll: true });
+			}}
 			view={view}
 			setView={setView}
 			isPending={isPending || isUndoing}

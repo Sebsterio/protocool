@@ -119,7 +119,7 @@ const EntryModalContainer = ({
 					key={conflict.stamp?.hlc}
 					targetName={target.name}
 					date={date}
-					stamp={conflict.stamp}
+					isGone={!conflict.stamp || conflict.stamp.deleted}
 					isAgain={conflict.isAgain}
 					isDeletion={isEmptyEntry(conflict.data)}
 					onOverwrite={() => save(conflict, conflict)}

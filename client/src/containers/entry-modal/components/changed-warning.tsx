@@ -1,4 +1,3 @@
-import type { EntryStamp } from "@/data/entries";
 import { useLayoutEffect, useRef } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
@@ -13,8 +12,10 @@ export const GUARD_MS = 500;
 interface ChangedWarningProps {
 	targetName: string;
 	date: string;
-	/** The version the warning is about: Overwrite replaces this one and no other. */
-	stamp: EntryStamp;
+	/** Only the note is saved, and only its changes count (Q-13). */
+	isNote?: boolean;
+	/** The version the warning is about is a deletion. */
+	isGone: boolean;
 	/** The entry changed once more while the previous warning was open. */
 	isAgain: boolean;
 	/** The action leaves the entry empty, so Overwrite deletes the newer version (M-14, M-22). */
@@ -30,7 +31,8 @@ interface ChangedWarningProps {
 export const ChangedWarning = ({
 	targetName,
 	date,
-	stamp,
+	isNote,
+	isGone,
 	isAgain,
 	isDeletion,
 	onOverwrite,
@@ -48,7 +50,6 @@ export const ChangedWarning = ({
 		if (shownAt.current !== null && performance.now() - shownAt.current >= GUARD_MS) onOverwrite();
 	};
 
-	const isGone = !stamp || stamp.deleted;
 	return (
 		<AskDialog
 			title="Overwrite the newer version?"
@@ -58,11 +59,12 @@ export const ChangedWarning = ({
 			isPending={isPending}
 		>
 			<p>
+				{isNote && "The note of "}
 				{targetName} on {fromLocalDate(date).toDateString()} was{" "}
 				{isGone ? "deleted" : isAgain ? "changed again" : "changed"} in another tab or on another
 				device. Nothing has been saved yet.{" "}
 				{isDeletion
-					? "You left the entry empty, so Overwrite deletes that version."
+					? `You left the ${isNote ? "note" : "entry"} empty, so Overwrite deletes that version.`
 					: "Overwrite replaces that version with yours."}{" "}
 				Cancel returns to your edits.
 			</p>

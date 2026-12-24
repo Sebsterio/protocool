@@ -212,6 +212,15 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await tracker.pressQuick(tracker.quickButton("Discard line"));
 	await tracker.pressQuick(tracker.quickButton("Level"));
 	expect(await violatedRules(page, "quick-bar-level", selected)).toEqual([]);
+	await tracker.pressQuick(tracker.quickButton("Back"));
+	await new Appearance(page).changeFromAnotherTab({
+		theme: "sky",
+		colorMode: "light",
+		longPressSelected: "note",
+	});
+	await days.longPressKey("core", 0);
+	await expect(tracker.noteBox).toBeFocused();
+	expect(await violatedRules(page, "quick-bar-note", selected)).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {

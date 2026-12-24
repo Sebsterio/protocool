@@ -23,11 +23,19 @@ const TrackerPageContainer = () => {
 	const { cancelOpening, isUndoing } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
 	const quickWrite = useCommit();
-	const { selected, isSelected, select, pressCell, moveSelection, quickView, setQuickView } =
-		useSelection(quickWrite.isPending);
+	const {
+		selected,
+		isSelected,
+		select,
+		openNote,
+		pressCell,
+		moveSelection,
+		quickView,
+		setQuickView,
+	} = useSelection(quickWrite.isPending);
 	const transfer = useTransfer({ write: quickWrite, select });
 	const { pickCell, start: startTransfer } = transfer;
-	const runFunction = usePressFunctions({ write: quickWrite, startTransfer });
+	const runFunction = usePressFunctions({ write: quickWrite, startTransfer, openNote });
 	const pressOrSelect = useCallback(
 		(cell: CellRef) => {
 			if (pickCell(cell) || pressCell(cell)) return;
