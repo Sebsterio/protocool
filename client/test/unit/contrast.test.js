@@ -57,7 +57,6 @@ const SURFACES = [
 	"surface-button",
 	"surface-disabled",
 	"surface-selected",
-	"level-selected",
 ];
 
 // [foreground, backgrounds, minimum ratio]
@@ -83,7 +82,6 @@ const PAIRS = [
 	],
 	["focus", [...SURFACES, "error-surface"], 3],
 	["toggle-thumb", ["background"], 3],
-	["level-border", ["background", "level-selected"], 3],
 	["spinner-indicator", ["background"], 3],
 	// A planned pill's dashed border (T-6), and a planned tail's line in Vivid (T-7)
 	["cell-plan", ["planned"], 3],

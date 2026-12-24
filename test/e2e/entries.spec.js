@@ -694,3 +694,19 @@ test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on i
 	await modal.close();
 	await days.expectLevel(TARGET, 0, "done");
 });
+
+test("M-27: one column on a phone; on a wide screen Details is on the left, Notes and Level on the right", async ({
+	page,
+}) => {
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await days.open(TARGET, 0);
+	await modal.addLog();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await modal.expectSections(false);
+	// The narrowest wide screen
+	await page.setViewportSize({ width: 700, height: 800 });
+	await modal.expectSections(true);
+	await modal.expectRows();
+});

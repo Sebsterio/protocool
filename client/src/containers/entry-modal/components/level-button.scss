@@ -1,32 +1,35 @@
 @use "@/style/library" as *;
 
 .level-button {
-	border-radius: $radius-field;
+	position: relative; // for the text that only assistive technology gets
 	flex: none;
-	white-space: nowrap;
-	margin: 0 2px;
-	padding: 0 0.2em 4px;
-	height: 3rem;
-	position: relative;
+	box-sizing: border-box;
+	height: 3.25rem;
+	padding: 0 $spacing-xs;
 	display: flex;
 	flex-flow: column nowrap;
-	justify-content: space-evenly;
+	justify-content: center;
 	align-items: center;
-	background: transparent;
-	border: var(--border) solid var(--color-level-border);
+	gap: 0.2rem;
+	white-space: nowrap;
+	color: var(--color-accent);
+	background-color: var(--level-surface, var(--color-accent-soft));
+	border: 2px solid transparent;
+	border-radius: $radius-field;
+	cursor: pointer;
 
-	// M-11: planned is half-selected, done is fully selected. The fill alone has too little contrast, so a bar along the
-	// bottom shows the same (A-14); for done it's a shadow, which lets axe measure the text
+	// M-11: planned is half-selected, an outline with a bar along half of the bottom; done is filled
 	&--planned {
-		background:
-			linear-gradient(to right, var(--color-level-border) 50%, transparent 50%) bottom / 100% 4px
-				no-repeat,
-			linear-gradient(to right, var(--color-level-selected) 50%, transparent 50%);
+		border-color: var(--color-accent);
+		background-image: linear-gradient(to right, var(--color-accent) 50%, transparent 50%);
+		background-position: bottom;
+		background-size: 100% 4px;
+		background-repeat: no-repeat;
 	}
 
 	&--done {
-		background-color: var(--color-level-selected);
-		box-shadow: inset 0 -4px var(--color-level-border);
+		color: var(--color-on-accent);
+		background-color: var(--color-accent);
 	}
 
 	// Forced colours drop the fill and the bar
@@ -40,30 +43,11 @@
 		}
 	}
 
-	&--level-0 {
-		--border: 1px;
-		border-style: dashed;
-	}
-
-	&--level-1 {
-		--border: 1px;
-	}
-
-	&--level-2 {
-		--border: 2px;
-	}
-
-	&--level-3 {
-		--border: 3px;
-	}
-
 	&__label {
-		display: block;
+		font-weight: 600;
 	}
 
 	&__note {
-		display: block;
-		font-size: 0.6em;
-		color: var(--color-text-weak);
+		font-size: 0.75rem;
 	}
 }

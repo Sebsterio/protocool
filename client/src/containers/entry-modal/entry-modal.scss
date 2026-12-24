@@ -1,9 +1,198 @@
+/* stylelint-disable selector-class-pattern -- the BEM names of its sections and components, inside other selectors */
+@use "@/style/library" as *;
+
+.entry-modal {
+	@include min-width("s") {
+		width: min(50rem, 96vw - 2 * $spacing-l); // the dialog's padding
+
+		// A target with no metrics leaves one column
+		&:not(:has(.entry-modal__section--details)) {
+			width: 24rem;
+		}
+	}
+
+	&__header {
+		display: flex;
+		align-items: center;
+
+		.heading {
+			font-size: 1.875rem;
+			text-align: start;
+		}
+
+		// The icon over the word, or beside it where there is room
+		.button {
+			flex: none;
+			flex-direction: column;
+			min-height: 3.25rem;
+			padding-inline: $spacing-xxs;
+			border-radius: $radius-field;
+			font-size: 0.8125rem;
+
+			@include min-width("s") {
+				flex-direction: row;
+				min-height: 2.75rem;
+				padding-inline: $spacing-s;
+				font-size: 1rem;
+			}
+
+			&:disabled {
+				background: transparent;
+			}
+		}
+	}
+
+	&__title {
+		flex: 1;
+		min-width: 0;
+
+		.text {
+			margin-top: $spacing-xxs;
+		}
+	}
+
+	&__sections {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: $spacing-m;
+
+		.text + & {
+			margin-top: $spacing-m;
+		}
+	}
+
+	&__section {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: $spacing-xs;
+
+		& + & {
+			padding-top: $spacing-m;
+			border-top: 1px solid var(--color-border-weak);
+		}
+
+		h3 {
+			margin: 0;
+			font-size: 1.125rem;
+			font-weight: 700;
+		}
+	}
+
+	&__footer {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: $spacing-m;
+
+		.button {
+			flex: none;
+			padding-inline: $spacing-xl;
+		}
+	}
+
+	// The lines fill the width, under one row of labels
+	.entry-lines__line {
+		.input {
+			position: relative;
+			flex: 1 1 0;
+		}
+
+		// Done
+		.input:last-of-type {
+			flex: 0 0 2.75rem;
+		}
+
+		.input__input {
+			max-width: none;
+			text-align: center;
+
+			&:not([type="checkbox"]) {
+				min-height: 2.75rem;
+			}
+		}
+
+		.input__input[type="checkbox"] {
+			margin-block: 0.625rem;
+		}
+
+		.button {
+			align-self: flex-end;
+			margin-bottom: 0.5rem;
+		}
+
+		+ .entry-lines__line label {
+			@include visually-hidden;
+		}
+	}
+
+	.entry-level {
+		align-items: flex-start;
+	}
+
+	.entry-level__panels {
+		flex: 1 0 auto;
+	}
+
+	.entry-level__panel:not([inert]) {
+		min-width: 100%;
+		box-sizing: border-box;
+
+		.level-button {
+			flex: 1 0 auto;
+		}
+	}
+
+	@include min-width("s") {
+		&__sections {
+			gap: $spacing-s;
+		}
+
+		&__sections:has(.entry-modal__section--details) {
+			grid-template: "details notes" 1fr "details level" auto / minmax(0, 1fr) minmax(0, 1fr);
+		}
+
+		&__section {
+			padding: $spacing-m;
+			border-radius: $radius-card;
+			background: var(--color-surface-card);
+
+			--level-surface: var(--color-background);
+
+			& + & {
+				padding-top: $spacing-m;
+				border-top: 0;
+			}
+		}
+
+		@each $name in notes, details, level {
+			&__sections:has(.entry-modal__section--details) &__section--#{$name} {
+				grid-area: #{$name};
+			}
+		}
+
+		// The box takes the height that the details leave
+		&__section--notes .input {
+			flex: 1;
+		}
+	}
+}
+
 // Next to Done, once an edit is stored (M-20)
 .entry-saved {
+	display: flex;
+	align-items: center;
+	gap: $spacing-xxs;
 	visibility: hidden;
 	font-size: 0.875rem;
+	color: var(--color-text-weak);
 
 	&[data-shown="true"] {
 		visibility: visible;
+	}
+
+	.glyph {
+		width: 1.125rem;
+		height: 1.125rem;
 	}
 }

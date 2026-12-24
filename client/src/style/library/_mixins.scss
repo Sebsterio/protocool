@@ -15,6 +15,20 @@
 	height: 100vh;
 }
 
+// Out of sight, but there for assistive technology
+@mixin visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	// stylelint-disable-next-line property-no-deprecated -- the visually-hidden pattern; M4b (ADR 0027)
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border-width: 0;
+}
+
 // ------ display ------
 
 @mixin flex-bar {

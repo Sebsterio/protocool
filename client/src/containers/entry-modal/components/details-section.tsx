@@ -1,6 +1,6 @@
 import type { Target } from "@/data/protocol-targets";
 
-import { Button, Row } from "@/components";
+import { Button } from "@/components";
 
 import { MAX_LINES, newRow } from "../entry-modal.utils";
 import type { Day, Row as LineRow } from "../entry-modal.utils";
@@ -51,10 +51,14 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 			</ul>
 
 			{/* Add log on today and past days, Add plan on today and future days (M-6) */}
-			<Row center>
-				{day !== "future" && <Button text="Add log" handler={() => add(true)} disabled={full} />}
-				{day !== "past" && <Button text="Add plan" handler={() => add(false)} disabled={full} />}
-			</Row>
+			<div className="entry-lines__add">
+				{day !== "future" && (
+					<Button outlined glyph="add" text="Add log" handler={() => add(true)} disabled={full} />
+				)}
+				{day !== "past" && (
+					<Button outlined glyph="add" text="Add plan" handler={() => add(false)} disabled={full} />
+				)}
+			</div>
 		</>
 	);
 };

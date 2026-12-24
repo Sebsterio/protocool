@@ -1,6 +1,6 @@
 import type { OpenedCell } from "@/contexts/modal";
 
-import { Button, Fieldset, Input, Menu, Row, Separator, Stack, Text } from "@/components";
+import { Button, Fieldset, Glyph, Input, Menu, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
 
 import { DetailsSection, LevelsSection } from "./components";
@@ -45,66 +45,76 @@ const EntryModal = ({
 	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
 
 	const header = (
-		<Stack compact>
-			<h2 className="heading" id={titleId}>
-				{entry ? "Edit entry" : "Add entry"}
-			</h2>
-			<Row even>
-				<Text secondary>{target.name}</Text>
-				<Text secondary>|</Text>
-				<Text secondary>{fromLocalDate(date).toDateString()}</Text>
-			</Row>
-		</Stack>
+		<div className="entry-modal__header">
+			<div className="entry-modal__title">
+				<h2 className="heading" id={titleId}>
+					{entry ? "Edit entry" : "Add entry"}
+				</h2>
+				<Text secondary>
+					<span>{target.name}</span>, <span>{fromLocalDate(date).toDateString()}</span>
+				</Text>
+			</div>
+			<Button plain glyph="move" text="Move" handler={() => close("move")} disabled={isEmpty} />
+			<Button
+				plain
+				glyph="duplicate"
+				text="Duplicate"
+				handler={() => close("duplicate")}
+				disabled={isEmpty}
+			/>
+		</div>
 	);
 
 	const footer = (
-		<Row spread>
-			<Button text="Duplicate" handler={() => close("duplicate")} disabled={isEmpty} />
-			<Button text="Move" handler={() => close("move")} disabled={isEmpty} />
+		<div className="entry-modal__footer">
 			{/* Always there, so that nothing moves when it shows. It is announced once per opening (M-20) */}
 			<span className="entry-saved" data-shown={isStored && !customLevel()} aria-hidden="true">
+				<Glyph name="check" />
 				Saved
 			</span>
 			<span className="sr-only" aria-live="polite">
 				{draft.hasStored && "Saved"}
 			</span>
-			<Button primary text="Done" handler={() => close()} />
-		</Row>
+			<Button filled text="Done" handler={() => close()} />
+		</div>
 	);
 
 	return (
 		// The user is busy with the entry (M-29)
-		<div onKeyDownCapture={touch} onPointerDownCapture={touch} onInputCapture={touch}>
+		<div
+			className="entry-modal"
+			onKeyDownCapture={touch}
+			onPointerDownCapture={touch}
+			onInputCapture={touch}
+		>
 			<Fieldset disabled={isPending}>
 				<Menu header={header} footer={footer} contentLabel="Entry">
-					<div onBlur={leaveField}>
-						<Stack compact>
-							{target.description && (
-								<Row>
-									<Text size="small">{target.description}</Text>
-								</Row>
-							)}
+					{target.description && <Text>{target.description}</Text>}
 
-							<Row stretch>
-								<Input
-									type="textarea"
-									label="Notes"
-									name="notes"
-									rows={3}
-									value={notes}
-									handler={setNotes}
-								/>
-							</Row>
+					{/* One column on a phone, two on a wide screen (M-27) */}
+					<div className="entry-modal__sections" onBlur={leaveField}>
+						<section className="entry-modal__section entry-modal__section--notes">
+							<h3>Notes</h3>
+							<Input
+								type="textarea"
+								aria-label="Notes"
+								name="notes"
+								rows={3}
+								value={notes}
+								handler={setNotes}
+							/>
+						</section>
 
-							{/* A target with no metrics has no Details section (M-4) */}
-							{!!target.metrics.length && (
-								<>
-									<Separator text="Details" />
-									<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
-								</>
-							)}
+						{/* A target with no metrics has no Details section (M-4) */}
+						{!!target.metrics.length && (
+							<section className="entry-modal__section entry-modal__section--details">
+								<h3>Details</h3>
+								<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
+							</section>
+						)}
 
-							<Separator text="Level" />
+						<section className="entry-modal__section entry-modal__section--level">
+							<h3>Level</h3>
 							<LevelsSection
 								{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
 								onTap={(tapped) => {
@@ -114,7 +124,7 @@ const EntryModal = ({
 								onCustom={() => pressCustom(() => close())}
 								onDiscard={discardCustom}
 							/>
-						</Stack>
+						</section>
 					</div>
 				</Menu>
 			</Fieldset>

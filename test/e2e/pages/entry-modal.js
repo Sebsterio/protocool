@@ -176,6 +176,25 @@ export class EntryModal {
 		await this.expectRows();
 	}
 
+	/** Details is to the left of Notes, which is above Level (M-27); or else all three are in one column. */
+	async expectSections(wide) {
+		const box = (name) =>
+			this.dialog
+				.locator("section")
+				.filter({ has: this.page.getByRole("heading", { name, exact: true }) })
+				.boundingBox();
+		const [notes, details, level] = await Promise.all([box("Notes"), box("Details"), box("Level")]);
+		if (wide) {
+			expect(details.x + details.width).toBeLessThan(notes.x);
+			expect(level.x).toBe(notes.x);
+			expect(level.y).toBeGreaterThan(notes.y + notes.height);
+		} else {
+			expect(details.x).toBe(notes.x);
+			expect(details.y).toBeGreaterThan(notes.y + notes.height);
+			expect(level.y).toBeGreaterThan(details.y + details.height);
+		}
+	}
+
 	async expectRows() {
 		await this.expectOneRow(this.line(0).locator("input, button"));
 		const [remove, card] = await Promise.all([
