@@ -24,6 +24,7 @@
 		margin-right: $spacing-xs;
 		flex: 0 1 100%;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		align-content: center;
 	}
 

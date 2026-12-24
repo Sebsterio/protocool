@@ -9,6 +9,7 @@
 		display: flex;
 		justify-content: stretch;
 		place-items: stretch;
+		min-width: 0;
 	}
 
 	&--firstChildDominant &__item:not(:first-child) {

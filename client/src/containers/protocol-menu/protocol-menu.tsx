@@ -60,6 +60,7 @@ interface ProtocolMenuProps {
 	showTarget: (targetId: string) => void;
 	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
+	onAskToPublish: () => void;
 	publish: (allowRepublish: boolean) => void;
 	isPublishing: boolean;
 	isPublished: boolean;
@@ -76,6 +77,7 @@ const ProtocolMenu = ({
 	showTarget,
 	openModal,
 	canPublish,
+	onAskToPublish,
 	publish,
 	isPublishing,
 	isPublished,
@@ -108,9 +110,13 @@ const ProtocolMenu = ({
 	const [isAskingToPublish, setAskingToPublish] = useState(false);
 	// Ticked in each new question (P-32), but a publish that failed is asked again as it was
 	const [allowRepublish, setAllowRepublish] = useState(true);
+	const stopAsking = () => {
+		setAskingToPublish(false);
+		setAllowRepublish(true);
+	};
 	const problem = canPublish && !isPublished ? publishProblem(protocol) : null;
 	// Something changed elsewhere while the dialog was open, so there is nothing to ask any more
-	if (isAskingToPublish && (!canPublish || problem)) setAskingToPublish(false);
+	if (isAskingToPublish && (!canPublish || problem)) stopAsking();
 
 	const visible = targets.filter((t) => !t.hidden);
 	const hidden = targets.filter((t) => t.hidden);
@@ -174,8 +180,12 @@ const ProtocolMenu = ({
 				{canPublish && (
 					<Button
 						text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-						handler={() => setAskingToPublish(true)}
-						disabled={isPublishing || isPublished || !!problem}
+						handler={() => {
+							onAskToPublish();
+							setAskingToPublish(true);
+						}}
+						disabled={!!problem}
+						busy={isPublishing || isPublished}
 					/>
 				)}
 				<Button text="Done" handler={goBack} />
@@ -265,10 +275,7 @@ const ProtocolMenu = ({
 					isDirty={isDirty}
 					allowRepublish={allowRepublish}
 					onAllowRepublish={setAllowRepublish}
-					onCancel={() => {
-						setAskingToPublish(false);
-						setAllowRepublish(true);
-					}}
+					onCancel={stopAsking}
 					publish={() => {
 						setAskingToPublish(false);
 						publish(allowRepublish);

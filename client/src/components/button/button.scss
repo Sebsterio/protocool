@@ -35,20 +35,22 @@
 		border-radius: 50%;
 	}
 
-	&--primary:enabled:hover {
+	&--primary:enabled:not([aria-disabled]):hover {
 		text-decoration: underline;
 	}
 
-	&:enabled:not(&--primary, &--active):hover {
+	&:enabled:not(&--primary, &--active, [aria-disabled]):hover {
 		border-color: var(--color-border);
 		background-color: var(--color-surface-input);
 	}
 
-	&:disabled {
+	&:disabled,
+	&[aria-disabled] {
 		cursor: default;
 	}
 
-	&:disabled:not(&--active[disabled]) {
+	&:disabled:not(&--active[disabled]),
+	&[aria-disabled] {
 		color: var(--color-text-weak);
 		background: var(--color-surface-disabled);
 		border-color: transparent;

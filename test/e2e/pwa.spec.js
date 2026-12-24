@@ -41,6 +41,8 @@ test.describe("without a network", () => {
 			["/settings", "Settings"],
 			["/statistics", "Statistics"],
 			["/no-such-page", "Page not found"],
+			["/protocols/standard/edit", "Edit Protocol"],
+			["/protocols/public", "Protocols Page"],
 			["/protocols/private", "Protocols Page"],
 		]) {
 			await page.goto(path);
@@ -112,6 +114,7 @@ test("A-17: Later hides the offer until the next load, which still opens the old
 	await deployed.deploy("v2");
 	await app.returnToTab();
 	await app.updateLater();
+	await app.expectPageFocused();
 	await expect(app.updateOffer()).toHaveCount(0);
 
 	await page.reload();

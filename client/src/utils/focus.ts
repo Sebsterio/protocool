@@ -22,7 +22,8 @@ export const focusFirst = (trail: HTMLElement[]) => {
 
 /**
  * When the focused element is removed (a row that was deleted, or hidden in another tab), the browser drops the focus on
- * `<body>` and a keyboard user starts over. This moves it to the nearest focusable ancestor instead. Returns the cleanup.
+ * `<body>` and a keyboard user starts over. This moves it to the nearest focusable ancestor instead, or to `main` when
+ * there is none (the bar above it). Returns the cleanup.
  */
 export const watchLostFocus = () => {
 	let trail: HTMLElement[] = [];
@@ -31,7 +32,8 @@ export const watchLostFocus = () => {
 	};
 	const observer = new MutationObserver(() => {
 		if (!trail.length || trail[0].isConnected) return;
-		if (document.activeElement === document.body) focusFirst(trail);
+		if (document.activeElement === document.body)
+			focusFirst([...trail, ...document.querySelectorAll("main")]);
 		trail = focusTrail(document.activeElement);
 	});
 	document.addEventListener("focusin", remember);

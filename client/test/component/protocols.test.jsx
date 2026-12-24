@@ -192,6 +192,22 @@ describe("Protocols page, public list", () => {
 		expect(names()).toHaveLength(20);
 		await userEvent.click(await more());
 		expect(await screen.findByText("P20")).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("P-9: More hands the focus to the first new row, unless the user has moved on", async () => {
+		serveLibrary(many(45));
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await more());
+		await screen.findByText("P39");
+		const views = () => screen.getAllByRole("button", { name: "View" });
+		expect(views()[20]).toHaveFocus();
+
+		await userEvent.click(await more());
+		views()[0].focus();
+		await screen.findByText("P44");
+		expect(views()[0]).toHaveFocus();
 	});
 
 	// Before M4 step 7 an empty library answered 404 "No protocols found" and the page showed it as an error.

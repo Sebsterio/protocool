@@ -12,7 +12,7 @@ const STATE_NAMES: Record<DayState, string> = {
 const LEGEND: [DayState, string][] = [
 	["trained", "Trained"],
 	["recovering", "Recovering"],
-	["none", "Neither, streak ends"],
+	["none", "Neither"],
 ];
 
 const daysText = (days: number) => (days === 1 ? "day" : "days");

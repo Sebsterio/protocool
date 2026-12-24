@@ -4,7 +4,9 @@ import type { Completion, PlansCompleted as PlansCompletedData } from "../statis
 
 import { Chart, Readout, columnX, usePick } from "./chart";
 
-const percentOf = ({ done, all }: Completion) => `${Math.round((done / all) * 100)}%`;
+// 100% only when all are done
+const percentOf = ({ done, all }: Completion) =>
+	`${done === all ? 100 : Math.min(99, Math.round((done / all) * 100))}%`;
 const linesText = ({ done, all }: Completion) =>
 	`${done} of ${all} ${all === 1 ? "line" : "lines"}`;
 

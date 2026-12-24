@@ -228,6 +228,10 @@ describe("a chart", () => {
 		expect(readout()).toBe("9Wed 23 Dec");
 		await user.keyboard("{ArrowLeft}");
 		expect(readout()).toBe("8Tue 22 Dec");
+		await user.pointer(at(101));
+		await user.keyboard("{End}{ArrowRight}"); // on the last day already
+		expect(readout()).toBe("9Wed 23 Dec");
+		await user.keyboard("{ArrowLeft}");
 		await user.pointer(at(238));
 		expect(readout()).toBe("9Wed 23 Dec");
 		await user.unhover(volumes());

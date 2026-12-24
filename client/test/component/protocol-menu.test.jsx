@@ -1,6 +1,6 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
 import { setMeta } from "@/data/meta.ts";
-import { hideTargetIn, updateProtocol } from "@/data/protocol-edits.ts";
+import { hideTargetIn, showTargetIn, updateProtocol } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { onlineManager } from "@tanstack/react-query";
@@ -180,9 +180,11 @@ describe("Protocol editor, publishing (#121)", () => {
 		);
 		await userEvent.click(ask.getByRole("checkbox"));
 		await userEvent.click(ask.getByRole("button", { name: "Publish" }));
-		await screen.findByRole("alert");
+		expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+		expect(screen.getByRole("button", { name: "Publish" })).toHaveFocus();
 		ask = await askToPublish();
 		expect(ask.getByRole("checkbox")).not.toBeChecked();
+		expect(screen.queryByRole("alert")).toBeNull(); // it would cover the question, and stay after a success
 	});
 
 	it("P-31: the question goes when the protocol is deleted elsewhere, and an unsaved draft stays", async () => {
@@ -219,7 +221,8 @@ describe("Protocol editor, publishing (#121)", () => {
 	it("P-31: says why Publish is disabled when no target is visible, also when that happens while it asks", async () => {
 		await renderEditor();
 		expect(screen.queryByText(/You can't publish/)).toBeNull();
-		await askToPublish();
+		let ask = await askToPublish();
+		await userEvent.click(ask.getByRole("checkbox"));
 		await act(async () => {
 			await hideTargetIn("p1", arms.id);
 			await hideTargetIn("p1", back.id);
@@ -227,6 +230,12 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(await screen.findByText(/it has no visible target/)).toBeVisible();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 		expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+
+		// A new question, so its box is ticked (P-32)
+		await act(() => showTargetIn("p1", arms.id));
+		await waitFor(() => expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled());
+		ask = await askToPublish();
+		expect(ask.getByRole("checkbox")).toBeChecked();
 	});
 
 	it("P-14: shows no sources for a protocol of the user's own", async () => {
@@ -250,7 +259,11 @@ describe("Protocol editor, publishing (#121)", () => {
 		await publish();
 
 		const published = await screen.findByRole("button", { name: "Published" });
-		expect(published).toBeDisabled();
+		// Not `disabled`, which would drop the focus that the question gave back
+		expect(published).toHaveAttribute("aria-disabled", "true");
+		expect(published).toHaveFocus();
+		await userEvent.click(published);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 		expect(received.protocol).toMatchObject({ name: "My protocol", description: "Pull and push" });
 		expect(received.allowRepublish).toBe(true);
 		expect(received.id).toBeUndefined();
@@ -272,7 +285,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		await publish();
 		await release();
 
-		expect(await screen.findByRole("button", { name: "Published" })).toBeDisabled();
+		expect(await screen.findByRole("button", { name: "Published" })).toBeVisible();
 		expect(received.protocol.description).toBe("Changed elsewhere");
 	});
 

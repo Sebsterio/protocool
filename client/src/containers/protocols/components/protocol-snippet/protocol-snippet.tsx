@@ -13,6 +13,8 @@ export interface ProtocolSnippetParentProps {
 	protocol: SavedProtocol | PublicProtocol;
 	isFetched?: boolean;
 	protocolsLength?: number;
+	/** Whether its View takes the focus when the row appears. */
+	autoFocus?: boolean;
 	open: () => void;
 }
 
@@ -29,6 +31,7 @@ export const ProtocolSnippet = ({
 	protocol,
 	isFetched,
 	protocolsLength,
+	autoFocus,
 	open,
 	// from the container
 	isSaved,
@@ -52,7 +55,7 @@ export const ProtocolSnippet = ({
 					<Text secondary>{author}</Text>
 				</Col>
 
-				<Button text="View" handler={open} />
+				<Button text="View" handler={open} autoFocus={autoFocus} />
 			</Snippet>
 		);
 

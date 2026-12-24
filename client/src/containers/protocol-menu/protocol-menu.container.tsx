@@ -30,7 +30,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const report = useReport();
 	const { openModal } = useModal();
 	const { user, forAccount } = useAuth();
-	const { showAlert } = useAlert();
+	const { showAlert, clearAlert } = useAlert();
 
 	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
 	// hidden targets (P-31).
@@ -69,6 +69,8 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			showTarget={(id) => report(() => showTargetIn(protocolId, id))}
 			openModal={openModal}
 			canPublish={!!user && protocol !== null}
+			// Asking again takes the last failure away: it covers the question, and no longer holds after a success
+			onAskToPublish={() => publication.error && clearAlert(errorMessage(publication.error))}
 			publish={(allowRepublish) => publication.mutate({ id: protocolId, allowRepublish })}
 			isPublishing={publication.isPending}
 			isPublished={publication.isSuccess}
