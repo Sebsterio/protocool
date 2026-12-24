@@ -1,19 +1,35 @@
 import { call } from "@/api/call";
 import { errorMessage, useAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import { endpoints } from "@app/shared";
-import { useQuery } from "@tanstack/react-query";
+import { LIBRARY_PAGE, endpoints } from "@app/shared";
+import type { PublicProtocol } from "@app/shared";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import ProtocolsListFetched from "./protocols-list-fetched";
 
-// The public library: one request when the list opens; "More" asks again.
+// The page after the ones shown so far. It asks for one more than the list shows, which tells whether any are left (P-9)
+const getPage = (shown: PublicProtocol[]) => {
+	const last = shown.at(-1);
+	return call(endpoints.listLibrary, {
+		query: {
+			limit: LIBRARY_PAGE + 1,
+			...(last && { before: last.publishedAt, beforeId: last.id }),
+		},
+	});
+};
+const pageOf = (answer: PublicProtocol[]) => answer.slice(0, LIBRARY_PAGE);
+const NONE: PublicProtocol[] = [];
+
+// The public library: one request when the list opens; "More" asks for the next page.
 const ProtocolsListFetchedContainer = () => {
 	const { openModal } = useModal();
 	const { showAlert } = useAlert();
-	const { data, error, isFetching, refetch } = useQuery({
+	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
 		queryKey: ["library"],
-		queryFn: () => call(endpoints.listLibrary),
+		queryFn: ({ pageParam }) => getPage(pageParam),
+		initialPageParam: NONE,
+		getNextPageParam: (answer) => (answer.length > LIBRARY_PAGE ? pageOf(answer) : null),
 	});
 
 	useEffect(() => {
@@ -22,9 +38,10 @@ const ProtocolsListFetchedContainer = () => {
 
 	return (
 		<ProtocolsListFetched
-			protocols={data ?? []}
+			protocols={data?.pages.flatMap(pageOf) ?? NONE}
 			downloading={isFetching}
-			getProtocols={() => refetch()}
+			getMore={hasNextPage ? () => fetchNextPage() : undefined}
+			tryAgain={error && !data ? () => refetch() : undefined}
 			openModal={openModal}
 		/>
 	);

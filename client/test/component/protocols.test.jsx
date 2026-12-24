@@ -140,8 +140,57 @@ describe("Protocols page, public list", () => {
 		expect(await screen.findByText("Strength 5x5")).toBeVisible();
 		expect(screen.getByText("Bob")).toBeVisible();
 		expect(screen.getByRole("button", { name: "View" })).toBeEnabled();
-		expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
+		expect(screen.queryByRole("button", { name: "More" })).toBeNull();
 		expect(requests).toBe(1);
+	});
+
+	// Protocol 0 is the newest; the ids go the other way than the dates
+	const many = (count) =>
+		Array.from({ length: count }, (_, i) => ({
+			...libraryProtocol(`5b0c1d2e-3f4a-4b5c-8d6e-${String(i).padStart(12, "0")}`, `P${i}`, "Bob"),
+			publishedAt: new Date(Date.UTC(2024, 4, 1) - i * 1000).toISOString(),
+		}));
+	const serveLibrary = (all) => {
+		const queries = [];
+		server.use(
+			http.get("*/api/library", ({ request }) => {
+				const query = Object.fromEntries(new URL(request.url).searchParams);
+				queries.push(query);
+				const start = all.findIndex(({ id }) => id === query.beforeId) + 1;
+				return HttpResponse.json(all.slice(start, start + Number(query.limit)));
+			})
+		);
+		return queries;
+	};
+	const names = () => screen.getAllByText(/^P\d+$/).map((name) => name.textContent);
+	const more = () => screen.findByRole("button", { name: "More" });
+
+	it("P-9: More loads the next 20 below the first, and hides when none are left", async () => {
+		const all = many(40);
+		const queries = serveLibrary(all);
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await more());
+		await screen.findByText("P39");
+		expect(names()).toEqual(all.map(({ name }) => name));
+		expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+		expect(queries).toEqual([
+			{ limit: "21" },
+			{ limit: "21", before: all[19].publishedAt, beforeId: all[19].id },
+		]);
+	});
+
+	it("P-9, P-11: when the next page can't be loaded, the list stays, and More tries again", async () => {
+		serveLibrary(many(21));
+		await startGuest();
+		await renderApp("/protocols/public");
+		await more();
+		server.use(http.get("*/api/library", () => HttpResponse.error(), { once: true }));
+		await userEvent.click(await more());
+		await waitFor(() => expect(globalThis.document.querySelector(".alert")).not.toBeNull());
+		expect(names()).toHaveLength(20);
+		await userEvent.click(await more());
+		expect(await screen.findByText("P20")).toBeVisible();
 	});
 
 	// Before M4 step 7 an empty library answered 404 "No protocols found" and the page showed it as an error.
@@ -157,9 +206,9 @@ describe("Protocols page, public list", () => {
 		await renderApp("/protocols/public");
 
 		await waitFor(() => expect(requests).toBe(1));
-		expect(await screen.findByRole("button", { name: "More" })).toBeVisible();
 		await act(() => flushIo()); // event-loop turns, not time: a refetch would have been requested by now
 		expect(globalThis.document.querySelector(".alert")).toBeNull();
+		expect(screen.queryByRole("button", { name: /More|Try again/ })).toBeNull();
 		// One fetch per mount: an empty answer used to refetch in a loop.
 		expect(requests).toBe(1);
 	});
@@ -176,6 +225,15 @@ describe("Protocols page, public list", () => {
 		await startGuest();
 		await renderApp("/protocols/public");
 		expect(await screen.findByText("Library is down")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+
+		server.use(
+			http.get("*/api/library", () =>
+				HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")])
+			)
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByText("Strength 5x5")).toBeVisible();
 	});
 
 	it("P-10, P-12, P-13: opens the protocol preview in the modal when View is clicked, and Save keeps the protocol under its library id", async () => {

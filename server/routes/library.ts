@@ -9,7 +9,6 @@ import PublicProtocol from "../models/public-protocol.ts";
 import { lockOwner } from "../owner.ts";
 import type { Route } from "../route.ts";
 
-const LIBRARY_PAGE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Throws when the account has published as much as it may (#134). After `lockOwner`, so two requests can't both fit. */
@@ -37,10 +36,15 @@ async function checkPublishLimits(
 }
 
 export function register(route: Route): void {
-	route(endpoints.listLibrary, async () => {
-		const docs = await PublicProtocol.find({}, { _id: 0, authorId: 0 })
-			.sort({ publishedAt: -1 })
-			.limit(LIBRARY_PAGE)
+	route(endpoints.listLibrary, async ({ query: { limit, before, beforeId } }) => {
+		const last = before === undefined ? undefined : new Date(before);
+		// Two protocols can be published in the same millisecond, so the id decides between those
+		const rest = last
+			? { $or: [{ publishedAt: { $lt: last } }, { publishedAt: last, id: { $lt: beforeId } }] }
+			: {};
+		const docs = await PublicProtocol.find(rest, { _id: 0, authorId: 0 })
+			.sort({ publishedAt: -1, id: -1 })
+			.limit(limit)
 			.lean();
 		return docs.map(
 			({

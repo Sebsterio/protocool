@@ -351,7 +351,7 @@ test.describe("Guest", () => {
 		} finally {
 			loading.resolve();
 		}
-		await expect(protocols.moreButton()).toBeVisible();
+		await expect(protocols.moreButton()).toHaveCount(0);
 	});
 
 	test("#85: saved public protocol beside an unsaved one", async ({ page }) => {
