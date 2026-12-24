@@ -123,3 +123,7 @@ target.
 Note, 2026-12-14: Back and Forward are an exception to section 4. They close an open dialog without waiting for a pending
 save (A-8 in [general.md](../spec/general.md)). The known problem this leaves is
 [#272](https://github.com/Sebsterio/protocool/issues/272), for a later overhaul of Back, Save and Cancel.
+
+Note, 2026-12-24: that exception ends with M6a2 ([#361](https://github.com/Sebsterio/protocool/issues/361)). Back and
+Forward then wait for a pending save too (A-22 in [general.md](../spec/general.md)), and section 4 applies without an
+exception. Until that is built, the code still has it.
