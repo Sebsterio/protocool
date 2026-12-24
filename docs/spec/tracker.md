@@ -384,8 +384,12 @@ A bar with quick actions for the selected cell.
   the box opened, OK warns before overwriting it, because a note can be long: this is the exception to Q-11. The warning
   has M-24's Overwrite and Cancel.
 - **Q-14** **Close**, at the right end of the bar, deselects the cell, and so the bar leaves (user, 2026-12-24; *the
-  name is derived*). It changes nothing in the entry, and works on an empty cell too. The focus goes to the cell.
-  *(derived)*
+  name is derived*). It is there so that the finger can stay at the bar after a quick action (user, 2026-12-24).
+  *(everything below is derived)* So every action that leaves a cell selected ends with the quick actions, and Close in
+  the same place: also Clear in the second view, a level that was set, and OK or "×" in a new line or the note. After a
+  Duplicate or Move, the bar returns for the destination. Close never scrolls out of sight when the row doesn't fit. A
+  double tap on OK, which is in the same place, doesn't also press Close. Close changes nothing in the entry, and works
+  on an empty cell too. The focus goes to the cell.
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in
