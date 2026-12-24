@@ -604,10 +604,11 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	}
 });
 
-test("A-8: #252: Back and Forward close the open modal, which stores what was typed", async ({
+test("A-22: Back closes only the open modal, which stores what was typed, and the next Back leaves the page", async ({
 	page,
 }) => {
 	const app = new App(page);
+	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	const protocols = new ProtocolsPage(page);
@@ -615,21 +616,46 @@ test("A-8: #252: Back and Forward close the open modal, which stores what was ty
 	await app.goTo("Protocols");
 	await protocols.expectOpen();
 	await app.goTo("Tracker");
-	await new TrackerPage(page).expectVisible();
+	await tracker.expectVisible();
 
 	await days.open(TARGET, -2);
-	await modal.expectOpen("Add entry");
 	await modal.notes.fill("Typed");
-
 	await page.goBack();
-	await protocols.expectOpen();
 	await modal.expectClosed();
-
-	await page.goForward();
-	await new TrackerPage(page).expectVisible();
-	await modal.expectClosed();
+	await tracker.expectVisible();
 	await days.open(TARGET, -2);
 	await expect(modal.notes).toHaveValue("Typed");
+
+	// Closed in another way, the modal leaves nothing behind in the history: one Back leaves the page
+	await modal.close();
+	await modal.expectClosed();
+	await app.expectNoDialogStep();
+	await page.goBack();
+	await protocols.expectOpen();
+
+	// Forward returns to the page, without the modal
+	await page.goForward();
+	await tracker.expectVisible();
+	await modal.expectClosed();
+});
+
+test("A-22: a reload with the modal open leaves nothing behind in the history", async ({
+	page,
+}) => {
+	const app = new App(page);
+	const modal = new EntryModal(page);
+	const protocols = new ProtocolsPage(page);
+	await openAsGuest(page);
+	await app.goTo("Protocols");
+	await protocols.expectOpen();
+	await app.goTo("Tracker");
+	await new TrackerDays(page).open(TARGET, -2);
+	await modal.expectOpen("Add entry");
+	await page.reload();
+	await new TrackerPage(page).expectVisible();
+	await app.expectNoDialogStep();
+	await page.goBack();
+	await protocols.expectOpen();
 });
 
 test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on its second tap, and × discards it", async ({

@@ -1,10 +1,11 @@
 import type { Commit } from "@/contexts/alert";
 import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, Fieldset, Heading, Menu, Row, Stack } from "@/components";
+import { AskDialog } from "@/containers/modal/components";
 import { cleanInput } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
@@ -59,6 +60,8 @@ interface ProtocolTargetMenuProps extends Commit {
 	/** A blank target from Add target, not in the protocol until Save (P-17). */
 	isNew: boolean;
 	closeModal: () => void;
+	/** Sets what Escape, a press outside and Back do. */
+	setMenuClose: (close: (() => void) | null) => void;
 	addTarget: (target: Target) => Promise<void>;
 	updateTarget: (changes: TargetChanges) => Promise<void>;
 }
@@ -67,6 +70,7 @@ const ProtocolTargetMenu = ({
 	target,
 	isNew,
 	closeModal,
+	setMenuClose,
 	addTarget,
 	updateTarget,
 	isPending,
@@ -85,16 +89,18 @@ const ProtocolTargetMenu = ({
 		setTab(tab);
 	};
 
-	const handleSubmit = (e: MouseEvent) => {
-		e.preventDefault();
-		const draft = {
-			name,
-			description,
-			icon,
-			levels,
-			// A type change gives the metric a new id (P-27)
-			metrics: renewRetypedIds(target.metrics, metrics),
-		};
+	// Cancel never asks (A-23)
+	const [isAsking, setAsking] = useState(false);
+	const edited = { name, description, icon, levels, metrics };
+	const isDirty = Object.keys(changedFields(target, edited)).length > 0;
+	useLayoutEffect(() => {
+		setMenuClose(() => (isDirty ? setAsking(true) : closeModal()));
+		return () => setMenuClose(null);
+	}, [setMenuClose, closeModal, isDirty]);
+
+	const save = () => {
+		// A type change gives the metric a new id (P-27)
+		const draft = { ...edited, metrics: renewRetypedIds(target.metrics, metrics) };
 		// The rules (P-25 to P-29) are checked against the protocol as it is now, so the save refuses what breaks them
 		commit(async () => {
 			if (isNew) await addTarget({ ...target, ...draft });
@@ -127,28 +133,52 @@ const ProtocolTargetMenu = ({
 	const menuFooter = (
 		<Row>
 			<Button handler={closeModal} text="Cancel" />
-			<Button primary handler={handleSubmit} text="Save" />
+			<Button primary handler={save} text="Save" />
 		</Row>
 	);
 
 	return (
-		<Fieldset disabled={isPending}>
-			<Menu header={menuHeader} footer={menuFooter}>
-				{/* Main content */}
-				{tab.render({
-					name,
-					handleEditName,
-					description,
-					setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
-					icon,
-					setIcon,
-					metrics,
-					setMetrics,
-					levels,
-					setLevels,
-				})}
-			</Menu>
-		</Fieldset>
+		<>
+			<Fieldset disabled={isPending}>
+				<Menu header={menuHeader} footer={menuFooter}>
+					{/* Main content */}
+					{tab.render({
+						name,
+						handleEditName,
+						description,
+						setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
+						icon,
+						setIcon,
+						metrics,
+						setMetrics,
+						levels,
+						setLevels,
+					})}
+				</Menu>
+			</Fieldset>
+			{isAsking && (
+				<AskDialog
+					title="Save your changes?"
+					cancelLabel="Keep editing"
+					onCancel={() => setAsking(false)}
+					isPending={isPending}
+					choices={[
+						{
+							label: "Save",
+							onChoose: () => {
+								setAsking(false);
+								save();
+							},
+						},
+						{ label: "Discard", onChoose: closeModal },
+					]}
+				>
+					<p>
+						{isNew ? "The new target isn't" : `Your changes to ${target.name} aren't`} saved yet.
+					</p>
+				</AskDialog>
+			)}
+		</>
 	);
 };
 

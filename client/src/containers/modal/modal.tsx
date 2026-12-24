@@ -54,7 +54,7 @@ const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: M
 	const menu = view.mode === "closed" ? null : view;
 	// Only this menu: a save that ends late must not close what has opened since
 	const close = useCallback(() => menu && closeMenu(menu), [closeMenu, menu]);
-	// Escape and a press outside, for a menu that has something to do before it closes
+	// Escape, a press outside and Back, for a menu that has something to do before it closes
 	const menuClose = useRef<(() => void) | null>(null);
 	const setMenuClose = useCallback((close: (() => void) | null) => {
 		menuClose.current = close;
@@ -96,6 +96,7 @@ const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: M
 								protocolId={menu.protocolId}
 								targetId={menu.targetId}
 								closeModal={close}
+								setMenuClose={setMenuClose}
 								isPending={isPending}
 								commit={commit}
 							/>

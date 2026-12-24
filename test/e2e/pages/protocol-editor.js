@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 
+import { App } from "./app.js";
 import { expectColumns } from "./layout.js";
 
 export class ProtocolEditor {
@@ -204,6 +205,21 @@ export class ProtocolEditor {
 	async cancelTarget() {
 		await this.page.locator(".modal").getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toHaveCount(0);
+	}
+
+	/** Both presses in one go, before the dialog's steps in the history are gone (A-22). */
+	async cancelTargetAndDone() {
+		await new App(this.page).expectDialogStep();
+		const cancel = this.page.locator(".modal").getByRole("button", { name: "Cancel", exact: true });
+		// Hidden from the accessibility tree while the dialog is open
+		const done = this.page.getByRole("button", { name: "Done", exact: true, includeHidden: true });
+		await cancel.evaluate(
+			(first, second) => {
+				first.click();
+				second.click();
+			},
+			await done.first().elementHandle()
+		);
 	}
 
 	async saveTarget() {

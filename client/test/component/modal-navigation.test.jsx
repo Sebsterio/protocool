@@ -1,5 +1,6 @@
-// Any navigation (Back, Forward or a link) closes the open modal, which stores its last edits, and forgets a cell still
-// being read (A-8, #252). The page here stays mounted across the navigation, so only the modal's own reaction counts.
+// A navigation to another page closes the open modal, which stores its last edits, and forgets a cell still being read
+// (A-8, #252). The page here stays mounted across the navigation, so only the modal's own reaction counts. The browser's
+// Back, which closes only the modal (A-22), is in dialogs.test.jsx: this router's history is not the browser's.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, useNavigate } from "react-router";
@@ -70,7 +71,7 @@ describe("Navigation closes the modal", () => {
 		expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
 	});
 
-	it("A-8: #252: Back and Forward close the open modal", async () => {
+	it("A-8, A-22: #252: a jump in the history to another page closes the open modal", async () => {
 		const { container, user } = await setup();
 		await user.click(screen.getByRole("link", { name: "Away" }));
 		const dialog = await openCell(user, container, NOW, ROW.squats);

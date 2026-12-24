@@ -18,6 +18,8 @@ interface AskDialogProps {
 	/** The choices besides Cancel, in order. */
 	choices: AskChoice[];
 	onCancel: () => void;
+	/** The first button, which cancels. */
+	cancelLabel?: string;
 	/** Where the focus goes when the dialog closes; by default, where it was when the dialog opened. */
 	opener?: Element | null;
 	/** A choice is being carried out: the dialog is blocked until it closes or the choice fails. */
@@ -26,8 +28,8 @@ interface AskDialogProps {
 
 /**
  * A confirmation over the page (`role=alertdialog`): a question, Cancel first and focused, then the choices. Escape and a
- * click outside cancel. Used by Duplicate (D-3), an entry that changed elsewhere (M-24) and the protocol and target
- * deletes (P-6, P-21), and Publish (P-31, P-32).
+ * click outside cancel. Used by Duplicate and Move (D-3), an entry that changed elsewhere (M-24), unsaved edits of a
+ * target (A-23), the protocol and target deletes (P-6, P-21), and Publish (P-31, P-32).
  */
 export const AskDialog = ({
 	title,
@@ -35,6 +37,7 @@ export const AskDialog = ({
 	extra,
 	choices,
 	onCancel,
+	cancelLabel = "Cancel",
 	opener,
 	isPending = false,
 }: AskDialogProps) => {
@@ -60,7 +63,7 @@ export const AskDialog = ({
 			<div className="modal__actions">
 				<Fieldset disabled={isPending}>
 					<button type="button" className="button" onClick={onCancel} ref={cancel}>
-						Cancel
+						{cancelLabel}
 					</button>
 					{choices.map(({ label, onChoose }) => (
 						<button key={label} type="button" className="button" onClick={onChoose}>

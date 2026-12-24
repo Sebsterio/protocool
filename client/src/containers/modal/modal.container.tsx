@@ -7,8 +7,9 @@ import Modal from "./modal";
 const ModalContainer = () => {
 	const modal = useModal();
 	const { closeModal } = modal;
-	// Any navigation (Back, Forward, a link) closes the open modal and forgets a cell still being read (A-8). The Entry
-	// modal stores its last edits as it goes (A-22). Only a change of the location counts, not the first render
+	// Any navigation closes the open modal and forgets a cell still being read (A-8). While the modal is open, only a longer
+	// jump in the history is one: Back closes the modal and stays on the page (A-22). The Entry modal stores its last edits as
+	// it goes. Only a change of the location counts, not the first render
 	const { key } = useLocation();
 	const seen = useRef(key);
 	useLayoutEffect(() => {

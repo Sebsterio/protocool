@@ -12,7 +12,7 @@ interface DialogProps extends Pick<
 	"aria-label" | "aria-labelledby" | "aria-describedby"
 > {
 	role?: "dialog" | "alertdialog";
-	/** Escape, a click outside, and any navigation (Back, Forward, a link). */
+	/** Escape, a click outside, the browser's Back (A-22), and a navigation to another page. */
 	onClose: () => void;
 	/** A write is under way: the dialog can't be closed until it has committed or failed. */
 	isPending: boolean;
@@ -39,8 +39,8 @@ export const Dialog = ({
 	const overlay = useRef<HTMLDivElement>(null);
 	const card = useRef<HTMLDivElement>(null);
 
-	// A page that stays the same across the navigation, such as two visits in a row, would keep its dialog (A-8). This
-	// doesn't wait for a write that is under way (#272)
+	// Another page, which only a longer jump in the history can lead to while a dialog is open (A-22). A page that stays the
+	// same across it, such as two visits in a row, would keep its dialog
 	const { key } = useLocation();
 	const seen = useRef(key);
 	useLayoutEffect(() => {
@@ -78,7 +78,12 @@ export const Dialog = ({
 
 	return createPortal(
 		<div className="modal" ref={overlay}>
-			<div className="modal__bg" onClick={isPending ? undefined : onClose}></div>
+			<div
+				className="modal__bg"
+				// The press leaves the focus where it is, so that a dialog that stays open keeps it (A-23)
+				onMouseDown={(e) => e.preventDefault()}
+				onClick={isPending ? undefined : onClose}
+			></div>
 			<div className="modal__card" role={role} aria-modal="true" tabIndex={-1} ref={card} {...aria}>
 				{children}
 			</div>
