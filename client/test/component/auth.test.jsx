@@ -482,6 +482,32 @@ describe("Delete account", () => {
 		expect(screen.queryByRole("button", { name: "CLOSE ACCOUNT" })).toBeNull();
 	});
 
+	it("#223, #321: after a deletion that worked, no alert says that it wasn't confirmed", async () => {
+		await startAccount();
+		server.use(http.post("*/api/sync", () => HttpResponse.error())); // offline at first
+		await renderAt(Account, { url: "/account", user, Startup });
+		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		await pauseSync();
+		resumeSync();
+		const answer = Promise.withResolvers();
+		server.use(
+			http.post("*/api/auth/delete-user", async () => {
+				await answer.promise;
+				return HttpResponse.json({ success: true });
+			}),
+			http.post("*/api/sync", () => new HttpResponse(null, { status: 401 }))
+		);
+		await openDeleteForm();
+		// The account is gone, and a sync learns of it before the answer is here
+		answerSession(null);
+		await syncNow();
+		await screen.findByText(/didn't confirm the deletion/);
+		answer.resolve();
+		await waitFor(async () => expect(await getMeta("accountId")).toBeUndefined());
+		await formClosed();
+		await waitFor(() => expect(screen.queryByText(/didn't confirm the deletion/)).toBeNull());
+	});
+
 	it("#223: a double click sends one deletion and ends without an alert", async () => {
 		await signedInAccountPage();
 		await userData();
@@ -818,6 +844,43 @@ describe("a start while the server can't be reached", () => {
 		expect(await getMeta("accountId")).toBe("u1");
 	});
 
+	it.each([
+		["OK", true, "Log out"],
+		["Cancel", false, "Log in"],
+	])(
+		"#321, #348: after a log in to another account, %s leaves no alert about the replaced session",
+		async (_, agrees, next) => {
+			await startAccount();
+			await userData();
+			await start();
+			vi.spyOn(globalThis, "confirm").mockReturnValue(agrees);
+			const answer = Promise.withResolvers();
+			server.use(
+				http.post("*/api/auth/sign-in/email", async () => {
+					await answer.promise;
+					return HttpResponse.json({
+						user: { id: "u2", name: "Bob", email: "b@example.com" },
+						token: "t",
+					});
+				}),
+				http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "b@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			// The lookup answers before the log in does
+			await backOnline({ id: "u2", name: "Bob" });
+			await screen.findByText(/signed in to another account now/);
+			answer.resolve();
+			// Queried again each time: the page starts over once the device is cleared
+			await waitFor(() => expect(screen.getByRole("button", { name: next })).toBeVisible());
+			await waitFor(() =>
+				expect(screen.queryByText(/signed in to another account now/)).toBeNull()
+			);
+		}
+	);
+
 	it("#225: signs in once the browser is back online, also while an earlier lookup hangs", async () => {
 		await startAccount();
 		await start();
@@ -1142,27 +1205,130 @@ describe("An expired session, and signing in as another user", () => {
 		expect(await getMeta("accountId")).toBe("u1");
 	});
 
-	it("signing in as another user, with nothing unsent: clears the previous account's data first", async () => {
+	it("#348: signing in as another user, with nothing unsent: asks too, then clears the other account's data first", async () => {
 		await joinedDevice({ pending: false });
-		const confirm = vi.spyOn(globalThis, "confirm");
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(true);
 		await signInAs("u2", "Bob");
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
 		await formClosed();
-		expect(confirm).not.toHaveBeenCalled();
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(confirm.mock.calls[0][0]).toMatch(
+			/all entries and protocols on this device will be deleted/
+		);
+		expect(confirm.mock.calls[0][0]).toMatch(/All its changes have been sent/);
+		expect(confirm.mock.calls[0][0]).toMatch(/may be the last copy/);
 		expect(await db.protocols.get(P1)).toBeUndefined();
 		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
 	});
 
-	it("another user with unsent changes: asks with the count; Cancel signs the new session out and keeps the data", async () => {
+	it("#348: Cancel with nothing unsent keeps the data, and signs the new session out", async () => {
+		await joinedDevice({ pending: false });
+		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const { signOutRequests } = await signInAs("u2", "Bob");
+
+		await waitFor(() => expect(signOutRequests).toHaveLength(1));
+		await formClosed();
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await getMeta("accountId")).toBe("u1");
+	});
+
+	it("#348: a new account on a guest's device with another account's data: asks, and Cancel says that the account exists", async () => {
+		await joinedDevice({ pending: false });
+		await setMode("guest");
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		server.use(
+			http.post("*/api/auth/sign-up/email", () => {
+				answerSession(u2);
+				return HttpResponse.json({ user: { ...u2, email: "u2@example.com" }, token: "t" });
+			}),
+			http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(await screen.findByRole("button", { name: "Create account" }));
+		await userEvent.type(screen.getByLabelText("Name"), "Bob");
+		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+		await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			/account was created, but nothing was deleted/
+		);
+		expect(confirm.mock.calls[0][0]).toMatch(/also what was changed here as a guest/);
+		expect(await db.protocols.get(P1)).toBeDefined();
+		expect(await getMode()).toBe("guest");
+	});
+
+	describe("a sign-in whose first sync ends after the user has gone on", () => {
+		const signInSlowly = async () => {
+			const firstSync = Promise.withResolvers();
+			server.use(
+				http.post("*/api/sync", async () => {
+					await firstSync.promise;
+					return new HttpResponse(null, { status: 500 });
+				}),
+				http.post("*/api/auth/sign-in/email", () => {
+					answerSession(user);
+					return HttpResponse.json({ user: { ...user, email: "a@example.com" }, token: "t" });
+				}),
+				http.post("*/api/auth/delete-user", () =>
+					HttpResponse.json({ message: "Invalid password" }, { status: 400 })
+				)
+			);
+			await renderAt(Account, { url: "/account", Startup });
+			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await waitFor(async () => expect(await getMeta("accountId")).toBe(user.id));
+			await userEvent.click(screen.getByRole("button", { name: "Back" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+			return firstSync;
+		};
+
+		it("#321: closes another signed-out form that was opened before the answer", async () => {
+			const answer = Promise.withResolvers();
+			server.use(
+				http.post("*/api/auth/sign-in/email", async () => {
+					await answer.promise;
+					answerSession(user);
+					return HttpResponse.json({ user: { ...user, email: "a@example.com" }, token: "t" });
+				})
+			);
+			await renderAt(Account, { url: "/account" });
+			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await userEvent.click(screen.getByRole("button", { name: "Back" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Create account" }));
+			answer.resolve();
+			expect(await screen.findByRole("heading", { name: /^Welcome/ })).toBeVisible();
+			expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
+		});
+
+		it("#321: leaves the form open and the newer alert there", async () => {
+			const firstSync = await signInSlowly();
+			await userEvent.type(screen.getByLabelText("Password"), "wrong");
+			await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
+			expect(await screen.findByText("Invalid password")).toBeVisible();
+
+			firstSync.resolve();
+			await syncNow(); // ends after the first
+			await act(flushIo);
+			expect(screen.getByText("Invalid password")).toBeVisible();
+			expect(screen.getByRole("button", { name: "CLOSE ACCOUNT" })).toBeVisible();
+		});
+	});
+
+	it("#348: another user with unsent changes: asks with the count; Cancel signs the new session out and keeps the data", async () => {
 		await joinedDevice({ pending: true });
 		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
 		const { signOutRequests } = await signInAs("u2", "Bob");
 
 		await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-		expect(confirm.mock.calls[0][0]).toMatch(
-			/^\d+ changes? from the previous account (hasn't|haven't) been sent and will be lost/
-		);
+		expect(confirm.mock.calls[0][0]).toMatch(/Unsent changes: \d+\. They can't be recovered/);
 		await waitFor(() => expect(signOutRequests).toHaveLength(1));
 		await formClosed();
 		expect(await db.protocols.get(P1)).toBeDefined();
@@ -1681,6 +1847,7 @@ describe("another tab changes the device's data", () => {
 	});
 
 	it("#222: a sign-in whose session another tab has replaced meanwhile doesn't clear that user's data", async () => {
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true); // the question of #348
 		await startAccount();
 		await joinDevice("u1");
 		await userData();

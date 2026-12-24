@@ -6,7 +6,13 @@ import type { AuthFormData, AuthFormProps } from "./auth-form";
 
 // Each action clears the alert, runs once at a time, and shows its failure (the server's message when it sent one) as an
 // alert. After a success the form closes, so the account page shows the signed-in (or signed-out) view.
-const AuthFormContainer = (props: Pick<AuthFormProps, "mode" | "goBack">) => {
+// A sign-in ends only when its first sync has. The user can have gone on by then, so an alert that is newer stays (#321).
+interface AuthFormContainerProps extends Pick<AuthFormProps, "mode" | "goBack"> {
+	/** The action has succeeded, maybe after the user has left the form. */
+	onDone: () => void;
+}
+
+const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 	const { signIn, signUp, deleteAccount } = useAuth();
 	const { clearAlert } = useAlert();
 	const { isPending, commit } = useCommit();
@@ -15,7 +21,7 @@ const AuthFormContainer = (props: Pick<AuthFormProps, "mode" | "goBack">) => {
 		void commit(async () => {
 			clearAlert();
 			await action(data);
-			props.goBack();
+			onDone();
 		});
 
 	return (

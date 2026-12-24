@@ -66,7 +66,7 @@ const AuthContext = createContext<AuthValue | null>(null);
  * wrote itself carries the floor stamp, so it loses to the account's own), then the first sync runs; the starter
  * protocol comes back when the account has no protocol. `activate` makes the user the one the sync works for; it runs
  * only once the data is the account's (after a clear for another user), never before. Returns false when the user
- * chose to keep the previous account's unsent changes: nothing was changed.
+ * chose to keep the other account's data: nothing was changed.
  */
 async function joinAccount(user: SessionUser, activate: () => void): Promise<boolean> {
 	// The data on the device belongs to the account it last joined. Another user must not inherit it. Another tab can
@@ -74,15 +74,9 @@ async function joinAccount(user: SessionUser, activate: () => void): Promise<boo
 	while (!(await joinDevice(user.id))) {
 		const device = await readDevice();
 		if (!device.owner || device.owner === user.id) continue;
+		// Also when nothing is unsent: if that account was deleted, this is the last copy (#348)
 		const unsent = await listPending();
-		const n = unsent.length;
-		if (
-			n > 0 &&
-			!window.confirm(
-				`${n} ${n === 1 ? "change" : "changes"} from the previous account ${n === 1 ? "hasn't" : "haven't"} been sent and will be lost. Continue?`
-			)
-		)
-			return false;
+		if (!confirmReplace(unsent.length)) return false;
 		// Another tab may have signed in since, and then the data is that session's: not ours to clear (#222)
 		const session = await authApi.getSession().catch((cause: unknown) => {
 			throw new Error(NOT_JOINED, { cause });
@@ -101,6 +95,7 @@ const NOT_JOINED =
 const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
+const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 const SIGNED_OUT = "You're signed out. Sign in again first.";
 
 // The way back when clearing the device fails after the session has ended (#223): the Account page offers it
@@ -125,6 +120,21 @@ const DEVICE_CHANGED = "Nothing was deleted: the data on this device changed mea
 
 const CHANGES_KEPT = "The unsent changes are still on this device. Log in again to send them.";
 
+const NOT_LOGGED_IN_YET =
+	"Your account was created, but nothing was deleted from this device, so you're not using that account here.";
+
+/** Asks before another account's data makes room for the one that is signing in (#348), as "Clear this device" does. */
+const confirmReplace = (unsent: number) =>
+	window.confirm(
+		[
+			"This device holds another account's data. To log you in, all entries and protocols on this device will be deleted, also what was changed here as a guest. This can't be undone.",
+			unsent > 0
+				? `Unsent changes: ${unsent}. They can't be recovered.`
+				: "All its changes have been sent.",
+			"To keep it, cancel and log in to that account. If that account was deleted, this may be the last copy of its data.",
+			"Delete the data and log in?",
+		].join("\n\n")
+	);
 /** Asks before unsent changes are lost by logging out. */
 const confirmLoss = (unsent: number) =>
 	unsent === 0 ||
@@ -196,18 +206,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		setUser(next);
 	}, []);
 	const userId = useCallback(() => userRef.current?.id ?? null, []);
-	// The user kept the previous account's unsent changes: end the new session and leave the data alone. If the sign-out
-	// fails the session stays, but the sync works only for the account the device holds, so nothing crosses over.
+	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
+	const clearSessionAlerts = useCallback(() => {
+		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
+	}, [clearAlert]);
+
+	// The user kept the other account's data: end the new session and leave the data alone. If the sign-out fails the
+	// session stays, but the sync works only for the account the device holds, so nothing crosses over.
 	const abandon = useCallback(
-		async (session: SessionUser) => {
+		async (session: SessionUser, isNew = false) => {
 			setSessionUser(null);
+			clearAlert(SESSION_REPLACED); // that session is the one that ends here
+			if (isNew) showAlert(NOT_LOGGED_IN_YET);
 			await authApi.signOut(session.id).catch((error: unknown) => {
 				// Another tab has replaced that session already: it isn't ours to end
 				if (isApiError(error) && error.status === 409) return;
-				showAlert("Couldn't sign out. Check your connection and try again.");
+				showAlert(`${isNew ? "Your account was created. " : ""}${SIGN_OUT_FAILED}`);
 			});
 		},
-		[setSessionUser, showAlert]
+		[clearAlert, setSessionUser, showAlert]
 	);
 
 	/**
@@ -394,17 +411,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	}, [setSessionUser, showAlert, abandon, follow]);
 
 	const join = useCallback(
-		async (user: SessionUser) => {
+		async (user: SessionUser, isNew = false) => {
 			unconfirmedDeletion.current = null; // the account they signed in to exists
 			try {
-				if (!(await joinAccount(user, () => setSessionUser(user)))) await abandon(user);
+				const activate = () => {
+					setSessionUser(user);
+					clearSessionAlerts();
+				};
+				if (await joinAccount(user, activate)) return;
+				await abandon(user, isNew);
 			} catch (error) {
 				// Another tab has signed someone in since: this tab is theirs too
 				if (error instanceof OtherAccount) await refresh();
 				throw error;
 			}
 		},
-		[setSessionUser, abandon, refresh]
+		[setSessionUser, clearSessionAlerts, abandon, refresh]
 	);
 	const signIn = useCallback<AuthValue["signIn"]>(
 		async (credentials) => join(await authApi.signIn(credentials)),
@@ -412,18 +434,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	);
 
 	const signUp = useCallback<AuthValue["signUp"]>(
-		async (details) => join(await authApi.signUp(details)),
+		async (details) => join(await authApi.signUp(details), true),
 		[join]
 	);
 
 	// Another tab may have signed in to the device's account again. When the server can't be reached (false) or is slow to
 	// answer (undefined), this tab's user stays as they were
 	const lookUpBriefly = useCallback(() => briefly(lookUp()), [lookUp]);
-
-	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
-	const clearSessionAlerts = useCallback(() => {
-		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
-	}, [clearAlert]);
 
 	const continueAsGuest = useCallback(async () => {
 		const device = await readShownDevice();
@@ -441,6 +458,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		clearSessionAlerts();
 	}, [clearSessionAlerts, follow, lookUpBriefly, setSessionUser, userId]);
 
+	// The session was ended on purpose, so what the sync's lookup said about it on the way no longer holds. Any other alert
+	// is still news to the user
+	const clearEndedAlerts = useCallback(() => {
+		for (const old of [SESSION_EXPIRED, `${MAYBE_DELETED} ${CLEAR_AGAIN}`]) clearAlert(old);
+	}, [clearAlert]);
+
 	// Tries to send what is unsent first and asks before dropping what can't be sent. The session cookie is httpOnly, so
 	// only the server can end it: if signing out fails (offline, server down) the user stays signed in and sees an
 	// error, rather than looking signed out while the next load would sign them back in (#36). A 401 means there's no
@@ -455,9 +478,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					} catch (error) {
 						if (isApiError(error) && error.status === 409) throw error;
 						if (!(isApiError(error) && error.status === 401))
-							throw new Error("Couldn't sign out. Check your connection and try again.", {
-								cause: error,
-							});
+							throw new Error(SIGN_OUT_FAILED, { cause: error });
 					}
 					dropUser(id);
 				};
@@ -465,9 +486,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				const clear = async (device: Device, agreed: Unsent) => {
 					const isCleared = await clearAfter(LOGGED_OUT_NOT_CLEARED, id, device, agreed);
 					if (!isCleared) showAlert(CHANGES_KEPT);
-					// What the sync's lookup said on the way no longer holds. Any other alert is still news to the user
-					else
-						for (const old of [SESSION_EXPIRED, `${MAYBE_DELETED} ${CLEAR_AGAIN}`]) clearAlert(old);
+					else clearEndedAlerts();
 					return isCleared;
 				};
 				const device = await readDevice();
@@ -497,7 +516,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				await endSession();
 				return clear(device, unsent);
 			}),
-		[clearAlert, dropUser, follow, forAccount, showAlert]
+		[clearEndedAlerts, dropUser, follow, forAccount, showAlert]
 	);
 
 	// The server checks the password, then deletes the account and everything it owns, or nothing. Only the device's data is
@@ -535,8 +554,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				}
 				dropUser(id);
 				await clearAfter(DELETED_NOT_CLEARED, id, device, "all");
+				clearEndedAlerts();
 			}),
-		[dropUser, forAccount, refresh]
+		[clearEndedAlerts, dropUser, forAccount, refresh]
 	);
 
 	const leaveGuest = useCallback(
