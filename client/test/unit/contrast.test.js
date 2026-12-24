@@ -69,6 +69,9 @@ const PAIRS = [
 	["text-weak", SURFACES, 4.5],
 	["on-accent", ["accent"], 4.5],
 	["error-text", ["error-surface"], 4.5],
+	// The Vivid skin (A-24). The text in a cell without a level is on the background, or on a done tail (below)
+	["on-vivid-done", ["vivid-done"], 4.5],
+	["on-vivid-planned", ["vivid-planned"], 4.5],
 	// Parts of controls
 	["accent", ["background", "accent-soft"], 4.5],
 	["border", ["background", "surface-input", "accent-soft", "surface-disabled"], 3],
@@ -81,11 +84,16 @@ const PAIRS = [
 	["toggle-thumb", ["background"], 3],
 	["level-border", ["background", "level-selected"], 3],
 	["spinner-indicator", ["background"], 3],
+	// A planned pill's dashed border (T-6), and a planned tail's line in Vivid (T-7)
+	["cell-plan", ["planned"], 3],
+	["on-vivid-planned", ["vivid-planned", "background"], 3],
+	["border", ["vivid-planned"], 3],
 	["error-border", ["background", "error-surface"], 3],
 ];
 
 it("A-10: every theme sets the same colours, each for light and dark", () => {
 	const names = ["background", "accent", "accent-soft", "on-accent", "done", "planned"];
+	names.push("vivid-done", "vivid-planned", "on-vivid-planned", "vivid-tail");
 	for (const theme of THEMES) expect(Object.keys(themeTokens[theme]), theme).toEqual(names);
 });
 
@@ -115,5 +123,10 @@ describe.each(THEMES)("A-14: %s", (theme) => {
 					const at = mix(colour(state), colour("cell-empty"), step / 10);
 					expect(contrast(colour(text), at), `${text}, ${state} tail`).toBeGreaterThanOrEqual(4.5);
 				}
+		// In Vivid it runs from its own colour to the page's
+		for (let step = 0; step <= 10; step++) {
+			const at = mix(colour("vivid-tail"), colour("background"), step / 10);
+			expect(contrast(colour("text"), at), "Vivid's done tail").toBeGreaterThanOrEqual(4.5);
+		}
 	});
 });

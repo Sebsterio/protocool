@@ -11,7 +11,13 @@ import { trackerCellId } from "@/utils/tracker-cell";
 import { useLongPress } from "../../use-long-press";
 import { useRevealSelected } from "../../use-reveal-selected";
 
-import { cellName, getIntensity, getRecoveryLevelStyles, shownLines } from "./pill.utils";
+import {
+	cellName,
+	getIntensity,
+	getRecoveryLevelStyles,
+	linesStateOf,
+	shownLines,
+} from "./pill.utils";
 
 import "./pill.scss";
 
@@ -39,7 +45,8 @@ export interface PillProps {
 
 // The coloured box in a cell of the tracker, which shows the entry (T-6 to T-9, T-13). Its markers: `data-level`
 // (planned or done) and `data-intensity` (the level snapshot's) on a cell with a level, `data-tail` (planned or done) on
-// a cell a recovery tail shades, and `data-line` (log or plan) on each line of text. Everything is drawn from the entry's own snapshot, never from the protocol (M-21).
+// a cell a recovery tail shades, and `data-line` (log or plan) on each line of text, and `data-lines` on a cell that holds something but no level:
+// planned while any of its lines isn't done, also a hidden one (T-23). Everything is drawn from the entry's own snapshot, never from the protocol (M-21).
 const Pill = ({
 	date,
 	target,
@@ -72,6 +79,7 @@ const Pill = ({
 
 	const lines = shownLines(target, entry, lineCount);
 	const hasNote = !!entry?.notes;
+	const linesState = entry && !level ? linesStateOf(entry) : undefined;
 	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {
 		"--count-digits": lines.more > 9 ? 2 : 1,
 	};
@@ -98,6 +106,7 @@ const Pill = ({
 			aria-disabled={isDisabled || undefined}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
+			data-lines={linesState}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}
 		>
 			<span className="sr-only">{cellName(target, date, entry)}</span>

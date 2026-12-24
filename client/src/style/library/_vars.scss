@@ -44,5 +44,8 @@ $screen-xl: 1500px; // unused
 // ====================== Tracker ======================
 
 // The custom properties come from tracker.sizes.ts and exist only inside the table
-$head-height: calc(30px * var(--tracker-scale));
+$head-height: calc(var(--head-height, 30px) * var(--tracker-scale));
 $side-width: calc(50px * var(--tracker-scale));
+
+// The month over the grid (T-23)
+$tracker-title-height: 3.5rem;

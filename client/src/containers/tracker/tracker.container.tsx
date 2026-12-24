@@ -6,7 +6,7 @@ import { memo, useCallback, useLayoutEffect, useMemo } from "react";
 
 import { PickBanner, QuickBar, ReplaceConfirm, SyncStatus } from "./components";
 import TrackerPage from "./tracker.page";
-import { trackerSizes, useSelectedLines } from "./tracker.sizes";
+import { trackerSizes, useIsWide, useSelectedLines } from "./tracker.sizes";
 import { useDuplicate } from "./use-duplicate";
 import { usePressFunctions } from "./use-press-functions";
 import { useSelection } from "./use-selection";
@@ -16,9 +16,20 @@ import { useTransfer } from "./use-transfer";
 const Page = memo(TrackerPage);
 
 const TrackerPageContainer = () => {
-	const { trackerScale, cellHeight, targetsExpanded, secondPress, longPress, longPressSelected } =
-		useAppearance();
-	const sizes = useMemo(() => trackerSizes(trackerScale, cellHeight), [trackerScale, cellHeight]);
+	const {
+		trackerSkin,
+		trackerScale,
+		cellHeight,
+		targetsExpanded,
+		secondPress,
+		longPress,
+		longPressSelected,
+	} = useAppearance();
+	const isWide = useIsWide();
+	const sizes = useMemo(
+		() => trackerSizes(trackerScale, cellHeight, trackerSkin, isWide),
+		[trackerScale, cellHeight, trackerSkin, isWide]
+	);
 	const selectedLines = useSelectedLines(sizes);
 	const { cancelOpening, isUndoing } = useModal();
 	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
@@ -58,8 +69,9 @@ const TrackerPageContainer = () => {
 	return (
 		<>
 			<Page
-				key={trackerScale} // drawn anew, with today in the middle
+				key={`${trackerSkin} ${trackerScale}`} // drawn anew, with today in the middle
 				sizes={sizes}
+				hasTitle={trackerSkin === "vivid"}
 				targetsExpanded={targetsExpanded}
 				selectedLines={selectedLines}
 				selected={selected}

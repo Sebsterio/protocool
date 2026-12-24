@@ -47,3 +47,25 @@ export const formatWeekday = (localDate: string): string => {
 	const [weekday, month, day] = partsOf(localDate);
 	return `${weekday} ${Number(day)} ${month}`;
 };
+
+const MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
+
+/** "December", and "December 2025" when it isn't in the year of `today`. */
+export const formatMonth = (localDate: string, today: string): string => {
+	const [year, month] = localDate.split("-");
+	const name = MONTHS[Number(month) - 1] ?? "";
+	return year === today.slice(0, 4) ? name : `${name} ${year}`;
+};

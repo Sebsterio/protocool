@@ -57,6 +57,21 @@
 		background: var(--color-planned);
 	}
 
+	// A dashed border inside the pill tells a planned level from a done one without colour (T-6)
+	&--planned &__exercise::after {
+		content: "";
+		position: absolute;
+		inset: calc(3px * var(--tracker-scale));
+		border: 1px dashed var(--color-cell-plan);
+		border-radius: 2px;
+	}
+
+	// The border stops at the signs
+	&--planned &__note,
+	&--planned &__more {
+		background: var(--color-planned);
+	}
+
 	&--picking {
 		filter: saturate(0.25);
 

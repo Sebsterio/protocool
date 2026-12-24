@@ -31,6 +31,15 @@ export class TrackerPage {
 		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
 	}
 
+	/** The month over the grid, and the way back to today (T-23). */
+	get month() {
+		return this.page.locator(".tracker-title").getByRole("heading");
+	}
+
+	get todayButton() {
+		return this.page.getByRole("button", { name: "Today", exact: true });
+	}
+
 	get syncStatus() {
 		return this.page.getByRole("button", { name: /^Sync status/ });
 	}
@@ -161,6 +170,45 @@ export class TrackerPage {
 		const width = await new TrackerDays(this.page).today.evaluate((column) => column.offsetWidth);
 		await this.table.evaluate((table, x) => table.scrollBy(x, 0), width);
 		await expect.poll(() => this.todayOffset()).toBeCloseTo(width, -1);
+	}
+
+	/** The day of the month in the middle of what the sidebar leaves of the table. */
+	async middleDate() {
+		return this.table.evaluate((table) => {
+			const left = table.querySelector(".tracker-table__side").getBoundingClientRect().right;
+			const right = table.getBoundingClientRect().left + table.clientWidth;
+			const columns = [...table.querySelectorAll(".tracker-table__content .tracker-column")];
+			const middle = columns.find((column) => {
+				const box = column.getBoundingClientRect();
+				return box.left <= (left + right) / 2 && box.right > (left + right) / 2;
+			});
+			return middle?.querySelector(".tracker-column__head-item:last-child").textContent;
+		});
+	}
+
+	async columnWidth() {
+		return this.table
+			.locator(".tracker-table__content .tracker-column")
+			.first()
+			.evaluate((column) => column.offsetWidth);
+	}
+
+	async scrollRows(pixels) {
+		await this.table.evaluate((table, y) => table.scrollBy(0, y), pixels);
+	}
+
+	async scrolledRows() {
+		return this.table.evaluate((table) => table.scrollTop);
+	}
+
+	/** Scrolls the days, and waits until they are drawn. */
+	async scrollBy(pixels) {
+		await this.table.evaluate(async (table, x) => {
+			table.scrollBy(x, 0);
+			await new Promise((resolve) =>
+				globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))
+			);
+		}, pixels);
 	}
 
 	// Scrolls sideways in small steps; returns the steps after which the days didn't reach both edges of the table

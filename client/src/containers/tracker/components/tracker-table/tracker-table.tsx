@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Dispatch, HTMLAttributes, ReactNode, RefObject, SetStateAction } from "react";
 import { flushSync } from "react-dom";
 
@@ -20,6 +20,10 @@ interface TrackerTableProps {
 	setFirstDayRendered: Dispatch<SetStateAction<number>>;
 	/** Told which columns are in full view, whenever that may have changed. */
 	setInView: Dispatch<SetStateAction<ColumnRange | null>>;
+	/** Told which column is in the middle of the view. */
+	setMiddle: Dispatch<SetStateAction<number>>;
+	/** Each time it changes, the middle column goes to the middle of the view. */
+	centredCount: number;
 	sizes: TrackerSizes;
 	/** There is a cell for the keyboard to go to. */
 	hasCells: boolean;
@@ -35,6 +39,8 @@ const TrackerTable = ({
 	tableRef,
 	setFirstDayRendered,
 	setInView,
+	setMiddle,
+	centredCount,
 	sizes,
 	hasCells,
 	handlers,
@@ -45,17 +51,19 @@ const TrackerTable = ({
 	const SCROLL_X_THRESHOLD = cellWidth;
 	const SCROLL_X_THRESHOLD_NEAR_EDGE = 300;
 
-	const [hasRendered, setHasRendered] = useState(false);
 	const [paddingLeft, setPaddingLeft] = useState(TABLE_X_PADDING);
 	const [paddingRight, setPaddingRight] = useState(TABLE_X_PADDING);
 
-	// After first render, center scroll
-	useEffect(() => {
+	const [lastCentred, setLastCentred] = useState(centredCount);
+	if (centredCount !== lastCentred) {
+		setLastCentred(centredCount);
+		setPaddingLeft(TABLE_X_PADDING);
+		setPaddingRight(TABLE_X_PADDING);
+	}
+	useLayoutEffect(() => {
 		const table = tableRef.current;
-		if (!table) return;
-		table.scrollLeft = (table.scrollWidth - table.offsetWidth) / 2;
-		setHasRendered(true);
-	}, [hasRendered, tableRef]);
+		if (table) table.scrollLeft = (table.scrollWidth - table.offsetWidth) / 2;
+	}, [centredCount, tableRef]);
 
 	// ------------------------- View ----------------------------
 
@@ -76,11 +84,10 @@ const TrackerTable = ({
 	const updateInView = () => {
 		const table = tableRef.current;
 		if (!table || !side.current) return;
-		const next = columnsInView(
-			paddingLeft - table.scrollLeft,
-			table.clientWidth - side.current.offsetWidth,
-			cellWidth
-		);
+		const start = paddingLeft - table.scrollLeft;
+		const viewWidth = table.clientWidth - side.current.offsetWidth;
+		setMiddle(Math.max(0, Math.floor((viewWidth / 2 - start) / cellWidth)));
+		const next = columnsInView(start, viewWidth, cellWidth);
 		setInView((last) => (last?.first === next?.first && last?.last === next?.last ? last : next));
 	};
 

@@ -41,6 +41,10 @@
 	--color-on-accent: light-dark(#ffffff, #0b1a2a);
 	--color-done: light-dark(#82bdf7, #1d5a94);
 	--color-planned: light-dark(#b3b8fa, #4a4a96);
+	--color-vivid-done: light-dark(#0060ff, #0060ff);
+	--color-vivid-planned: light-dark(#deeaff, #0b295a);
+	--color-on-vivid-planned: light-dark(#0048bf, #9ec3ff);
+	--color-vivid-tail: light-dark(#93bcfe, #073e98);
 }
 
 [data-theme="mint"] {
@@ -50,6 +54,10 @@
 	--color-on-accent: light-dark(#ffffff, #06241a);
 	--color-done: light-dark(#6eddaf, #17654a);
 	--color-planned: light-dark(#7fdbe3, #195d6b);
+	--color-vivid-done: light-dark(#00805c, #00805c);
+	--color-vivid-planned: light-dark(#deeeea, #0a3327);
+	--color-on-vivid-planned: light-dark(#006045, #9ecfc1);
+	--color-vivid-tail: light-dark(#94caba, #06503b);
 }
 
 [data-theme="ember"] {
@@ -59,6 +67,10 @@
 	--color-on-accent: light-dark(#ffffff, #2e1405);
 	--color-done: light-dark(#f9ab73, #8a4216);
 	--color-planned: light-dark(#f7cf78, #6f5412);
+	--color-vivid-done: light-dark(#c44400, #c44400);
+	--color-vivid-planned: light-dark(#f7e7de, #48200b);
+	--color-on-vivid-planned: light-dark(#933300, #e9b89e);
+	--color-vivid-tail: light-dark(#e7b092, #772e07);
 }
 
 /* ---------------- Shared by all themes ---------------- */
@@ -90,6 +102,11 @@
 	--color-cell-empty-end: light-dark(#e7e9ee, #2a2d33);
 	--color-cell-log: light-dark(#1c1c1c, #ffffff);
 	--color-cell-plan: light-dark(#3f4248, #d5d9df);
+
+	/* The Vivid skin (A-24); its fills are in the themes' blocks */
+	--color-on-vivid-done: light-dark(#ffffff, #ffffff);
+	--color-vivid-highlight: light-dark(#ffffff61, #ffffff61);
+	--color-vivid-line: light-dark(#dfe3e9, #2b2f35);
 
 	--shadow-container: 0 0.5rem 2rem light-dark(#00000029, #00000099);
 	--color-cell-shadow: light-dark(#00000033, #00000080);

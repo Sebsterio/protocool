@@ -12,3 +12,10 @@ it("A-20: a cell is one line's height taller for each line", () => {
 	expect([1, 2, 3].map((lines) => trackerSizes(100, lines).cellHeight)).toEqual([36, 54, 72]);
 	expect(trackerSizes(100, 2).lines).toBe(2);
 });
+
+it("T-23: Vivid's columns are 102 px, and 146 px on a wide screen, and Classic's stay 90 px", () => {
+	expect(trackerSizes(100, 1, "vivid")).toMatchObject({ cellWidth: 102, cellHeight: 54 });
+	expect(trackerSizes(100, 1, "vivid", true)).toMatchObject({ cellWidth: 146, cellHeight: 60 });
+	expect(trackerSizes(50, 1, "vivid", true).cellWidth).toBe(73);
+	expect(trackerSizes(100, 1, "classic", true).cellWidth).toBe(90);
+});

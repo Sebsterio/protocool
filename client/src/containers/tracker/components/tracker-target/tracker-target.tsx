@@ -1,11 +1,19 @@
 import type { PageMenu } from "@/contexts/modal";
 import type { Target } from "@/data/protocol-targets";
+import type { CSSProperties } from "react";
 
 import Icon from "@/components/icon";
 
 import { getTargetIcon } from "@/assets/icons/target-icons";
+import type { TargetIcon } from "@/assets/icons/target-icons";
 
 import "./tracker-target.scss";
+
+// For a skin that draws the icon as a mask, in a colour of its own (ADR 0040)
+const iconStyles = ({ url, size }: TargetIcon): CSSProperties & Record<`--${string}`, string> => ({
+	"--icon-image": `url("${url}")`,
+	"--icon-size": size ?? "100%",
+});
 
 export interface TrackerTargetProps {
 	protocolId: string;
@@ -36,6 +44,7 @@ export const TrackerTarget = ({
 	onFocus,
 }: TrackerTargetProps) => {
 	const { id, icon, name } = target;
+	const iconImage = icon && getTargetIcon(icon);
 
 	let nameClass = "tracker-target__name";
 	if (icon) nameClass += " tracker-target__name--small";
@@ -60,9 +69,9 @@ export const TrackerTarget = ({
 					: () => openModal({ mode: "protocol-target", protocolId, targetId: id })
 			}
 		>
-			{icon && (
-				<span className="tracker-target__icon">
-					<Icon {...getTargetIcon(icon)} alt="" />
+			{iconImage && (
+				<span className="tracker-target__icon" style={iconStyles(iconImage)}>
+					<Icon {...iconImage} alt="" />
 				</span>
 			)}
 
