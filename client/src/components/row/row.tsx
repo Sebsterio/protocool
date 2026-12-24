@@ -7,22 +7,13 @@ import "./row.scss";
 interface RowProps {
 	children?: ReactNode;
 	wrap?: boolean;
-	spread?: boolean;
-	stretch?: boolean;
 	center?: boolean;
-	even?: boolean;
 }
 
 export const Row = (props: RowProps) => {
 	const { children } = props;
 
-	const classes = getClassNamesFromProps("row", props, [
-		"wrap",
-		"spread",
-		"stretch",
-		"center",
-		"even",
-	]);
+	const classes = getClassNamesFromProps("row", props, ["wrap", "center"]);
 
 	return <div className={classes}>{children}</div>;
 };

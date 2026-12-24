@@ -103,7 +103,6 @@ export const LevelsSection = ({
 							<LevelButton
 								key={lvl.id}
 								label={lvl.label}
-								intensity={lvl.intensity}
 								recovery={lvl.recovery}
 								state={stateOf(lvl.id)}
 								onTap={() =>

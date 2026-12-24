@@ -136,6 +136,15 @@ export class EntryModal {
 		await expect(recovery).toBeInViewport();
 	}
 
+	/** The levels keep their width as Custom's inputs take their place, so they slide out completely (M-15). */
+	async expectLevelsSlideWhole() {
+		const levels = this.levelGroup.locator(".entry-level__panel").first();
+		const width = () => levels.evaluate((e) => e.getBoundingClientRect().width);
+		const before = await width();
+		await this.openCustom();
+		expect(await width()).toBeCloseTo(before, 0);
+	}
+
 	async fillIntensity(value) {
 		await this.dialog.getByLabel("Intensity", { exact: true }).fill(String(value));
 	}
@@ -174,6 +183,25 @@ export class EntryModal {
 		await label.evaluate((e) => (e.textContent = "Repetitions until failure"));
 		expect(await label.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
 		await this.expectRows();
+	}
+
+	/** Details is to the left of Notes, which is above Level (M-27); or else all three are in one column. */
+	async expectSections(wide) {
+		const box = (name) =>
+			this.dialog
+				.locator("section")
+				.filter({ has: this.page.getByRole("heading", { name, exact: true }) })
+				.boundingBox();
+		const [notes, details, level] = await Promise.all([box("Notes"), box("Details"), box("Level")]);
+		if (wide) {
+			expect(details.x + details.width).toBeLessThan(notes.x);
+			expect(level.x).toBe(notes.x);
+			expect(level.y).toBeGreaterThan(notes.y + notes.height);
+		} else {
+			expect(details.x).toBe(notes.x);
+			expect(details.y).toBeGreaterThan(notes.y + notes.height);
+			expect(level.y).toBeGreaterThan(details.y + details.height);
+		}
 	}
 
 	async expectRows() {

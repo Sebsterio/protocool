@@ -8,19 +8,7 @@
 		flex-wrap: wrap;
 	}
 
-	&--spread {
-		justify-content: space-between;
-	}
-
-	&--stretch {
-		justify-content: stretch;
-	}
-
 	&--center {
 		justify-content: center;
-	}
-
-	&--even {
-		justify-content: space-evenly;
 	}
 }

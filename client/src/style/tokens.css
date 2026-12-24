@@ -97,8 +97,6 @@
 	--color-error-border: light-dark(#d60000, #f06a6a);
 	--color-error-surface: light-dark(#ffd6d6, #471717);
 	--color-toggle-thumb: light-dark(#242424, #e8eaed);
-	--color-level-border: light-dark(#d92626, #e86f6f);
-	--color-level-selected: light-dark(#fae2e2, #4d2626);
 
 	/* A cell's text can be on any cell: done, planned, a recovery tail or empty (T-7, T-8) */
 	--color-cell-empty: light-dark(#e1e3e9, #25282d);
