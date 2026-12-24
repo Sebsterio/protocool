@@ -1,1 +1,1 @@
-export { default } from "./statistics.page";
+export { default } from "./statistics.container";

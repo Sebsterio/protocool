@@ -32,3 +32,18 @@ export const addDays = (localDate: string, days: number): string => {
 export const daysBetween = (from: string, to: string): number =>
 	// Rounded: a day on which the clocks change is an hour longer or shorter
 	Math.round((fromLocalDate(to).getTime() - fromLocalDate(from).getTime()) / 86_400_000);
+
+/** The parts of a `YYYY-MM-DD` date, in English as in the rest of the app: ["Wed", "Dec", "23", "2026"]. */
+const partsOf = (localDate: string) => fromLocalDate(localDate).toDateString().split(" ");
+
+/** "23 Dec", and "23 Dec 2025" when it isn't in the year of `today`. */
+export const formatDay = (localDate: string, today: string): string => {
+	const [, month, day, year] = partsOf(localDate);
+	return `${Number(day)} ${month}${localDate.slice(0, 4) === today.slice(0, 4) ? "" : ` ${year}`}`;
+};
+
+/** "Wed 23 Dec". */
+export const formatWeekday = (localDate: string): string => {
+	const [weekday, month, day] = partsOf(localDate);
+	return `${weekday} ${Number(day)} ${month}`;
+};

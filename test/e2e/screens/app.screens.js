@@ -8,6 +8,7 @@ import { ApiLog } from "../pages/network.js";
 import { ProtocolEditor } from "../pages/protocol-editor.js";
 import { ProtocolsPage } from "../pages/protocols.js";
 import { SettingsPage } from "../pages/settings.js";
+import { StatisticsPage } from "../pages/statistics.js";
 import { TrackerDays } from "../pages/tracker-days.js";
 import { TrackerPage } from "../pages/tracker.js";
 
@@ -423,9 +424,7 @@ test.describe("Guest", () => {
 	});
 
 	test("#85: Statistics", async ({ page }) => {
-		const app = new App(page);
-		await app.goTo("Statistics");
-		await app.expectComingSoon();
-		await app.capture("statistics");
+		await new StatisticsPage(page).open();
+		await new App(page).capture("statistics");
 	});
 });

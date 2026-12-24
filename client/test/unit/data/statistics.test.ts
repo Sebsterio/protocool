@@ -85,3 +85,12 @@ it("S-8: leaves out an entry whose target is in no protocol and has no record", 
 	await db.archivedTargets.clear();
 	expect((await read()).dates).toEqual(["2026-12-04"]);
 });
+
+it("S-8: without a saved protocol, the archived targets and their entries are still there", async () => {
+	await deleteTargetFrom(ID_A, TARGET_X);
+	await db.protocols.clear();
+	const { protocol, archived, entries } = await readStatistics();
+	expect(protocol).toBeNull();
+	expect(archived.map((a) => a.target.id)).toEqual([TARGET_X]);
+	expect(entries.map(({ date }) => date)).toEqual(["2026-12-05"]);
+});

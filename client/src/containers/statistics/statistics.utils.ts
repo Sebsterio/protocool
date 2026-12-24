@@ -8,6 +8,8 @@ import { addDays, daysBetween, fromLocalDate } from "@/utils/date";
 const CHART_DAYS = 14;
 const CHART_WEEKS = 8;
 const CALENDAR_WEEKS = 5;
+/** The highest values' last 8 weeks (S-6). */
+export const HIGHEST_DAYS = 7 * CHART_WEEKS;
 
 /** `count` days in a row, the last one being `end`. */
 const daysUpTo = (end: string, count: number) =>
@@ -199,7 +201,7 @@ export function getHighest(
 	today: string
 ): Highest[] {
 	const logs = logsByDate(entries, target);
-	return daysUpTo(today, CHART_WEEKS * 7).flatMap((date) => {
+	return daysUpTo(today, HIGHEST_DAYS).flatMap((date) => {
 		const values = (logs.get(date) ?? []).flatMap((line) => valueOf(line, metric) ?? []);
 		return values.length ? [{ date, value: Math.max(...values) }] : [];
 	});

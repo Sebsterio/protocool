@@ -1,0 +1,326 @@
+@use "@/style/library" as *;
+
+$chart-height: 11.25rem;
+$weak-text: 0.875rem;
+$small-text: 0.8125rem;
+
+.statistics {
+	&__row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: $spacing-xl $sizing-3xl;
+		margin-top: $spacing-l;
+	}
+
+	&__section {
+		flex: 1 1 20rem;
+		min-width: 0;
+		padding-top: $spacing-m;
+		border-top: 1px solid var(--color-border-weak);
+
+		h3,
+		h4 {
+			margin: 0;
+			font-size: 1.125rem;
+			font-weight: 600;
+		}
+
+		h4 {
+			font-size: 1rem;
+			font-weight: 500;
+		}
+	}
+
+	&__row + &__section {
+		margin-top: $spacing-xl;
+	}
+
+	&__chart {
+		flex: 1 1 20rem;
+		min-width: 0;
+	}
+
+	&__bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: $spacing-xs $spacing-l;
+		min-height: 2.75rem;
+	}
+
+	&__menu {
+		flex: 0 1 19rem;
+		display: flex;
+		align-items: center;
+		gap: $spacing-s;
+		min-width: 0;
+
+		select {
+			flex: 1 1 0;
+			min-width: 0;
+			height: 2.75rem;
+			padding: 0 $spacing-s;
+			border-radius: $radius-field;
+			background-color: var(--color-surface-input);
+		}
+	}
+
+	&__readout {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 $spacing-s;
+		margin: $spacing-xxs 0 0;
+	}
+
+	&__value {
+		color: var(--color-text-strong);
+		font-size: 2rem;
+		font-weight: 300;
+		line-height: 1.3;
+
+		&--large {
+			font-size: 3.5rem;
+			line-height: 1.1;
+		}
+	}
+
+	&__note {
+		margin: $spacing-s 0 0;
+		color: var(--color-text-weak);
+		font-size: $weak-text;
+		overflow-wrap: anywhere;
+	}
+}
+
+.calendar {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	margin-top: $spacing-m;
+	font-size: $weak-text;
+	text-align: center;
+
+	// The reset gives every element a size of its own
+	* {
+		font-size: inherit;
+	}
+
+	&__weekday {
+		color: var(--color-text-weak);
+	}
+
+	&__day {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 2.25rem;
+		border: 1px solid transparent;
+		border-radius: 4px;
+
+		&--trained {
+			color: var(--color-on-accent);
+			background-color: var(--color-accent);
+		}
+
+		&--recovering {
+			background-color: var(--color-accent-soft);
+		}
+
+		&--none {
+			border: 1px dashed var(--color-border);
+		}
+
+		&--future {
+			color: var(--color-text-weak);
+		}
+
+		&--today {
+			font-weight: 700;
+			text-decoration: underline;
+		}
+	}
+
+	&__legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: $spacing-xxs $spacing-m;
+		margin: $spacing-s 0 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			font-size: $weak-text;
+			display: flex;
+			align-items: center;
+			gap: $spacing-xxs;
+		}
+	}
+
+	&__key {
+		width: 0.875rem;
+		height: 0.875rem;
+		border-radius: 3px;
+	}
+}
+
+.choice {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+
+	&__button {
+		max-width: 100%;
+		min-height: 2.75rem;
+		padding: 0 $spacing-m;
+		overflow-wrap: anywhere;
+		border: 1px solid var(--color-border-weak);
+		border-radius: $radius-pill;
+		background: transparent;
+		cursor: pointer;
+
+		&[aria-pressed="true"] {
+			color: var(--color-accent);
+			border-color: var(--color-accent);
+			background: var(--color-accent-soft);
+		}
+	}
+}
+
+.chart {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: $spacing-xs;
+	margin-top: $spacing-m;
+	color: var(--color-text-weak);
+	font-size: $small-text;
+
+	* {
+		font-size: inherit;
+	}
+
+	// The labels are centred on the lines
+	&__scale {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		min-width: 2rem;
+		height: calc($chart-height + 1.2em);
+		margin: -0.6em 0;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
+	}
+
+	&__plot {
+		position: relative;
+		display: flex;
+		height: $chart-height;
+		border-bottom: 1px solid var(--color-border);
+		background:
+			linear-gradient(var(--color-border-weak) 0 0) top / 100% 1px no-repeat,
+			linear-gradient(var(--color-border-weak) 0 0) center / 100% 1px no-repeat;
+	}
+
+	&__axis {
+		grid-column: 2;
+		display: flex;
+		padding-top: $spacing-xxs;
+		text-align: center;
+		white-space: nowrap;
+
+		span {
+			flex: 1 1 0;
+			display: flex;
+			justify-content: center;
+			min-width: 0;
+		}
+
+		&--spread {
+			justify-content: space-between;
+
+			span {
+				flex: none;
+			}
+		}
+	}
+
+	&__column {
+		flex: 1 1 0;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		min-width: 0;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+
+		&--picked {
+			background: var(--color-border-weak);
+		}
+
+		> * {
+			width: 58%;
+			max-width: 1.5rem;
+		}
+	}
+
+	&__track {
+		display: flex;
+		align-items: flex-end;
+		height: 100%;
+		border-radius: 4px 4px 0 0;
+		background: var(--color-accent-soft);
+	}
+
+	&__bar {
+		width: 100%;
+		border-radius: 4px 4px 0 0;
+		background: var(--color-accent);
+	}
+
+	&__line {
+		@include position-absolute-stretch;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+
+		polyline {
+			fill: none;
+			stroke: var(--color-accent);
+			stroke-width: 2;
+			stroke-linejoin: round;
+			stroke-linecap: round;
+			vector-effect: non-scaling-stroke;
+		}
+	}
+
+	&__point {
+		position: absolute;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		margin: -0.75rem 0 0 -0.75rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	&__dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--color-accent);
+		box-shadow: 0 0 0 2px var(--color-background);
+	}
+
+	&__point--picked &__dot {
+		width: 0.75rem;
+		height: 0.75rem;
+	}
+}

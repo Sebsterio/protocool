@@ -35,7 +35,12 @@ export const readStatistics = (database: AppDatabase = db): Promise<StatisticsDa
 			const ids = [...(protocol?.targets ?? []), ...records.map(({ target }) => target)].map(
 				({ id }) => id
 			);
-			const entries = (await database.entries.where("targetId").anyOf(ids).toArray())
+			// One query each: `anyOf` reads row by row, which is slow after years of entries
+			const rows = await Promise.all(
+				ids.map((id) => database.entries.where("targetId").equals(id).toArray())
+			);
+			const entries = rows
+				.flat()
 				.flatMap(({ deleted, data }) => (!deleted && data ? [data] : []))
 				.sort((a, b) => a.date.localeCompare(b.date));
 
