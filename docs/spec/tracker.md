@@ -7,29 +7,31 @@
   is clicked: the click opens the day that was clicked. *(derived)*
 - **T-3** The timeline scrolls horizontally without end, in both directions.
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
-  the target's icon and name. *(derived)* The column has two states: narrow, the default, where a target with an icon
-  shows its name only on hover, and expanded, where every name shows next to its icon. The corner cell above the row
-  headers holds the button that switches between them; its icon is two chevrons that point apart (expand) or at each
-  other (collapse) (user, 2026-12-23). The state is kept on the device (A-13). An expanded column is at most 30% of the
-  screen's width or 250 px, whichever is lower, and its icons have 70% of their size in the narrow one. (user,
-  2026-12-22) It is no wider than its longest name needs; a longer name wraps, and is cut after three lines. The day in
-  the middle stays there when the column changes. *(the last two sentences are derived)*
-  Assistive technology always gets the name (user, 2026-12-14).
+  the target's icon and name. *(derived)* The column has two states: narrow, the default, and expanded, where every
+  name shows next to its icon. In the narrow one, the cell height (A-20) decides when a target with an icon shows its
+  name (user, 2026-12-24): at height 1 never, at heights 2 and 3 on hover, when the icon shrinks to make room, and for
+  the selected cell's row as T-17 says. The corner cell above the row headers holds the button that switches between
+  them; its icon is two chevrons that point apart (expand) or at each other (collapse) (user, 2026-12-23). The state is
+  kept on the device (A-13). An expanded column is at most 30% of the screen's width or 250 px, whichever is lower, and
+  its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a
+  longer name wraps, and is cut after three lines. The day in the middle stays there when the column changes. *(the
+  last two sentences are derived)* Assistive technology always gets the name (user, 2026-12-14).
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's pick mode (D-1), row headers do
   nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. (user, 2026-12-14; *the names and the focus
   are derived*)
-- **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the cells
-  and the sync status. The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up and
-  down between row headers, in all four directions between cells. A cell that is out of view, or partly, scrolls into
-  view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is
-  derived)* At the first and the last row the focus stays. Tab returns to the row header or cell that had the focus
-  last. When that cell's day isn't in full view, Tab goes to the same row on today or, when today isn't either, on the
-  first day that is. When the focused cell is scrolled so far away that it is no longer drawn, the grid takes the
-  focus, and an arrow key goes to the cell that Tab would. For assistive technology, the row headers are a toolbar and
-  the cells a grid with a row per target.
+- **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the
+  cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space count as a press (T-14). The row
+  headers are one Tab stop and so are the cells: inside them the arrow keys move, up and down between row headers, in
+  all four directions between cells. A cell that is out of view, or partly, scrolls into view, as far as needed and no
+  further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is derived)* At the first and the
+  last row the focus stays. Tab returns to the row header or cell that had the focus last. When that cell's day isn't
+  in full view, Tab goes to the same row on today or, when today isn't either, on the first day that is. When the
+  focused cell is scrolled so far away that it is no longer drawn, the grid takes the focus, and an arrow key goes to
+  the cell that Tab would. For assistive technology, the row headers are a toolbar and the cells a grid with a row per
+  target.
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;
@@ -45,8 +47,8 @@
 
   The button opens a small panel that explains the status and, except in guest mode, offers **Sync now**. Escape, a
   click outside and moving the focus elsewhere close it. The button's name says the status, for assistive technology.
-  The grid can scroll its last row clear of the button. On a phone, the Undo toast (M-17) can cover the button while it
-  shows.
+  The grid can scroll its last row clear of the button. While the quick bar shows, the button and any toast sit above
+  it, and a toast covers the button entirely (user, 2026-12-24).
 
 ## Cells
 - **T-6** Every cell with a level has a background colour, which shows the level's state: the theme's done colour or
@@ -58,16 +60,46 @@
   entry's cell, in its colour, and fades with distance to the colour of an empty cell. A planned level's tail differs
   from a done level's tail in the same way their cells differ.
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
-  Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4,
-  M-21) shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for
-  plans. At most 3 lines show; when there are more, "…" is appended. *(revisit after v1)* An entry with no lines
-  shows no text. *(derived)*
+  Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4, M-21)
+  shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for plans. As
+  many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the pill's bottom
+  right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the number of hidden
+  lines, such as "+2", because "…" already ends a cut line. *(derived)* An entry with no lines shows no text.
+  *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
   between tails in the same state, the one with the most recovery left wins. On a tie, the most recent entry's tail wins.
   *(the tie is today)*
+- **T-13** The coloured box inside a cell is its *pill*. An entry with a note shows a speech bubble in the pill's top
+  right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)*
+
+## Selecting a cell
+- **T-14** A press on a cell that isn't selected selects it, and a press on the selected cell opens the Entry modal. At
+  most one cell is selected. A long press shows a toast that says which kind it was: on the selected cell or on another
+  one. The toasts are for development; what each of the three does (the second press and the two long presses) becomes
+  a setting later. (user, 2026-12-24) *(everything below is derived)* The second press can come at any time, so
+  selecting never waits for a double press. A press is long after half a second, and moving the finger to scroll
+  cancels it. A long press doesn't also count as a press, and doesn't change the selection.
+- **T-15** The selection ends with Escape, a press outside the grid, a move of the focus to another cell with the arrow
+  keys, and when the Entry modal closes. Tab keeps it and goes to the quick bar. (user, 2026-12-24) *(everything below
+  is derived)* The arrow keys don't select the cell they go to. A press on the dates or on the empty space beside the
+  cells also ends the selection, because on a phone the grid fills the page. A press on the quick bar, a toast or the
+  sync status doesn't. A press on a row header ends it and opens the target's editor (T-5). In Duplicate's pick mode a
+  press picks the destination at once and nothing is selected (D-1). Leaving the Tracker ends the selection.
+- **T-16** The selected cell's pill grows over part of its neighbours: to 1.5 times the cell's width and height, and
+  further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of the
+  screen. The 1.5 and the 25% are each one value in the code. (user, 2026-12-24) *(everything below is derived)* Where
+  25% of the screen is less than 1.5 times the cell, as for the width on a phone, the 1.5 wins. An entry with many
+  lines can cover all of the cell below it. What still doesn't fit is cut and signed as in T-8. The pill stays below
+  the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. Nothing
+  is animated when the device asks for reduced motion.
+- **T-17** The selected cell's row header grows in height, and its date in width, by the same 1.5, over part of their
+  neighbours. In the narrow sidebar, that row header shows the target's name under its icon at cell heights 2 and 3,
+  and at height 1 on hover. (user, 2026-12-24) What hover does, the keyboard's focus does too. *(today)*
+- **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
+  *(derived)*
 
 ## Entry modal
-Clicking a cell opens the Entry modal for that target and day.
+A press on the selected cell opens the Entry modal for that target and day (T-14).
 
 Header and notes:
 - **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise.
@@ -194,21 +226,35 @@ Buttons:
   Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes
   nothing and the toast says so. *(derived from M-17)*
 
-## Quick level *(later)*
-Sets a level from the grid without opening the modal.
-- **Q-1** Quick level is a Tracker mode. While it is on, a click on a cell applies Q-2 to Q-4 instead of opening the
-  Entry modal. A toggle on the tracker turns it on and off, and Escape also turns it off. *(the toggle and Escape are
-  derived)* (A double click would delay every single click, and a long press fights scrolling on touch screens; a mode
-  also works from the keyboard.)
-- **Q-2** On a today or past cell with a planned level, it marks the level done.
-- **Q-3** On any other cell (no level, or a done level), it steps through the target's levels in order, then back to
-  none. The new level is done on today or a past day, and planned on a future day. *(derived: the return to none, and
-  the day rule)*
-- **Q-4** On a future cell with a planned level, it steps to the next level, because the level can't be marked done.
-  *(derived)*
-- **Q-5** Lines and notes stay as they are.
+## Quick bar
+A bar with quick actions for the selected cell.
+- **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection
+  ends. On a wide screen it has a maximum width and is centred. It holds three actions: **Done**, **Level** and
+  **Input**, each an icon with its name. (user, 2026-12-24) An action leaves the cell selected. *(derived)*
+- **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
+  a future day (M-8, M-12). A toast with **Undo** follows, as after Delete (M-17). (user, 2026-12-24) It is also
+  disabled when there is nothing left to set. *(derived)*
+- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-15, M-23), without the
+  Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
+  saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
+  Lines and notes stay as they are, and a back button on the left returns without a change. *(derived)*
+- **Q-9** **Input** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the far
+  left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
+  actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a
+  past day, and is unticked and disabled on a future one (M-8). The metrics start at their default values. Input is
+  disabled for a target without metrics and for an entry that already has 20 lines (M-4).
+- **Q-10** Escape first brings the quick actions back, and then ends the selection. The bar stays above a phone's
+  on-screen keyboard. *(derived)*
+- **Q-11** A quick action changes the entry as it is at that moment, also when it changed elsewhere since the cell was
+  selected, so it never warns as in M-24. Undo follows M-17: if something newer has replaced the change, it writes
+  nothing and the toast says so. *(derived)*
+
+## Quick level mode *(retired)*
+Replaced by the quick bar (Q-8) (user, 2026-12-24). It was a Tracker mode in which a click on a cell set its level.
+- **Q-1** to **Q-5** *(retired)*
 
 ## Open questions
-- None for v1. *(later)* T-8's value format, in another epic.
+- What the second press and the long presses can be set to do (T-14), and how the keyboard does what a long press does.
+- *(later)* T-8's value format, in another epic.
 - Settled elsewhere: switching protocols keeps every entry, and each protocol's targets have their own history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.
