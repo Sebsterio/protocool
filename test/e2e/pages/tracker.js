@@ -317,6 +317,48 @@ export class TrackerPage {
 		await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	}
 
+	// ---------------- Quick bar (Q-6 to Q-11) ----------------
+
+	get quickBar() {
+		return this.page.getByRole("region", { name: /^Quick actions: / });
+	}
+
+	quickButton(name) {
+		return this.quickBar.getByRole("button", { name, exact: true });
+	}
+
+	quickLevel(label) {
+		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
+		return this.quickBar.getByRole("button", { name: new RegExp(`^${label} Recovery:`) });
+	}
+
+	quickInput(label) {
+		return this.quickBar.getByLabel(label, { exact: true });
+	}
+
+	get undoButton() {
+		return this.page.getByRole("button", { name: "Undo" });
+	}
+
+	/** The places of the bar, the sync status' button and the toast, once they no longer move. */
+	async bottomBoxes() {
+		await this.quickBar.evaluate((bar) =>
+			Promise.all(bar.getAnimations().map((animation) => animation.finished))
+		);
+		const box = (selector) =>
+			this.page.evaluate((selector) => {
+				const rect = globalThis.document.querySelector(selector)?.getBoundingClientRect();
+				if (!rect) return null;
+				const { left, right, top, bottom } = rect;
+				return { left, right, top, bottom };
+			}, selector);
+		return {
+			bar: await box(".quick-bar"),
+			sync: await box(".sync-status__toggle"),
+			toast: await box(".toast"),
+		};
+	}
+
 	// Number of cells with an exercise logged, across all rendered days
 	activityCount() {
 		return this.page.locator(".pill--activity");

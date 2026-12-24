@@ -203,6 +203,12 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
 	expect(await violatedRules(page, "tracker-selected")).toEqual([]);
+	const tracker = new TrackerPage(page);
+	await tracker.quickButton("Input").click();
+	expect(await violatedRules(page, "quick-bar-input")).toEqual([]);
+	await tracker.quickButton("Discard line").click();
+	await tracker.quickButton("Level").click();
+	expect(await violatedRules(page, "quick-bar-level")).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {

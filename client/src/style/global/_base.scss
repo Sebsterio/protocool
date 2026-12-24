@@ -5,6 +5,16 @@ body,
 	height: 100vh;
 }
 
+// How much of the page's bottom the tracker's quick bar takes, for what makes room for it (T-11, Q-6)
+body {
+	--quick-bar-height: 0rem;
+
+	// The pill too: it scrolls clear of the bar as it is selected, when the bar still loads
+	&:has(.quick-bar, .pill--selected) {
+		--quick-bar-height: 5.5rem;
+	}
+}
+
 html {
 	background-color: var(--color-background);
 	color: var(--color-text);

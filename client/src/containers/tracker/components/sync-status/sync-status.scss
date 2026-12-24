@@ -5,7 +5,7 @@
 .sync-status {
 	position: absolute;
 	right: 1.5rem;
-	bottom: 1.5rem;
+	bottom: calc(1.5rem + var(--quick-bar-height)); // above the quick bar (T-11)
 	z-index: 999; // above the grid's target column, which has the same and comes first
 	display: flex;
 	flex-direction: column-reverse; // the panel comes after its button, for the keyboard

@@ -26,8 +26,9 @@ interface LevelsSectionProps {
 	level: EntryLevel | null;
 	/** Whether the target still has the snapshot's level (M-21); a custom level has none. */
 	known: boolean;
-	logging: boolean;
-	setLogging: (logging: boolean) => void;
+	/** The Planning / Logging switch, which the quick bar doesn't have (Q-8). */
+	logging?: boolean;
+	setLogging?: (logging: boolean) => void;
 	custom: CustomInputs;
 	setCustom: (custom: CustomInputs) => void;
 	/** Sets a level from its button, the planned one marked done, or none (M-14), saves and closes (M-12, M-23). */
@@ -64,7 +65,7 @@ export const LevelsSection = ({
 
 	return (
 		<div className="entry-level" role="group" aria-label="Level">
-			{day === "today" && (
+			{day === "today" && setLogging && (
 				<div className="entry-level__switch">
 					<span aria-hidden="true">Planning</span>
 					<button

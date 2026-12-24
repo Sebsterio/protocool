@@ -98,7 +98,7 @@ async function replaceEntry(
 	targetId: string,
 	entry: EntryData | null,
 	replaced: EntryData | undefined
-): Promise<SaveResult> {
+): Promise<Extract<SaveResult, { status: "written" }>> {
 	const hlc = await putEntry(database, date, targetId, entry);
 	return { status: "written", stamp: { hlc, deleted: !entry }, replaced };
 }
@@ -148,6 +148,24 @@ export const restoreEntry = (
 		const { entry: replaced, stamp } = await readEntry(date, targetId, database);
 		if (!isSameVersion(stamp, expected)) return { status: "changed", stamp };
 		if (!entry && !holdsEntry(stamp)) return { status: "nothing-to-write" };
+		return replaceEntry(database, date, targetId, entry, replaced);
+	});
+
+/**
+ * Changes the cell's entry as it is now, and not as the user saw it, so nothing is lost and it never asks (Q-11).
+ * `change` gets an entry that holds nothing for an empty cell, and returns null when there is nothing to change.
+ */
+export const updateEntry = (
+	date: string,
+	targetId: string,
+	change: (entry: EntryData) => EntryData | null,
+	database: AppDatabase = db
+): Promise<Exclude<SaveResult, { status: "changed" }>> =>
+	write(database, async () => {
+		const { entry: replaced } = await readEntry(date, targetId, database);
+		const changed = change(replaced ?? { date, targetId, details: [], level: null });
+		const entry = storedForm(date, targetId, changed);
+		if (!changed || (!entry && !replaced)) return { status: "nothing-to-write" };
 		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 

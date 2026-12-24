@@ -4,6 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { isSameCell } from "./tracker.utils";
 
+/** What the quick bar shows (Q-6, Q-8, Q-9). */
+export type QuickView = "actions" | "level" | "input";
+
 /** A press on these doesn't end the selection (T-15). The table marks its cells as grid cells. */
 const KEEPS_SELECTION = "[role=gridcell], .quick-bar, .sync-status, .toast, .alert, .modal";
 
@@ -14,6 +17,7 @@ const KEEPS_SELECTION = "[role=gridcell], .quick-bar, .sync-status, .toast, .ale
 export function useSelection() {
 	const { view, openCell, cancelOpening } = useModal();
 	const [selected, setSelected] = useState<CellRef | null>(null);
+	const [quickView, setQuickView] = useState<QuickView>("actions");
 	// The same state, already before it renders: the second press of a double click must open the cell
 	const latest = useRef<CellRef | null>(null);
 	const select = useCallback(
@@ -22,6 +26,7 @@ export function useSelection() {
 			cancelOpening();
 			latest.current = cell;
 			setSelected(cell);
+			setQuickView("actions");
 		},
 		[cancelOpening]
 	);
@@ -61,7 +66,10 @@ export function useSelection() {
 			if (!isKept) select(null);
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") select(null);
+			if (e.key !== "Escape") return;
+			// Back to the quick actions first (Q-10)
+			if (quickView === "actions") select(null);
+			else setQuickView("actions");
 		};
 		document.addEventListener("click", onClick);
 		document.addEventListener("keydown", onKeyDown);
@@ -69,7 +77,7 @@ export function useSelection() {
 			document.removeEventListener("click", onClick);
 			document.removeEventListener("keydown", onKeyDown);
 		};
-	}, [isActive, select]);
+	}, [isActive, quickView, select]);
 
-	return { selected, pressCell, leaveCell };
+	return { selected, pressCell, leaveCell, quickView, setQuickView };
 }

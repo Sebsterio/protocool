@@ -7,9 +7,9 @@ import { Button, Fieldset, Input, Menu, Row, Separator, Stack, Text } from "@/co
 import { fromLocalDate } from "@/utils/date";
 
 import { DetailsSection, LevelsSection } from "./components";
-import type { CustomInputs } from "./components";
 import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
 import type { Row as LineRow } from "./entry-modal.utils";
+import { useLevelDraft } from "./use-level-draft";
 
 interface EntryModalProps {
 	/** No `entry` means the cell is empty. */
@@ -53,23 +53,11 @@ const EntryModal = ({
 	const [logging, setLogging] = useState(true);
 	const done = doneOn(day, logging);
 
-	// A custom level, or one the target no longer has, opens in Custom, prefilled with its snapshot (M-21)
-	const known = !!level?.levelId && target.levels.some((l) => l.id === level.levelId);
-	const [customOpening] = useState<CustomInputs>(() => ({
-		open: !!level && !known,
-		intensity: level?.intensity,
-		recovery: level?.recovery,
-	}));
-	const [custom, setCustom] = useState(customOpening);
-	// Custom writes a level only once its inputs differ from how they opened (M-15, M-21)
-	const changed =
-		custom.intensity !== customOpening.intensity || custom.recovery !== customOpening.recovery;
-	const customLevel = (): EntryLevel | undefined => {
-		if (!custom.open || !changed) return undefined;
-		const { intensity, recovery } = custom;
-		if (intensity === undefined && recovery === undefined) return undefined;
-		return { intensity: intensity ?? 0, recovery: recovery ?? 0, done };
-	};
+	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = useLevelDraft(
+		target,
+		level,
+		done
+	);
 
 	// The entry as the modal holds it; `chosen` is a level just tapped, or null from Clear level
 	const build = (chosen?: EntryLevel | null): EntryData => {
@@ -142,11 +130,8 @@ const EntryModal = ({
 					<LevelsSection
 						{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
 						onTap={submit}
-						onCustom={() => {
-							if (custom.open && changed) submit();
-							else setCustom({ ...custom, open: !custom.open });
-						}}
-						onDiscard={() => setCustom({ ...customOpening, open: false })}
+						onCustom={() => pressCustom(submit)}
+						onDiscard={discardCustom}
 					/>
 				</Stack>
 			</Menu>
