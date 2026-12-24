@@ -207,7 +207,7 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	const selected = "standard-core > .pill__details";
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
 	const tracker = new TrackerPage(page);
-	await tracker.pressQuick(tracker.quickButton("Input"));
+	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 	expect(await violatedRules(page, "quick-bar-input", selected)).toEqual([]);
 	await tracker.pressQuick(tracker.quickButton("Discard line"));
 	await tracker.pressQuick(tracker.quickButton("Level"));

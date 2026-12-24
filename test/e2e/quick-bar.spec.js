@@ -26,7 +26,7 @@ for (const viewport of [
 		await page.setViewportSize(viewport);
 		await openAsGuest(page);
 		await days.press("chest", 0);
-		await tracker.pressQuick(tracker.quickButton("Input"));
+		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 		await tracker.pressQuick(tracker.quickButton("OK"));
 		await days.expectLines("chest", 0, [["plan", "1-10-20"]]);
 
@@ -78,7 +78,7 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	// Tab goes from the cell to the bar
 	await expect(tracker.quickButton("Move")).toBeVisible();
 	await page.keyboard.press("Tab");
-	for (const name of ["Move", "Duplicate", "Edit", "Done"]) {
+	for (const name of ["Clear", "Move", "Duplicate", "Edit", "Done"]) {
 		await expect(tracker.quickButton(name)).toBeFocused();
 		if (name !== "Done") await page.keyboard.press("Tab");
 	}
@@ -97,20 +97,20 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await page.keyboard.type("12");
 	await page.keyboard.press("Enter");
 	await days.expectLines("arms", 0, [["plan", "1-12-20"]]);
-	await expect(tracker.quickButton("Input")).toBeFocused();
+	await expect(tracker.quickButton("Log/Plan")).toBeFocused();
 
 	// Escape leaves Input first, and then the selection
 	await page.keyboard.press("Enter");
 	await expect(tracker.quickButton("Discard line")).toBeFocused();
 	await page.keyboard.press("Escape");
-	await expect(tracker.quickButton("Input")).toBeFocused();
+	await expect(tracker.quickButton("Log/Plan")).toBeFocused();
 	await page.keyboard.press("Escape");
 	await tracker.expectNoneSelected();
 	await expect(tracker.quickBar).toHaveCount(0);
 	await expect(tracker.todayCell("arms")).toBeFocused();
 });
 
-test("Q-6, Q-9: a double press on Input only opens it", async ({ page }) => {
+test("Q-6, Q-9: a double press on Log/Plan only opens it", async ({ page }) => {
 	const tracker = new TrackerPage(page);
 	await page.setViewportSize({ width: 360, height: 640 });
 	await openAsGuest(page);
@@ -118,7 +118,7 @@ test("Q-6, Q-9: a double press on Input only opens it", async ({ page }) => {
 	await tracker.pressQuick(tracker.quickButton("Level"));
 	await tracker.pressQuick(tracker.quickButton("Back"));
 	await page.waitForTimeout(450);
-	await tracker.quickButton("Input").dblclick();
+	await tracker.quickButton("Log/Plan").dblclick();
 	await expect(tracker.quickButton("OK")).toBeVisible();
 	await new TrackerDays(page).expectEmpty("chest", 0);
 });
@@ -219,3 +219,23 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	await tracker.expectSelected("chest");
 	await expect(tracker.todayCell("chest")).toBeFocused();
 });
+
+for (const [width, fits] of [
+	[320, false],
+	[360, true],
+	[1280, true],
+]) {
+	test(`Q-6: the seven actions ${fits ? "fit in" : "scroll sideways in"} one row, ${width} px wide`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height: 640 });
+		await openAsGuest(page);
+		await tracker.selectToday("chest");
+		await expect(tracker.quickActions).toHaveCount(7);
+		expect(await tracker.quickRow()).toEqual({ isOneRow: true, fits, cut: [] });
+		if (fits) return;
+		await tracker.tabTo(tracker.quickButton("Log/Plan"));
+		await expect(tracker.quickButton("Log/Plan")).toBeInViewport({ ratio: 1 });
+	});
+}

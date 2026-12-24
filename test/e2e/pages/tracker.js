@@ -355,6 +355,10 @@ export class TrackerPage {
 		return this.page.getByRole("region", { name: /^Quick actions: / });
 	}
 
+	get quickActions() {
+		return this.quickBar.getByRole("button");
+	}
+
 	quickButton(name) {
 		return this.quickBar.getByRole("button", { name, exact: true });
 	}
@@ -362,6 +366,19 @@ export class TrackerPage {
 	quickLevel(label) {
 		// eslint-disable-next-line no-restricted-syntax -- #34: a fixed test label, never user input
 		return this.quickBar.getByRole("button", { name: new RegExp(`^${label} Recovery:`) });
+	}
+
+	/** The actions: whether they stand in one row, whether it fits, and the names that don't fit in their button. */
+	quickRow() {
+		return this.quickBar.evaluate((bar) => {
+			const buttons = [...bar.querySelectorAll(".quick-bar__action")];
+			const row = bar.querySelector(".quick-bar__content");
+			return {
+				isOneRow: new Set(buttons.map((button) => button.getBoundingClientRect().top)).size === 1,
+				fits: row.scrollWidth <= row.clientWidth,
+				cut: buttons.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+			};
+		});
 	}
 
 	quickInput(label) {

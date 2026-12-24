@@ -54,6 +54,16 @@
 		height: 100%;
 	}
 
+	// Seven actions fit from 360 px. On a narrower screen, or with larger text, the row scrolls (Q-6)
+	&__content--actions {
+		gap: 3px;
+		margin: 0 (-$spacing-xxs);
+		padding: 0 2px; // room for the focus outline
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
 	&__form {
 		flex: 1 1 auto;
 		min-width: 0;
@@ -72,7 +82,7 @@
 	}
 
 	&__action {
-		flex: 1 1 0;
+		flex: 1 0 46px;
 		display: flex;
 		flex-flow: column nowrap;
 		justify-content: center;
@@ -82,9 +92,19 @@
 		padding: 0;
 		border: 0;
 		border-radius: $radius-field;
+		font-size: 0.65rem;
+		white-space: nowrap;
 		color: var(--color-accent);
 		background: var(--color-accent-soft);
 		cursor: pointer;
+
+		@media (min-width: $screen-s) {
+			font-size: 0.8rem;
+		}
+
+		&:focus-visible {
+			outline-offset: -2px;
+		}
 
 		&[aria-disabled] {
 			color: var(--color-text-weak);
@@ -94,8 +114,8 @@
 	}
 
 	&__icon {
-		width: 1.75rem;
-		height: 1.75rem;
+		width: 1.5rem;
+		height: 1.5rem;
 		fill: currentcolor;
 
 		.button--compact > & {
