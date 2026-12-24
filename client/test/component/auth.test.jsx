@@ -579,6 +579,7 @@ describe("Clear this device", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("button", { name: "Clear this device" })).toBeNull()
 		);
+		expect(screen.queryByText(/session has expired/)).toBeNull(); // it no longer matters
 	});
 
 	it("#223: a failure shows the reason and keeps the data, and it can be tried again", async () => {
@@ -777,6 +778,39 @@ describe("a start while the server can't be reached", () => {
 		);
 	});
 
+	it("#297: opens with the device's data when the server takes too long, and signs in once it answers", async () => {
+		await startAccount();
+		await userData();
+		const never = new Promise(() => {});
+		await renderAt(Account, { url: "/account", user, isUnreachable: never }); // until it has loaded
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		await backOnline(user);
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+	});
+
+	it("#297: gives up a lookup that hangs, and makes it again", async () => {
+		await startAccount();
+		const timeouts = [];
+		vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+			const controller = new AbortController();
+			timeouts.push({ ms, controller });
+			return controller.signal;
+		});
+		await start();
+		await flushIo();
+		server.use(http.get("*/api/auth/get-session", () => delay("infinite")));
+		const before = timeouts.length;
+		globalThis.dispatchEvent(new Event("online"));
+		await waitFor(() => expect(timeouts.length).toBe(before + 1));
+		expect(timeouts.at(-1).ms).toBe(30_000);
+		answerSession(user);
+		timeouts.at(-1).controller.abort();
+		await waitFor(
+			() => expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible(),
+			{ timeout: 7000 }
+		);
+	}, 10_000);
+
 	it("#225: says only once that the session has ended", async () => {
 		await startAccount();
 		let refresh;
@@ -828,10 +862,12 @@ describe("a start while the server can't be reached", () => {
 			)
 		);
 		await act(() => signIn({ email: "ann@example.com", password: "secret-pass-1" }));
+		const seen = record();
 		first.resolve();
 		await rendered;
 		await flushIo();
 		expect(user1).toMatchObject(user);
+		expect(seen).not.toContain("GET /api/auth/get-session"); // there is nothing left to find out
 	});
 
 	it("#225, A-6: a guest's start asks once, and never says that a session has ended", async () => {
@@ -1180,7 +1216,8 @@ describe("the browser's session is another account's by now", () => {
 		await logOut();
 		await release();
 
-		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
+		// Not `findByText`: the page starts over with the cleared device, and the alert with it
+		await waitFor(() => expect(screen.getByText(/Couldn't sign out/)).toBeVisible());
 		// The session may go on, so once the server answers the tab shows it, as a reload would
 		answerSession(user);
 		globalThis.dispatchEvent(new Event("online"));
@@ -1344,6 +1381,57 @@ describe("another tab changes the device's data", () => {
 		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
 		expect(screen.getByText(CLEARED)).toBeVisible();
 	});
+
+	const signOutAsAnn = () => http.post("*/api/auth/sign-out", answerLate);
+	const deleteAnn = () => http.post("*/api/auth/delete-user", answerLate);
+	let asked;
+	let answer;
+	const answerLate = async () => {
+		asked.resolve();
+		await answer.promise;
+		return HttpResponse.json({ success: true });
+	};
+	it.each([
+		// The answer deletes the browser's cookie, so in general nobody is signed in after it
+		["Log out", signOutAsAnn, ({ signOut }) => signOut(), null],
+		["Log out", signOutAsAnn, ({ signOut }) => signOut(), u2],
+		["Delete account", deleteAnn, ({ deleteAccount }) => deleteAccount("secret-pass-1"), null],
+	])(
+		"#297: a %s that the server answers after another user has signed in there: the tab shows whose session it is by then",
+		async (_, handler, act_, sessionAfter) => {
+			asked = Promise.withResolvers();
+			answer = Promise.withResolvers();
+			let auth;
+			const Probe = () => {
+				auth = useAuth();
+				return null;
+			};
+			await startAccount();
+			await renderAt(Account, { url: "/account", user, Startup: Probe });
+			await screen.findByRole("heading", { name: "Welcome, Ann" });
+			await db.outbox.clear();
+			server.use(handler());
+
+			const done = act_(auth);
+			await asked.promise;
+			answerSession(u2);
+			await clearedElsewhere();
+			await joinDevice("u2");
+			expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			answerSession(sessionAfter);
+			await act(async () => {
+				answer.resolve();
+				await done;
+			});
+			await flushIo();
+			if (sessionAfter) expect(screen.getByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			else {
+				expect(await screen.findByText(/session has expired/)).toBeVisible();
+				expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+			}
+			expect(await getMeta("accountId")).toBe("u2");
+		}
+	);
 
 	it("#222: when it logged out there, this tab is logged out too, without the alert about an expired session", async () => {
 		await signedInAccountPage();
