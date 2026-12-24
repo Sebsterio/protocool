@@ -11,7 +11,7 @@ import { OtherAccount, getMeta } from "./meta.ts";
 import { COPY_SUFFIX } from "./protocol-targets.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
-import { putEntry, putProtocol, putSettings, write } from "./write.ts";
+import { putArchivedTarget, putEntry, putProtocol, putSettings, write } from "./write.ts";
 
 export type SavedProtocol = ProtocolData & { id: string };
 
@@ -49,12 +49,24 @@ export async function ensureStarterIn(database: AppDatabase) {
 export const ensureStarter = (database: AppDatabase = db) =>
 	write(database, () => ensureStarterIn(database), null);
 
+/** Keeps the definition of targets that leave this protocol, for the statistics (P-6, P-21). Only inside `write`. */
+export async function archiveTargets(
+	database: AppDatabase,
+	{ id, name }: Pick<SavedProtocol, "id" | "name">,
+	targets: Target[]
+) {
+	for (const target of targets)
+		await putArchivedTarget(database, target.id, { target, protocolId: id, protocolName: name });
+}
+
 /**
- * Writes every entry of the given targets as a tombstone (P-6, P-21). A target belongs to one protocol (ADR 0033), so no
+ * Writes every entry of the given targets as a tombstone (P-6, P-21), and also the record that another device may have
+ * archived the target with, so that the later choice wins (ADR 0039). A target belongs to one protocol (ADR 0033), so no
  * other protocol is checked. Only inside `write`.
  */
-export async function deleteEntriesOf(database: AppDatabase, targetIds: Iterable<string>) {
+export async function deleteDataOf(database: AppDatabase, targetIds: Iterable<string>) {
 	for (const targetId of new Set(targetIds)) {
+		await putArchivedTarget(database, targetId, null);
 		const rows = await database.entries.where("targetId").equals(targetId).toArray();
 		for (const row of rows) if (!row.deleted) await putEntry(database, row.date, targetId, null);
 	}
@@ -65,8 +77,8 @@ export const setCurrentProtocol = (id: string, database: AppDatabase = db) =>
 
 /**
  * Removes a protocol (a tombstone). If it was the current one, the first remaining protocol by name becomes current;
- * with none left, the starter protocol is written again. With `deleteData` (P-6), the entries of its targets go too
- * (tombstones), hidden targets included. All in one transaction.
+ * with none left, the starter protocol is written again. Its targets, hidden ones included, are archived, or with
+ * `deleteData` (P-6) their entries go too (tombstones). All in one transaction.
  */
 export const deleteProtocol = (
 	id: string,
@@ -75,9 +87,15 @@ export const deleteProtocol = (
 ) =>
 	write(database, async () => {
 		const wasCurrent = (await currentIdIn(database)) === id;
-		const targetIds = (await database.protocols.get(id))?.data?.targets.map((t) => t.id) ?? [];
+		const protocol = (await database.protocols.get(id))?.data;
+		const targets = protocol?.targets ?? [];
 		await putProtocol(database, id, null);
-		if (options.deleteData) await deleteEntriesOf(database, targetIds);
+		if (options.deleteData)
+			await deleteDataOf(
+				database,
+				targets.map((t) => t.id)
+			);
+		else if (protocol) await archiveTargets(database, { id, name: protocol.name }, targets);
 		const remaining = (await loadSaved(database)).sort(byName);
 		const [first] = remaining;
 		if (!first) return ensureStarterIn(database);

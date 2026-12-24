@@ -1,6 +1,6 @@
 // The local database (ADR 0022): one Dexie database per browser profile. Records are the wire records of the sync
 // protocol (ADR 0020/0021) plus the stamp of their last change; only `src/data/` touches it (ADR 0034).
-import type { EntryData, Hlc, ProtocolData, SettingsData } from "@app/shared";
+import type { ArchivedTargetData, EntryData, Hlc, ProtocolData, SettingsData } from "@app/shared";
 import Dexie from "dexie";
 import type { Table } from "dexie";
 
@@ -37,10 +37,13 @@ export interface SettingsRecord extends StoredRecord<SettingsData> {
 	id: "settings";
 }
 
-/** A row of any record table, for code that treats the three alike. */
+/** A target whose entries were kept when it left its protocol (ADR 0039). Its id is the target's. */
+export type ArchivedTargetRecord = StoredRecord<ArchivedTargetData>;
+
+/** A row of any record table, for code that treats them alike. */
 export type AnyRecord = StoredRecord & { date?: string; targetId?: string };
 
-export type RecordType = "protocol" | "entry" | "settings";
+export type RecordType = "protocol" | "entry" | "settings" | "archivedTarget";
 
 /** The latest pending change of one record. The record itself holds the data, so the outbox holds no copy. */
 export interface OutboxEntry {
@@ -77,6 +80,7 @@ export class AppDatabase extends Dexie {
 	protocols!: Table<ProtocolRecord, string>;
 	entries!: Table<EntryRecord, string>;
 	settings!: Table<SettingsRecord, string>;
+	archivedTargets!: Table<ArchivedTargetRecord, string>;
 	outbox!: Table<OutboxEntry, string>;
 	meta!: Table<MetaRow, MetaKey>;
 	/** The generation of the data this tab's UI shows (`device.ts`). */
@@ -119,25 +123,35 @@ export class AppDatabase extends Dexie {
 			await tx.table("outbox").clear();
 			await tx.table("meta").where("key").noneOf(["node", "clock"]).delete();
 		});
+		// Version 4 (ADR 0039): a new table. From here on, an upgrade keeps the data.
+		this.version(4).stores({ archivedTargets: "id" });
 	}
 
 	/**
 	 * Every table: the scope of a write transaction. A stamp reads and writes `meta`, so each write includes it.
 	 */
 	get allTables(): Table[] {
-		return [this.protocols, this.entries, this.settings, this.outbox, this.meta];
+		return [
+			this.protocols,
+			this.entries,
+			this.settings,
+			this.archivedTargets,
+			this.outbox,
+			this.meta,
+		];
 	}
 
 	/**
-	 * The three record tables by record type, for code that treats them alike (sync, `enqueueAll`). The cast hides the
+	 * The record tables by record type, for code that treats them alike (sync, `enqueueAll`). The cast hides the
 	 * differing `data` and row types; callers only read `id`, `hlc` and `deleted` or write rows they built per type.
 	 */
 	get recordTables(): Record<RecordType, Table<AnyRecord, string>> {
-		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the three tables differ in row and `data` types; no common table type exists
+		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the tables differ in row and `data` types; no common table type exists
 		return {
 			protocol: this.protocols,
 			entry: this.entries,
 			settings: this.settings,
+			archivedTarget: this.archivedTargets,
 		} as unknown as Record<RecordType, Table<AnyRecord, string>>;
 	}
 }

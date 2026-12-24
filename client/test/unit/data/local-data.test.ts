@@ -56,8 +56,10 @@ describe("clearLocalData", () => {
 	it("removes every protocol, entry and tombstone of the user, and the starter protocol is written again", async () => {
 		await populate();
 		await saveProtocol(ID_B, protocolData("Gone"));
-		await deleteProtocol(ID_B);
+		await deleteProtocol(ID_B); // its target is archived
+		expect(await db.archivedTargets.count()).toBe(1);
 		await clearDevice();
+		expect(await db.archivedTargets.count()).toBe(0);
 		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
 		expect(await db.protocols.get("standard")).toMatchObject({
 			deleted: false,
@@ -273,6 +275,20 @@ describe("enqueueAll", () => {
 		await enqueueAll();
 		const tombstone = (await db.entries.toArray())[0]!;
 		expect((await db.outbox.get(`entry:2026-12-04:${TARGET_X}`))?.hlc).toBe(tombstone.hlc);
+	});
+
+	it("ADR 0039: queues archived targets, so a guest's reach the account at sign-up", async () => {
+		await populate();
+		await deleteProtocol(ID_A);
+		await db.outbox.clear();
+		await enqueueAll();
+		const record = (await db.archivedTargets.get(TARGET_X))!;
+		expect(await db.outbox.get(`archivedTarget:${TARGET_X}`)).toEqual({
+			key: `archivedTarget:${TARGET_X}`,
+			type: "archivedTarget",
+			id: TARGET_X,
+			hlc: record.hlc,
+		});
 	});
 
 	it("resets the cursor to 0", async () => {

@@ -153,6 +153,15 @@ export const settingsChange = (hlc, currentProtocolId = "standard") => ({
 	data: { currentProtocolId },
 });
 
+/** A target archived from the starter protocol (ADR 0039). */
+export const archivedTargetChange = (targetId, hlc, protocolName = "Standard") => ({
+	type: "archivedTarget",
+	id: targetId,
+	hlc,
+	deleted: false,
+	data: { target: targetData(targetId), protocolId: "standard", protocolName },
+});
+
 export const tombstone = (type, id, hlc) => ({ type, id, hlc, deleted: true });
 
 /** What the server answers for a pushed change: its type, id and the stamp that was sent. */

@@ -10,7 +10,13 @@ import { OtherAccount, getMeta, setMeta, setMode } from "./meta.ts";
  */
 export const enqueueAll = (database: AppDatabase = db): Promise<void> =>
 	database.transaction("rw", database.allTables, async () => {
-		for (const type of ["protocol", "entry", "settings"] as const satisfies RecordType[]) {
+		const types = [
+			"protocol",
+			"entry",
+			"settings",
+			"archivedTarget",
+		] as const satisfies RecordType[];
+		for (const type of types) {
 			const rows = await database.recordTables[type].toArray();
 			await database.outbox.bulkPut(
 				rows.map((row) => ({ key: outboxKey(type, row.id), type, id: row.id, hlc: row.hlc }))

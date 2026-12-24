@@ -18,7 +18,7 @@ import {
 	validateTarget,
 } from "./protocol-targets.ts";
 import type { Target } from "./protocol-targets.ts";
-import { deleteEntriesOf, getProtocol } from "./protocols.ts";
+import { archiveTargets, deleteDataOf, getProtocol } from "./protocols.ts";
 import type { SavedProtocol } from "./protocols.ts";
 import { putProtocol, write } from "./write.ts";
 
@@ -182,6 +182,11 @@ export const deleteTargetFrom = (
 	options: { deleteData?: boolean } = {}
 ) =>
 	write(database, async () => {
+		const protocol = await currentProtocol(database, protocolId);
 		await putTarget(database, protocolId, targetId, (targets) => deleteTarget(targets, targetId));
-		if (options.deleteData) await deleteEntriesOf(database, [targetId]);
+		if (options.deleteData) await deleteDataOf(database, [targetId]);
+		else {
+			const removed = protocol.targets.filter((t) => t.id === targetId);
+			await archiveTargets(database, protocol, removed);
+		}
 	});

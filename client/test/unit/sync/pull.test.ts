@@ -298,6 +298,26 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		);
 	});
 
+	it("ADR 0039: a pulled archived target is stored, and a pulled deletion removes it", async () => {
+		const hlc = remoteStamp();
+		const data = { target: target(TARGET_X), protocolId: ID_A, protocolName: "Alpha" };
+		const change = { type: "archivedTarget" as const, id: TARGET_X };
+		await syncFirstPull([{ ...change, hlc, deleted: false, data, rev: 1 }], 1);
+		expect(await db.archivedTargets.get(TARGET_X)).toEqual({
+			id: TARGET_X,
+			hlc,
+			deleted: false,
+			data,
+		});
+		const later = shiftStamp(hlc, 5000);
+		await syncPulling({ ...change, hlc: later, deleted: true, rev: 2 });
+		expect(await db.archivedTargets.get(TARGET_X)).toEqual({
+			id: TARGET_X,
+			hlc: later,
+			deleted: true,
+		});
+	});
+
 	it("a pulled settings record switches the current protocol", async () => {
 		await syncFirstPull(
 			[
