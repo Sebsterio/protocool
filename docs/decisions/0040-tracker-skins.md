@@ -14,15 +14,17 @@ T-23](../spec/tracker.md).
 - **A device setting, `trackerSkin`:** `classic` (the default) or `vivid`, stored with the others in `data/appearance.ts`.
   It is on `<html>` as `data-tracker-skin`, next to the theme and the mode, and `public/appearance.js` sets it too.
 - **The same components draw both skins.** The markup already says what a cell holds (`data-level`, `data-intensity`,
-  `data-tail`), so a skin is mostly CSS. The only differences in TypeScript are the column's size, which comes from
-  `tracker.sizes.ts`, and the month title over the grid.
+  `data-tail`), so a skin is mostly CSS. The differences in TypeScript are the column's size, which comes from
+  `tracker.sizes.ts`, the month title over the grid, and one more marker on a pill that has lines and no level: whether
+  any of its lines isn't done, also a hidden one.
 - **One file for Vivid,** `client/src/containers/tracker/vivid.scss`, with every rule under
   `[data-tracker-skin="vivid"]`. Classic's rules stay in the components' own files, and know nothing of Vivid. To drop
   Vivid, delete that file and its setting; to drop Classic, move Vivid's rules into the components' files.
 - **Colours are tokens in `tokens.css`,** as for everything else. Each theme sets Vivid's done and planned colours and
   the colour of the text on them, so the contrast test checks them with the rest.
-- **Checks:** the contrast unit test covers both skins in all 6 combinations of theme and mode. axe scans the tracker in
-  Vivid too, but no other page, because nothing else changes with the skin.
+- **Checks:** the contrast unit test covers both skins in all 6 combinations of theme and mode: the text, and the
+  planned pill's dashed border against its fill (3:1). axe scans the tracker in Vivid too, but no other page, because
+  nothing else changes with the skin.
 
 | Option | Cost | Why not |
 |---|---|---|

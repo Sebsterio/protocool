@@ -23,16 +23,16 @@
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
   2026-12-14; *the names and the focus are derived*)
-- **T-12** Tab goes through each link of the navigation, then the button in the corner cell, the row headers, the
-  cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space count as a press (T-14). The row
-  headers are one Tab stop and so are the cells: inside them the arrow keys move, up and down between row headers, in
-  all four directions between cells. A cell that is out of view, or partly, scrolls into view, as far as needed and no
-  further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is derived)* At the first and the
-  last row the focus stays. Tab returns to the row header or cell that had the focus last. When that cell's day isn't
-  in full view, Tab goes to the same row on today or, when today isn't either, on the first day that is. When the
-  focused cell is scrolled so far away that it is no longer drawn, the grid takes the focus, and an arrow key goes to
-  the cell that Tab would. For assistive technology, the row headers are a toolbar and the cells a grid with a row per
-  target.
+- **T-12** Tab goes through each link of the navigation, then the Today button in the Vivid skin (T-23), the button in
+  the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
+  count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
+  and down between row headers, in all four directions between cells. A cell that is out of view, or partly, scrolls
+  into view, as far as needed and no further; the days go on without end (T-3). (user, 2026-12-23) *(everything below is
+  derived)* At the first and the last row the focus stays. Tab returns to the row header or cell that had the focus
+  last. When that cell's day isn't in full view, Tab goes to the same row on today or, when today isn't either, on the
+  first day that is. When the focused cell is scrolled so far away that it is no longer drawn, the grid takes the focus,
+  and an arrow key goes to the cell that Tab would. For assistive technology, the row headers are a toolbar and the
+  cells a grid with a row per target.
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;
@@ -63,11 +63,11 @@
   | Done | the pill's relief (how raised it looks) | a strong fill, with an inset shadow that gets deeper |
   | Planned | the same relief; the dashed border keeps one thickness *(derived)* | a pale fill without relief; the dashed border gets thicker |
 
-  (user, 2026-12-24)
+  (user, 2026-12-24) Intensity 0 has the weakest look, and everything above 3 looks like 3. *(derived)*
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
-  entry's cell, in its colour, and fades with distance to the colour of an empty cell. In Classic, a planned level's
-  tail differs from a done level's in colour. In Vivid it is a single dashed line, and only a done level's tail is
-  shading (user, 2026-12-24).
+  entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
+  cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour.
+  In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24).
 - **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
   Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4, M-21)
   shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for plans. As

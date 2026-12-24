@@ -82,9 +82,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   derived)* Edit opens its target editor, and the target stays hidden. *(derived)* Delete opens P-21's choices without
   Hide. Each Show button is named for its target ("Show Squats"), and so are Edit and Delete. *(the last two are
   derived)*
-- **P-38** On a phone the editor is one column, with one target per row. On a wide screen the name and the description are
-  on the left, and the targets on the right in three columns. Each target's Edit is an icon that always shows. (user,
-  2026-12-24)
+- **P-38** On a phone the editor is one column, with one target per row. On a wide screen the name and the description
+  are on the left, and the targets on the right in three columns. Each target shows all of P-16's buttons, and Edit is
+  an icon that always shows. (user, 2026-12-24)
 
 ## Deleting a target
 - **P-21** Delete asks for confirmation, with four choices:
