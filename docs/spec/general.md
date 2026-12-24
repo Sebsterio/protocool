@@ -103,10 +103,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-7** A scrollable area, such as the tracker's grid or a preview's details, can be reached with the keyboard and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it (user, 2026-12-12).
-  Escape closes the dialog, as its Cancel does (user, 2026-12-12, for the Entry modal, M-19; *derived* for the other
-  dialogs). The browser's Back and Forward navigate as usual: an open dialog closes and its unsaved edits are
-  discarded, as with Cancel (user, 2026-12-14; to be refined later). What happens to a save that is still running is
-  *(open)*: [#272](https://github.com/Sebsterio/protocool/issues/272).
+  Escape, a press outside the dialog and Back (A-22) close it; when that would lose unsaved edits, the app asks first
+  (A-23). (user, 2026-12-24, for the Entry modal and the target editor; *Escape and a press outside are derived for the
+  other dialogs*) A confirmation, such as M-24's warning, closes as with its Cancel. *(derived)*
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
   and how to keep it, everything on the device is deleted and the start page returns. If the device also holds an
   account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings
@@ -150,3 +149,28 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
   that isn't selected and a long press on the selected cell. The choices and defaults are in [T-19](tracker.md). (user,
   2026-12-24) They are device settings (A-13), because a phone and a computer can need different ones. *(derived)*
+- **A-22** While a dialog is open, the browser's Back, which includes Android's Back button and gesture, closes only that
+  dialog, and the user stays on the page (user, 2026-12-24). *(everything below is derived)* With one dialog over
+  another, Back closes the top one. The next Back, with no dialog open, navigates as usual. While a save is running,
+  Back does nothing, like the other ways to close: the dialog closes when the save is done, or stays with its edits
+  when the save fails. A save closes only the dialog that it belongs to. While a dialog is open, Forward does
+  nothing, and it never reopens a dialog that was closed. The app doesn't ask on a reload, when the tab is closed or on
+  a longer jump in the history: the unsaved edits are then lost. Pick mode (D-1) isn't a dialog, so Back there leaves
+  the Tracker as usual.
+- **A-23** Closing the Entry modal or the target editor (P-24) with unsaved edits, by Escape, a press outside or Back,
+  asks first, with three choices (user, 2026-12-24):
+
+  | Choice | What it does |
+  |---|---|
+  | Save | the same as the dialog's own Save, and then closes it |
+  | Discard | closes the dialog without saving |
+  | Keep editing | returns to the dialog, with the edits kept |
+
+  Without unsaved edits it closes at once. The dialog's Cancel never asks: it discards the edits (user, 2026-12-24).
+  *(everything below is derived)* There are unsaved edits when the dialog's values differ from those it opened with,
+  so an edit that was taken back doesn't count, and neither does moving between tabs or the Planning / Logging switch
+  (M-13). A copy that Duplicate opened (D-2) counts, because it isn't stored yet. An added target that is still blank
+  (P-17) doesn't. Keep editing has the focus first, and Escape, a press outside and Back do the same as it. Save closes
+  the question first. When it can't finish, because a value isn't valid, the write fails or the entry changed elsewhere
+  (M-24), the dialog stays open with its edits and shows why; Cancel in M-24's warning returns to the dialog, not to the
+  question.

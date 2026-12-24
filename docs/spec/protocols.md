@@ -104,6 +104,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Target editor
 - **P-24** Four tabs: Description, Icon, Metrics and Levels, with Cancel and Save. *(today, with "Parameters" renamed)*
+  Cancel discards the edits without a question. Escape, a press outside and Back ask first when there are unsaved edits
+  ([A-23](general.md)). (user, 2026-12-24)
 - **P-25** The name is 1 to 50 characters and unique within the protocol. The description is optional, up to 1000.
   *(today)*
 - **P-26** The icon comes from a fixed set. *(today)*
