@@ -188,7 +188,7 @@
 	&__line {
 		line-height: var(--line-height);
 		// 12-10-100 fits next to the signs
-		font-size: calc(15px * var(--tracker-scale));
+		font-size: calc(14px * var(--tracker-scale));
 		// A longer line is cut at its end (T-8)
 		max-width: 100%;
 		box-sizing: border-box;
