@@ -285,7 +285,7 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Input")).toBeVisible());
 	});
 
-	it("Q-8, Q-11: Level starts anew from a level that changes elsewhere", async () => {
+	it("Q-8 (provisional, unlike ADR 0034 section 3): Level starts anew from a level that changes elsewhere", async () => {
 		const custom = (intensity) => ({ intensity, recovery: 1, done: true });
 		const { user } = await setup([[NOW, SQUATS.id, { level: custom(3) }]]);
 		await user.click(button("Level"));
