@@ -3,7 +3,7 @@ import { readAppearance, saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
@@ -76,18 +76,20 @@ describe("Tracker page", () => {
 	});
 
 	it("T-23, A-24: the month and the Today button show only in the Vivid skin", async () => {
+		// In the middle of a month: without a layout, the first column counts as the middle one
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 15, 12) });
+		onTestFinished(() => void vi.useRealTimers());
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
 		expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
 		act(() => saveAppearance({ trackerSkin: "vivid" }));
-		const month = new Date().toLocaleDateString("en", { month: "long" });
-		expect(screen.getByRole("heading", { name: month })).toBeVisible();
+		expect(screen.getByRole("heading", { name: "December" })).toBeVisible();
 		const button = screen.getByRole("button", { name: "Today" });
 		await userEvent.click(button);
 		expect(button).toHaveFocus();
 		act(() => saveAppearance({ trackerSkin: "classic" }));
-		expect(screen.queryByRole("heading", { name: month })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "December" })).toBeNull();
 	});
 
 	it("T-2: renders exactly one column for today and no logged entries", async () => {
