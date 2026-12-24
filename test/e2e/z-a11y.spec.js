@@ -270,7 +270,9 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	// Publish it so that the public list has a row
 	await editor.rename(protocolName);
 	await editor.save();
-	await editor.publish();
+	await editor.openPublish();
+	expect(await violatedRules(page, "publish-dialog")).toEqual([]);
+	await editor.confirmPublish();
 	await editor.expectPublished();
 	await editor.done();
 	await protocols.expectOpen();

@@ -1,0 +1,13 @@
+@use "@/style/library" as *;
+
+.protocol-sources {
+	margin: 0;
+	padding-left: $spacing-l;
+	list-style: decimal;
+	overflow-wrap: anywhere;
+
+	li {
+		padding-left: $spacing-xxs;
+		line-height: 1.5;
+	}
+}

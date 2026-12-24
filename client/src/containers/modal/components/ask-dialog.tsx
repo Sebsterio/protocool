@@ -13,6 +13,8 @@ export interface AskChoice {
 interface AskDialogProps {
 	title: string;
 	children: ReactNode;
+	/** A setting of the choices, between the text and the buttons. */
+	extra?: ReactNode;
 	/** The choices besides Cancel, in order. */
 	choices: AskChoice[];
 	onCancel: () => void;
@@ -30,6 +32,7 @@ interface AskDialogProps {
 export const AskDialog = ({
 	title,
 	children,
+	extra,
 	choices,
 	onCancel,
 	opener,
@@ -53,6 +56,7 @@ export const AskDialog = ({
 				{title}
 			</h2>
 			<div id={textId}>{children}</div>
+			{extra}
 			<div className="modal__actions">
 				<Fieldset disabled={isPending}>
 					<button type="button" className="button" onClick={onCancel} ref={cancel}>

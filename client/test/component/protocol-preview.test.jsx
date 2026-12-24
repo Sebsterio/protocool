@@ -18,7 +18,14 @@ const protocol = {
 	description: "Five sets of five",
 	publishedAt: "2024-05-01T00:00:00.000Z",
 	allowRepublish: true,
-	sources: [],
+	sources: [
+		{
+			id: "7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6",
+			name: "Starting strength",
+			author: "Cleo",
+			allowRepublish: true,
+		},
+	],
 	targets: [
 		{
 			id: "6c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5",
@@ -39,12 +46,15 @@ const renderPreview = async () => {
 };
 
 describe("Protocol preview", () => {
-	it("P-12: shows the protocol with its author and publication date, and offers to save and activate it", async () => {
+	it("P-12, P-14: shows the protocol with its author, publication date and sources, and offers to save and activate it", async () => {
 		await renderPreview();
 
 		expect(screen.getByRole("heading", { name: "Strength 5x5" })).toBeVisible();
 		expect(screen.getByText("Five sets of five")).toBeVisible();
 		expect(screen.getByText(/Bob/)).toBeVisible();
+		expect(screen.getByRole("list", { name: "Imported from" })).toHaveTextContent(
+			"Starting strength, by Cleo"
+		);
 		expect(screen.getByText(/Wed May 01 2024/)).toBeVisible();
 		expect(screen.getByRole("heading", { name: "squat" })).toBeVisible();
 		expect(screen.getByText("Heavy")).toBeVisible();
