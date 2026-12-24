@@ -52,6 +52,7 @@ const CELLS = ["done", "planned", "cell-empty", "cell-empty-end"];
 const SURFACES = [
 	"background",
 	"accent-soft",
+	"surface-card",
 	"surface-input",
 	"surface-button",
 	"surface-disabled",
@@ -73,8 +74,8 @@ const PAIRS = [
 	["on-vivid-done", ["vivid-done"], 4.5],
 	["on-vivid-planned", ["vivid-planned"], 4.5],
 	// Parts of controls
-	["accent", ["background", "accent-soft"], 4.5],
-	["border", ["background", "surface-input", "accent-soft", "surface-disabled"], 3],
+	["accent", ["background", "accent-soft", "surface-card"], 4.5],
+	["border", ["background", "surface-input", "accent-soft", "surface-card", "surface-disabled"], 3],
 	[
 		"border-strong",
 		["background", "surface-selected", "surface-input", "accent-soft", "surface-disabled"],
@@ -92,7 +93,15 @@ const PAIRS = [
 ];
 
 it("A-10: every theme sets the same colours, each for light and dark", () => {
-	const names = ["background", "accent", "accent-soft", "on-accent", "done", "planned"];
+	const names = [
+		"background",
+		"accent",
+		"accent-soft",
+		"surface-card",
+		"on-accent",
+		"done",
+		"planned",
+	];
 	names.push("vivid-done", "vivid-planned", "on-vivid-planned", "vivid-tail");
 	for (const theme of THEMES) expect(Object.keys(themeTokens[theme]), theme).toEqual(names);
 });

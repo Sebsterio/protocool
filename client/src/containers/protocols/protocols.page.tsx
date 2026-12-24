@@ -1,11 +1,13 @@
 import type { SavedProtocol } from "@/data/protocols";
 import { useNavigate, useParams } from "react-router";
 
-import { Button, Heading, Menu, Page, Row, Stack } from "@/components";
+import { Button, Heading, Page, Stack } from "@/components";
 import NotFound from "@/containers/not-found";
 import { PRIVATE_PROTOCOLS_PATH, PUBLIC_PROTOCOLS_PATH, protocolEditPath } from "@/routes/paths";
 
 import { ProtocolsListFetched, ProtocolsListSaved } from "./components";
+
+import "./protocols.scss";
 
 const ProtocolsPage = ({ clearError }: { clearError: () => void }) => {
 	const { list } = useParams();
@@ -28,32 +30,32 @@ const ProtocolsPage = ({ clearError }: { clearError: () => void }) => {
 		navigate(protocolEditPath(protocol.id));
 	};
 
-	const menuHeader = (
-		<Stack>
-			<Heading text="Protocols Page" />
-			<Row>
-				<Button
-					text="Private"
-					handler={openPrivateList}
-					active={list === "private"}
-					disabled={list === "private"}
-				/>
-				<Button
-					text="Public"
-					handler={openPublicList}
-					active={list === "public"}
-					disabled={list === "public"}
-				/>
-			</Row>
-		</Stack>
-	);
-
 	return (
-		<Page>
-			<Menu header={menuHeader}>
-				{list === "private" && <ProtocolsListSaved editProtocol={editProtocol} />}
-				{list === "public" && <ProtocolsListFetched />}
-			</Menu>
+		<Page top>
+			<Stack compact>
+				<div className="protocols-header">
+					<Heading text="Protocols" />
+					<div className="protocols-header__lists" role="group" aria-label="Lists">
+						<Button
+							text="Private"
+							handler={openPrivateList}
+							active={list === "private"}
+							disabled={list === "private"}
+						/>
+						<Button
+							text="Public"
+							handler={openPublicList}
+							active={list === "public"}
+							disabled={list === "public"}
+						/>
+					</div>
+				</div>
+				{list === "private" ? (
+					<ProtocolsListSaved editProtocol={editProtocol} />
+				) : (
+					<ProtocolsListFetched />
+				)}
+			</Stack>
 		</Page>
 	);
 };

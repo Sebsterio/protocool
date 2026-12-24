@@ -28,7 +28,7 @@ const seed = async () => {
 const names = async (id) => (await getProtocol(id)).targets.map((t) => t.name);
 const askDialog = () => screen.findByRole("alertdialog");
 const pressIn = (dialog, name) => userEvent.click(within(dialog).getByRole("button", { name }));
-const rowOf = async (text) => (await screen.findByText(text)).closest(".snippet");
+const rowOf = async (text) => (await screen.findByText(text)).closest(".card");
 const notShown = (text) => {
 	const element = screen.queryByText(text);
 	if (element) expect(element).not.toBeVisible();
@@ -83,7 +83,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 	const openEditor = async () => {
 		await seed();
 		await renderApp(`/protocols/${OWN}/edit`);
-		await screen.findByRole("heading", { name: "Edit Protocol" });
+		await screen.findByRole("heading", { name: "Edit protocol" });
 	};
 	const modal = () => within(globalThis.document.querySelector(".modal"));
 
@@ -108,14 +108,14 @@ describe("Protocol editor: Add target (P-17)", () => {
 
 	it("P-17: Cancel in the new target's editor discards the target", async () => {
 		await openEditor();
-		const before = globalThis.document.querySelectorAll(".snippet").length;
+		const before = globalThis.document.querySelectorAll(".card").length;
 		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
 		await screen.findByRole("button", { name: "Metrics" });
 		await userEvent.click(modal().getByRole("button", { name: "Cancel" }));
 
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(await names(OWN)).toEqual(["squats", "secret", "stretch"]);
-		expect(globalThis.document.querySelectorAll(".snippet")).toHaveLength(before);
+		expect(globalThis.document.querySelectorAll(".card")).toHaveLength(before);
 	});
 
 	it("P-19: at 30 targets, hidden ones included, Add target and Duplicate are disabled", async () => {
@@ -128,7 +128,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 		}));
 		await withProtocol(OWN, { name: "Full", sources: [], targets: thirty });
 		await renderApp(`/protocols/${OWN}/edit`);
-		await screen.findByRole("heading", { name: "Edit Protocol" });
+		await screen.findByRole("heading", { name: "Edit protocol" });
 
 		expect(screen.getByRole("button", { name: "Add target" })).toBeDisabled();
 		expect(within(await rowOf("t10")).getByRole("button", { name: "Duplicate" })).toBeDisabled();
@@ -197,7 +197,7 @@ describe("Protocol editor: hidden targets (P-20, P-22)", () => {
 	const openEditor = async () => {
 		await seed();
 		await renderApp(`/protocols/${OWN}/edit`);
-		await screen.findByRole("heading", { name: "Edit Protocol" });
+		await screen.findByRole("heading", { name: "Edit protocol" });
 	};
 
 	it("P-20: hidden targets sit in a collapsed section; Show returns them", async () => {

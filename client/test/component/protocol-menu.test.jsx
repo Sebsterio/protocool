@@ -25,14 +25,14 @@ const renderEditor = async ({ signedIn = true } = {}) => {
 	else await startGuest();
 	await withProtocol("p1", protocol);
 	await renderApp("/protocols/p1/edit", { user: signedIn ? user : null });
-	await screen.findByRole("heading", { name: "Edit Protocol" });
+	await screen.findByRole("heading", { name: "Edit protocol" });
 };
 
 describe("Protocol editor", () => {
 	it("P-15, P-16: shows the protocol's name, description and targets", async () => {
 		await renderEditor();
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol");
-		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push");
+		expect(screen.getByLabelText("Name")).toHaveValue("My protocol");
+		expect(screen.getByLabelText("Description")).toHaveValue("Pull and push");
 		expect(screen.getByText("arms")).toBeVisible();
 		expect(screen.getByText("back")).toBeVisible();
 	});
@@ -44,17 +44,17 @@ describe("Protocol editor", () => {
 		expect(save).toBeDisabled();
 		expect(cancel).toBeDisabled();
 
-		await userEvent.type(screen.getByLabelText("Protocol Name:"), " v2");
+		await userEvent.type(screen.getByLabelText("Name"), " v2");
 		expect(save).toBeEnabled();
 
 		await userEvent.click(cancel);
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol");
+		expect(screen.getByLabelText("Name")).toHaveValue("My protocol");
 		expect(save).toBeDisabled();
 	});
 
 	it("P-15: saves the edit in the local database (and nowhere else: the sync service sends it)", async () => {
 		await renderEditor();
-		await userEvent.type(screen.getByLabelText("Protocol Name:"), " v2");
+		await userEvent.type(screen.getByLabelText("Name"), " v2");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(async () => expect((await getProtocol("p1")).name).toBe("My protocol v2"));
@@ -66,7 +66,7 @@ describe("Protocol editor", () => {
 
 	it("P-15: refuses an empty protocol name with an alert, saving nothing", async () => {
 		await renderEditor();
-		await userEvent.clear(screen.getByLabelText("Protocol Name:"));
+		await userEvent.clear(screen.getByLabelText("Name"));
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 		expect(await screen.findByText(/protocol name must be 1 to 100 characters/)).toBeVisible();
 		expect((await getProtocol("p1")).name).toBe("My protocol");
@@ -74,7 +74,7 @@ describe("Protocol editor", () => {
 
 	it("P-18, P-21: duplicates a target (a new target with its own id, before the original) and deletes one", async () => {
 		await renderEditor();
-		const arm = screen.getByText("arms").closest(".snippet");
+		const arm = screen.getByText("arms").closest(".card");
 		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
 
 		await waitFor(async () => expect((await getProtocol("p1")).targets).toHaveLength(3));
@@ -84,7 +84,7 @@ describe("Protocol editor", () => {
 		expect(original.id).toBe("standard-arms");
 
 		// Delete asks first (P-21)
-		const row = (await screen.findByText("arms (copy)")).closest(".snippet");
+		const row = (await screen.findByText("arms (copy)")).closest(".card");
 		await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
 		const ask = await screen.findByRole("alertdialog");
 		await userEvent.click(within(ask).getByRole("button", { name: "Delete" }));
@@ -93,7 +93,7 @@ describe("Protocol editor", () => {
 
 	it("P-16: moves a target down", async () => {
 		await renderEditor();
-		const arm = screen.getByText("arms").closest(".snippet");
+		const arm = screen.getByText("arms").closest(".card");
 		await userEvent.click(within(arm).getByRole("button", { name: "Down" }));
 		await waitFor(async () =>
 			expect((await getProtocol("p1")).targets.map((f) => f.name)).toEqual(["back", "arms"])
@@ -102,25 +102,25 @@ describe("Protocol editor", () => {
 
 	it("P-15: keeps unsaved input in the name field when a target is duplicated", async () => {
 		await renderEditor();
-		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
-		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.type(screen.getByLabelText("Name"), " draft");
+		const arm = screen.getByText("arms").closest(".card");
 		await userEvent.click(within(arm).getByRole("button", { name: "Duplicate" }));
 		await screen.findByText("arms (copy)");
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol draft");
+		expect(screen.getByLabelText("Name")).toHaveValue("My protocol draft");
 	});
 
 	it("P-15: keeps unsaved name and description input when a target's editor is opened and cancelled", async () => {
 		await renderEditor();
-		await userEvent.type(screen.getByLabelText("Protocol Name:"), " draft");
-		await userEvent.type(screen.getByLabelText("Description:"), " draft");
-		const arm = screen.getByText("arms").closest(".snippet");
+		await userEvent.type(screen.getByLabelText("Name"), " draft");
+		await userEvent.type(screen.getByLabelText("Description"), " draft");
+		const arm = screen.getByText("arms").closest(".card");
 		await userEvent.click(within(arm).getByRole("button", { name: "Edit" }));
 		const menu = within(await screen.findByRole("dialog"));
 		await userEvent.click(await menu.findByRole("button", { name: "Cancel" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("My protocol draft");
-		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push draft");
+		expect(screen.getByLabelText("Name")).toHaveValue("My protocol draft");
+		expect(screen.getByLabelText("Description")).toHaveValue("Pull and push draft");
 	});
 });
 
@@ -189,11 +189,11 @@ describe("Protocol editor, publishing (#121)", () => {
 
 	it("P-31: the question goes when the protocol is deleted elsewhere, and an unsaved draft stays", async () => {
 		await renderEditor();
-		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		await userEvent.type(screen.getByLabelText("Description"), " draft");
 		await askToPublish();
 		await act(() => deleteProtocol("p1", undefined, { deleteData: true }));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push draft");
+		expect(screen.getByLabelText("Description")).toHaveValue("Pull and push draft");
 	});
 
 	it("#30: says before publishing that unsaved changes aren't in it", async () => {
@@ -201,7 +201,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		let ask = await askToPublish();
 		expect(ask.queryByText(/unsaved changes/)).toBeNull();
 		await userEvent.click(ask.getByRole("button", { name: "Cancel" }));
-		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		await userEvent.type(screen.getByLabelText("Description"), " draft");
 		ask = await askToPublish();
 		expect(ask.getByText(/unsaved changes/)).toBeVisible();
 	});
@@ -399,7 +399,7 @@ describe("Protocol editor, a protocol saved from the library", () => {
 		await startGuest();
 		await withProtocol("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4", { ...protocol, name: "Strength" });
 		await renderApp("/protocols/5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4/edit");
-		await userEvent.type(await screen.findByLabelText("Description:"), " edited");
+		await userEvent.type(await screen.findByLabelText("Description"), " edited");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(async () =>
@@ -407,6 +407,6 @@ describe("Protocol editor, a protocol saved from the library", () => {
 				"Pull and push edited"
 			)
 		);
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("Strength");
+		expect(screen.getByLabelText("Name")).toHaveValue("Strength");
 	});
 });

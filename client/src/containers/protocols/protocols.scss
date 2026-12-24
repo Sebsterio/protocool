@@ -1,0 +1,36 @@
+@use "@/style/library" as *;
+
+.protocols-header {
+	display: grid;
+	gap: $spacing-s;
+
+	.heading {
+		font-size: 2rem;
+		text-align: start;
+	}
+
+	&__lists {
+		display: flex;
+		gap: 0.25rem;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 21rem;
+		padding: 0.2rem;
+		border-radius: $radius-pill;
+		background: var(--color-surface-card);
+	}
+
+	&__lists .button {
+		flex: 1;
+		margin: 0;
+		min-height: 2.75rem;
+		border-color: transparent;
+		border-radius: $radius-pill;
+
+		&--active[disabled] {
+			color: var(--color-on-accent);
+			background: var(--color-accent);
+			font-weight: 600;
+		}
+	}
+}

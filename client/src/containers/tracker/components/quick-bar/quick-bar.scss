@@ -125,17 +125,6 @@
 		}
 	}
 
-	&__icon {
-		width: 1.5rem;
-		height: 1.5rem;
-		fill: currentcolor;
-
-		.button--compact > & {
-			width: 1.25rem;
-			height: 1.25rem;
-		}
-	}
-
 	.button--compact {
 		display: flex;
 		justify-content: center;

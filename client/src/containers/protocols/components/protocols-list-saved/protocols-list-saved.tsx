@@ -1,8 +1,8 @@
 import type { SavedProtocol } from "@/data/protocols";
 
-import { Stack } from "@/components";
+import { Cards } from "@/components";
 
-import { ProtocolSnippet } from "../index";
+import { ProtocolCard } from "../index";
 
 interface ProtocolsListSavedProps {
 	protocols: SavedProtocol[];
@@ -11,16 +11,16 @@ interface ProtocolsListSavedProps {
 
 const ProtocolsList = ({ protocols, editProtocol }: ProtocolsListSavedProps) => {
 	return (
-		<Stack compact>
+		<Cards columns={2}>
 			{protocols.map((protocol) => (
-				<ProtocolSnippet
+				<ProtocolCard
 					key={protocol.id}
 					protocol={protocol}
 					protocolsLength={protocols.length}
 					open={() => editProtocol(protocol)}
 				/>
 			))}
-		</Stack>
+		</Cards>
 	);
 };
 

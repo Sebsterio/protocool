@@ -29,13 +29,13 @@ describe("Route table", () => {
 		await withMyProtocol();
 		await renderApp("/protocols/does-not-exist/edit");
 		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
-		expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Edit protocol" })).toBeNull();
 	});
 
 	it("A-3: opens the editor for a saved protocol id", async () => {
 		await withMyProtocol();
 		await renderApp("/protocols/p1/edit");
-		expect(await screen.findByLabelText("Protocol Name:")).toHaveValue("My protocol");
+		expect(await screen.findByLabelText("Name")).toHaveValue("My protocol");
 	});
 
 	it("P-1: redirects /protocols to the private list", async () => {
@@ -48,7 +48,7 @@ describe("Route table", () => {
 		await withMyProtocol();
 		await renderApp("/edit-program");
 		expect(getPath()).toBe("/protocols/private");
-		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols" })).toBeVisible();
 	});
 
 	// RR stores the index of the current entry in globalThis.history.state; MemoryRouter doesn't, so tests set it
@@ -76,18 +76,18 @@ describe("Start guard", () => {
 	it("A-1: shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
 		await renderApp("/protocols/private");
 		expect(await screen.findByRole("button", { name: /guest/i })).toBeVisible();
-		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Protocols" })).toBeNull();
 	});
 
 	it("A-1: opens the app once guest mode is chosen", async () => {
 		await renderApp("/protocols/private");
 		await userEvent.click(await screen.findByRole("button", { name: "Continue as guest" }));
-		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols" })).toBeVisible();
 	});
 
 	it("opens the app for a session, without a chosen mode (the session is enough)", async () => {
 		await renderApp("/protocols/private", { user });
-		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols" })).toBeVisible();
 	});
 });
 

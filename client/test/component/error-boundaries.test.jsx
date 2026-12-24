@@ -25,15 +25,14 @@ const broken = new Error("The database is gone");
 describe("The modal's error boundary", () => {
 	const openBroken = async () => {
 		await renderShell(`/protocols/${P}/edit`);
-		await userEvent.type(await screen.findByLabelText("Protocol Name:"), " draft");
+		await userEvent.type(await screen.findByLabelText("Name"), " draft");
 		vi.spyOn(db.protocols, "get").mockRejectedValueOnce(broken);
-		await userEvent.click(button(screen.getByText("arms").closest(".snippet"), "Edit"));
+		await userEvent.click(button(screen.getByText("arms").closest(".card"), "Edit"));
 		const dialog = screen.getByRole("dialog", { name: "Target" });
 		await within(dialog).findByRole("heading", { name: "Something went wrong" });
 		return dialog;
 	};
-	const pageIsIntact = () =>
-		expect(screen.getByLabelText("Protocol Name:")).toHaveValue("Mine draft");
+	const pageIsIntact = () => expect(screen.getByLabelText("Name")).toHaveValue("Mine draft");
 
 	it("A-4: #214: a menu whose live read fails says so, and Try again loads it; the page stays", async () => {
 		const dialog = await openBroken();
@@ -48,7 +47,7 @@ describe("The modal's error boundary", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		pageIsIntact();
 
-		await userEvent.click(button(screen.getByText("arms").closest(".snippet"), "Edit"));
+		await userEvent.click(button(screen.getByText("arms").closest(".card"), "Edit"));
 		expect(await within(screen.getByRole("dialog")).findByLabelText("name")).toHaveValue("arms");
 	});
 
@@ -69,7 +68,7 @@ describe("The app shell's error boundaries", () => {
 	const page = {
 		isBroken: () => screen.findByRole("heading", { name: "Something went wrong" }),
 		retry: () => userEvent.click(button(screen.getByRole("main"), "Try again")),
-		isBack: () => screen.findByRole("heading", { name: "Protocols Page" }),
+		isBack: () => screen.findByRole("heading", { name: "Protocols" }),
 	};
 
 	// Both read the mode (the page through the start guard), so one failure breaks both

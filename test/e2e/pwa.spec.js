@@ -41,9 +41,9 @@ test.describe("without a network", () => {
 			["/settings", "Settings"],
 			["/statistics", "Statistics"],
 			["/no-such-page", "Page not found"],
-			["/protocols/standard/edit", "Edit Protocol"],
-			["/protocols/public", "Protocols Page"],
-			["/protocols/private", "Protocols Page"],
+			["/protocols/standard/edit", "Edit protocol"],
+			["/protocols/public", "Protocols"],
+			["/protocols/private", "Protocols"],
 		]) {
 			await page.goto(path);
 			await expect(app.heading(heading)).toBeVisible();

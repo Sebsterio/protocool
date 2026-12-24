@@ -2,9 +2,9 @@ import type { PageMenu } from "@/contexts/modal";
 import type { PublicProtocol } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { Button, Snippet, Spinner, Stack } from "@/components";
+import { Button, Cards, Spinner, Stack } from "@/components";
 
-import { ProtocolSnippet } from "../index";
+import { ProtocolCard } from "../index";
 
 interface ProtocolsListFetchedProps {
 	protocols: PublicProtocol[];
@@ -23,7 +23,7 @@ const ProtocolsList = ({
 	tryAgain,
 	openModal,
 }: ProtocolsListFetchedProps) => {
-	// The row that More brings first takes the focus, unless the user has left the button meanwhile. After the last page
+	// The card that More brings first takes the focus, unless the user has left the button meanwhile. After the last page
 	// the button is gone, and the focus with it
 	const [firstNew, setFirstNew] = useState<number | null>(null);
 	const newView = useRef<HTMLButtonElement>(null);
@@ -37,25 +37,24 @@ const ProtocolsList = ({
 
 	return (
 		<Stack compact>
-			{protocols.map((protocol, i) => {
-				return (
-					<ProtocolSnippet
-						isFetched
-						key={protocol.id}
-						protocol={protocol}
-						viewRef={i === firstNew ? newView : undefined}
-						open={() => viewProtocol(protocol)}
-					/>
-				);
-			})}
+			<Cards columns={2}>
+				{protocols.map((protocol, i) => {
+					return (
+						<ProtocolCard
+							isFetched
+							key={protocol.id}
+							protocol={protocol}
+							viewRef={i === firstNew ? newView : undefined}
+							open={() => viewProtocol(protocol)}
+						/>
+					);
+				})}
+			</Cards>
 
-			{downloading && (
-				<Snippet>
-					<Spinner />
-				</Snippet>
-			)}
+			{downloading && <Spinner />}
 			{getMore && (
 				<Button
+					outlined
 					text="More"
 					busy={downloading}
 					handler={() => {
@@ -65,7 +64,7 @@ const ProtocolsList = ({
 					ref={more}
 				/>
 			)}
-			{tryAgain && <Button text="Try again" busy={downloading} handler={tryAgain} />}
+			{tryAgain && <Button outlined text="Try again" busy={downloading} handler={tryAgain} />}
 		</Stack>
 	);
 };

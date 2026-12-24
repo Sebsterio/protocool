@@ -10,10 +10,10 @@ import { useState } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
 
-import ProtocolSnippet, { isReset } from "./protocol-snippet";
-import type { ProtocolSnippetParentProps } from "./protocol-snippet";
+import ProtocolCard, { isReset } from "./protocol-card";
+import type { ProtocolCardParentProps } from "./protocol-card";
 
-const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
+const ProtocolCardContainer = (props: ProtocolCardParentProps) => {
 	const { protocol, protocolsLength } = props;
 	const reset = isReset(protocol.id, protocolsLength);
 	const report = useReport();
@@ -34,7 +34,7 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 
 	return (
 		<>
-			<ProtocolSnippet
+			<ProtocolCard
 				{...props}
 				isActivated={current?.id === protocol.id}
 				isSaved={!!saved}
@@ -61,4 +61,4 @@ const ProtocolSnippetContainer = (props: ProtocolSnippetParentProps) => {
 	);
 };
 
-export default ProtocolSnippetContainer;
+export default ProtocolCardContainer;

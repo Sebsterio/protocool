@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
 
+import { expectColumns } from "./layout.js";
+
 export class ProtocolEditor {
 	// The editor's URL is /protocols/<id>/edit
 	static urlPattern = /\/protocols\/[^/]+\/edit$/;
@@ -13,9 +15,9 @@ export class ProtocolEditor {
 	constructor(page) {
 		this.page = page;
 		this.urlPattern = ProtocolEditor.urlPattern;
-		this.heading = page.getByRole("heading", { name: "Edit Protocol" });
-		this.nameInput = page.getByLabel("Protocol Name:", { exact: true });
-		this.descriptionInput = page.getByLabel("Description:", { exact: true });
+		this.heading = page.getByRole("heading", { name: "Edit protocol" });
+		this.nameInput = page.getByLabel("Name", { exact: true });
+		this.descriptionInput = page.getByLabel("Description", { exact: true });
 		this.saveButton = page.getByRole("button", { name: "Save", exact: true });
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
@@ -79,12 +81,31 @@ export class ProtocolEditor {
 		await this.doneButton.click();
 	}
 
+	/** How many targets are beside each other. */
+	async expectTargetColumns(count) {
+		await expectColumns(this.page.locator(".cards"), count);
+	}
+
+	/** The targets are to the right of the name and the description, or else below them. */
+	async expectTargetsBeside(beside) {
+		const save = await this.saveButton.boundingBox();
+		const targets = await this.page.locator(".cards").boundingBox();
+		if (beside) expect(targets.x).toBeGreaterThan(save.x + save.width);
+		else expect(targets.y).toBeGreaterThan(save.y + save.height);
+	}
+
+	/** Each of a target's buttons can be pressed; `trial` doesn't press them. */
+	async expectTargetButtonsReachable(name) {
+		for (const label of ["Up", "Down", "Edit", "Duplicate", "Delete"])
+			await this.targetRow(name)
+				.getByRole("button", { name: label, exact: true })
+				.click({ trial: true, timeout: 5000 });
+	}
+
 	// ----- targets -----
 
 	targetRow(name) {
-		return this.page
-			.locator(".snippet")
-			.filter({ has: this.page.getByText(name, { exact: true }) });
+		return this.page.locator(".card").filter({ has: this.page.getByText(name, { exact: true }) });
 	}
 
 	editButton(name) {

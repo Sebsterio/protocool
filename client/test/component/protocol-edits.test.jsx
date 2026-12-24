@@ -30,15 +30,15 @@ const openEditor = async (targets = [ARMS, BACK], { signedIn = false } = {}) => 
 	await (signedIn ? startAccount() : startGuest());
 	await withProtocol(P, { name: "Mine", description: "Old text", targets });
 	await renderApp(`/protocols/${P}/edit`, { user: signedIn ? user : null });
-	await screen.findByRole("heading", { name: "Edit Protocol" });
+	await screen.findByRole("heading", { name: "Edit protocol" });
 };
 const saved = () => getProtocol(P);
 const names = async () => (await saved()).targets.map((t) => t.name);
 const record = () => db.protocols.get(P);
-const nameField = () => screen.getByLabelText("Protocol Name:");
-const descriptionField = () => screen.getByLabelText("Description:");
+const nameField = () => screen.getByLabelText("Name");
+const descriptionField = () => screen.getByLabelText("Description");
 const button = (name) => screen.getByRole("button", { name });
-const rowOf = (text) => within(screen.getByText(text).closest(".snippet"));
+const rowOf = (text) => within(screen.getByText(text).closest(".card"));
 const pressOn = (text, name) => userEvent.click(rowOf(text).getByRole("button", { name }));
 const outside = () => globalThis.document.querySelector(".modal__bg");
 
@@ -66,7 +66,7 @@ describe("The protocol editor's Save (P-15)", () => {
 
 	it("P-15: saves only the edited field, so a rename made meanwhile stays", async () => {
 		await openEditor();
-		await userEvent.type(screen.getByLabelText("Description:"), ", new text");
+		await userEvent.type(screen.getByLabelText("Description"), ", new text");
 		const release = await holdWrites(() => updateProtocol(P, { name: "Theirs" }));
 		await userEvent.click(button("Save"));
 		await release();
@@ -175,7 +175,7 @@ describe("The protocol editor's Save (P-15)", () => {
 		expect(await record()).toMatchObject({ deleted: true });
 
 		await userEvent.click(button("Cancel"));
-		expect(screen.queryByRole("heading", { name: "Edit Protocol" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Edit protocol" })).toBeNull();
 		expect(screen.getByRole("heading", { name: /not found/i })).toBeVisible();
 	});
 
@@ -204,7 +204,7 @@ describe("The protocol editor's Save (P-15)", () => {
 		await userEvent.dblClick(button("Save"));
 
 		expect(nameField()).toBeDisabled();
-		expect(screen.getByLabelText("Description:")).toBeDisabled();
+		expect(screen.getByLabelText("Description")).toBeDisabled();
 		for (const name of ["Save", "Cancel", "Done", "Add target"])
 			expect(button(name)).toBeDisabled();
 		expect(rowOf("arms").getByRole("button", { name: "Up" })).toBeDisabled();
@@ -538,7 +538,7 @@ describe("The Hidden section's Edit and Delete (P-20, P-21)", () => {
 		await userEvent.click(button(/^Hidden/));
 		for (const name of ["arms", "back"])
 			for (const action of ["Show", "Edit", "Delete"])
-				expect(button(`${action} ${name}`)).toHaveTextContent(action);
+				expect(button(`${action} ${name}`)).toBeVisible();
 	});
 
 	it("P-20: Edit opens the target's editor, and the saved target stays hidden", async () => {

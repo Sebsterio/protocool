@@ -1,12 +1,14 @@
 import { expect } from "@playwright/test";
 
+import { expectColumns } from "./layout.js";
+
 export class ProtocolsPage {
 	constructor(page) {
 		this.page = page;
-		this.heading = page.getByRole("heading", { name: "Protocols Page" });
+		this.heading = page.getByRole("heading", { name: "Protocols", exact: true });
 		this.privateTab = page.getByRole("button", { name: "Private", exact: true });
 		this.publicTab = page.getByRole("button", { name: "Public", exact: true });
-		this.spinner = page.locator(".snippet .spinner__content");
+		this.spinner = page.locator(".spinner__content");
 	}
 
 	async expectOpen() {
@@ -23,15 +25,18 @@ export class ProtocolsPage {
 		await expect(this.publicTab).toBeDisabled();
 	}
 
-	// A list row: the Snippet holding the protocol name text (and its buttons)
+	// A list row: the card holding the protocol name text (and its buttons)
 	row(name) {
-		return this.page
-			.locator(".snippet")
-			.filter({ has: this.page.getByText(name, { exact: true }) });
+		return this.page.locator(".card").filter({ has: this.page.getByText(name, { exact: true }) });
+	}
+
+	/** How many cards are beside each other in the list. */
+	async expectColumns(count) {
+		await expectColumns(this.page.locator(".cards"), count);
 	}
 
 	async expectNoRows() {
-		await expect(this.page.locator(".snippet")).toHaveCount(0);
+		await expect(this.page.locator(".card")).toHaveCount(0);
 	}
 
 	async expectListed(name, times = 1) {
@@ -69,7 +74,7 @@ export class ProtocolsPage {
 	}
 
 	async expectActivated(name) {
-		await expect(this.row(name).getByRole("button", { name: "Activate" })).toBeDisabled();
+		await expect(this.row(name).getByRole("button", { name: "Active" })).toBeDisabled();
 	}
 
 	// Public list: the author is shown beside the name
@@ -82,8 +87,8 @@ export class ProtocolsPage {
 	async expectPublicSaved(name, saved) {
 		const row = this.row(name);
 		await expect(row).toBeInViewport({ ratio: 1 });
-		if (saved) await expect(row).toContainClass("snippet--greyedOut");
-		else await expect(row).not.toContainClass("snippet--greyedOut");
+		if (saved) await expect(row).toContainClass("card--greyedOut");
+		else await expect(row).not.toContainClass("card--greyedOut");
 	}
 
 	async view(name) {

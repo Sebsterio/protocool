@@ -1,0 +1,70 @@
+@use "@/style/library" as *;
+
+.protocol-menu {
+	// Stays in view while the page scrolls below it, over the page's own padding
+	&__header {
+		position: sticky;
+		top: -$spacing-m;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: $spacing-xs;
+		margin-top: -$spacing-m;
+		padding-block: $spacing-s;
+		background: var(--color-background);
+
+		.heading {
+			flex: 1;
+			font-size: 1.625rem;
+			text-align: start;
+		}
+
+		.button {
+			flex: none;
+		}
+	}
+
+	&__body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: $spacing-m;
+
+		@include min-width("s") {
+			grid-template-columns: clamp(14rem, 30%, 22.5rem) minmax(0, 1fr);
+			align-items: start;
+		}
+	}
+
+	&__column {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: $spacing-s;
+	}
+
+	&__save {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: $spacing-xs;
+	}
+
+	&__title {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+
+		h3 {
+			margin: 0;
+			font-size: 1.125rem;
+			font-weight: 700;
+		}
+
+		.button {
+			flex: none;
+		}
+	}
+
+	&__hidden {
+		justify-self: start;
+	}
+}

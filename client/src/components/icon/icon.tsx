@@ -10,6 +10,15 @@ interface IconProps {
 	alt?: string;
 }
 
+/** For drawing the image as a mask, in a colour (the styles' `--icon-image` and `--icon-size`). */
+export const iconMask = ({
+	url,
+	size,
+}: Pick<IconProps, "url" | "size">): CSSProperties & Record<`--${string}`, string | number> => ({
+	"--icon-image": `url("${url}")`,
+	"--icon-size": size ?? "100%",
+});
+
 const getScaleFromSize = (size: string | number) => {
 	if (typeof size === "string" && size.includes("%")) return Number(size.match(/\d+/)?.[0]) / 100;
 	return size;

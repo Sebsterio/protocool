@@ -148,10 +148,10 @@ describe("The target editor's draft", () => {
 		await startGuest();
 		await withProtocol(P, { name: "Mine", targets: [ARMS, BACK] });
 		await renderApp(`/protocols/${P}/edit`);
-		await screen.findByRole("heading", { name: "Edit Protocol" });
+		await screen.findByRole("heading", { name: "Edit protocol" });
 	};
 	const names = async () => (await getProtocol(P)).targets.map((t) => t.name);
-	const editButton = (text) => button(screen.getByText(text).closest(".snippet"), "Edit");
+	const editButton = (text) => button(screen.getByText(text).closest(".card"), "Edit");
 	const nameField = () => within(screen.getByRole("dialog")).findByLabelText("name");
 	const pressInMenu = (name) => userEvent.click(button(screen.getByRole("dialog"), name));
 

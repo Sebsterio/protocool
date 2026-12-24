@@ -133,3 +133,37 @@ test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one
 	await expect(here.targetRow("arms")).toHaveCount(0);
 	await expect(there.targetRow("arms")).toHaveCount(0);
 });
+
+test("P-37, P-38, A-25: one column on a phone; on a wide screen two protocols, and three targets, beside each other", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
+	const phone = { width: 390, height: 844 };
+	// The narrowest wide screen
+	const wide = { width: 700, height: 800 };
+
+	await account.goto();
+	await account.continueAsGuest();
+	await new App(page).goTo("Protocols");
+	await protocols.expectOpen();
+	await expect(protocols.heading).toHaveCSS("font-weight", "700");
+	await protocols.expectListed("Standard protocol");
+	await page.setViewportSize(phone);
+	await protocols.expectColumns(1);
+	await page.setViewportSize(wide);
+	await protocols.expectColumns(2);
+
+	await protocols.edit("Standard protocol");
+	await editor.expectOpen();
+	await editor.expectTargetColumns(3);
+	await editor.expectTargetsBeside(true);
+	await editor.expectTargetButtonsReachable("calves");
+	await page.setViewportSize(phone);
+	await editor.expectTargetColumns(1);
+	await editor.expectTargetsBeside(false);
+	await editor.expectTargetButtonsReachable("calves");
+	// The way back stays in view, wherever the page is scrolled to
+	await expect(editor.doneButton).toBeInViewport({ ratio: 1 });
+});
