@@ -1,7 +1,8 @@
 # 0036. Design tokens, themes and modes, and how they reach the first paint
 
 - Date: 2026-12-14
-- Status: Accepted, amended 2026-12-14 and 2026-12-22 (see the Amendments), extended by [0040](0040-tracker-skins.md)
+- Status: Accepted, amended 2026-12-14, 2026-12-22 and 2026-12-24 (see the Amendments), extended by
+  [0040](0040-tracker-skins.md)
 - Builds on: [0003](0003-theming-tokens-first.md) (tokens first), [0027](0027-styling-plain-css-tokens-after-m4.md)
   (plain CSS custom properties)
 
@@ -93,3 +94,10 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - **Section 2, the stored value:** it also holds `targetsExpanded`, whether the tracker's target column shows the names
   ([T-4](../spec/tracker.md)). `public/appearance.js` skips it: only React draws the column, and it reads the value on
   its first render, so nothing flashes.
+
+## Amendment (2026-12-24): the tracker's settings since M6a
+- **Section 2, the cell size:** it is gone. The tracker scale and the cell height replaced it
+  ([A-19, A-20](../spec/general.md)). A stored cell size is ignored, and goes with the next save.
+- **Section 2, the stored value:** it also holds the tracker's skin ([0040](0040-tracker-skins.md)), the target icons
+  ([A-26](../spec/general.md)) and the presses (A-21). `public/appearance.js` sets only what is on `<html>`: the theme,
+  the mode and the skin. Only React draws the rest.

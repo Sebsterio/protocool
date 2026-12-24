@@ -194,3 +194,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   together, wherever they show, and the saved protocols stay as they are. Chest, core, back and glutes have a version for
   each; arms, quads, calves and cardio look the same in both. (user, 2026-12-24) It is a device setting (A-13), and Male,
   the icons before this setting, is the default. *(derived)*
+- **A-27** A device holds one account's data at a time. Logging in to another account, or creating one, while the device
+  holds an account's data always asks first, also when nothing is unsent, because this may be the last copy
+  ([#348](https://github.com/Sebsterio/protocool/issues/348)). The question says that all entries and protocols on the
+  device go, including what was changed there as a guest, how many changes are unsent and how to keep them: by logging
+  in to that account. Cancel deletes nothing and doesn't sign in; an account that was just created stays, and the app
+  says that it isn't used on this device. A guest's own data joins the account without a question. *(derived)*

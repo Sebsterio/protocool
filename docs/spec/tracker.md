@@ -67,14 +67,15 @@
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
   cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour.
-  In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24).
-- **T-8** The cell's text shows its lines, one per line, with the values joined (e.g. `3-10-20`, checkboxes as Y/N).
-  Keep today's value format; redesigning it belongs to a later epic, not M4a. A value the line doesn't have (M-4, M-21)
-  shows as `?`, as in `3-?-20`. Logs and plans use different font styles, for example lighter or thinner for plans. As
-  many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the pill's bottom
-  right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the number of hidden
-  lines, such as "+2", because "…" already ends a cut line. *(derived)* An entry with no lines shows no text.
-  *(derived)*
+  In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24), and a tail
+  starts at the entry's pill, without a gap (user, 2026-12-24). A done level's tail also reaches the next pill that cuts
+  it off. *(derived)*
+- **T-8** The cell's text shows its lines, one per line, with the values joined by dots, as in `3·10·20` (user,
+  2026-12-24), and checkboxes as Y or N. A value the line doesn't have (M-4, M-21) shows as `?`, as in `3·?·20`. Logs and
+  plans use different font styles, for example lighter or thinner for plans. As many lines show as the cell height allows
+  (A-20): 1, 2 or 3. The rest are hidden, and a sign in the pill's bottom right corner says so; a line that is too long
+  is cut with "…" (user, 2026-12-24). The sign is the number of hidden lines, such as "+2", because "…" already ends a
+  cut line. *(derived)* An entry with no lines shows no text. *(derived)*
 - **T-9** A cell with its own level shows no tail. Where tails overlap, a done level's tail beats a planned one's;
   between tails in the same state, the one with the most recovery left wins. On a tie, the most recent entry's tail wins.
   *(the tie is today)*
@@ -397,6 +398,6 @@ which a click on a cell set its level.
 - **Q-1** to **Q-5** *(retired)*
 
 ## Open questions
-- None for v1. *(later)* T-8's value format, in another epic.
+- None for v1.
 - Settled elsewhere: switching protocols keeps every entry, and each protocol's targets have their own history
   ([P-5](protocols.md), P-13); deleting a target: P-21; editing metrics or levels: M-21.
