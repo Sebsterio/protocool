@@ -58,11 +58,14 @@ Epic: #30, which holds the plan. All steps are built and reviewed (2026-12-24); 
 **Mode:** one PR per step, with the reviewer agent on each.
 
 ## M6a: UX, design and accessibility (outline)
-Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI.
-- Tell planned and done cells apart without relying on colour (#273).
-- The rest of the scope is agreed when it is planned; the epic lists candidates.
+Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI. Split into sub-epics, worked
+on in order (user, 2026-12-24); M6a1 is built before the others are planned.
+- **M6a1: Tracker overhaul** (#360): cell heights, a selected cell and the quick bar ([spec](spec/tracker.md)).
+- **M6a2: General UI improvements** (#361).
+- **M6a3: Design update** (#362), with telling planned and done cells apart without relying on colour (#273).
+- **M6a4: Miscellaneous**, if something needs it.
 
-**Done when:** set when it is planned.
+**Done when:** every sub-epic is closed.
 
 ## M6b: Performance pass (outline)
 Epic: #153. After the features and the final UI exist, so the measurements are real
