@@ -62,6 +62,15 @@ export class TrackerDays {
 		await modal.expectPicking(false);
 	}
 
+	/** How the cell is drawn, once nothing moves: a hovered one differs. */
+	async look(target, offset) {
+		return this.cell(target, offset).evaluate(async (cell) => {
+			await Promise.all(cell.getAnimations().map((animation) => animation.finished));
+			const { background, boxShadow, transform } = globalThis.getComputedStyle(cell);
+			return { background, boxShadow, transform };
+		});
+	}
+
 	// The cell's text lines in order, e.g. ["3-10-20", "1-10-20"]
 	async lineTexts(target, offset) {
 		return this.cell(target, offset).locator("[data-line]").allTextContents();

@@ -30,9 +30,11 @@
 		transform $duration-short,
 		box-shadow $duration-short;
 
-	&:hover {
-		transform: scale(1.2);
-		box-shadow: 2px 2px 6px 0 var(--color-cell-hover-shadow);
+	@media (hover: hover) {
+		&:hover {
+			transform: scale(1.2);
+			box-shadow: 2px 2px 6px 0 var(--color-cell-hover-shadow);
+		}
 	}
 
 	// A planned level and its tail differ in colour from a done one (T-6, T-7).
@@ -75,8 +77,10 @@
 	&--picking {
 		filter: saturate(0.25);
 
-		&:hover {
-			filter: brightness(1.2);
+		@media (hover: hover) {
+			&:hover {
+				filter: brightness(1.2);
+			}
 		}
 	}
 
@@ -101,11 +105,13 @@
 			0 4px 14px 2px var(--color-cell-hover-shadow);
 		transition: none; // its size is measured, to scroll it into view
 
-		&:hover {
-			transform: none;
-			box-shadow:
-				0 0 0 2px var(--color-accent),
-				0 4px 14px 2px var(--color-cell-hover-shadow);
+		@media (hover: hover) {
+			&:hover {
+				transform: none;
+				box-shadow:
+					0 0 0 2px var(--color-accent),
+					0 4px 14px 2px var(--color-cell-hover-shadow);
+			}
 		}
 	}
 

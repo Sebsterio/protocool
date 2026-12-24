@@ -2,7 +2,7 @@ html,
 body,
 #root {
 	width: 100vw;
-	height: 100vh;
+	height: 100dvh; // not 100vh, which on a phone includes the space under the browser's own bar (T-24)
 }
 
 // How much of the page's bottom the tracker's quick bar takes, for what makes room for it (T-11, Q-6)
