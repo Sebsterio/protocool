@@ -539,6 +539,7 @@ describe("The Hidden section's Edit and Delete (P-20, P-21)", () => {
 		for (const name of ["arms", "back"])
 			for (const action of ["Show", "Edit", "Delete"])
 				expect(button(`${action} ${name}`)).toBeVisible();
+		expect(button("Show arms")).toHaveTextContent("Show");
 	});
 
 	it("P-20: Edit opens the target's editor, and the saved target stays hidden", async () => {

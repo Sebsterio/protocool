@@ -102,6 +102,30 @@ export class ProtocolEditor {
 				.click({ trial: true, timeout: 5000 });
 	}
 
+	/** Tab from the nav bar to Done, with the page scrolled down: the page stays where it is. */
+	async expectDoneKeepsScroll() {
+		const scroller = this.page.locator(".page");
+		await scroller.evaluate((el) => (el.scrollTop = 300));
+		await this.page.getByRole("link", { name: "Settings" }).focus();
+		await this.page.keyboard.press("Tab");
+		await expect(this.doneButton).toBeFocused();
+		expect(await scroller.evaluate((el) => el.scrollTop)).toBe(300);
+	}
+
+	/** Shift+Tab from the last target up to Name: the header never covers the control with the focus. */
+	async expectHeaderClearOfFocus(lastTarget) {
+		const header = this.page.locator(".protocol-menu__header");
+		await this.targetRow(lastTarget).getByRole("button", { name: "Delete" }).focus();
+		for (let i = 0; i < 60; i++) {
+			const focused = await this.page.locator(":focus").boundingBox();
+			const { y, height } = await header.boundingBox();
+			expect(focused.y).toBeGreaterThanOrEqual(y + height);
+			if (await this.nameInput.evaluate((el) => el === globalThis.document.activeElement)) return;
+			await this.page.keyboard.press("Shift+Tab");
+		}
+		throw new Error("Shift+Tab never reached Name");
+	}
+
 	// ----- targets -----
 
 	targetRow(name) {

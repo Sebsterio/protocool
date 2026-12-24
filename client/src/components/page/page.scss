@@ -19,7 +19,6 @@
 
 	&--top {
 		align-items: flex-start;
-		scroll-padding-top: 5rem; // a sticky header must not cover what gets the focus
 	}
 
 	&--top &__content {

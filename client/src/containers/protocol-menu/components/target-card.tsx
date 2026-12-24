@@ -12,7 +12,7 @@ interface CardFrameProps {
 	children: ReactNode;
 }
 
-// The buttons beside the name on a phone, and under it on a wide screen (P-38)
+// The buttons are beside the name where a phone has room for it, and otherwise under it, as on a wide screen (P-38)
 const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => (
 	<Card>
 		<div className="target-card">

@@ -35,6 +35,11 @@
 		}
 	}
 
+	// The header must not cover what gets the focus
+	&__body :is(button, input, textarea) {
+		scroll-margin-top: 5.5rem;
+	}
+
 	&__column {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

@@ -166,4 +166,6 @@ test("P-37, P-38, A-25: one column on a phone; on a wide screen two protocols, a
 	await editor.expectTargetButtonsReachable("calves");
 	// The way back stays in view, wherever the page is scrolled to
 	await expect(editor.doneButton).toBeInViewport({ ratio: 1 });
+	await editor.expectDoneKeepsScroll();
+	await editor.expectHeaderClearOfFocus("calves");
 });

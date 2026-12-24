@@ -22,9 +22,11 @@ const libraryProtocol = (id, name, author) => ({
 	publishedAt: "2024-05-01T00:00:00.000Z",
 	allowRepublish: true,
 	sources: [],
-	targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
+	targets: [target(ARMS_ID, "arms")],
 });
 const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+const ARMS_ID = "7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6";
+const BACK_ID = "8e3f4a5b-6c7d-4e8f-9a91-a2b3c4d5e6f7";
 
 describe("Protocols page, private list", () => {
 	it("P-1, P-3, P-7: lists the saved protocols with their actions; the only (standard) protocol can't be deleted", async () => {
@@ -82,6 +84,15 @@ describe("Protocols page, private list", () => {
 			"Standard protocol (copy)",
 			"Standard protocol",
 		]);
+	});
+
+	it("P-37: a card shows the protocol's targets, without the hidden ones", async () => {
+		await startGuest();
+		const targets = [target(ARMS_ID, "arms"), { ...target(BACK_ID, "back"), hidden: true }];
+		await withProtocol("p1", { name: "Mine", targets });
+		await renderApp("/protocols/private");
+		const card = (await screen.findByText("Mine")).closest(".card");
+		expect(within(card).getByRole("img", { name: "Targets: arms" })).toBeVisible();
 	});
 
 	it("P-6: deletes a protocol that isn't the last one", async () => {

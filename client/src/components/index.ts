@@ -12,7 +12,6 @@ export * from "./spinner";
 export * from "./page";
 export * from "./block";
 export * from "./card";
-export * from "./col";
 export * from "./stack";
 export * from "./fieldset";
 export * from "./error-boundary";
