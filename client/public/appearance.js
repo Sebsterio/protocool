@@ -1,4 +1,4 @@
-// Puts the saved theme and mode on <html> before the first paint (A-13, ADR 0036). A file of its
+// Puts the saved theme, mode and tracker skin on <html> before the first paint (A-13, ADR 0036). A file of its
 // own, because the CSP allows no inline script. It repeats what src/data/appearance.ts does;
 // test/unit/data/appearance.test.ts compares them.
 (function () {
@@ -9,9 +9,10 @@
 	} catch {
 		// Blocked or not JSON: the defaults
 	}
-	const { theme, colorMode } = stored ?? {};
+	const { theme, colorMode, trackerSkin } = stored ?? {};
 	root.dataset.theme = ["sky", "mint", "ember"].includes(theme) ? theme : "sky";
 	root.dataset.mode = ["system", "light", "dark"].includes(colorMode) ? colorMode : "system";
+	root.dataset.trackerSkin = trackerSkin === "vivid" ? "vivid" : "classic";
 
 	// The browser bar's colour. The first frame comes after the stylesheet has loaded
 	requestAnimationFrame(() => {

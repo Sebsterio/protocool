@@ -1,0 +1,282 @@
+@use "@/style/library" as *;
+
+// The Vivid skin of the tracker's grid (A-24, T-23, ADR 0040): everything that differs from Classic, whose rules are in the
+// components' own files and know nothing of this one. The colours are in tokens.css, and the cells' sizes in
+// tracker.sizes.ts.
+/* stylelint-disable selector-class-pattern -- the components' BEM names, from outside their blocks */
+[data-tracker-skin="vivid"] {
+	$pill-radius: 10px;
+	// Between a pill and the next one
+	$gap: calc(8px * var(--tracker-scale));
+	$row-gap: calc(var(--row-gap) * var(--tracker-scale));
+
+	.tracker-table {
+		--head-height: 60px;
+		--row-gap: 14px; // with it, a pill is 22 px higher than its lines
+
+		top: $tracker-title-height;
+
+		@include min-width("s") {
+			--head-height: 72px;
+			--row-gap: 20px;
+		}
+	}
+
+	// The recovery tails lie under the pills, and over nothing but the page
+	.tracker-table__content {
+		isolation: isolate;
+	}
+
+	.tracker-column:not(.tracker-column--side) {
+		background: none;
+	}
+
+	.tracker-column__cell {
+		border-bottom: 1px solid var(--color-vivid-line);
+	}
+
+	// ---------------- Dates ----------------
+
+	.tracker-column:not(.tracker-column--side) .tracker-column__head {
+		flex-direction: column;
+		gap: calc(2px * var(--tracker-scale));
+	}
+
+	.tracker-column:not(.tracker-column--side) .tracker-column__head-item {
+		padding: 0;
+		font-size: calc(14px * var(--tracker-scale));
+		line-height: 1.2;
+
+		&:last-child {
+			$circle: calc(32px * var(--tracker-scale));
+
+			min-width: $circle;
+			font-size: calc(20px * var(--tracker-scale));
+			font-weight: 500;
+			line-height: $circle;
+			text-align: center;
+			color: var(--color-text-strong);
+			border-radius: $radius-pill;
+		}
+	}
+
+	.tracker-column--today:not(.tracker-column--side) .tracker-column__head-item {
+		font-weight: 700;
+		color: var(--color-accent);
+
+		&:last-child {
+			color: var(--color-on-vivid-done);
+			background: var(--color-vivid-done);
+		}
+	}
+
+	.tracker-column--selected .tracker-column__head {
+		border-radius: $pill-radius;
+	}
+
+	// ---------------- Row headers ----------------
+
+	// The icon as a mask, in the theme's colour. Forced colours would fill it, so there it stays the image
+	@media (forced-colors: none) {
+		.tracker-target__icon {
+			background: var(--color-accent);
+			mask: var(--icon-image) center / var(--icon-size) no-repeat;
+		}
+
+		.tracker-target__icon .icon {
+			visibility: hidden;
+		}
+	}
+
+	.tracker-target--selected {
+		border-radius: $pill-radius;
+	}
+
+	// ---------------- Pills ----------------
+
+	.pill,
+	.pill__exercise {
+		border-radius: $pill-radius;
+	}
+
+	.pill {
+		--sign-inset: calc(4px * var(--tracker-scale));
+
+		background: none;
+		box-shadow: none;
+		overflow: visible; // for its tail
+
+		&:not(.pill--selected) {
+			height: calc(100% - $row-gap);
+			width: calc(100% - $gap);
+		}
+	}
+
+	.pill:not([data-level], [data-lines], .pill--selected):hover {
+		transform: none;
+		background: var(--color-accent-soft);
+	}
+
+	.pill[data-lines] {
+		background: var(--color-background);
+		border: 1px solid var(--color-border);
+	}
+
+	.pill[data-lines="planned"] {
+		border-style: dashed;
+	}
+
+	.pill--done {
+		background: var(--color-vivid-done);
+		color: var(--color-on-vivid-done);
+	}
+
+	.pill--planned {
+		background: var(--color-vivid-planned);
+		color: var(--color-on-vivid-planned);
+	}
+
+	.pill--selected {
+		box-shadow:
+			0 0 0 2px var(--color-background),
+			0 0 0 4px var(--color-accent),
+			0 10px 26px 4px var(--color-cell-hover-shadow);
+
+		&:not([data-level]) {
+			background: var(--color-background);
+		}
+
+		&:hover {
+			box-shadow:
+				0 0 0 2px var(--color-background),
+				0 0 0 4px var(--color-accent),
+				0 10px 26px 4px var(--color-cell-hover-shadow);
+		}
+	}
+
+	// The intensity: a done pill's inset shadow gets deeper, a planned one's dashed border thicker (T-6)
+	.pill__exercise {
+		--color-intensity-highlight: var(--color-vivid-highlight);
+		--border-width: 1px;
+		--border-color: var(--color-on-vivid-planned);
+	}
+
+	.pill__exercise--intensity-0 {
+		--border-color: var(--color-border);
+	}
+
+	.pill__exercise--intensity-1 {
+		--r: 2px;
+	}
+
+	.pill__exercise--intensity-2 {
+		--r: 3.5px;
+		--border-width: 2px;
+	}
+
+	.pill__exercise--intensity-3 {
+		--r: 5px;
+		--border-width: 3px;
+	}
+
+	.pill--planned .pill__exercise {
+		box-shadow: none;
+
+		&::after {
+			border: var(--border-width) dashed var(--border-color);
+			border-radius: 7px;
+		}
+	}
+
+	// ---------------- Text and signs ----------------
+
+	.pill__line {
+		color: inherit;
+		text-shadow: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.pill__line--log {
+		font-weight: 600;
+	}
+
+	.pill__line--plan {
+		font-weight: 400;
+	}
+
+	.pill__note {
+		fill: currentcolor;
+	}
+
+	.pill__more {
+		color: inherit;
+	}
+
+	.pill__note,
+	.pill__more {
+		right: var(--sign-inset);
+	}
+
+	.pill__note {
+		top: var(--sign-inset);
+	}
+
+	.pill__more {
+		bottom: var(--sign-inset);
+	}
+
+	// Clear of the dashed border
+	.pill--planned {
+		--sign-inset: calc(8px * var(--tracker-scale));
+
+		.pill__note,
+		.pill__more {
+			background: var(--color-vivid-planned);
+		}
+	}
+
+	.pill--planned:not(.pill--selected) .pill__details--signed {
+		padding-left: calc(6px * var(--tracker-scale));
+		padding-right: calc((8px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+	}
+
+	// ---------------- Recovery tails (T-7) ----------------
+
+	// The gradient runs across all the days, each as wide as a cell. Each day draws its part, from this far into the day
+	@mixin tail($from) {
+		background: linear-gradient(to right, var(--color-vivid-tail), var(--color-background))
+			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$from}) 0 /
+			calc(var(--background-width-multiplier) * var(--cell-width)) 100% no-repeat border-box;
+	}
+
+	// From the middle of one gap to the middle of the next
+	.pill--recovery:not(.pill--selected)::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset: 0 calc($gap / -2);
+		@include tail(0px); // stylelint-disable-line length-zero-no-unit -- calc() needs the unit
+	}
+
+	.pill--recovery-planned:not(.pill--selected)::before {
+		inset-block: calc(50% - 1px);
+		background: linear-gradient(to right, var(--color-on-vivid-planned) 55%, transparent 55%) 0 0 /
+			calc(11px * var(--tracker-scale)) 100% round;
+	}
+
+	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill. The rest shows
+	// only beside the pill: hovered or in pick mode, the pill would be under it, with its border
+	.pill--recovery-done[data-lines]:not(.pill--selected) {
+		@include tail(calc($gap / 2));
+	}
+
+	.pill--recovery[data-lines]:not(.pill--selected)::before {
+		inset-inline: calc($gap / -2 - 1px);
+		mask: linear-gradient(
+			to right,
+			currentcolor calc($gap / 2),
+			transparent 0 calc(100% - $gap / 2),
+			currentcolor 0
+		);
+	}
+}

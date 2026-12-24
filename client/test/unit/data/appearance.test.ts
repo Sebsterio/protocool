@@ -20,6 +20,7 @@ beforeEach(() => {
 	localStorage.clear();
 	delete root.dataset.theme;
 	delete root.dataset.mode;
+	delete root.dataset.trackerSkin;
 	document.head.innerHTML = '<meta name="theme-color" content="" />';
 	vi.stubGlobal("matchMedia", () => media);
 });
@@ -27,14 +28,16 @@ beforeEach(() => {
 function applied(run: () => void) {
 	delete root.dataset.theme;
 	delete root.dataset.mode;
+	delete root.dataset.trackerSkin;
 	run();
 	return {
 		theme: root.dataset.theme,
 		colorMode: root.dataset.mode,
+		trackerSkin: root.dataset.trackerSkin,
 	};
 }
 
-const DEFAULTS = { theme: "sky", colorMode: "system" };
+const DEFAULTS = { theme: "sky", colorMode: "system", trackerSkin: "classic" };
 const PRESS_DEFAULTS = {
 	secondPress: "deselect",
 	longPress: "edit",
@@ -62,7 +65,9 @@ const CASES: [string, string | null, typeof DEFAULTS][] = [
 	["only a mode", '{"colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
 	["an unknown theme", '{"theme":"neon","colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
 	["an unknown mode", '{"theme":"ember","colorMode":"dim"}', { ...DEFAULTS, theme: "ember" }],
-	["values of other types", '{"theme":["mint"],"colorMode":1}', DEFAULTS],
+	["a tracker skin", '{"trackerSkin":"vivid"}', { ...DEFAULTS, trackerSkin: "vivid" }],
+	["an unknown tracker skin", '{"trackerSkin":"neon"}', DEFAULTS],
+	["values of other types", '{"theme":["mint"],"colorMode":1,"trackerSkin":["vivid"]}', DEFAULTS],
 	["not JSON", "{theme", DEFAULTS],
 	["null", "null", DEFAULTS],
 	["a string", '"mint"', DEFAULTS],
@@ -120,6 +125,7 @@ describe("A-13: the saved appearance", () => {
 		startAppearance();
 		saveAppearance({ colorMode: "dark" });
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
+			...DEFAULTS,
 			theme: "mint",
 			colorMode: "dark",
 			...TRACKER_DEFAULTS,
@@ -132,6 +138,7 @@ describe("A-13: the saved appearance", () => {
 		startAppearance();
 		saveAppearance({ trackerScale: 70, cellHeight: 2 });
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
+			...DEFAULTS,
 			theme: "mint",
 			colorMode: "dark",
 			trackerScale: 70,
