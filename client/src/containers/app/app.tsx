@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Button, Text } from "@/components";
 import Header from "@/components/header";
 import Alert from "@/containers/alert";
+import AppUpdate, { UpdateCheck } from "@/containers/app-update";
 import { Guarded } from "@/containers/guards";
 import Modal from "@/containers/modal";
 import { AppRoutes, routes } from "@/routes";
@@ -39,6 +40,12 @@ const App = () => {
 				<div data-page>
 					<Guarded fallback={brokenHeader}>
 						<AppHeader />
+					</Guarded>
+					<Guarded fallback={() => null}>
+						<AppUpdate />
+					</Guarded>
+					<Guarded fallback={() => null}>
+						<UpdateCheck />
 					</Guarded>
 				</div>
 				<Alert />

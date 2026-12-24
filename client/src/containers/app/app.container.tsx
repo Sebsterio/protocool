@@ -7,13 +7,15 @@ import { ensureStarter } from "@/data/protocols";
 import { startSync } from "@/sync/sync-service";
 import { useEffect } from "react";
 
+import { preloadPages } from "@/containers/pages";
+
 import App from "./app";
 
-// Startup: drop what the old (Redux) app left in localStorage, make sure there is a protocol, and start the sync
-// service, which stays idle until the user is signed in. What the user sees starts over when the device's data is
-// replaced (`DeviceBoundary`); this work, the router, the session and the alert don't.
+// Startup: drop what the old (Redux) app left in localStorage, make sure there is a protocol, start the sync service,
+// which stays idle until the user is signed in, and load the other pages. What the user sees starts over when the
+// device's data is replaced (`DeviceBoundary`); this work, the router, the session and the alert don't.
 const AppContainer = () => {
-	const { userId, refresh } = useAuth();
+	const { userId, refresh, isLoading } = useAuth();
 	const report = useReport();
 
 	useEffect(() => {
@@ -22,6 +24,11 @@ const AppContainer = () => {
 	}, [report]);
 
 	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
+
+	// After the session lookup, which would otherwise wait for a free connection
+	useEffect(() => {
+		if (!isLoading) preloadPages();
+	}, [isLoading]);
 
 	return (
 		<DeviceBoundary>

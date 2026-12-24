@@ -123,7 +123,9 @@ export class AppDatabase extends Dexie {
 			await tx.table("outbox").clear();
 			await tx.table("meta").where("key").noneOf(["node", "clock"]).delete();
 		});
-		// Version 4 (ADR 0039): a new table. From here on, an upgrade keeps the data.
+		// Version 4 (ADR 0039): a new table. From here on, an upgrade keeps the data. A tab that is still on the version
+		// before it goes on with the upgraded database (A-17: Dexie closes its connection and opens a new one), so a later
+		// version has to leave the tables in a state that this one can use.
 		this.version(4).stores({ archivedTargets: "id" });
 	}
 

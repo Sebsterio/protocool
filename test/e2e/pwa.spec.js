@@ -1,0 +1,120 @@
+// The service worker (ADR 0026): the app without a network (A-16), and new versions (A-17).
+import { DeployedApp } from "./deployed-app.js";
+import { test as base, expect, watchConsole } from "./fixtures.js";
+import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
+import { ProtocolsPage } from "./pages/protocols.js";
+import { TrackerPage } from "./pages/tracker.js";
+
+const ISSUE = "https://github.com/Sebsterio/protocool/issues/30";
+
+const test = base.extend({
+	deployed: async ({ browserName: _ }, use) => {
+		const deployed = await DeployedApp.start();
+		await use(deployed);
+		await deployed.stop();
+	},
+	baseURL: async ({ deployed }, use) => use(deployed.url),
+});
+
+const openAsGuest = async (page) => {
+	await page.goto("/");
+	await new AccountPage(page).continueAsGuest();
+	const app = new App(page);
+	await app.expectHeaderVisible(); // the choice is saved
+	await app.expectWorksOffline();
+};
+
+test.describe("without a network", () => {
+	// The session lookup and the look for a new version fail
+	test.use({ allowConsole: [{ pattern: /ERR_CONNECTION_REFUSED/, issue: ISSUE }] });
+
+	test("A-16: after the first visit every page opens, with the data on the device", async ({
+		page,
+		deployed,
+	}) => {
+		await openAsGuest(page);
+		await deployed.goOffline();
+
+		const app = new App(page);
+		for (const [path, heading] of [
+			["/settings", "Settings"],
+			["/statistics", "Coming soon..."],
+			["/no-such-page", "Page not found"],
+			["/protocols/private", "Protocols Page"],
+		]) {
+			await page.goto(path);
+			await expect(app.heading(heading)).toBeVisible();
+		}
+		await page.goto("/account");
+		await expect(new AccountPage(page).leaveGuestButton).toBeVisible();
+
+		await app.goTo("Protocols");
+		await expect(new ProtocolsPage(page).row("Standard protocol")).toBeVisible();
+		await app.goTo("Tracker");
+		const tracker = new TrackerPage(page);
+		await tracker.expectVisible();
+		await tracker.expectIconsLoaded();
+	});
+});
+
+test("ADR 0026: an API address goes to the server, also when the service worker answers for the pages", async ({
+	page,
+}) => {
+	await openAsGuest(page);
+	const answer = await page.goto("/api/auth/get-session");
+	expect(await answer.json()).toBeNull();
+});
+
+test("A-17: a new version is offered in every tab, and opens only in the one where the user accepts", async ({
+	page,
+	context,
+	deployed,
+}) => {
+	await openAsGuest(page);
+	const app = new App(page);
+	const otherPage = await context.newPage();
+	const expectCleanConsole = watchConsole(otherPage);
+	await otherPage.goto("/");
+	const other = new App(otherPage);
+	await expect(other.navLink("Tracker")).toBeVisible();
+	await expect(app.updateOffer()).toHaveCount(0);
+
+	await deployed.deploy("v2");
+	await other.returnToTab();
+	await expect(app.updateOffer()).toBeVisible();
+	await expect(other.updateOffer()).toBeVisible();
+	expect([await app.version(), await other.version()]).toEqual([null, null]);
+
+	await app.reloadToUpdate();
+	await expect.poll(() => app.version()).toBe("v2");
+	await expect(app.navLink("Tracker")).toBeVisible();
+	await expect(app.updateOffer()).toHaveCount(0);
+
+	// The other tab goes on with the old version, also on a page whose old file is gone
+	await other.goTo("Settings");
+	await expect(other.heading("Settings")).toBeVisible();
+	expect(await other.version()).toBeNull();
+
+	await other.reloadToUpdate();
+	await expect.poll(() => other.version()).toBe("v2");
+	await other.goTo("Statistics");
+	await other.expectComingSoon();
+	expectCleanConsole();
+});
+
+test("A-17: Later hides the offer until the next load, which still opens the old version", async ({
+	page,
+	deployed,
+}) => {
+	await openAsGuest(page);
+	const app = new App(page);
+	await deployed.deploy("v2");
+	await app.returnToTab();
+	await app.updateLater();
+	await expect(app.updateOffer()).toHaveCount(0);
+
+	await page.reload();
+	await expect(app.updateOffer()).toBeVisible();
+	expect(await app.version()).toBeNull();
+});

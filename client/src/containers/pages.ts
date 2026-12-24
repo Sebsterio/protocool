@@ -1,13 +1,17 @@
 import { lazyPage } from "@/components/lazy-page";
 
-// The Tracker, where the app opens, comes with the first load; the code of every other page is loaded apart (ADR 0031)
+// The Tracker, where the app opens, and the not-found page come with the first load; every other page is loaded apart
+// (ADR 0031)
 export const Account = lazyPage(() => import("@/containers/account"));
 export const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"));
 export const Protocols = lazyPage(() => import("@/containers/protocols"));
 export const Settings = lazyPage(() => import("@/containers/settings"));
 export const Statistics = lazyPage(() => import("@/containers/statistics"));
 
-/** Loads every page once the app has started, so that opening one doesn't wait for the network. */
+/**
+ * Loads every page, so that opening one doesn't wait for the network. A tab on an old version needs them too: their files
+ * are gone once a new version has replaced it (A-17).
+ */
 export const preloadPages = () => {
 	for (const page of [Account, ProtocolMenu, Protocols, Settings, Statistics]) page.preload();
 };

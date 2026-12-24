@@ -18,6 +18,15 @@ export class TrackerPage {
 		await expect(this.target("arms")).toBeVisible();
 	}
 
+	// Not only their places: the images themselves
+	async expectIconsLoaded() {
+		const icons = this.table.locator("img");
+		await expect(icons).not.toHaveCount(0);
+		await expect
+			.poll(() => icons.evaluateAll((all) => all.filter((icon) => !icon.naturalWidth).length))
+			.toBe(0);
+	}
+
 	target(name) {
 		return this.page.getByRole("button", { name: "Edit " + name, exact: true });
 	}
