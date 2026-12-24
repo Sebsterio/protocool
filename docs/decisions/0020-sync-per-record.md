@@ -51,7 +51,8 @@ about 8 s. Two devices, sharing one account:
 - **What counts as one record:**
   - one log entry per date and field;
   - one program (whole-program last-write-wins);
-  - one settings record per user, with the fixed id `settings`, holding only the current program.
+  - one settings record per user, with the fixed id `settings`, holding only the current program;
+  - *(since M6, [0039](0039-archived-targets.md))* one record per archived target.
 
   The list of saved programs is derived from the program records that aren't deleted, never stored as a list. If it
   were one last-write-wins list, two devices that each created a program offline would each overwrite the other's
@@ -115,6 +116,8 @@ HLC, the clamp, the change envelope, the cursor, paging, batching and `userId` s
   - The server clamps `wall` to its clock plus 60 s (`HLC_MAX_DRIFT_MS`), stores the clamped stamp, and still names
     the stamp the client sent in `accepted`.
 - **Change shape:** `{ type, id, hlc, deleted, data }`. `type` is `program`, `logEntry` or `settings`.
+  *(Now `protocol`, `entry`, `settings` and `archivedTarget`: [0032](0032-entry-model.md),
+  [0039](0039-archived-targets.md).)*
   - A tombstone (`deleted: true`) carries no `data`.
   - Pulled changes also carry `rev`.
   - Ids:

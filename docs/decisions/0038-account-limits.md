@@ -39,5 +39,6 @@ The numbers are in `server/limits.ts`.
 - 50 copies is a limit for good, because v1 has no unpublish ([P-31](../spec/protocols.md)).
 - The sync panel says that changes were refused, not that the storage is full.
 - A person with several accounts can use more: sign-up is limited only per IP address.
-- The library shows the 20 newest copies, so one account can still fill it within two days. That belongs to the hardened
+- The library shows the newest copies first, 20 at a time, so one account can still fill the first page within two
+  days. That belongs to the hardened
   public library on the roadmap.

@@ -30,7 +30,8 @@ targets in different protocols (tags or categories, for statistics) come after v
 
 ## Consequences
 - An archived target (P-21) stays out of every protocol, and its entries stay, for statistics (#168 decides how they
-  are labelled). The exceptions are the same library copy imported again and the starter protocol (see the amendment).
+  are labelled; it did, in [0039](0039-archived-targets.md)). The exceptions are the same library copy
+  imported again and the starter protocol (see the amendment).
   *(This item first said that an archived target never returns; the amendment changed that.)*
 - The starter protocol keeps its fixed id and target ids (P-8). When it is saved again after a "Delete protocol, keep
   data", it shows its old entries again. That is the same protocol coming back, not two protocols sharing a target.

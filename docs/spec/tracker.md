@@ -33,8 +33,8 @@
 - **T-11** A round button over the grid's bottom right corner always shows the sync status as an icon (user, 2026-12-23).
   *(everything below is derived)* It says the first of these that applies:
   - sync is off, in guest mode;
-  - nothing syncs, because the app can't confirm the session (it ended, the app started offline, or the server
-    turned a sync away). Sync now then looks the session up again;
+  - nothing syncs, because the app can't confirm the session (it ended, the app started offline or the server
+    was slow to answer, or it turned a sync away). Sync now then looks the session up again;
   - the server refused changes, and how many;
   - changes aren't sent yet because the last sync failed, and how many;
   - changes are being sent; the icon turns while they are;
@@ -73,7 +73,7 @@ Header and notes:
 - **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise.
 - **M-2** The modal shows the target's name, the date and the target's description (if any).
 - **M-3** A Notes box holds free text for this entry (this target on this day), not for the target. It takes several
-  lines, up to 1000 characters. *(derived; today it is a single line)*
+  lines, up to 1000 characters. *(derived)*
 
 Details:
 - **M-4** A list of lines. Each line has one input per metric (a number box or a checkbox, as the protocol defines it)
@@ -188,7 +188,7 @@ Buttons:
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
   planned. *(derived)*
 - **D-5** Duplicate first saves the source's unsaved edits, then copies the saved entry, so the copy matches what was on
-  screen. (Today it copies the last saved entry and loses the edits.)
+  screen.
 - **D-6** When the copy skipped values (D-2), Save shows a toast like M-17's: it says what was skipped, **Undo**
   restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
   Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes

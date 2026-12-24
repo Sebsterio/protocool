@@ -235,7 +235,8 @@ then the shapes in #161.
   stands: per-record last write wins, tombstones, the outbox, the clamp, the cursor, paging and batching.
 - Nothing stores an archived target's definition (its name, icon, metrics and levels) once no saved protocol holds
   it, nor the labels of removed metrics. So statistics can't label those entries until M6 decides how (user,
-  2026-12-05; #168). Targets archived before then may stay unlabelled.
+  2026-12-05; #168). Targets archived before then may stay unlabelled. *(Decided in
+  [0039](0039-archived-targets.md): an archived target keeps its definition in a record of its own.)*
 - Statistics (S-*) read details and levels as separate sets.
 - From M5 on, any change to these shapes needs a migration.
 - #164 corrects PRODUCT.md's description of the old log entry.

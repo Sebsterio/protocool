@@ -19,3 +19,7 @@ together. In short:
   and an action on local data that awaits something first captures its device or generation before that.
 - **Failures:** throw a readable `Error` for the alert; return a typed result when the spec gives the outcome its own
   dialog or toast.
+- **A new page** goes into `preloadPages` (`containers/pages.ts`). Otherwise a tab on an old version can't open it once a
+  new version is in place (A-17). Only `utils/service-worker.ts` and `client/vite.config.js` know the service worker.
+- **A new table or synced record type:** follow the lists in [ADR 0039](../../docs/decisions/0039-archived-targets.md) and
+  the note on old tabs in `data/db.ts`. An upgrade keeps the data.

@@ -1,8 +1,8 @@
 # 0022. Client state: Dexie (IndexedDB) as the store, TanStack Query for server data
 
 - Date: 2026-12-03
-- Status: Accepted. Superseded in part by [0032](0032-entry-model.md): step 10's "one value per param", and the table
-  names.
+- Status: Accepted, amended 2026-12-24 (see the last addendum). Superseded in part by [0032](0032-entry-model.md): step
+  10's "one value per param", and the table names.
 
 ## Context
 Today the client keeps everything in Redux 4 with thunks, persisted to localStorage by redux-persist:
@@ -56,7 +56,8 @@ Options compared on 2026-12-03:
   - Component tests combine it with MSW ([0019](0019-test-stack.md)).
   - `fake-indexeddb` is the new devDependency for this, named in its M4 issue.
 - **Data loss on iOS.** Safari deletes the storage of a site that isn't installed after 7 days without use. Signed-in
-  users have the server copy. For local-mode users, M6 decides on a nudge to install the app, or an export.
+  users have the server copy. For local-mode users, M6 decides on a nudge to install the app, or an export. *(Decided:
+  the Account page suggests an account, [A-18](../spec/general.md).)*
 - **Logout** clears the Dexie database, after warning the user if the outbox isn't empty.
 
 ## Addendum: M4 step 10 (2026-12-04)
@@ -73,7 +74,7 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
   transactions, also across tabs, so one node's stamps only increase, which step 9's server relies on.
 - **Tables:** `programs`, `logEntries`, `settings` (tombstones are kept), `outbox` (one entry per record), `meta`
   (`node`, `clock`, `cursor`, `mode`, `accountId`, `persistAsked`). *(Superseded by [0032](0032-entry-model.md):
-  `protocols` and `entries`, and `mode: "guest"`.)*
+  `protocols` and `entries`, and `mode: "guest"`. [0039](0039-archived-targets.md) adds `archivedTargets`.)*
 - **A library program**, once saved, keeps the library copy's id and is the user's own: it's edited in place, no
   longer forked on its first edit.
 - **Joining an account** (sign-up or sign-in) pushes every local record with the cursor at 0, and the server's
@@ -112,3 +113,16 @@ Tabs share one database, so a tab can still show, or be about to save, what anot
   was cleared, the tab joins it, as a reload would.
 - **Sync** checks the generation and the owner in the transactions that read the outbox and apply an answer, so a late
   answer can't reach data that was cleared and joined again.
+
+## Addendum: later versions, and the start (2026-12-24, M6, [#30](https://github.com/Sebsterio/protocool/issues/30))
+Code: `client/src/data/db.ts`, `client/src/contexts/auth.tsx`.
+- **From database version 4 on, an upgrade keeps the data.** The service worker lets a tab stay on an old version of the
+  app ([A-17](../spec/general.md)), and such a tab goes on using the upgraded database. So a new version has to leave the
+  tables in a state that the version before it can use.
+- **An old tab that empties the device leaves the tables it doesn't know.** The next account on that device would take
+  their rows over. So the next version that adds a table needs a mark in `meta` that shows this; the note in `db.ts` says
+  how. Version 4 doesn't have it, because no users are expected before v1.
+- **The start waits at most 3 seconds for the session.** Then the app opens with the local data, and asks again until the
+  server answers (#225, #297).
+- **Guest mode wins over a session that is still there,** at every start. Only a log in or a sign-up joins the data to an
+  account. Leave guest mode ends such a session first (A-6, A-9).

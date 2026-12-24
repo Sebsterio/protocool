@@ -45,6 +45,7 @@ MongoDB with transactions.
   | programs | program: name, description, and `fields` (each with an `id`, name, icon, `levels` and `params`) *(superseded by [0032](0032-entry-model.md))* | `{ userId, id }` |
   | logEntries | user, date and field: `{ date, fieldId, level, params }` *(superseded by [0032](0032-entry-model.md))* | `{ userId, id }` (`id` = `date:fieldId`) |
   | settings | user: the current program only (replaces programs-list); `id` is always `settings` | `userId` |
+  | archivedTargets *(added by [0039](0039-archived-targets.md))* | archived target: its definition, and its protocol's id and name | `{ userId, id }` |
   | syncCounters | user: the latest `rev` | `userId` |
   | publicPrograms | published copy: author id, author name taken from the account, `fields`, `publishedAt` *(superseded by [0032](0032-entry-model.md))* | `id` |
 
@@ -98,7 +99,8 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
   the `programs` name with the new records. Its data is abandoned (ADR 0013); the user drops the old collections.
 - **The public library** lives at `GET /api/library` (the 20 newest, newest first) and `POST /api/library` (publish,
   with a session). It sits beside the old `/api/programs/public` until step 11. A published copy gets a new UUID and
-  keeps its field ids.
+  keeps its field ids. *(Since M6, `GET /api/library` returns one page: `limit`, and `before` with `beforeId` for the page
+  after a copy.)*
 - **Account deletion also deletes the user's published copies** (`publicPrograms` by `authorId`), so the #39 scan
   finds nothing. This was the privacy-safe choice; the user may switch it to anonymising (#122).
 - **Review of step 9:**
