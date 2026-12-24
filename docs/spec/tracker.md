@@ -226,7 +226,8 @@ Buttons:
   If the entry was already deleted elsewhere, Delete writes nothing and closes the modal without a toast. *(the last
   two sentences are derived)*
 - **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
-- **M-19** **Cancel** closes the modal and discards the edits. Escape does the same (user, 2026-12-12).
+- **M-19** **Cancel** closes the modal and discards the edits, without a question. Escape, a press outside and Back ask
+  first when there are unsaved edits (A-23). (user, 2026-12-24)
 - **M-20** **Save** saves the edits and closes the modal.
 - **M-24** When the entry changed elsewhere (on another device or in another tab) after the modal opened, the app warns
   before overwriting it (user, 2026-12-12). This covers everything that saves the entry: Save, a level tap (M-12),
