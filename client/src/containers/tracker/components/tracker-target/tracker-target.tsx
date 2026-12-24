@@ -1,4 +1,5 @@
 import type { PageMenu } from "@/contexts/modal";
+import { useAppearance } from "@/data/appearance";
 import type { Target } from "@/data/protocol-targets";
 
 import Icon, { iconMask } from "@/components/icon";
@@ -35,8 +36,9 @@ export const TrackerTarget = ({
 	isTabStop,
 	onFocus,
 }: TrackerTargetProps) => {
+	const { targetIcons } = useAppearance();
 	const { id, icon, name } = target;
-	const iconImage = icon && getTargetIcon(icon);
+	const iconImage = icon && getTargetIcon(icon, targetIcons);
 
 	let nameClass = "tracker-target__name";
 	if (icon) nameClass += " tracker-target__name--small";

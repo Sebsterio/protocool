@@ -43,7 +43,9 @@ const PRESS_DEFAULTS = {
 	longPress: "edit",
 	longPressSelected: "doneNext",
 };
-const TRACKER_DEFAULTS = {
+/** The settings that the first-paint script doesn't know. */
+const APP_DEFAULTS = {
+	targetIcons: "male",
 	trackerScale: 100,
 	cellHeight: 1,
 	targetsExpanded: false,
@@ -81,7 +83,7 @@ describe("A-13: the saved appearance", () => {
 		(_name, stored, expected) => {
 			if (stored !== null) localStorage.setItem("appearance", stored);
 			expect(applied(startAppearance)).toEqual(expected);
-			expect(readAppearance()).toEqual({ ...TRACKER_DEFAULTS, ...expected });
+			expect(readAppearance()).toEqual({ ...APP_DEFAULTS, ...expected });
 			expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
 		}
 	);
@@ -104,10 +106,21 @@ describe("A-13: the saved appearance", () => {
 		expect(readAppearance().cellHeight).toBe(expected);
 	});
 
+	it.each([
+		["male", "male"],
+		["female", "female"],
+		["other", "male"],
+		[["female"], "male"],
+	])("A-26: saved target icons of %j load as %j", (targetIcons, expected) => {
+		localStorage.setItem("appearance", JSON.stringify({ targetIcons }));
+		startAppearance();
+		expect(readAppearance().targetIcons).toBe(expected);
+	});
+
 	it("A-19: a cell size saved before the tracker scale is ignored, and goes with the next save", () => {
 		localStorage.setItem("appearance", '{"theme":"mint","cellSize":120}');
 		startAppearance();
-		expect(readAppearance()).toEqual({ ...DEFAULTS, ...TRACKER_DEFAULTS, theme: "mint" });
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...APP_DEFAULTS, theme: "mint" });
 		saveAppearance({ cellHeight: 2 });
 		expect(localStorage.getItem("appearance")).not.toContain("cellSize");
 	});
@@ -128,7 +141,7 @@ describe("A-13: the saved appearance", () => {
 			...DEFAULTS,
 			theme: "mint",
 			colorMode: "dark",
-			...TRACKER_DEFAULTS,
+			...APP_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "mint", mode: "dark" });
 	});
@@ -139,12 +152,11 @@ describe("A-13: the saved appearance", () => {
 		saveAppearance({ trackerScale: 70, cellHeight: 2 });
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
 			...DEFAULTS,
+			...APP_DEFAULTS,
 			theme: "mint",
 			colorMode: "dark",
 			trackerScale: 70,
 			cellHeight: 2,
-			targetsExpanded: false,
-			...PRESS_DEFAULTS,
 		});
 	});
 
@@ -158,7 +170,7 @@ describe("A-13: the saved appearance", () => {
 		startAppearance();
 		expect(readAppearance()).toEqual({
 			...DEFAULTS,
-			...TRACKER_DEFAULTS,
+			...APP_DEFAULTS,
 			theme: "mint",
 			targetsExpanded: expected,
 		});
@@ -171,7 +183,7 @@ describe("A-13: the saved appearance", () => {
 	])("T-19, A-21: saved presses of %j load, or else the default", (saved, corrected) => {
 		localStorage.setItem("appearance", JSON.stringify(saved));
 		startAppearance();
-		expect(readAppearance()).toEqual({ ...DEFAULTS, ...TRACKER_DEFAULTS, ...saved, ...corrected });
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...APP_DEFAULTS, ...saved, ...corrected });
 	});
 
 	it("A-13: keeps applying changes when storage refuses writes", () => {
@@ -186,7 +198,7 @@ describe("A-13: the saved appearance", () => {
 			...DEFAULTS,
 			theme: "ember",
 			colorMode: "light",
-			...TRACKER_DEFAULTS,
+			...APP_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
 	});

@@ -8,6 +8,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
+import { getTargetIcon } from "@/assets/icons/target-icons";
+
 import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
 import { pressEdit } from "./entry-support.js";
@@ -73,6 +75,22 @@ describe("Tracker page", () => {
 			for (const header of container.querySelectorAll(".tracker-target"))
 				expect(header.classList.contains("tracker-target--icon-only")).toBe(isIconOnly);
 		}
+	});
+
+	it("A-26: the target icons follow the setting at once, and return", async () => {
+		await startGuest();
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await screen.findByText("chest");
+		const urls = () =>
+			[...container.querySelectorAll(".tracker-target img")].map((img) => img.getAttribute("src"));
+		const male = urls();
+		act(() => saveAppearance({ targetIcons: "female" }));
+		const female = urls();
+		expect(female).toHaveLength(male.length);
+		expect(female).toContain(getTargetIcon("chest", "female").url);
+		expect(female).not.toContain(getTargetIcon("chest", "male").url);
+		act(() => saveAppearance({ targetIcons: "male" }));
+		expect(urls()).toEqual(male);
 	});
 
 	it("T-23, A-24: the month and the Today button show only in the Vivid skin", async () => {

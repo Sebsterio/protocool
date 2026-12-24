@@ -1,6 +1,8 @@
+import { useAppearance } from "@/data/appearance";
+
 import { Icon } from "@/components";
 
-import { TARGET_ICONS, iconKeys } from "@/assets/icons/target-icons";
+import { getTargetIcon, iconKeys } from "@/assets/icons/target-icons";
 
 import "./icon-picker.scss";
 
@@ -11,6 +13,7 @@ interface IconPickerProps {
 }
 
 export const IconPicker = ({ icon, setIcon }: IconPickerProps) => {
+	const { targetIcons } = useAppearance();
 	const getClass = (key: string) =>
 		"icon-picker__icon" + (icon === key ? " icon-picker__icon--selected" : "");
 
@@ -24,7 +27,7 @@ export const IconPicker = ({ icon, setIcon }: IconPickerProps) => {
 					className={getClass(key)}
 					onClick={() => setIcon(key)}
 				>
-					<Icon {...TARGET_ICONS[key]} name={key} />
+					<Icon {...getTargetIcon(key, targetIcons)} name={key} />
 				</button>
 			))}
 		</div>
