@@ -4,7 +4,7 @@ import { useModal } from "@/contexts/modal";
 import { LIBRARY_PAGE, endpoints } from "@app/shared";
 import type { PublicProtocol } from "@app/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import ProtocolsListFetched from "./protocols-list-fetched";
 
@@ -34,6 +34,13 @@ const ProtocolsListFetchedContainer = () => {
 		getNextPageParam: (answer) => (answer.length > LIBRARY_PAGE ? pageOf(answer) : null),
 	});
 
+	// "Try again" stays while it tries, and so does the focus on it
+	const [isRetried, setRetried] = useState(false);
+	const tryAgain = () => {
+		setRetried(true);
+		void refetch();
+	};
+
 	useEffect(() => {
 		// Not the error of an earlier visit, which stays until this visit's request has ended
 		if (!error || isFetching) return;
@@ -48,7 +55,7 @@ const ProtocolsListFetchedContainer = () => {
 			protocols={data?.pages.flatMap(pageOf) ?? NONE}
 			downloading={isFetching}
 			getMore={hasNextPage ? () => fetchNextPage() : undefined}
-			tryAgain={error && !data ? () => refetch() : undefined}
+			tryAgain={!data && (error || isRetried) ? tryAgain : undefined}
 			openModal={openModal}
 		/>
 	);

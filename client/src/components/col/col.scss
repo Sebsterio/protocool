@@ -9,6 +9,10 @@
 		display: flex;
 		justify-content: stretch;
 		place-items: stretch;
+	}
+
+	// So that a long word wraps
+	&__item > * {
 		min-width: 0;
 	}
 

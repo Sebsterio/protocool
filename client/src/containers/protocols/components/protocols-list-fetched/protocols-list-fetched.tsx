@@ -1,6 +1,6 @@
 import type { PageMenu } from "@/contexts/modal";
 import type { PublicProtocol } from "@app/shared";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Snippet, Spinner, Stack } from "@/components";
 
@@ -23,8 +23,16 @@ const ProtocolsList = ({
 	tryAgain,
 	openModal,
 }: ProtocolsListFetchedProps) => {
-	// The row that More brings first takes the focus, unless the user has left the button meanwhile
+	// The row that More brings first takes the focus, unless the user has left the button meanwhile. After the last page
+	// the button is gone, and the focus with it
 	const [firstNew, setFirstNew] = useState<number | null>(null);
+	const newView = useRef<HTMLButtonElement>(null);
+	const more = useRef<HTMLButtonElement>(null);
+	useLayoutEffect(() => {
+		const focused = document.activeElement;
+		if (focused === document.body || focused === more.current)
+			newView.current?.focus({ preventScroll: true });
+	}, [firstNew, protocols.length]);
 	const viewProtocol = (protocol: PublicProtocol) => openModal({ mode: "protocol", protocol });
 
 	return (
@@ -35,7 +43,7 @@ const ProtocolsList = ({
 						isFetched
 						key={protocol.id}
 						protocol={protocol}
-						autoFocus={i === firstNew}
+						viewRef={i === firstNew ? newView : undefined}
 						open={() => viewProtocol(protocol)}
 					/>
 				);
@@ -54,7 +62,7 @@ const ProtocolsList = ({
 						setFirstNew(protocols.length);
 						getMore();
 					}}
-					onBlur={() => setFirstNew(null)}
+					ref={more}
 				/>
 			)}
 			{tryAgain && <Button text="Try again" busy={downloading} handler={tryAgain} />}
