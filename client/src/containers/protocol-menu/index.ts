@@ -1,1 +1,1 @@
-export { default as ProtocolMenu } from "./protocol-menu.container";
+export { default } from "./protocol-menu.container";

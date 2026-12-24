@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import AppContainer from "@/containers/app";
+import { preloadPages } from "@/containers/pages";
 
 import "@/style/global/index.scss";
 import "@/style/tokens.css";
@@ -31,3 +32,5 @@ createRoot(document.getElementById("root")!).render(
 		</QueryClientProvider>
 	</React.StrictMode>
 );
+
+preloadPages();

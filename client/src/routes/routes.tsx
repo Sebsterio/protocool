@@ -2,13 +2,9 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
 import type { NavRoute } from "@/components/header";
-import Account from "@/containers/account";
 import { Guarded, RequireStart } from "@/containers/guards";
 import NotFound from "@/containers/not-found";
-import { ProtocolMenu } from "@/containers/protocol-menu";
-import Protocols from "@/containers/protocols";
-import Settings from "@/containers/settings";
-import Statistics from "@/containers/statistics";
+import { Account, ProtocolMenu, Protocols, Settings, Statistics } from "@/containers/pages";
 import Tracker from "@/containers/tracker";
 
 import accountIcon from "@/assets/icons/nav/account.svg";

@@ -3,7 +3,7 @@ import { useMode } from "@/data/meta";
 import { Outlet } from "react-router";
 
 import Spinner from "@/components/spinner";
-import AccountPage from "@/containers/account";
+import { Account } from "@/containers/pages";
 
 import { Guarded } from "./route-error-boundary";
 
@@ -17,7 +17,7 @@ const RequireStart = () => {
 	if (user || mode) return <Outlet />;
 	return (
 		<Guarded>
-			<AccountPage />
+			<Account />
 		</Guarded>
 	);
 };

@@ -48,7 +48,7 @@ describe("Route table", () => {
 		await withMyProtocol();
 		await renderApp("/edit-program");
 		expect(getPath()).toBe("/protocols/private");
-		expect(screen.getByRole("heading", { name: "Protocols Page" })).toBeVisible();
+		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
 	});
 
 	// RR stores the index of the current entry in globalThis.history.state; MemoryRouter doesn't, so tests set it
@@ -75,13 +75,13 @@ describe("Route table", () => {
 describe("Start guard", () => {
 	it("A-1: shows the start page, at any URL, until the user signs in or chooses guest mode", async () => {
 		await renderApp("/protocols/private");
-		expect(screen.getByRole("button", { name: /guest/i })).toBeVisible();
+		expect(await screen.findByRole("button", { name: /guest/i })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Protocols Page" })).toBeNull();
 	});
 
 	it("A-1: opens the app once guest mode is chosen", async () => {
 		await renderApp("/protocols/private");
-		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Continue as guest" }));
 		expect(await screen.findByRole("heading", { name: "Protocols Page" })).toBeVisible();
 	});
 
