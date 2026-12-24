@@ -141,6 +141,17 @@ for (const guest of [true, false]) {
 	});
 }
 
+test("#361: Settings has two columns on a wide screen, and one on a phone", async ({ page }) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await settings.open();
+	await settings.expectColumns(2);
+	await page.setViewportSize({ width: 699, height: 800 });
+	await settings.expectColumns(1);
+});
+
 test("A-10: arrow keys change the choice within each group", async ({ page }) => {
 	const account = new AccountPage(page);
 	const settings = new SettingsPage(page);

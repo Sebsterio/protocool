@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { App } from "./app.js";
+import { expectColumns } from "./layout.js";
 
 export class SettingsPage {
 	constructor(page) {
@@ -11,6 +12,10 @@ export class SettingsPage {
 	async open() {
 		await new App(this.page).goTo("Settings");
 		await expect(this.page.getByRole("heading", { name: "Settings" })).toBeVisible();
+	}
+
+	async expectColumns(count) {
+		await expectColumns(this.page.locator(".settings"), count);
 	}
 
 	// The cell height's options are named by their lines (A-20)
