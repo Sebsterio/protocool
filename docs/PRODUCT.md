@@ -38,7 +38,7 @@ Must have:
 - Password reset by email ([ADR 0024](decisions/0024-auth-better-auth.md); built in M7).
 
 Out of scope for v1:
-- Trainer (PT) connection. A stub exists: "Connect with PT" on the account page and `mentors` on the User model.
+- Trainer (PT) connection. A stub exists: "Connect with PT" on the account page.
 - A theme editor, and themes that users create or share.
 - Any payments, ads or plan gating.
 - Migrating data from the 2020 database ([ADR 0013](decisions/0013-start-fresh-data.md)).
