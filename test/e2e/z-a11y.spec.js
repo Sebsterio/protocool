@@ -206,7 +206,18 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.press("core", 0);
 	const selected = "standard-core > .pill__details";
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
+});
+
+test("A-14: The quick bar's new line, level and note", async ({ page }) => {
+	const account = new AccountPage(page);
+	const days = new TrackerDays(page);
 	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.addEntry({ target: "core", level: "Medium" });
+	await days.press("core", 0);
+	const selected = "standard-core > .pill__details";
 	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 	expect(await violatedRules(page, "quick-bar-input", selected)).toEqual([]);
 	await tracker.pressQuick(tracker.quickButton("Discard line"));
