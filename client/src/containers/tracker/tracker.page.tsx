@@ -32,8 +32,10 @@ interface TrackerPageProps {
 	longPressCell: (cell: CellRef) => void;
 	/** The arrow keys move the focus to this cell, and the selection with it. */
 	moveSelection: (next: CellRef) => void;
-	/** Duplicate's pick mode is on (D-1). */
+	/** A pick mode is on (D-1, D-7). */
 	isPickingDate: boolean;
+	/** The only row that can be picked from, by target (D-8); null for any. */
+	pickRow: string | null;
 }
 
 const TrackerPage = ({
@@ -45,6 +47,7 @@ const TrackerPage = ({
 	longPressCell,
 	moveSelection,
 	isPickingDate,
+	pickRow,
 }: TrackerPageProps) => {
 	const { cellWidth } = sizes;
 	const [cols, setCols] = useState(0); // N of cols loaded
@@ -152,6 +155,7 @@ const TrackerPage = ({
 						pressCell={pressCell}
 						longPressCell={longPressCell}
 						isPickingDate={isPickingDate}
+						pickRow={pickRow}
 						lineCount={sizes.lines}
 						selectedLines={selectedLines}
 						selectedTargetId={selected?.date === date ? (selectedTarget?.id ?? null) : null}

@@ -10,7 +10,8 @@ import { isSameCell } from "./tracker.utils";
 export type QuickView = "actions" | "level" | "input";
 
 /** A press on these doesn't end the selection (T-15). The table marks its cells as grid cells. */
-const KEEPS_SELECTION = "[role=gridcell], .quick-bar, .sync-status, .toast, .alert, .modal";
+const KEEPS_SELECTION =
+	"[role=gridcell], .quick-bar, .pick-banner, .sync-status, .toast, .alert, .modal";
 
 /**
  * The one selected cell (T-14, T-15). It is the Tracker's own state, so leaving the Tracker ends it. In Duplicate's pick
@@ -94,5 +95,5 @@ export function useSelection(isBusy: boolean) {
 		};
 	}, [selected, isBlocked, quickView, select, setQuickView]);
 
-	return { selected, pressCell, moveSelection, quickView, setQuickView };
+	return { selected, select, pressCell, moveSelection, quickView, setQuickView };
 }

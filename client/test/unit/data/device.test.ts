@@ -12,7 +12,7 @@ import {
 } from "@/data/device.ts";
 import type { SeenDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
-import { deleteEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
+import { deleteEntry, saveEntry } from "@/data/entries.ts";
 import { joinDevice, startGuest } from "@/data/local-data.ts";
 import { getMeta, getMode } from "@/data/meta.ts";
 import {
@@ -38,6 +38,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { until } from "../support/async.ts";
 import { ID_B, entryData, protocolData } from "../support/builders.ts";
+import { restoreEntry } from "../support/entries.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();

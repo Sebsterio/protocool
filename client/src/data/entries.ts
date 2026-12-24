@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { isEmptyEntry } from "./entry-utils.ts";
+import type { EntryCopy, SkippedValues } from "./entry-utils.ts";
 import type { Target } from "./protocol-targets.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { putEntry, write } from "./write.ts";
@@ -132,23 +133,38 @@ export const saveEntry = (
 		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 
+/** What Undo puts back in a cell (null empties it), over the write that left `stamp`. */
+export interface CellUndo {
+	date: string;
+	targetId: string;
+	entry: EntryData | null;
+	stamp: EntryStamp;
+}
+
 /**
- * Undo: puts back what a cell held before the write that left the stamp `expected`; `null` empties it. Stricter than
- * `saveEntry`: anything newer than that write stops it, also another deletion (M-17, D-6).
+ * Undo: puts back what the cells of one write held before it: all of them or none (D-8). Stricter than `saveEntry`:
+ * anything newer than that write in one of them stops it, also another deletion (M-17, D-6). Returns the cells that it
+ * wrote, with their new stamps.
  */
-export const restoreEntry = (
-	date: string,
-	targetId: string,
-	data: EntryData | null,
-	expected: EntryStamp,
+export const restoreEntries = (
+	cells: CellUndo[],
 	database: AppDatabase = db
-): Promise<SaveResult> =>
+): Promise<{ status: "written"; cells: CellUndo[] } | { status: "changed" }> =>
 	write(database, async () => {
-		const entry = storedForm(date, targetId, data);
-		const { entry: replaced, stamp } = await readEntry(date, targetId, database);
-		if (!isSameVersion(stamp, expected)) return { status: "changed", stamp };
-		if (!entry && !holdsEntry(stamp)) return { status: "nothing-to-write" };
-		return replaceEntry(database, date, targetId, entry, replaced);
+		const found = [];
+		for (const cell of cells) {
+			const { date, targetId } = cell;
+			const read = await readEntry(date, targetId, database);
+			if (!isSameVersion(read.stamp, cell.stamp)) return { status: "changed" };
+			found.push({ date, targetId, read, entry: storedForm(date, targetId, cell.entry) });
+		}
+		const written: CellUndo[] = [];
+		for (const { date, targetId, read, entry } of found) {
+			if (!entry && !holdsEntry(read.stamp)) continue;
+			const { stamp } = await replaceEntry(database, date, targetId, entry, read.entry);
+			written.push({ date, targetId, entry, stamp });
+		}
+		return { status: "written", cells: written };
 	});
 
 /**
@@ -167,6 +183,66 @@ export const updateEntry = (
 		const entry = storedForm(date, targetId, changed);
 		if (!changed || (!entry && !replaced)) return { status: "nothing-to-write" };
 		return replaceEntry(database, date, targetId, entry, replaced);
+	});
+
+interface CellId {
+	date: string;
+	targetId: string;
+}
+
+/**
+ * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds an
+ * entry that the user hasn't agreed to replace. `empty`: the copy would hold nothing. Only `written` changed anything.
+ */
+export type TransferResult =
+	| { status: "gone" }
+	| { status: "occupied"; destination: CellRead }
+	| { status: "empty"; source: Target; destination: Target }
+	| {
+			status: "written";
+			source: Target;
+			destination: Target;
+			skipped: SkippedValues[];
+			undo: CellUndo[];
+	  };
+
+interface TransferOptions {
+	/** Also empties the source, in the same step. */
+	isMove: boolean;
+	/** The version of the destination's entry that the user agreed to replace. */
+	replacing: EntryStamp;
+	/** The copy for the destination, from the source as the write finds it. */
+	copy: (source: CellRead & { entry: EntryData }, destination: Target) => EntryCopy;
+}
+
+/** Copies or moves the entry of one cell to another, as both cells are now, in one write (D-7, D-8). */
+export const transferEntry = (
+	from: CellId,
+	to: CellId,
+	{ isMove, replacing, copy }: TransferOptions,
+	database: AppDatabase = db
+): Promise<TransferResult> =>
+	write(database, async () => {
+		if (isMove && from.targetId !== to.targetId)
+			throw new Error("An entry can only move within its target's row.");
+		const { entry: moved, ...source } = await readCell(from.date, from.targetId, database);
+		if (!moved) return { status: "gone" };
+		const destination = await readCell(to.date, to.targetId, database);
+		if (destination.entry && !isSameVersion(destination.stamp, replacing))
+			return { status: "occupied", destination };
+		const targets = { source: source.target, destination: destination.target };
+
+		const { skipped, ...copied } = copy({ ...source, entry: moved }, destination.target);
+		const { date, targetId } = to;
+		const entry = storedForm(date, targetId, { ...copied, date, targetId });
+		if (!entry) return { status: "empty", ...targets };
+		const { stamp } = await replaceEntry(database, date, targetId, entry, destination.entry);
+		const undo: CellUndo[] = [{ date, targetId, entry: destination.entry ?? null, stamp }];
+		if (isMove) {
+			const left = await replaceEntry(database, from.date, from.targetId, null, moved);
+			undo.push({ date: from.date, targetId: from.targetId, entry: moved, stamp: left.stamp });
+		}
+		return { status: "written", ...targets, skipped, undo };
 	});
 
 /** Deletes the cell's entry as it is now (M-17). Returns null, and writes nothing, when it is already gone. */

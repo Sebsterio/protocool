@@ -62,7 +62,7 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent)
-		).toEqual(["Edit", "Done", "Level", "Input"]);
+		).toEqual(["Move", "Duplicate", "Edit", "Done", "Level", "Input"]);
 		await select(user, container, FUTURE, ROW.yoga);
 		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
 		await user.keyboard("{Escape}");

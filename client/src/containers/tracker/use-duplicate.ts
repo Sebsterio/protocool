@@ -1,5 +1,6 @@
 import { useModal } from "@/contexts/modal";
-import type { CellRef, OpenedCell, SourceCell, UndoneCell } from "@/contexts/modal";
+import type { CellRef, OpenedCell, SourceCell } from "@/contexts/modal";
+import type { CellUndo } from "@/data/entries";
 import { copyEntry } from "@/data/entry-utils";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
@@ -26,7 +27,8 @@ type Pick = Picking | Confirming;
  * The pick after the toast's Undo wrote a cell that it holds. The user did that here, so it is no change from elsewhere,
  * which M-24 would warn about. A destination that is empty now needs no question, and the user picks again.
  */
-function afterUndo(pick: Pick, { entry, stamp, ...cell }: UndoneCell): Pick {
+function afterUndo(pick: Pick, { entry: restored, stamp, ...cell }: CellUndo): Pick {
+	const entry = restored ?? undefined;
 	const origin = isSameCell(pick.origin, cell) ? { ...pick.origin, entry, stamp } : pick.origin;
 	const { source } = pick;
 	if (pick.mode === "picking") return { mode: "picking", source, origin };
@@ -62,7 +64,7 @@ export function useDuplicate(pressCell: (cell: CellRef) => void) {
 
 	// Before the browser paints, and while the pick's buttons are still blocked by the Undo
 	useLayoutEffect(() => {
-		if (undone && latest.current) moveTo(afterUndo(latest.current, undone));
+		if (undone && latest.current) moveTo(undone.reduce(afterUndo, latest.current));
 	}, [undone, moveTo]);
 
 	// A press on a cell. In the pick mode it takes the cell as the destination: a filled one asks first (D-3), an empty one opens

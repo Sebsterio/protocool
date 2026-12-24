@@ -36,8 +36,7 @@ export const levelState = (level: EntryLevel | null | undefined) =>
 	level ? (level.done ? "done" : "planned") : null;
 
 /**
- * What the modal opens on: the cell's entry, or the copy a Duplicate brings (D-2). A copy onto a future day turns its
- * logs into plans and a done level into a planned one (D-4); otherwise it keeps every state.
+ * What the modal opens on: the cell's entry, or the copy a Duplicate brings (D-2), as the day takes it (D-4).
  */
 export function openingEntry(
 	entry: EntryData | undefined,
@@ -46,11 +45,16 @@ export function openingEntry(
 ): Pick<EntryData, "details" | "level" | "notes"> {
 	const source = draft ?? entry;
 	if (!source) return { details: [], level: null };
-	if (!draft || day !== "future") return source;
+	return draft ? copyForDay(source, day) : source;
+}
+
+/** A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). */
+export function copyForDay<T extends Pick<EntryData, "details" | "level">>(copy: T, day: Day): T {
+	if (day !== "future") return copy;
 	return {
-		...source,
-		details: source.details.map((line) => ({ ...line, done: false })),
-		level: source.level && { ...source.level, done: false },
+		...copy,
+		details: copy.details.map((line) => ({ ...line, done: false })),
+		level: copy.level && { ...copy.level, done: false },
 	};
 }
 
@@ -154,9 +158,14 @@ export function skippedSummary(
 	date: string,
 	skipped: SkippedValues[]
 ): string {
+	const day = fromLocalDate(date).toDateString();
+	return `Copy to ${target.name}, ${day}: skipped ${skippedValues(target, skipped)}.`;
+}
+
+/** How many values of which metrics a copy left out, and why (D-6). */
+export function skippedValues(target: Pick<Target, "name">, skipped: SkippedValues[]): string {
 	const parts = skipped.map(
 		({ label, count }) => `${label} (${count} ${count === 1 ? "value" : "values"})`
 	);
-	const day = fromLocalDate(date).toDateString();
-	return `Copy to ${target.name}, ${day}: skipped ${listOf(parts)}, because ${target.name} has no matching metric.`;
+	return `${listOf(parts)}, because ${target.name} has no matching metric`;
 }

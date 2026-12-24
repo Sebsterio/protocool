@@ -28,6 +28,8 @@ export interface PillProps {
 	/** The pill is larger, over its neighbours (T-16). */
 	isSelected: boolean;
 	isPickingDate: boolean;
+	/** It can't be picked (D-8). The arrow keys still cross it. */
+	isDisabled: boolean;
 	/** How many lines there is room for (A-20). */
 	lineCount: number;
 	/** Tab reaches this cell; the arrow keys reach the others (T-12). */
@@ -47,6 +49,7 @@ const Pill = ({
 	longPressCell,
 	isSelected,
 	isPickingDate,
+	isDisabled,
 	lineCount,
 	isTabStop,
 	onFocus,
@@ -59,7 +62,8 @@ const Pill = ({
 	let pillClass = "pill";
 	let pillStyles: CSSProperties = {};
 	if (isSelected) pillClass += " pill--selected";
-	if (isPickingDate) pillClass += " pill--picking";
+	if (isDisabled) pillClass += " pill--disabled";
+	else if (isPickingDate) pillClass += " pill--picking";
 	if (state) pillClass += ` pill--activity pill--${state}`;
 	else if (tail) {
 		pillClass += ` pill--recovery pill--recovery-${tail.done ? "done" : "planned"}`;
@@ -91,6 +95,7 @@ const Pill = ({
 			style={pillStyles}
 			onFocus={() => onFocus({ date, targetId: target.id })}
 			{...pressHandlers}
+			aria-disabled={isDisabled || undefined}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}

@@ -114,9 +114,9 @@ describe("Selecting a cell", () => {
 		await user.click(cell);
 		await user.keyboard("{ArrowDown}");
 		expectSelected(cell);
-		await screen.findByRole("region", { name: /^Quick actions/ });
+		const bar = await screen.findByRole("region", { name: /^Quick actions/ });
 		await user.tab();
-		expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+		expect(within(bar).getAllByRole("button")[0]).toHaveFocus();
 		expectSelected(cell);
 		await user.tab({ shift: true });
 		await user.keyboard("{ArrowUp}");
@@ -252,7 +252,8 @@ describe("A long press", () => {
 	it("T-15, D-1: in the pick mode it picks like any press", async () => {
 		const { container, user } = await setupTracker([FILLED]);
 		await pressEdit(user, cellButton(container, NOW, ROW.squats));
-		await user.click(await screen.findByRole("button", { name: "Duplicate" }));
+		const dialog = await screen.findByRole("dialog");
+		await user.click(within(dialog).getByRole("button", { name: "Duplicate" }));
 		await screen.findByText("Pick a day to copy to");
 		hold(cellButton(container, PAST, ROW.squats), 600);
 		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();

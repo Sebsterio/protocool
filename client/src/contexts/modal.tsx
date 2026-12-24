@@ -1,8 +1,8 @@
 // The modal (the menus that open over a page) and the toast that follows a Delete (M-17) or a copy that skipped
 // values (D-6) in the Entry modal. Replaces the Redux `modal` slice. None of this state is persisted. Duplicate's pick
 // mode belongs to the Tracker (`useDuplicate`).
-import { readCell, restoreEntry } from "@/data/entries";
-import type { CellRead, EntryRead, EntryStamp } from "@/data/entries";
+import { readCell, restoreEntries } from "@/data/entries";
+import type { CellRead, CellUndo, EntryStamp } from "@/data/entries";
 import type { EntryCopy } from "@/data/entry-utils";
 import type { EntryData, PublicProtocol } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -80,22 +80,22 @@ export type ModalView = Closed | Menu;
 export interface Toast extends CellRef {
 	text: string;
 	/**
-	 * What Undo puts back (null empties the cell), and the stamp of the write it takes back, which it expects to find.
-	 * Without it the toast has no Undo: that Save wrote nothing.
+	 * What Undo puts back in each cell that the write changed: two after a move (D-8). Without it the toast has no Undo:
+	 * nothing was written.
 	 */
-	undo?: { entry: EntryData | null; stamp: EntryStamp };
+	undo?: CellUndo[];
 	/** Undo found something newer than that write and wrote nothing: the toast says so. */
 	isOvertaken?: boolean;
 }
 
-/** A cell that an Undo has just written, with what it holds since. A new object per Undo. */
-export interface UndoneCell extends CellRef, EntryRead {}
-
 interface ModalState {
 	view: ModalView;
 	toast: Toast | null;
-	/** The last Undo's, for Duplicate, which may hold that cell as it was before (#250). */
-	undone: UndoneCell | null;
+	/**
+	 * The cells that the last Undo wrote, with what they hold since, for Duplicate, which may hold one of them as it was
+	 * before (#250). A new array per Undo.
+	 */
+	undone: CellUndo[] | null;
 }
 
 interface ModalValue extends ModalState {
@@ -134,9 +134,12 @@ interface ModalValue extends ModalState {
 const CLOSED: Closed = { mode: "closed", opening: null };
 const ModalContext = createContext<ModalValue | null>(null);
 
-// Whether the toast is about this cell
-const isCellOf = (toast: Toast | null, cell: CellRef) =>
-	toast?.date === cell.date && toast.targetId === cell.targetId;
+/** Whether the toast is about this cell, or its Undo would write there. */
+export const isCellOf = (toast: Toast | null, cell: CellRef) =>
+	!!toast &&
+	[toast, ...(toast.undo ?? [])].some(
+		({ date, targetId }) => date === cell.date && targetId === cell.targetId
+	);
 
 // Opening the Entry modal on the cell that the toast could restore ends the toast: Undo would otherwise overwrite what
 // the user writes there next (M-17)
@@ -222,14 +225,12 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const undoToast = useCallback(
 		(toast: Toast) =>
 			void commitUndo(async () => {
-				const { date, targetId, undo } = toast;
-				if (!undo) return;
-				const result = await restoreEntry(date, targetId, undo.entry, undo.stamp);
+				if (!toast.undo) return;
+				const result = await restoreEntries(toast.undo);
 				if (result.status === "written") {
-					const cell = { date, targetId, entry: undo.entry ?? undefined, stamp: result.stamp };
-					setState((s) => ({ ...s, undone: cell }));
+					setState((s) => ({ ...s, undone: result.cells }));
+					return dismissToast(toast);
 				}
-				if (result.status !== "changed") return dismissToast(toast);
 				setState((s) => (s.toast === toast ? { ...s, toast: { ...toast, isOvertaken: true } } : s));
 			}),
 		[commitUndo, dismissToast]

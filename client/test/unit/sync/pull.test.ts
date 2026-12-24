@@ -3,7 +3,7 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { readEntry, restoreEntry, saveEntry } from "@/data/entries.ts";
+import { readEntry, saveEntry } from "@/data/entries.ts";
 import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
 import {
@@ -30,6 +30,7 @@ import {
 	shiftStamp,
 	target,
 } from "../support/builders.ts";
+import { restoreEntry } from "../support/entries.ts";
 import { fakeSyncServer, page, storedFrom } from "../support/fake-sync-server.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";

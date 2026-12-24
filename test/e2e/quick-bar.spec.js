@@ -75,10 +75,12 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await tracker.expectSelected("arms");
 
 	// Tab goes from the cell to the bar
+	await expect(tracker.quickButton("Move")).toBeVisible();
 	await page.keyboard.press("Tab");
-	await expect(tracker.quickButton("Edit")).toBeFocused();
-	await page.keyboard.press("Tab");
-	await expect(tracker.quickButton("Done")).toBeFocused();
+	for (const name of ["Move", "Duplicate", "Edit", "Done"]) {
+		await expect(tracker.quickButton(name)).toBeFocused();
+		if (name !== "Done") await page.keyboard.press("Tab");
+	}
 	await page.keyboard.press("Tab");
 	await page.keyboard.press("Enter");
 	await expect(tracker.quickButton("Back")).toBeFocused();
@@ -118,4 +120,41 @@ test("Q-6, Q-9: a double press on Input only opens it", async ({ page }) => {
 	await tracker.quickButton("Input").dblclick();
 	await expect(tracker.quickButton("OK")).toBeVisible();
 	await new TrackerDays(page).expectEmpty("chest", 0);
+});
+
+test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within its row, and Undo brings it back", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await openAsGuest(page);
+	await tracker.addEntry({ target: "chest", level: "Medium" });
+	await days.expectLevel("chest", 0, "done");
+	await expect(tracker.todayCell("chest")).toBeFocused();
+
+	await page.keyboard.press("Enter");
+	await tracker.expectSelected("chest");
+	await tracker.tabTo(tracker.quickButton("Move"));
+	await page.keyboard.press("Enter");
+	await expect(tracker.pickBanner).toContainText("Pick a day to move to");
+	await expect(tracker.todayCell("chest")).toBeFocused();
+	expect(await tracker.opacity(days.cell("back", 1))).toBeLessThan(0.5);
+	expect(await tracker.opacity(days.cell("chest", 1))).toBe(1);
+
+	// A press in another row does nothing
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(tracker.pickBanner).toBeVisible();
+	await page.keyboard.press("ArrowUp");
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("Enter");
+	await days.expectLevel("chest", 1, "planned");
+	await days.expectEmpty("chest", 0);
+	await expect(tracker.pickBanner).toHaveCount(0);
+	await tracker.expectSelected("chest");
+	await expect(days.cell("chest", 1)).toBeFocused();
+
+	await tracker.undoButton.click();
+	await days.expectLevel("chest", 0, "done");
+	await days.expectEmpty("chest", 1);
 });
