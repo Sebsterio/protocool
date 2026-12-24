@@ -3,7 +3,7 @@ import { Heading, Page } from "@/components";
 import { Settings } from "./settings.container";
 
 const SettingsPage = () => (
-	<Page>
+	<Page wide>
 		<Heading>Settings</Heading>
 		<Settings />
 	</Page>
