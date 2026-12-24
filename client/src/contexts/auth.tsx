@@ -95,6 +95,7 @@ const NOT_JOINED =
 const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing.";
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
+const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 const SIGNED_OUT = "You're signed out. Sign in again first.";
 
 // The way back when clearing the device fails after the session has ended (#223): the Account page offers it
@@ -120,7 +121,7 @@ const DEVICE_CHANGED = "Nothing was deleted: the data on this device changed mea
 const CHANGES_KEPT = "The unsent changes are still on this device. Log in again to send them.";
 
 const NOT_LOGGED_IN_YET =
-	"Your account was created, but you're not logged in, and nothing was deleted from this device.";
+	"Your account was created, but nothing was deleted from this device, so you're not using that account here.";
 
 /** Asks before another account's data makes room for the one that is signing in (#348), as "Clear this device" does. */
 const confirmReplace = (unsent: number) =>
@@ -130,7 +131,8 @@ const confirmReplace = (unsent: number) =>
 			unsent > 0
 				? `Unsent changes: ${unsent}. They can't be recovered.`
 				: "All its changes have been sent.",
-			"If that account was deleted, this may be the last copy of its data. Delete it and log in?",
+			"To keep it, cancel and log in to that account. If that account was deleted, this may be the last copy of its data.",
+			"Delete the data and log in?",
 		].join("\n\n")
 	);
 /** Asks before unsent changes are lost by logging out. */
@@ -212,15 +214,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// The user kept the other account's data: end the new session and leave the data alone. If the sign-out fails the
 	// session stays, but the sync works only for the account the device holds, so nothing crosses over.
 	const abandon = useCallback(
-		async (session: SessionUser) => {
+		async (session: SessionUser, isNew = false) => {
 			setSessionUser(null);
+			clearAlert(SESSION_REPLACED); // that session is the one that ends here
+			if (isNew) showAlert(NOT_LOGGED_IN_YET);
 			await authApi.signOut(session.id).catch((error: unknown) => {
 				// Another tab has replaced that session already: it isn't ours to end
 				if (isApiError(error) && error.status === 409) return;
-				showAlert("Couldn't sign out. Check your connection and try again.");
+				showAlert(`${isNew ? "Your account was created. " : ""}${SIGN_OUT_FAILED}`);
 			});
 		},
-		[setSessionUser, showAlert]
+		[clearAlert, setSessionUser, showAlert]
 	);
 
 	/**
@@ -415,15 +419,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					clearSessionAlerts();
 				};
 				if (await joinAccount(user, activate)) return;
-				if (isNew) showAlert(NOT_LOGGED_IN_YET); // a failure to sign out replaces it
-				await abandon(user);
+				await abandon(user, isNew);
 			} catch (error) {
 				// Another tab has signed someone in since: this tab is theirs too
 				if (error instanceof OtherAccount) await refresh();
 				throw error;
 			}
 		},
-		[setSessionUser, showAlert, clearSessionAlerts, abandon, refresh]
+		[setSessionUser, clearSessionAlerts, abandon, refresh]
 	);
 	const signIn = useCallback<AuthValue["signIn"]>(
 		async (credentials) => join(await authApi.signIn(credentials)),
@@ -475,9 +478,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					} catch (error) {
 						if (isApiError(error) && error.status === 409) throw error;
 						if (!(isApiError(error) && error.status === 401))
-							throw new Error("Couldn't sign out. Check your connection and try again.", {
-								cause: error,
-							});
+							throw new Error(SIGN_OUT_FAILED, { cause: error });
 					}
 					dropUser(id);
 				};

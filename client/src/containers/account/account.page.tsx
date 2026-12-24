@@ -68,12 +68,15 @@ const AccountPage = ({
 		setOpened(null);
 	};
 
+	// A sign-in has ended. The user can have opened a form of their account since, and that one stays (#321)
+	const closeSignedOutForm = () => setOpened((now) => (now?.userId ? now : null));
+
 	const installButton = canInstall && <Button text="Install" handler={install} />;
 
 	return (
 		<Page>
 			{form ? (
-				<AuthForm mode={form} goBack={closeForm} onDone={() => setOpened(null)} />
+				<AuthForm mode={form} goBack={closeForm} onDone={closeSignedOutForm} />
 			) : user ? (
 				<Stack compact>
 					<Heading text={`Welcome, ${user.name}`} />
