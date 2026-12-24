@@ -107,6 +107,35 @@ for (const [delay, hold] of [
 	});
 }
 
+test("T-14: lifting the finger after a long touch presses nothing in the modal under it", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	const context = await browser.newContext({
+		baseURL,
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 667 },
+	});
+	const page = await context.newPage();
+	watch(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	// The backdrop is under the first, and Add log or Add plan under some of the others
+	for (const target of ["cardio", "glutes", "quads", "calves"]) {
+		await tracker.longTouch(days.cell(target, 0));
+		await page.waitForTimeout(400); // for the click that must not come
+		await modal.expectOpen("Add entry");
+		await expect(modal.lines()).toHaveCount(0);
+		await modal.cancelButton.tap();
+		await modal.expectClosed();
+	}
+	await context.close();
+});
+
 test("T-14, T-15: a touch selects, a second deselects, and a long touch opens the cell", async ({
 	browser,
 	baseURL,

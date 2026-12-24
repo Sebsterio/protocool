@@ -268,6 +268,20 @@ describe("What the functions write", () => {
 		await waitFor(async () => expect(await stored(NOW, STRETCH.id)).toBeTruthy());
 	});
 
+	it("T-14, T-20: a long press that starts during a write counts once the write has ended", async () => {
+		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN, PLAN] }]]);
+		await user.click(cell);
+		const release = await holdWrites();
+		hold(cell);
+		fireEvent.pointerDown(cell, { isPrimary: true, button: 0, pointerType: "touch" });
+		await release();
+		expect(await screen.findByText(`Ticked a line, 2 of 2 done: ${NAME}.`)).toBeVisible();
+		fireEvent.pointerUp(cell, { isPrimary: true });
+		fireEvent.click(cell, { detail: 1 });
+		expect((await stored(NOW, SQUATS.id)).details).toEqual([LOG, LOG]);
+		expectSelected(cell);
+	});
+
 	it("ADR 0034: a failed write shows the alert and changes nothing", async () => {
 		const { seeded, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]], {
 			longPress: "doneNext",
