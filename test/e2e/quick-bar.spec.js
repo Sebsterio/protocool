@@ -236,6 +236,7 @@ for (const [width, fits] of [
 		expect(await tracker.quickRow()).toEqual({ isOneRow: true, fits, cut: [] });
 		if (fits) return;
 		await tracker.tabTo(tracker.quickButton("Log/Plan"));
-		await expect(tracker.quickButton("Log/Plan")).toBeInViewport({ ratio: 1 });
+		// Not 1: the browser scrolls by whole pixels, and the widths are fractions
+		await expect(tracker.quickButton("Log/Plan")).toBeInViewport({ ratio: 0.98 });
 	});
 }
