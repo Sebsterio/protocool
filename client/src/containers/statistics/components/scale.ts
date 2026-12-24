@@ -25,8 +25,8 @@ export function scaleAround(values: number[]) {
 	if (!values.length) return { base: 0, step: 1 };
 	const lowest = Math.min(...values);
 	const highest = Math.max(...values);
-	// One value, or the same every day: in the middle
-	if (lowest === highest) return { base: lowest - 1, step: 1 };
+	// One value, or the same every day: in the middle, unless that would start below 0
+	if (lowest === highest) return { base: Math.max(0, lowest - 1), step: 1 };
 	let step = roundUp((highest - lowest) / 2);
 	const baseOf = () => Math.floor(lowest / step) * step;
 	while (baseOf() + 2 * step < highest) step = roundUp(step + 1);

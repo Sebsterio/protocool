@@ -8,7 +8,12 @@ import AppUpdate from "./app-update";
 // version may be what helps
 const AppUpdateContainer = () => {
 	const isReady = useSyncExternalStore(updateStore.subscribe, updateStore.getSnapshot);
-	return <AppUpdate isReady={isReady} reload={() => acceptUpdate()} dismiss={dismissUpdate} />;
+	const dismiss = () => {
+		// The button goes with the bar, which is outside `main`: from <body>, Tab would start over
+		document.querySelector("main")?.focus();
+		dismissUpdate();
+	};
+	return <AppUpdate isReady={isReady} reload={() => acceptUpdate()} dismiss={dismiss} />;
 };
 
 export default AppUpdateContainer;

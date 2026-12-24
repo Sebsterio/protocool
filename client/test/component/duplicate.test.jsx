@@ -550,6 +550,26 @@ describe("Duplicate to another row", () => {
 			expect((await stored(PAST, PRESS.id)).notes).toBe("old");
 		});
 
+		it.each(["before", "after"])(
+			"D-3, D-6, M-24: a change elsewhere %s the Undo still gives a warning",
+			async (when) => {
+				const { user } = await pickCopied([[PAST, PRESS.id, OLD]]);
+				const theirs = () => seedEntry(PAST, PRESS.id, { notes: "theirs" });
+				if (when === "before") {
+					await theirs();
+					await user.click(screen.getByRole("button", { name: "Undo" }));
+					await screen.findByText(/Undo restored nothing/);
+				} else {
+					await undo(user);
+					await theirs();
+				}
+				await user.click(button(screen.getByRole("alertdialog"), "Continue"));
+				await user.click(button(await screen.findByRole("dialog"), "Save"));
+				expect(await screen.findByRole("alertdialog")).toHaveTextContent("was changed");
+				expect((await stored(PAST, PRESS.id)).notes).toBe("theirs");
+			}
+		);
+
 		it("D-3, D-6: the question goes when Undo empties the cell, and the user picks again", async () => {
 			const { container, user } = await pickCopied([]);
 			await undo(user);

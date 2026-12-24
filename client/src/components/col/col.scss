@@ -11,6 +11,11 @@
 		place-items: stretch;
 	}
 
+	// So that a long word wraps
+	&__item > * {
+		min-width: 0;
+	}
+
 	&--firstChildDominant &__item:not(:first-child) {
 		flex: 1 1 0;
 	}

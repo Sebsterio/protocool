@@ -56,6 +56,11 @@ export class App {
 	async reloadToUpdate() {
 		await this.page.getByRole("button", { name: "Reload" }).click();
 	}
+	/** The page has the focus, not `<body>`, from where Tab would start over. */
+	async expectPageFocused() {
+		await expect(this.page.getByRole("main")).toBeFocused();
+	}
+
 	async updateLater() {
 		await this.page.getByRole("button", { name: "Later" }).click();
 	}

@@ -83,6 +83,7 @@ export const Chart = <Item extends ChartItem>(props: ChartProps<Item>) => {
 		}[e.key];
 		if (next === undefined) return;
 		e.preventDefault();
+		pick.setHovered(null); // also at the end of the chart, where the focus stays
 		focus(items[next]);
 	};
 

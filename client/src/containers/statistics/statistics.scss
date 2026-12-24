@@ -75,6 +75,8 @@ $small-text: 0.8125rem;
 	}
 
 	&__value {
+		min-width: 0;
+		overflow-wrap: anywhere;
 		color: var(--color-text-strong);
 		font-size: 2rem;
 		font-weight: 300;

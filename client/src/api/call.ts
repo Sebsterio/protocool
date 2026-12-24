@@ -16,6 +16,9 @@ export class ApiError extends Error {
 	}
 }
 
+/** No answer: offline, or the server can't be reached. The browser's own text ("Failed to fetch") says little. */
+const NO_ANSWER = "Can't reach the server. Check your connection and try again.";
+
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
 /** For an endpoint that needs a session: the id of the user the request is meant for (ACCOUNT_HEADER, #222). */
@@ -60,15 +63,20 @@ export async function call<E extends Endpoint>(
 	if (input?.account !== undefined) headers[ACCOUNT_HEADER] = input.account;
 
 	// The session is an httpOnly cookie (ADR 0024); `credentials` sends it. No auth header is ever added by hand.
-	const res = await fetch(url, {
-		method: endpoint.method,
-		headers,
-		body: input?.body !== undefined ? JSON.stringify(input.body) : undefined,
-		credentials: "same-origin",
-		signal: input?.signal,
+	const answer = async () => {
+		const res = await fetch(url, {
+			method: endpoint.method,
+			headers,
+			body: input?.body !== undefined ? JSON.stringify(input.body) : undefined,
+			credentials: "same-origin",
+			signal: input?.signal,
+		});
+		return { res, text: await res.text() };
+	};
+	// fetch rejects with a TypeError without an answer; an aborted request keeps its own error
+	const { res, text } = await answer().catch((error: unknown) => {
+		throw error instanceof TypeError ? new Error(NO_ANSWER, { cause: error }) : error;
 	});
-
-	const text = await res.text();
 
 	if (!res.ok) {
 		let body: ErrorBody | undefined;

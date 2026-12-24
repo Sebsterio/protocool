@@ -30,7 +30,8 @@ const brokenHeader = (retry: () => void) => (
 
 // The header, the routes (the start guard reads the mode too) and, in Modal, the open menu each have an error boundary
 // of their own, so a failed live read in one leaves the others working. The outer one catches whatever is left (A-4).
-// An open dialog makes the `data-page` parts inert (A-8): the alert and the toast stay usable. `main` takes the focus
+// An open dialog makes the `data-page` parts inert (A-8), the update bar's buttons too: the alert and the toast stay
+// usable. `main` takes the focus
 // when the element that had it is gone and nothing nearer can.
 const App = () => {
 	useEffect(() => watchLostFocus(), []);
@@ -41,13 +42,13 @@ const App = () => {
 					<Guarded fallback={brokenHeader}>
 						<AppHeader />
 					</Guarded>
-					<Guarded fallback={() => null}>
-						<AppUpdate />
-					</Guarded>
-					<Guarded fallback={() => null}>
-						<UpdateCheck />
-					</Guarded>
 				</div>
+				<Guarded fallback={() => null}>
+					<AppUpdate />
+				</Guarded>
+				<Guarded fallback={() => null}>
+					<UpdateCheck />
+				</Guarded>
 				<Alert />
 				<main data-page tabIndex={-1}>
 					<Guarded>

@@ -121,13 +121,21 @@ describe("call", () => {
 		expect(err.message).toBe("Request failed with status 502");
 	});
 
-	it("lets a network failure propagate as fetch's TypeError", async () => {
+	it("ADR 0034: says in plain words that there was no answer, but passes an abort on", async () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(() => Promise.reject(new TypeError("Failed to fetch")))
 		);
 		const err = await call(endpoints.health).catch((e) => e);
-		expect(err).toBeInstanceOf(TypeError);
+		expect(err.message).toBe("Can't reach the server. Check your connection and try again.");
+		expect(err.cause).toBeInstanceOf(TypeError);
 		expect(isApiError(err)).toBe(false);
+
+		const aborted = new DOMException("Aborted", "AbortError");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() => Promise.reject(aborted))
+		);
+		expect(await call(endpoints.health).catch((e) => e)).toBe(aborted);
 	});
 });

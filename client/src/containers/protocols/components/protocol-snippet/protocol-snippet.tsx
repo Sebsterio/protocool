@@ -1,5 +1,6 @@
 import type { SavedProtocol } from "@/data/protocols";
 import type { PublicProtocol } from "@app/shared";
+import type { Ref } from "react";
 
 import { Col, Snippet, Text } from "@/components";
 import { Button } from "@/components";
@@ -13,6 +14,8 @@ export interface ProtocolSnippetParentProps {
 	protocol: SavedProtocol | PublicProtocol;
 	isFetched?: boolean;
 	protocolsLength?: number;
+	/** The View button of a library row. */
+	viewRef?: Ref<HTMLButtonElement>;
 	open: () => void;
 }
 
@@ -29,6 +32,7 @@ export const ProtocolSnippet = ({
 	protocol,
 	isFetched,
 	protocolsLength,
+	viewRef,
 	open,
 	// from the container
 	isSaved,
@@ -52,7 +56,7 @@ export const ProtocolSnippet = ({
 					<Text secondary>{author}</Text>
 				</Col>
 
-				<Button text="View" handler={open} />
+				<Button text="View" handler={open} ref={viewRef} />
 			</Snippet>
 		);
 

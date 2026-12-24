@@ -192,6 +192,32 @@ describe("Protocols page, public list", () => {
 		expect(names()).toHaveLength(20);
 		await userEvent.click(await more());
 		expect(await screen.findByText("P20")).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("P-9: More hands the focus to the first new row, unless the user has moved on", async () => {
+		serveLibrary(many(45));
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await more());
+		await screen.findByText("P39");
+		const views = () => screen.getAllByRole("button", { name: "View" });
+		expect(views()[20]).toHaveFocus();
+
+		await userEvent.click(await more());
+		views()[0].focus();
+		await screen.findByText("P44");
+		expect(views()[0]).toHaveFocus();
+	});
+
+	it("P-9: the focus goes to the first new row after the last page too, when More is gone", async () => {
+		serveLibrary(many(21));
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await more());
+		await screen.findByText("P20");
+		expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+		expect(screen.getAllByRole("button", { name: "View" })[20]).toHaveFocus();
 	});
 
 	// Before M4 step 7 an empty library answered 404 "No protocols found" and the page showed it as an error.
@@ -235,6 +261,7 @@ describe("Protocols page, public list", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(await screen.findByText("Strength 5x5")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 	});
 
 	it("P-11: offline, the first load and More fail at once, with an alert and a button to try again", async () => {
@@ -250,6 +277,10 @@ describe("Protocols page, public list", () => {
 		expect(await screen.findByRole("alert")).toBeVisible();
 
 		await userEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+		serveNothing();
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByRole("alert")).toBeVisible(); // a second failure is said again
+		expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 		await more();
 		expect(screen.queryByRole("alert")).toBeNull();
