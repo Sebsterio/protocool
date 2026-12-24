@@ -1,0 +1,321 @@
+// The tracker's quick bar (spec: tracker.md, Q-6 to Q-11). Its layout: test/e2e/quick-bar.spec.js.
+import { saveAppearance } from "@/data/appearance.ts";
+import { db } from "@/data/db.ts";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+	FUTURE,
+	MEDIUM_LEVEL,
+	NOW,
+	PAST,
+	ROW,
+	SQUATS,
+	STRETCH,
+	YOGA,
+	cellButton,
+	entryLevel,
+	entryRecords,
+	fixToday,
+	line,
+	seedEntry,
+	settleIo,
+	setupTracker,
+	stored,
+} from "./entry-support.js";
+import { holdWrites } from "./writes.js";
+
+fixToday();
+beforeEach(() => {
+	saveAppearance({ cellHeight: 3 });
+	// Each look at the clock comes a second after the last one, so that no press counts as a double press
+	let now = 0;
+	vi.spyOn(performance, "now").mockImplementation(() => (now += 1000));
+});
+afterEach(() => vi.restoreAllMocks());
+
+const VALUES = { "m-sets": 3, "m-reps": 10, "m-kg": 20 };
+const PLAN = line(VALUES, false);
+const LOG = line(VALUES, true);
+
+const bar = () => screen.queryByRole("region", { name: /^Quick actions: / });
+const button = (name) => within(bar()).getByRole("button", { name });
+const isDisabled = (name) => button(name).getAttribute("aria-disabled") === "true";
+const select = async (user, container, offset, row) => {
+	await user.click(cellButton(container, offset, row));
+	await settleIo();
+};
+const setup = async (entries, offset = NOW, row = ROW.squats) => {
+	const tracker = await setupTracker(entries);
+	await select(tracker.user, tracker.container, offset, row);
+	return tracker;
+};
+
+describe("The quick bar", () => {
+	it("Q-6, T-18: shows while a cell is selected, is named for it and has three actions", async () => {
+		const { container, user } = await setupTracker();
+		expect(bar()).toBeNull();
+		await select(user, container, NOW, ROW.squats);
+		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
+		expect(
+			within(bar())
+				.getAllByRole("button")
+				.map((b) => b.textContent)
+		).toEqual(["Done", "Level", "Input"]);
+		await select(user, container, FUTURE, ROW.yoga);
+		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
+		await user.keyboard("{Escape}");
+		expect(bar()).toBeNull();
+	});
+
+	it("Q-7: Done sets the lines and the level to done; Undo puts back what was there", async () => {
+		const { user, seeded } = await setup([
+			[
+				NOW,
+				SQUATS.id,
+				{ details: [PLAN, LOG, PLAN], level: { ...MEDIUM_LEVEL, done: false }, notes: "kept" },
+			],
+		]);
+		await user.click(button("Done"));
+		await waitFor(async () =>
+			expect(await stored(NOW, SQUATS.id)).toEqual({
+				...seeded[0],
+				details: [LOG, LOG, LOG],
+				level: { ...MEDIUM_LEVEL, done: true },
+			})
+		);
+		expect(await screen.findByText("Set to done: squats, Thu Dec 10 2026.")).toBeVisible();
+		await waitFor(() => expect(isDisabled("Done")).toBe(true)); // nothing is left
+		expect(button("Done")).toHaveFocus();
+
+		await user.click(screen.getByRole("button", { name: "Undo" }));
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
+		await waitFor(() => expect(isDisabled("Done")).toBe(false));
+	});
+
+	it.each([
+		["an empty cell", [], NOW],
+		["an entry with only notes", [[NOW, SQUATS.id, { notes: "x" }]], NOW],
+		["an entry that is done", [[NOW, SQUATS.id, { details: [LOG], level: MEDIUM_LEVEL }]], NOW],
+		["a future day", [[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE],
+	])("Q-7: Done is disabled for %s", async (_, entries, offset) => {
+		const { user } = await setup(entries, offset);
+		const before = await entryRecords();
+		expect(isDisabled("Done")).toBe(true);
+		await user.click(button("Done"));
+		await settleIo();
+		expect(await entryRecords()).toEqual(before);
+	});
+
+	it.each([
+		[PAST, true],
+		[NOW, true],
+		[FUTURE, false],
+	])("Q-8: on day %i a level is set with done %s, and the rest stays", async (offset, done) => {
+		const { user, seeded } = await setup(
+			[[offset, SQUATS.id, { details: [PLAN], notes: "kept" }]],
+			offset
+		);
+		await user.click(button("Level"));
+		expect(within(bar()).queryByRole("switch")).toBeNull();
+		await user.click(button(/^Medium /));
+		await waitFor(async () =>
+			expect(await stored(offset, SQUATS.id)).toEqual({
+				...seeded[0],
+				level: { ...MEDIUM_LEVEL, done },
+			})
+		);
+		await waitFor(() => expect(button("Level")).toHaveFocus());
+	});
+
+	it("Q-8, M-14, M-15: Level has Custom and Clear level, and Back changes nothing", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL, notes: "kept" }]]);
+		const before = await entryRecords();
+		await user.click(button("Level"));
+		expect(button("Back")).toHaveFocus();
+		await user.click(button("Back"));
+		expect(button("Level")).toHaveFocus();
+		expect(await entryRecords()).toEqual(before);
+
+		await user.click(button("Level"));
+		await user.click(button("Custom"));
+		await user.clear(within(bar()).getByLabelText("Intensity"));
+		await user.type(within(bar()).getByLabelText("Intensity"), "3");
+		await user.click(button("Custom"));
+		await waitFor(async () =>
+			expect((await stored(NOW, SQUATS.id)).level).toEqual({
+				intensity: 3,
+				recovery: 1,
+				done: true,
+			})
+		);
+		await waitFor(() => expect(button("Level")).toBeVisible());
+		await user.click(button("Level"));
+		// A custom level opens in Custom
+		await user.click(button("Discard custom level"));
+		await user.click(button("Clear level"));
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
+	});
+
+	it.each([
+		[PAST, true, true],
+		[NOW, false, true],
+		[FUTURE, false, false],
+	])("Q-9: on day %i a new line has Done %s, enabled %s", async (offset, checked, isEnabled) => {
+		const { user } = await setup([[offset, SQUATS.id, { details: [PLAN], notes: "x" }]], offset);
+		await user.click(button("Input"));
+		const done = within(bar()).getByRole("checkbox", { name: "Done" });
+		expect(done.checked).toBe(checked);
+		expect(done.disabled).toBe(!isEnabled);
+		const reps = within(bar()).getByLabelText("reps");
+		expect(reps).toHaveValue(10);
+		await user.clear(reps);
+		await user.type(reps, "12");
+		await user.click(button("OK"));
+		await waitFor(async () =>
+			expect((await stored(offset, SQUATS.id)).details).toEqual([
+				PLAN,
+				line({ ...VALUES, "m-reps": 12 }, checked),
+			])
+		);
+		expect((await stored(offset, SQUATS.id)).notes).toBe("x");
+		await waitFor(() => expect(button("Input")).toHaveFocus());
+	});
+
+	it("Q-9, Q-10: × and Escape discard the line; the next Escape ends the selection", async () => {
+		const { user } = await setup([]);
+		for (const discard of [
+			() => user.click(button("Discard line")),
+			() => user.keyboard("{Escape}"),
+		]) {
+			await user.click(button("Input"));
+			await discard();
+			expect(button("Input")).toHaveFocus();
+		}
+		expect(await entryRecords()).toEqual([]);
+		await user.keyboard("{Escape}");
+		expect(bar()).toBeNull();
+	});
+
+	it("Q-9: Input is disabled without metrics and at 20 lines", async () => {
+		const { container, user } = await setup([
+			[NOW, SQUATS.id, { details: Array(20).fill(PLAN) }],
+			[NOW, STRETCH.id, { details: Array(19).fill(line({ "m-mins": 1 })) }],
+		]);
+		expect(isDisabled("Input")).toBe(true);
+		await select(user, container, NOW, ROW.stretch);
+		expect(isDisabled("Input")).toBe(false);
+		await select(user, container, NOW, ROW.yoga);
+		expect(isDisabled("Input")).toBe(true);
+	});
+
+	it("Q-11: an action changes the entry as it is by then, and never warns", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		await user.click(button("Input"));
+		// Another tab changes it meanwhile
+		await seedEntry(NOW, SQUATS.id, { details: [LOG, LOG], notes: "newer" });
+		await user.click(button("OK"));
+		await waitFor(async () =>
+			expect(await stored(NOW, SQUATS.id)).toMatchObject({
+				details: [LOG, LOG, PLAN],
+				notes: "newer",
+			})
+		);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	it("Q-11, M-17: a later quick action ends Done's toast, whose Undo is no longer possible", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		await user.click(button("Done"));
+		await screen.findByRole("button", { name: "Undo" });
+		await user.click(button("Input"));
+		await user.click(button("OK"));
+		await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+	});
+
+	it("ADR 0034: a failed write shows the alert and keeps the line", async () => {
+		const { user } = await setup([]);
+		await user.click(button("Input"));
+		const reps = within(bar()).getByLabelText("reps");
+		await user.clear(reps);
+		await user.type(reps, "12");
+		vi.spyOn(db.entries, "put").mockRejectedValue(new Error("The disk is full"));
+		await user.click(button("OK"));
+		expect(await screen.findByText("The disk is full")).toBeVisible();
+		expect(within(bar()).getByLabelText("reps")).toHaveValue(12);
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
+	it("Q-7 to Q-9: the second tap of a double tap does nothing", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const before = await entryRecords();
+		// The next view is up, and the clock stands still
+		performance.now.mockReturnValue(1e6);
+		await user.click(button("Input"));
+		await user.click(button("OK"));
+		await user.click(button("Discard line"));
+		expect(button("OK")).toBeVisible();
+		performance.now.mockReturnValue(2e6);
+		await user.click(button("Discard line"));
+		await user.click(button("Done"));
+		await settleIo();
+		expect(await entryRecords()).toEqual(before);
+		performance.now.mockReturnValue(3e6);
+		await user.click(button("Level"));
+		await user.click(button(/^Medium /));
+		await settleIo();
+		expect(await entryRecords()).toEqual(before);
+		// The keyboard has no double tap
+		button(/^Medium /).focus();
+		await user.keyboard("{Enter}");
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level?.levelId).toBe("l-med"));
+	});
+
+	it("ADR 0034: the cell stays selected while a write runs", async () => {
+		const { container, user } = await setup([]);
+		await user.click(button("Input"));
+		const release = await holdWrites();
+		await user.click(button("OK"));
+		await user.keyboard("{Escape}");
+		await user.click(cellButton(container, NOW, ROW.stretch));
+		await user.click(globalThis.document.body);
+		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
+		expect(button("OK")).toBeDisabled();
+		await release();
+		await waitFor(() => expect(button("Input")).toBeVisible());
+	});
+
+	it("Q-8 (provisional, unlike ADR 0034 section 3): Level starts anew from a level that changes elsewhere", async () => {
+		const custom = (intensity) => ({ intensity, recovery: 1, done: true });
+		const { user } = await setup([[NOW, SQUATS.id, { level: custom(3) }]]);
+		await user.click(button("Level"));
+		const intensity = () => within(bar()).getByLabelText("Intensity");
+		expect(intensity()).toHaveValue(3);
+		await seedEntry(NOW, SQUATS.id, { level: custom(8) });
+		await waitFor(() => expect(intensity()).toHaveValue(8));
+	});
+
+	it("Q-11, M-21: a quick action keeps the values of a metric that the target no longer has", async () => {
+		const old = line({ "m-mins": 5, "m-gone": 7 }, false);
+		const { user } = await setup([[NOW, STRETCH.id, { details: [old] }]], NOW, ROW.stretch);
+		await user.click(button("Done"));
+		await waitFor(async () =>
+			expect((await stored(NOW, STRETCH.id)).details).toEqual([{ ...old, done: true }])
+		);
+	});
+
+	it("T-2, Q-7: after midnight a cell of tomorrow follows today's rules", async () => {
+		await setup([[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE);
+		expect(isDisabled("Done")).toBe(true);
+		vi.setSystemTime(new Date(2026, 11, 11, 0, 1));
+		act(() => globalThis.document.dispatchEvent(new globalThis.Event("visibilitychange")));
+		expect(isDisabled("Done")).toBe(false);
+	});
+
+	it("Q-7: a level alone can be set to done", async () => {
+		const level = entryLevel({ levelId: "l-calm", intensity: 1, recovery: 0, done: false });
+		const { user } = await setup([[NOW, YOGA.id, { level }]], NOW, ROW.yoga);
+		await user.click(button("Done"));
+		await waitFor(async () => expect((await stored(NOW, YOGA.id)).level.done).toBe(true));
+	});
+});

@@ -86,7 +86,7 @@
 }
 
 .toast {
-	bottom: $spacing-m;
+	bottom: calc($spacing-m + var(--quick-bar-height));
 	flex-wrap: wrap;
 	justify-content: flex-end;
 
@@ -94,6 +94,22 @@
 	body:has(.modal):not(:has(.alert)) & {
 		top: $spacing-m;
 		bottom: auto;
+	}
+
+	// On the Tracker it covers the sync status, which is 2.75rem large and 1.5rem from both edges (T-11)
+	body:has(.sync-status):not(:has(.modal)) & {
+		box-sizing: border-box;
+		right: 2vw;
+		left: auto;
+		transform: none;
+		width: 96vw;
+		min-height: 3.75rem;
+
+		@media (min-width: 40rem) {
+			right: $spacing-m;
+			width: max-content;
+			max-width: 30rem;
+		}
 	}
 
 	&__text {

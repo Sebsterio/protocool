@@ -100,8 +100,9 @@ describe("Selecting a cell", () => {
 		await user.click(cell);
 		await user.keyboard("{ArrowDown}");
 		expectSelected(cell);
+		await screen.findByRole("region", { name: /^Quick actions/ });
 		await user.tab();
-		expect(cell).not.toHaveFocus();
+		expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
 		expectSelected(cell);
 		await user.tab({ shift: true });
 		await user.keyboard("{ArrowUp}");

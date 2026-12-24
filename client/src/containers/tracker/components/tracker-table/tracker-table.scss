@@ -7,8 +7,10 @@
 	flex-flow: row nowrap;
 	align-items: stretch;
 	overflow: scroll auto;
-	padding-bottom: 4.5rem; // lets the last row scroll clear of the sync status (T-11)
-	scroll-padding-bottom: 4.5rem;
+	padding-bottom: calc(
+		4.5rem + var(--quick-bar-height)
+	); // lets the last row scroll clear of the sync status (T-11) and the quick bar
+	scroll-padding-bottom: calc(4.5rem + var(--quick-bar-height));
 	background: inherit;
 
 	&__side {

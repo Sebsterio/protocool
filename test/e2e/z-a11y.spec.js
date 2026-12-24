@@ -204,9 +204,14 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
-	expect(await violatedRules(page, "tracker-selected", "standard-core > .pill__details")).toEqual(
-		[]
-	);
+	const selected = "standard-core > .pill__details";
+	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
+	const tracker = new TrackerPage(page);
+	await tracker.pressQuick(tracker.quickButton("Input"));
+	expect(await violatedRules(page, "quick-bar-input", selected)).toEqual([]);
+	await tracker.pressQuick(tracker.quickButton("Discard line"));
+	await tracker.pressQuick(tracker.quickButton("Level"));
+	expect(await violatedRules(page, "quick-bar-level", selected)).toEqual([]);
 });
 
 test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) => {
