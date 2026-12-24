@@ -85,9 +85,11 @@
   but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
   circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move (D-1),
   every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because the
-  others can't be picked (D-8) *(derived)*. *(everything below is derived)* The month is that of the day in the middle,
-  with the year when it isn't this year's. The columns are 102 px wide at 100%, and 146 px on a wide screen; Classic
-  keeps A-19's 90 px.
+  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. *(everything below is
+  derived)* The month is that of the day in the middle, with the year when it isn't this year's. The columns are 102 px
+  wide at 100%, and 146 px on a wide screen; Classic keeps A-19's 90 px.
+- **T-24** The navigation bar stays on the screen while the Tracker scrolls, also on a phone, whose browser hides its
+  own bar (user, 2026-12-24).
 
 ## Selecting a cell
 - **T-14** A press on a cell that isn't selected selects it, also while another cell is selected. A press on the
@@ -95,30 +97,33 @@
   (user, 2026-12-24) *(everything below is derived)* While the quick bar shows another view than the quick actions
   (Q-6), a press on the selected cell first brings the quick actions back, as Escape does (Q-10). The second press can
   come at any time, so selecting never waits for a double press. A press is long after half a second, and moving the
-  finger to scroll cancels it. A long press doesn't also count as a press.
+  finger to scroll cancels it. A long press doesn't also count as a press. After a cell is deselected by touch, it looks
+  like any other cell again (user, 2026-12-24): what hovering shows appears only where the device can hover.
 - **T-15** The selection ends with Escape, **Close** in the quick bar (Q-14), a press outside the grid, a press on the
   selected cell (T-14), and when the Entry modal closes. While a cell is selected, the arrow keys select the cell they
   go to. Tab keeps the selection and goes to the quick bar. (user, 2026-12-24) *(everything below is derived)* While no
   cell is selected, the arrow keys move only the focus, so the grid can be crossed without the quick bar. While the
   selection moves, the quick bar stays in place and only its content changes. A press on the dates or on the empty space
-  beside the cells also ends the selection, because on a phone the grid fills the page. A press on the quick bar, a
-  toast or the sync status doesn't. A press on a row header ends it and opens the target's editor (T-5). In Duplicate's
-  or Move's pick mode a press picks the destination at once and nothing is selected (D-1). Leaving the Tracker ends the
-  selection. When the selection changes or ends, what was typed in the quick bar and not confirmed is dropped.
-- **T-16** The selected cell's pill grows over part of its neighbours: to 1.25 times the cell's width and 1.33 times its
+  beside the cells also ends the selection, because on a phone the grid fills the page. Any other press on the quick
+  bar, on a toast or on the sync status doesn't, except Undo of a Duplicate or Move (D-7). A press on a row header ends
+  it and opens the target's editor (T-5). In Duplicate's or Move's pick mode a press picks the destination at once and
+  nothing is selected (D-1). Leaving the Tracker ends the selection. When the selection changes or ends, what was typed
+  in the quick bar and not confirmed is dropped.
+- **T-16** The selected cell's pill grows over part of its neighbours: to 1.25 times the cell's width and 4/3 of its
   height, and further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of
   the screen. In Vivid (A-24) at cell height 1, three lines fit inside the dashed border (T-6) without growing further;
-  Classic's lower rows have room for two. The 1.25, the 1.33 and the 25% are each one value in the code. (user,
-  2026-12-24; *the 1.25, the 1.33 and Classic's two lines are derived*) *(everything below is derived)* Where 25% of the
-  screen is less than 1.25 times the cell, as for the width on a phone, the 1.25 wins. An entry with many lines can
-  cover all of the cell below it. What still doesn't fit is cut and signed as in T-8. The pill stays below the dates,
-  and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. Nothing is animated
-  when the device asks for reduced motion.
-- **T-17** The selected cell's row header grows in height, and its date in width, as much as the pill does at least
-  (T-16), over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon
-  at every cell height. Its icon is visibly larger than in the other rows and grows with the row header's height, but
-  never touches its edges. (user, 2026-12-24) In the expanded sidebar its icon is larger too. *(derived)* What hover
-  does, the keyboard's focus does too. *(today)*
+  in Classic, whose rows are lower, it has room for one and grows for more. The 1.25, the 4/3 and the 25% are each one
+  value in the code. (user, 2026-12-24; *the 1.25, the 4/3 and what fits in Classic are derived*) *(everything below is
+  derived)* Where 25% of the screen is less than that, as for the width on a phone or the height of a phone on its side,
+  the 1.25 and the 4/3 win. An entry with many lines can cover all of the cell below it. What still doesn't fit is cut
+  and signed as in T-8. The pill stays below the dates, and the grid scrolls as far as needed to show it in full, clear
+  of the sidebar and the quick bar. Nothing is animated when the device asks for reduced motion.
+- **T-17** The selected cell's row header grows to 4/3 of its height, and its date to 1.25 times its width, as in T-16,
+  over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon at every
+  cell height. Its icon is visibly larger than in the other rows, as far as the row header's width and height and the
+  name leave room, and never touches its edges. (user, 2026-12-24) In Classic at cell height 1 it may be only slightly
+  larger, and the name takes one line. In the expanded sidebar the icon is larger too. *(the last two sentences are
+  derived)* What hover does, the keyboard's focus does too. *(today)*
 - **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
   *(derived)*
 
@@ -206,8 +211,10 @@ Details:
 - **M-31** A tap on a number box, of a line or of the Custom level (M-15), shows one row of buttons for it: **−5**,
   **−1**, **+1** and **+5**. A second tap on the box opens the on-screen keyboard. No arrows above or below a number,
   and no swiping to change it. The quick bar's number boxes work in the same way. (user, 2026-12-24) *(everything below
-  is derived)* One row serves all boxes and is for the one tapped last. The buttons stop at the box's limits, and an
-  empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
+  is derived)* One row serves all boxes and is for the one tapped last. In the modal it shows under the line, or under
+  the Custom inputs, that the box belongs to. In the quick bar it shows above the inputs, and the bar gets higher, as
+  for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop at the box's limits, and
+  an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
   once, and with a mouse one click is enough to type. Each button's name says the number that it changes, for assistive
   technology. The protocol editor's number boxes stay as they are.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
@@ -332,7 +339,7 @@ Buttons:
   nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
   ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
   destination is selected. When Undo then takes the write back while the destination is still selected, the destination
-  is deselected (user, 2026-12-24) and the source is selected again, as long as that is simple to build.
+  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*.
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -347,8 +354,8 @@ A bar with quick actions for the selected cell.
   **Close** (Q-14). On a phone, Clear, Move and Duplicate are in a second view of the bar, which a **More** button at
   the left end opens. (user, 2026-12-24; *the name More is derived*) *(everything below is derived)* On a wide screen
   all nine are in one row, without More. The second view has a back button on the left, as Level has (Q-8), and Clear
-  brings the quick actions back. A row that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave
-  the cell selected.
+  brings the quick actions back. More is disabled on an empty cell, where none of the three can be used (Q-12). A row
+  that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
@@ -377,8 +384,8 @@ A bar with quick actions for the selected cell.
   the box opened, OK warns before overwriting it, because a note can be long: this is the exception to Q-11. The warning
   has M-24's Overwrite and Cancel.
 - **Q-14** **Close**, at the right end of the bar, deselects the cell, and so the bar leaves (user, 2026-12-24; *the
-  name is Claude's proposal*). It changes nothing in the entry, and works on an empty cell too. The focus goes to the
-  cell. *(derived)*
+  name is derived*). It changes nothing in the entry, and works on an empty cell too. The focus goes to the cell.
+  *(derived)*
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in

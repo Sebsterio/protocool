@@ -59,7 +59,8 @@ section below, and they can be developed separately.
 - **Shown as** text in the cell; logs and plans in different font styles ([T-8](tracker.md)).
 - **Statistics:** volume and highest values from logs, and plans completed from all lines ([S-4 to
   S-6](statistics.md)). A log also counts for the streak (S-3).
-- **Requirements:** M-4 to M-9, and M-21 for metrics added or removed later ([tracker.md](tracker.md)); metrics: P-27.
+- **Requirements:** M-4 to M-9, M-25 and M-31, and M-21 for metrics added or removed later ([tracker.md](tracker.md));
+  metrics: P-27.
 
 ### Level
 - **Records** how hard it was, and so how much recovery it needs.
@@ -67,7 +68,7 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21
+- **Requirements:** M-10 to M-16, M-21, M-23 and M-31, and from the Tracker Q-7, Q-8, T-20 and T-21
   ([tracker.md](tracker.md)); levels: P-28.
 
 ## Naming
@@ -124,9 +125,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
 - **A-13** Theme, mode, tracker skin, tracker scale, cell height and the presses (A-21) apply at once, without a Save
   button, and are saved on the device. They survive a reload, signing out and Leave guest mode (A-9), and they don't
-  sync (user, 2026-12-14). When a default changes, a device that has saved settings keeps its own. *(derived)* The first
-  paint already uses them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of
-  the tracker's target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
+  sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash. *(applying at once is
+  derived)* The same goes for the state of the tracker's target column ([T-4](tracker.md)), which is switched on the
+  tracker itself (user, 2026-12-22).
 - **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
   and so do the parts of controls needed to recognize them, and a planned pill's dashed border ([T-6](tracker.md))
   against its fill (3:1). *(derived from the WCAG 2.2 AA target)*
@@ -184,6 +185,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   M6a3. A skin changes only how the grid looks: both show the same entries and work in the same way, in every theme and
   mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
   [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names are derived*) Skins for the rest of the app are
-  *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*.
+  *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*. When the default of a device setting (A-13)
+  changes, a device that has saved any setting keeps all the values stored with it, also those that the user never
+  chose. *(derived)*
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
   choice to Claude, 2026-12-24)*
