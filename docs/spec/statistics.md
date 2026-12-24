@@ -48,7 +48,6 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
   the last 14 days, and Weekly, the last 8 weeks with this week so far. A line with no value left has a volume of 0, and
   so has a day or a week without logs. Checkboxes don't count.
 - **S-6** Highest per day: for one metric, the highest value in a day's logs (user). *(everything below is derived)*
-  Buttons pick the metric; at first it is the last one that has values, such as kg. The chart covers the last 8 weeks (56
-  days, today included). Empty and zero values are left out here too, and a day
-  with no value has no point.
+  Buttons pick the metric; at first it is the last one that has values, such as kg. The chart covers the last 8 weeks
+  (56 days, today included). Empty and zero values are left out here too, and a day with no value has no point.
 - **S-10** Both use the target's current metrics. Values of a removed metric (M-21) don't count. *(derived)*

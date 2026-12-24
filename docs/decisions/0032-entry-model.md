@@ -153,7 +153,7 @@ a line's values are keyed by metric id *(added by the whole-branch review of M4a
 - **Publishing** (P-31, P-32): `POST /api/library` takes `{ protocol: ProtocolData, allowRepublish: boolean }`. The
   server publishes only the visible targets (without `hidden`), the sources as sent, and the account's name as the
   author. The request schema refuses (400) a protocol with a source that disallows republishing. Until M6 adds the
-  checkbox, the client sends `allowRepublish: true`, its default.
+  checkbox, the client sends `allowRepublish: true`, its default. *(Added 2026-12-24.)*
 
 ### What the schema enforces, and what only the UI does
 The shared Zod schemas check every record on the server and in the client's writes, so the schema rules hold on every

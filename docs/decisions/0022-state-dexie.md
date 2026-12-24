@@ -122,7 +122,7 @@ Code: `client/src/data/db.ts`, `client/src/contexts/auth.tsx`.
 - **An old tab that empties the device leaves the tables it doesn't know.** The next account on that device would take
   their rows over. So the next version that adds a table needs a mark in `meta` that shows this; the note in `db.ts` says
   how. Version 4 doesn't have it, because no users are expected before v1.
-- **The start waits at most 3 seconds for the session.** Then the app opens with the local data, and asks again until the
-  server answers (#225, #297).
+- **The start waits at most 3 seconds for the session.** Then the app opens with the local data and, except in
+  guest mode, asks again until the server answers (#225, #297).
 - **Guest mode wins over a session that is still there,** at every start. Only a log in or a sign-up joins the data to an
   account. Leave guest mode ends such a session first (A-6, A-9).

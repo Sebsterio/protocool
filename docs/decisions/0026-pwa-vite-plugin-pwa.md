@@ -57,3 +57,5 @@ As built in M6 ([#343](https://github.com/Sebsterio/protocool/pull/343)). The pl
   files of its version are gone once a new one has replaced it.
 - **A release can't go back to a commit from before the service worker:** browsers that have it would keep the newer app
   ([README](../../README.md#releases)).
+- **Not tested on a device yet** (2026-12-24): installing on an iPhone, which the amendment above asks for, and Safari and
+  Firefox.

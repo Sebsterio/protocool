@@ -109,7 +109,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   account's data, the confirmation says so and counts the unsent changes. (user, 2026-12-13) The device settings
   (A-13) are the exception: they stay. A session that the browser still has ends first, so that it doesn't open the
   account at the next start. When ending it fails or takes over 3 seconds, nothing is deleted and the page says so.
-  Without a network, leaving still works. *(the last three sentences are derived)*
+  When the app can't find out within 3 seconds whether there is a session, for example without a network, leaving still
+  works, but a session that goes on opens the account at the next start. *(the last three sentences are derived)*
 - **A-10** The **Settings** page offers three themes: **Sky** (blue, the default), **Mint** (close to the colours before
   M4b) and **Ember** (warm). A theme sets a plain background colour, an accent colour, a done colour and a planned
   colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14)
@@ -125,9 +126,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
-  data on the device. Only the library, publishing and accounts need the network. When the server doesn't answer within
-  3 seconds, the app opens with the data on the device and goes on asking who is signed in. *(derived from PRODUCT.md and
-  [ADR 0026](../decisions/0026-pwa-vite-plugin-pwa.md))*
+  data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
+  0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with
+  the data on the device and, except in guest mode, goes on asking who is signed in. *(derived)*
 - **A-17** When a new version is ready, the app says so and offers **Reload** and **Later**. No tab reloads until the user
   accepts in that tab, so no edit is lost, and a tab still on the old version keeps working, pages it hasn't opened yet
   included. Later hides the offer in that tab until the next load, or until another tab accepts or a still newer version
