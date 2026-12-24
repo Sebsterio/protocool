@@ -28,8 +28,10 @@
 		font-size: 0.9rem;
 		cursor: pointer;
 
-		&:hover {
-			background: var(--color-accent-soft);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--color-accent-soft);
+			}
 		}
 	}
 }

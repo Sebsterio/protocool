@@ -166,3 +166,30 @@ test("T-14, T-15: a touch selects, a second deselects, and a long touch opens th
 	await tracker.expectNoneSelected();
 	await context.close();
 });
+
+for (const trackerSkin of ["classic", "vivid"]) {
+	test(`T-14: a cell deselected by touch looks like any other again, in ${trackerSkin}`, async ({
+		browser,
+		baseURL,
+		watch,
+	}) => {
+		const context = await browser.newContext({
+			baseURL,
+			hasTouch: true,
+			isMobile: true,
+			viewport: { width: 390, height: 760 },
+		});
+		const page = await context.newPage();
+		watch(page);
+		const tracker = new TrackerPage(page);
+		const days = new TrackerDays(page);
+		await new Appearance(page).saveBeforeLoad({ trackerSkin });
+		await openAsGuest(page);
+		await days.cell("chest", 0).tap();
+		await tracker.expectSelected("chest");
+		await days.cell("chest", 0).tap();
+		await tracker.expectNoneSelected();
+		expect(await days.look("chest", 0)).toEqual(await days.look("back", 0));
+		await context.close();
+	});
+}

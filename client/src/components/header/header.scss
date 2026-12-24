@@ -104,7 +104,9 @@
 		}
 	}
 
-	&:hover &__text::after {
-		transform: none;
+	@media (hover: hover) {
+		&:hover &__text::after {
+			transform: none;
+		}
 	}
 }
