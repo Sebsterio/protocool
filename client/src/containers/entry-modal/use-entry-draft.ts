@@ -1,0 +1,355 @@
+import { errorMessage, useAlert } from "@/contexts/alert";
+import type { Commit } from "@/contexts/alert";
+import { useModal } from "@/contexts/modal";
+import type { EntryResume, OpenedCell, TransferKind } from "@/contexts/modal";
+import { shownGeneration } from "@/data/device";
+import { readEntry, updateEntryParts, useEntryRead } from "@/data/entries";
+import { isEmptyEntry, isSamePart, partsOf } from "@/data/entry-utils";
+import type { EntryPart, EntryParts } from "@/data/entry-utils";
+import { holdEntry } from "@/sync/sync-service";
+import type { EntryHold } from "@/sync/sync-service";
+import type { EntryData, EntryLevel } from "@app/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+
+import {
+	dropEdit,
+	editPart,
+	hasUnstored,
+	openDraft,
+	overwritePart,
+	stopWaiting,
+	valuesOf,
+	withFound,
+	withWritten,
+} from "./entry-draft";
+import type { EntryDraft } from "./entry-draft";
+import { cleanNotes, deletedSummary, savedSummary } from "./entry-modal.utils";
+import type { Row } from "./entry-modal.utils";
+
+/** Typed text is stored this long after the last key (M-30). */
+export const TYPING_MS = 1000;
+
+/** What follows a save: nothing, closing the modal, or a pick (D-1). */
+type Next = "stay" | "close" | TransferKind;
+
+/** What the modal asks about before it goes on. */
+interface Question {
+	next: Next;
+	/** What had the focus before the save, which can block it. */
+	opener: Element | null;
+}
+/** An edited part that holds another version than expected (M-24). */
+export interface PartConflict extends Question {
+	kind: "changed";
+	/** A new one per question, so that each is announced. */
+	id: number;
+	part: Exclude<EntryPart, "level">;
+	version: EntryParts;
+	isAgain: boolean;
+}
+/** The save on closing failed (M-30). */
+export interface CloseFailure extends Question {
+	kind: "failed";
+	message: string;
+}
+
+interface EntryDraftOptions extends Commit {
+	cell: OpenedCell;
+	resume?: EntryResume;
+	closeModal: () => void;
+	/** What Custom's inputs would store now; only closing does (M-30). */
+	typedLevel: RefObject<() => EntryLevel | undefined>;
+}
+
+let nextId = 0;
+
+/**
+ * The Entry modal's draft, which stores itself (M-30), one part at a time and over the entry as it is by then. The writes
+ * and the looks at the database run one after the other, so whatever a look finds that this modal didn't write came from
+ * elsewhere (M-24). `commit` blocks the modal, only for the save that closing waits for.
+ */
+export function useEntryDraft({
+	cell,
+	resume,
+	closeModal,
+	typedLevel,
+	isPending,
+	commit,
+}: EntryDraftOptions) {
+	const { date, target } = cell;
+	const { startPicking, showToast } = useModal();
+	const { showAlert, clearAlert } = useAlert();
+	const [draft, setDraft] = useState(() => openDraft(target, cell.entry, resume));
+	const [question, setQuestion] = useState<PartConflict | CloseFailure | null>(null);
+	// The same state, already before it renders: a save must find the last edit
+	const latest = useRef(draft);
+	const change = (next: EntryDraft) => {
+		latest.current = next;
+		setDraft(next);
+	};
+	const asked = useRef<PartConflict | CloseFailure | null>(null);
+	const ask = (next: PartConflict | CloseFailure | null) => {
+		asked.current = next;
+		setQuestion(next);
+	};
+	const stamp = useRef(cell.stamp);
+	// The edits belong to the data that this tab shows now, not to what it shows when the modal goes
+	const [generation] = useState(() => shownGeneration());
+
+	const queue = useRef<Promise<void>>(Promise.resolve());
+	const enqueue = useCallback((task: () => Promise<void> | void): Promise<void> => {
+		const run = queue.current.then(task);
+		queue.current = run.catch(() => undefined); // for the caller to handle; the next task runs anyway
+		return run;
+	}, []);
+
+	/** Writes these parts as they are now. Returns those that hold another version than expected. */
+	const write = async (parts: ReadonlySet<EntryPart>): Promise<EntryPart[]> => {
+		const values = valuesOf(target, latest.current);
+		const sent = Object.fromEntries([...parts].map((part) => [part, values[part]]));
+		const { expected } = latest.current;
+		const result = await updateEntryParts(
+			{ date, targetId: target.id },
+			sent,
+			expected,
+			generation
+		);
+		stamp.current = result.after.stamp;
+		change(withWritten(target, latest.current, sent, result));
+		return result.conflicts;
+	};
+
+	// ----------------------------------------------------------------------------------------------------------------
+	// While the modal is open
+
+	/** Runs while typed text waits. */
+	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const stopTimer = () => {
+		clearTimeout(timer.current);
+		timer.current = undefined;
+	};
+	const failure = useRef<string | null>(null);
+	/** Closing has begun: it stores everything itself. */
+	const isClosing = useRef(false);
+
+	/** A new attempt takes the last one's alert away, as `useCommit` does. */
+	const clearFailure = () => {
+		if (failure.current !== null) clearAlert(failure.current);
+		failure.current = null;
+	};
+
+	/** Stores what waits. */
+	const store = () => {
+		stopTimer();
+		void enqueue(async () => {
+			const { waiting } = latest.current;
+			if (!waiting.size || isClosing.current || asked.current) return;
+			clearFailure();
+			try {
+				const conflicts = await write(waiting);
+				// In the background nobody can answer: the edit waits until the user is back (M-24)
+				if (!document.hidden && !isClosing.current)
+					askAbout(conflicts, { next: "stay", opener: null });
+			} catch (error) {
+				failure.current = errorMessage(error);
+				showAlert(failure.current);
+			}
+		});
+	};
+
+	/** `overwritten`: the user has just agreed to replace another version of this part. */
+	const askAbout = (
+		conflicts: EntryPart[],
+		{ next, opener }: Question,
+		overwritten?: EntryPart
+	) => {
+		const part = conflicts.find((p) => p !== "level");
+		if (!part) return ask(null);
+		ask({
+			kind: "changed",
+			id: nextId++,
+			part,
+			version: latest.current.stored,
+			isAgain: part === overwritten,
+			next,
+			opener: opener ?? document.activeElement,
+		});
+	};
+
+	/** `isTyped`: more will probably follow. */
+	const edit = (part: EntryPart, value: Parameters<typeof editPart>[2], isTyped: boolean) => {
+		change(editPart(latest.current, part, value));
+		stopTimer();
+		if (isTyped) timer.current = setTimeout(store, TYPING_MS);
+		else store();
+	};
+
+	// What changes elsewhere. The live query only says that something did: it can be late, or about our own write
+	const found = useEntryRead(date, target.id);
+	useEffect(() => {
+		if (!found) return;
+		const look = async () => {
+			if (found.stamp?.hlc === stamp.current?.hlc) return;
+			const read = await readEntry(date, target.id);
+			if (read.stamp?.hlc === stamp.current?.hlc) return;
+			stamp.current = read.stamp;
+			const next = withFound(target, latest.current, partsOf(read.entry));
+			latest.current = next;
+			setDraft(next);
+		};
+		enqueue(look).catch(() => undefined); // the next save reads it too, and says what is wrong
+	}, [found, date, target, enqueue]);
+
+	// ----------------------------------------------------------------------------------------------------------------
+	// Closing
+
+	const isFinished = useRef(false);
+
+	/** Closes the modal, and starts the pick or shows the toast. */
+	const finish = (next: Next) => {
+		isFinished.current = true;
+		const { stored, baseline } = latest.current;
+		const where = { date, targetId: target.id };
+		const entry = entryOf(where, stored);
+		closeModal();
+		if (next !== "stay" && next !== "close" && !isEmptyEntry(entry) && startPicking)
+			return startPicking(next, where, { stored, baseline });
+		const hasChanged = (["details", "level", "notes"] as const).some(
+			(part) => !isSamePart(part, stored, baseline)
+		);
+		if (!hasChanged) return; // nothing to take back (M-28)
+		const before = entryOf(where, baseline);
+		const isEmptyBefore = isEmptyEntry(before);
+		showToast({
+			...where,
+			text: isEmptyEntry(entry) ? deletedSummary(target, before) : savedSummary(target, date),
+			undo: [{ ...where, entry: isEmptyBefore ? null : before, stamp: stamp.current }],
+		});
+	};
+
+	/** Stores every edit, and asks when it can't. */
+	const saveAndFinish = async (origin: Question, overwritten?: EntryPart) => {
+		isClosing.current = true;
+		try {
+			await enqueue(async () => {
+				clearFailure();
+				// Every edited part, also one that was stored: it may have changed elsewhere just now
+				const conflicts = await write(latest.current.edited);
+				if (conflicts.length) return askAbout(conflicts, origin, overwritten);
+				ask(null);
+				finish(origin.next);
+			});
+		} catch (error) {
+			const { next, opener } = origin;
+			ask({ kind: "failed", next, opener, message: errorMessage(error) });
+		} finally {
+			isClosing.current = false;
+		}
+	};
+
+	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from Clear level. */
+	const close = (
+		next: Next = "close",
+		level: EntryLevel | null | undefined = typedLevel.current()
+	) => {
+		// Before the save: it disables the modal, and the control loses the focus
+		const opener = document.activeElement;
+		if (level !== undefined) change(editPart(latest.current, "level", { level }));
+		stopTimer();
+		if (!latest.current.edited.size) return finish(next);
+		void commit(() => saveAndFinish({ next, opener }));
+	};
+
+	const answer = (conflict: PartConflict, isOverwriting: boolean) => {
+		const { part, version } = conflict;
+		change(
+			isOverwriting
+				? overwritePart(latest.current, part, version)
+				: dropEdit(target, latest.current, part)
+		);
+		const overwritten = isOverwriting ? part : undefined;
+		if (conflict.next !== "stay") return void commit(() => saveAndFinish(conflict, overwritten));
+		void commit(() =>
+			enqueue(async () => {
+				const { waiting } = latest.current;
+				askAbout(waiting.size ? await write(waiting) : [], conflict, overwritten);
+			})
+		);
+	};
+
+	// ----------------------------------------------------------------------------------------------------------------
+	// The app goes to the background, or the modal goes without being closed (such as with another page). The effect uses the
+	// functions of the last render
+	const actions = useRef({ store, storeRest: () => {} });
+	useEffect(() => {
+		actions.current = {
+			store,
+			storeRest: () => {
+				stopTimer();
+				if (isFinished.current || isClosing.current) return;
+				const level = typedLevel.current();
+				if (level) latest.current = editPart(latest.current, "level", { level });
+				if (!latest.current.edited.size) return;
+				// Nobody is there to ask: an edit that another version would need an answer for is lost (A-22)
+				enqueue(async () => void (await write(latest.current.edited))).catch((error: unknown) =>
+					showAlert(errorMessage(error))
+				);
+			},
+		};
+	});
+
+	const hold = useRef<EntryHold | null>(null);
+	useEffect(() => {
+		const entryHold = holdEntry(date, target.id);
+		hold.current = entryHold;
+		const onVisibility = () => {
+			actions.current.store();
+			// After the save, so that it is sent too (M-29)
+			if (document.hidden) void enqueue(entryHold.release);
+		};
+		const onPageHide = () => actions.current.store();
+		document.addEventListener("visibilitychange", onVisibility);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			document.removeEventListener("visibilitychange", onVisibility);
+			window.removeEventListener("pagehide", onPageHide);
+			actions.current.storeRest();
+			void enqueue(entryHold.release);
+		};
+	}, [date, target.id, enqueue]);
+
+	return {
+		draft,
+		isStored: draft.hasStored && !hasUnstored(target, draft),
+		setNotes: (text: string) => edit("notes", { notes: cleanNotes(text) }, true),
+		setRows: (update: (rows: Row[]) => Row[], isTyped: boolean) =>
+			edit("details", { rows: update(latest.current.rows) }, isTyped),
+		/** The user has left a field. A save that failed isn't tried again before the next edit. */
+		leaveField: () => {
+			if (timer.current !== undefined) store();
+		},
+		touch: () => hold.current?.touch(),
+		close,
+		question,
+		isPending,
+		overwrite: (conflict: PartConflict) => answer(conflict, true),
+		takeNewer: (conflict: PartConflict) => answer(conflict, false),
+		/** Back to the modal with its edits. */
+		cancelQuestion: () => {
+			// After a failure, the next edit tries again
+			if (question?.kind === "changed") change(stopWaiting(latest.current));
+			ask(null);
+		},
+		retryClosing: (failed: CloseFailure) => void commit(() => saveAndFinish(failed)),
+		closeAnyway: () => {
+			ask(null);
+			finish("close");
+		},
+	};
+}
+
+const entryOf = (where: { date: string; targetId: string }, parts: EntryParts): EntryData => {
+	const { notes, ...rest } = parts;
+	return { ...where, ...rest, ...(notes ? { notes } : {}) };
+};

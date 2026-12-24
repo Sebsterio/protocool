@@ -80,10 +80,10 @@ export const NoteBoxContainer = ({
 					key={conflict.note}
 					targetName={targetName}
 					date={cell.date}
-					isNote
+					part="notes"
 					isGone={!conflict.note}
 					isAgain={conflict.isAgain}
-					isDeletion={!text.trim()}
+					isEmptied={!text.trim()}
 					onOverwrite={() => save(conflict)}
 					onCancel={() => setConflict(null)}
 					opener={conflict.opener}

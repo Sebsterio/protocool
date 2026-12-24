@@ -18,6 +18,7 @@ import {
 	SQUATS,
 	STRETCH,
 	cellButton,
+	clearCell,
 	entryRecords,
 	fixToday,
 	line,
@@ -70,8 +71,7 @@ const afterDelete = async (kind, extra = null, data = DATA) => {
 		...(extra ? [extra] : []),
 	]);
 	const { container, user } = tracker;
-	const dialog = await openCell(user, container, NOW, ROW.stretch);
-	await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+	await clearCell(user, container, NOW, ROW.stretch);
 	await undo();
 	await user.click(cellButton(container, NOW, ROW.squats));
 	await settleIo();

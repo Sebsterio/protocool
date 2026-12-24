@@ -14,8 +14,8 @@ const KEEPS_SELECTION =
 	"[role=gridcell], .quick-bar, .pick-banner, .sync-status, .toast, .alert, .modal";
 
 /**
- * The one selected cell (T-14, T-15). It is the Tracker's own state, so leaving the Tracker ends it. In Duplicate's pick
- * mode nothing is selected: the press goes to `useDuplicate`. While `isBusy`, the selection doesn't change.
+ * The one selected cell (T-14, T-15). It is the Tracker's own state, so leaving the Tracker ends it. In the pick mode
+ * of Duplicate and Move nothing is selected: the press goes to `useTransfer`. While `isBusy`, the selection doesn't change.
  */
 export function useSelection(isBusy: boolean) {
 	const { view, cancelOpening } = useModal();

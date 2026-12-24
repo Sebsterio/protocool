@@ -18,17 +18,22 @@ export class AccountChanged extends Error {}
 /**
  * The outbox as changes, built from the current records: the outbox holds only keys and stamps. An entry whose record
  * is gone is dropped. One transaction, which first checks that the device still holds the data the sync runs for.
+ * The entries with the ids in `held` are left out: the user is editing them (M-29).
  */
-export const pendingChanges = (device: Device): Promise<Change[]> =>
+export const pendingChanges = (
+	device: Device,
+	held: ReadonlySet<string> = new Set()
+): Promise<Change[]> =>
 	db.transaction("rw", db.allTables, async () => {
 		if (!(await isStill(device, db))) throw new AccountChanged();
-		return changesIn();
+		return changesIn(held);
 	});
 
-async function changesIn(): Promise<Change[]> {
+async function changesIn(held: ReadonlySet<string>): Promise<Change[]> {
 	const changes: Change[] = [];
 	for (const entry of await db.outbox.orderBy("key").toArray()) {
 		if (entry.rejected) continue; // refused by the server; tried again at the next start
+		if (entry.type === "entry" && held.has(entry.id)) continue;
 		const record = await db.recordTables[entry.type].get(entry.id);
 		if (!record) {
 			await db.outbox.delete(entry.key);

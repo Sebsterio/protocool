@@ -1,135 +1,97 @@
 import type { Commit } from "@/contexts/alert";
-import { useModal } from "@/contexts/modal";
-import type { OpenedCell } from "@/contexts/modal";
-import { deleteEntry, saveEntry } from "@/data/entries";
-import type { EntryStamp } from "@/data/entries";
-import { isEmptyEntry } from "@/data/entry-utils";
-import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData } from "@app/shared";
-import { useState } from "react";
+import type { EntryResume, OpenedCell } from "@/contexts/modal";
+import type { EntryLevel } from "@app/shared";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import { ChangedWarning } from "./components";
+import { ChangedWarning, SaveFailed } from "./components";
 import EntryModal from "./entry-modal";
-import { deletedSummary, skippedSummary } from "./entry-modal.utils";
+import { dayOf, doneOn } from "./entry-modal.utils";
+import { useEntryDraft } from "./use-entry-draft";
+import { useLevelDraft } from "./use-level-draft";
 
 interface EntryModalContainerProps extends Commit {
-	/** The cell as its click found it: the version and the target the modal keeps working from. */
+	/** The cell as its click found it: the entry and the target that the modal starts from. */
 	cell: OpenedCell;
-	/** Duplicate: the copy of the source's saved entry, which the modal opens on instead (D-2). */
-	draft?: EntryCopy;
+	/** The modal returns after a cancelled pick (D-1). */
+	resume?: EntryResume;
 	titleId?: string;
 	closeModal: () => void;
+	/** Sets what Escape and a press outside do. */
+	setMenuClose: (close: (() => void) | null) => void;
 }
 
-/** A save, and what follows it: closing the modal, or Duplicate's pick (D-5). */
-interface Save {
-	data: EntryData;
-	next: "close" | "pick";
-}
-
-/** A save that found another version in the cell (M-24): Overwrite repeats it over that one. */
-interface Conflict extends Save {
-	stamp: EntryStamp;
-	isAgain: boolean;
-	opener: Element | null;
-}
-
-// The modal saves through the data layer, one entry per target and date. Each action writes first and moves on once that
-// has committed: it closes the modal, shows the toast (M-17, D-6) or starts Duplicate's pick from what was saved (D-5).
-// A failed write rejects before that, so the modal and its draft stay. Everything that saves goes through `save`, which
-// asks first when the cell no longer holds the version the modal opened on (M-24); Delete never asks (M-17).
+// The modal stores every edit by itself (M-30). Closing it, and starting a pick, first store the rest and ask when that isn't
+// possible: another version is there (M-24), or the write failed.
 const EntryModalContainer = ({
 	cell,
-	draft,
+	resume,
 	titleId,
 	closeModal,
+	setMenuClose,
 	isPending,
 	commit,
 }: EntryModalContainerProps) => {
-	const { startPicking, showToast } = useModal();
-	const { date, target, stamp: openedStamp } = cell;
-	const [conflict, setConflict] = useState<Conflict | null>(null);
+	const { date, target } = cell;
+	const day = dayOf(date);
+	// The switch starts at Logging each time the modal opens (M-13)
+	const [logging, setLogging] = useState(true);
+	const done = doneOn(day, logging);
+	const typedLevel = useRef<() => EntryLevel | undefined>(() => undefined);
+	const entryDraft = useEntryDraft({ cell, resume, closeModal, typedLevel, isPending, commit });
+	const { draft, question, close } = entryDraft;
+	const levelDraft = useLevelDraft(target, draft.level, done);
 
-	// Saves over the version the modal opened on, or over the one a warning was about. An entry emptied on screen has
-	// nothing to copy: saving it deletes it (M-22), and Duplicate then closes the modal like Save
-	const save = ({ data, next }: Save, warned?: Conflict) => {
-		// Before the write: it disables the button, which then loses the focus
-		const opener = warned ? warned.opener : document.activeElement;
-		return commit(async () => {
-			const expected = warned ? warned.stamp : openedStamp;
-			const result = await saveEntry(date, target.id, data, expected);
-			if (result.status === "changed")
-				setConflict({ data, next, stamp: result.stamp, isAgain: !!warned, opener });
-			else {
-				closeModal();
-				// Whichever button saved the copy. What Undo puts back is what this write really replaced (D-6)
-				if (draft?.skipped.length)
-					showToast({
-						date,
-						targetId: target.id,
-						text: skippedSummary(target, date, draft.skipped),
-						undo:
-							result.status === "written"
-								? [
-										{
-											date,
-											targetId: target.id,
-											entry: result.replaced ?? null,
-											stamp: result.stamp,
-										},
-									]
-								: undefined,
-					});
-				// This render's `startPicking` is the one of the Tracker that showed the click. If the user left that page
-				// meanwhile, it does nothing (D-1)
-				if (next === "pick" && result.status === "written" && !result.stamp.deleted)
-					startPicking?.({ ...cell, entry: data, stamp: result.stamp });
-			}
-		});
-	};
-
-	const handleDelete = () =>
-		commit(async () => {
-			const deletion = await deleteEntry(date, target.id);
-			closeModal();
-			if (deletion)
-				showToast({
-					date,
-					targetId: target.id,
-					text: deletedSummary(target, deletion.entry),
-					undo: [{ date, targetId: target.id, ...deletion }],
-				});
-		});
+	useLayoutEffect(() => {
+		typedLevel.current = levelDraft.customLevel;
+		setMenuClose(() => close());
+		return () => setMenuClose(null);
+	});
 
 	return (
 		<>
 			<EntryModal
 				cell={cell}
-				draft={draft}
+				day={day}
 				titleId={titleId}
 				isPending={isPending}
-				saveEntry={(data) => save({ data, next: "close" })}
-				deleteEntry={handleDelete}
-				duplicateEntry={(data) => save({ data, next: "pick" })}
-				closeModal={closeModal}
+				entryDraft={entryDraft}
+				levelDraft={levelDraft}
+				logging={logging}
+				setLogging={setLogging}
+				done={done}
 			/>
-			{conflict && (
-				// A new dialog per version, so a second warning is announced like the first, and has the focus on Cancel again
+			{question?.kind === "changed" && (
+				// A new dialog per question, so a second one is announced like the first, and has the focus on Cancel again
 				<ChangedWarning
-					key={conflict.stamp?.hlc}
+					key={question.id}
 					targetName={target.name}
 					date={date}
-					isGone={!conflict.stamp || conflict.stamp.deleted}
-					isAgain={conflict.isAgain}
-					isDeletion={isEmptyEntry(conflict.data)}
-					onOverwrite={() => save(conflict, conflict)}
-					onCancel={() => setConflict(null)}
-					opener={conflict.opener}
+					part={question.part}
+					isGone={!question.version[question.part].length}
+					isAgain={question.isAgain}
+					isEmptied={!hasContent(question.part, draft)}
+					onOverwrite={() => entryDraft.overwrite(question)}
+					onUseNewer={() => entryDraft.takeNewer(question)}
+					onCancel={entryDraft.cancelQuestion}
+					opener={question.opener}
+					isPending={isPending}
+				/>
+			)}
+			{question?.kind === "failed" && (
+				<SaveFailed
+					message={question.message}
+					onRetry={() => entryDraft.retryClosing(question)}
+					onCloseAnyway={entryDraft.closeAnyway}
+					onCancel={entryDraft.cancelQuestion}
+					opener={question.opener}
 					isPending={isPending}
 				/>
 			)}
 		</>
 	);
 };
+
+const hasContent = (part: "details" | "notes", draft: { rows: unknown[]; notes: string }) =>
+	part === "details" ? draft.rows.length > 0 : !!draft.notes.trim();
 
 export default EntryModalContainer;

@@ -13,10 +13,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-	FUTURE,
 	MEDIUM_LEVEL,
 	NOW,
-	PAST,
 	PROTOCOL_ID,
 	ROW,
 	SQUATS,
@@ -27,6 +25,7 @@ import {
 	fixToday,
 	lineItems,
 	openCell,
+	pressDone,
 	setupTracker,
 	stored,
 } from "./entry-support.js";
@@ -40,46 +39,9 @@ const TARGET_GONE = "This target was removed in another tab or on another device
 
 describe("The Entry modal's draft", () => {
 	fixToday();
-	const BANNER = "Pick a day to copy to";
 	const SEED = { details: [SQUATS_LINE], level: MEDIUM_LEVEL, notes: "Heavy day" };
 	const source = [NOW, SQUATS.id, SEED];
 	const notesOf = (dialog) => within(dialog).getByRole("textbox", { name: "Notes" });
-	const pickFromSource = async (user, container, offset) => {
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(dialog, "Duplicate"));
-		await screen.findByText(BANNER);
-		await user.click(cellButton(container, offset, ROW.squats));
-		return screen.findByRole("dialog");
-	};
-
-	it("#214: M-19: the same cell opened again starts from its entry, not from the dropped draft", async () => {
-		const { container, user } = await setupTracker([source]);
-		const first = await openCell(user, container, NOW, ROW.squats);
-		await user.type(notesOf(first), ", dropped");
-		await user.click(button(first, "Remove line 1"));
-		await user.click(button(first, "Cancel"));
-		await gone("dialog");
-
-		const second = await openCell(user, container, NOW, ROW.squats);
-		expect(notesOf(second)).toHaveValue("Heavy day");
-		expect(lineItems(second)).toHaveLength(1);
-	});
-
-	it("#214: D-2: another destination starts from the source's saved entry, not from the last copy's draft", async () => {
-		const { container, user } = await setupTracker([source]);
-		const first = await pickFromSource(user, container, PAST);
-		await user.type(notesOf(first), ", for yesterday");
-		await user.click(button(first, "Cancel"));
-		await gone("dialog");
-
-		const second = await pickFromSource(user, container, FUTURE);
-		expect(second).toHaveTextContent("Fri Dec 11 2026");
-		expect(notesOf(second)).toHaveValue("Heavy day");
-		await user.click(button(second, "Save"));
-		await gone("dialog");
-		expect((await stored(FUTURE, SQUATS.id)).notes).toBe("Heavy day");
-		expect(await stored(PAST, SQUATS.id)).toBeUndefined();
-	});
 
 	it("#214: a target edited elsewhere doesn't rewrite the open modal", async () => {
 		const { container, user } = await setupTracker([source]);
@@ -98,7 +60,7 @@ describe("The Entry modal's draft", () => {
 		["target", () => deleteTargetFrom(PROTOCOL_ID, SQUATS.id)],
 		["protocol", () => deleteProtocol(PROTOCOL_ID)],
 	])(
-		"#214: ADR 0032: the modal keeps its target when the %s is deleted elsewhere, and Save still writes",
+		"#214: ADR 0032: the modal keeps its target when the %s is deleted elsewhere, and Done still writes",
 		async (_what, remove) => {
 			const { container, user } = await setupTracker([source]);
 			const dialog = await openCell(user, container, NOW, ROW.squats);
@@ -107,8 +69,7 @@ describe("The Entry modal's draft", () => {
 			// The grid has followed: only the modal still names the target
 			await waitFor(() => expect(screen.getAllByText("squats")).toHaveLength(1));
 
-			await user.click(button(dialog, "Save"));
-			await gone("dialog");
+			await pressDone(user, dialog);
 			expect(await stored(NOW, SQUATS.id)).toEqual(
 				entryOf(NOW, SQUATS.id, { ...SEED, notes: "Heavy day, edited" })
 			);

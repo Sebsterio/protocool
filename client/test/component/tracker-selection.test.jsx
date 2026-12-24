@@ -13,6 +13,7 @@ import {
 	STRETCH,
 	cellButton,
 	cellWrapper,
+	clearCell,
 	fixToday,
 	line,
 	openCell,
@@ -83,19 +84,16 @@ describe("Selecting a cell", () => {
 			await leave();
 			expectSelected(null);
 		}
-		for (const button of ["Cancel", "Save"]) {
-			const dialog = await openCell(user, container, NOW, ROW.squats);
-			expectSelected(cell);
-			await user.click(within(dialog).getByRole("button", { name: button }));
-			await waitFor(noDialog);
-			expectSelected(null);
-		}
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expectSelected(cell);
+		await user.click(within(dialog).getByRole("button", { name: "Done" }));
+		await waitFor(noDialog);
+		expectSelected(null);
 	});
 
 	it("T-15: a press on the sync status or a toast keeps the selection", async () => {
 		const { container, user } = await setupTracker([FILLED]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		await clearCell(user, container, NOW, ROW.squats);
 		const dismiss = await screen.findByRole("button", { name: "Dismiss" });
 		const cell = cellButton(container, NOW, ROW.stretch);
 		await user.click(cell);
@@ -136,15 +134,15 @@ describe("Selecting a cell", () => {
 		expectSelected(null);
 	});
 
-	it("T-15, D-1: in the pick mode one press picks, and nothing is selected", async () => {
+	it("T-15, D-1: in the pick mode one press picks, and nothing is selected until then", async () => {
 		const { container, user } = await setupTracker([FILLED]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(within(dialog).getByRole("button", { name: "Duplicate" }));
 		await screen.findByText("Pick a day to copy to");
 		expectSelected(null);
 		await user.click(cellButton(container, PAST, ROW.squats));
-		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();
-		expectSelected(null);
+		// The copy is selected (D-7)
+		await waitFor(() => expectSelected(cellButton(container, PAST, ROW.squats)));
 	});
 
 	it("T-17: the row header and the date of the selected cell are marked; the name shows from height 2", async () => {

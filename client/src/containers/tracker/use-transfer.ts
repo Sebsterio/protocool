@@ -1,10 +1,10 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import type { CellRef, OpenedCell } from "@/contexts/modal";
+import type { CellRef, EntryResume, OpenedCell, TransferKind } from "@/contexts/modal";
 import { transferEntry } from "@/data/entries";
 import type { EntryStamp, TransferResult } from "@/data/entries";
 import { copyEntry } from "@/data/entry-utils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { copyForDay, dayOf, skippedValues } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
@@ -12,12 +12,11 @@ import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { isSameCell } from "./tracker.utils";
 
-/** Duplicate and Move from the quick bar, which write without the modal (D-7, D-8). */
-export type TransferKind = "duplicate" | "move";
-
 interface Transfer {
 	kind: TransferKind;
 	source: CellRef;
+	/** It was started from the source's modal, which returns when the user cancels (D-1). */
+	resume?: EntryResume;
 	/** The picked destination already holds an entry, until the user confirms. */
 	confirming?: OpenedCell;
 	/** The user agreed to replace an entry that has changed since. */
@@ -49,9 +48,9 @@ interface TransferOptions {
 	select: (cell: CellRef | null) => void;
 }
 
-/** The pick mode of the quick bar's Duplicate and Move, and their write. It ends when the Tracker leaves. */
+/** The pick mode of Duplicate and Move (D-1), and their write. It ends when the Tracker leaves. */
 export function useTransfer({ write, select }: TransferOptions) {
-	const { showToast, isUndoing } = useModal();
+	const { openCell, setStartPicking, showToast, isUndoing } = useModal();
 	const [transfer, setTransfer] = useState<Transfer | null>(null);
 	// The same state, already before it renders: a second click must not act on the old one
 	const latest = useRef<Transfer | null>(null);
@@ -78,19 +77,29 @@ export function useTransfer({ write, select }: TransferOptions) {
 	);
 
 	const start = useCallback(
-		(kind: TransferKind, source: CellRef) => {
+		(kind: TransferKind, source: CellRef, resume?: EntryResume) => {
 			// The quick bar, which has the focus, goes (T-10)
 			focusCell(source);
 			select(null);
-			change({ kind, source });
+			change({ kind, source, resume });
 		},
 		[select, change]
 	);
 
-	/** Ends the pick mode with nothing written, and the source is selected again. */
+	// The Entry modal starts the pick mode through this. A layout effect, so that it ends as the Tracker leaves
+	useLayoutEffect(() => {
+		setStartPicking(start);
+		return () => setStartPicking(null);
+	}, [setStartPicking, start]);
+
+	/** Ends the pick mode with nothing written, and the source is selected again, or its modal returns (D-1). */
 	const cancel = useCallback(() => {
-		if (latest.current) end(latest.current.source);
-	}, [end]);
+		if (!latest.current) return;
+		const { source, resume } = latest.current;
+		if (!resume) return end(source);
+		change(null);
+		openCell(source, { resume });
+	}, [end, change, openCell]);
 
 	const { commit, isPending } = write;
 	const writeTo = useCallback(
@@ -98,7 +107,7 @@ export function useTransfer({ write, select }: TransferOptions) {
 			commit(async () => {
 				const current = latest.current;
 				if (!current) return;
-				const { kind, source } = current;
+				const { source, kind } = current;
 				const result = await transferEntry(source, to, {
 					isMove: kind === "move",
 					replacing,
@@ -106,8 +115,7 @@ export function useTransfer({ write, select }: TransferOptions) {
 				});
 				if (result.status === "occupied")
 					return change({
-						kind,
-						source,
+						...current,
 						confirming: { ...to, ...result.destination },
 						isAgain: !!current.confirming,
 					});
@@ -145,8 +153,8 @@ export function useTransfer({ write, select }: TransferOptions) {
 	/** Leaves the destination as it was, and the pick mode goes on. */
 	const cancelReplace = useCallback(() => {
 		if (!latest.current) return;
-		const { kind, source } = latest.current;
-		change({ kind, source });
+		const { kind, source, resume } = latest.current;
+		change({ kind, source, resume });
 	}, [change]);
 
 	return { transfer, start, pickCell, cancel, confirmReplace, cancelReplace };

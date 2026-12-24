@@ -1,0 +1,9 @@
+// Next to Done, once an edit is stored (M-20)
+.entry-saved {
+	visibility: hidden;
+	font-size: 0.875rem;
+
+	&[data-shown="true"] {
+		visibility: visible;
+	}
+}

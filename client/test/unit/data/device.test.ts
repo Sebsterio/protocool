@@ -12,7 +12,7 @@ import {
 } from "@/data/device.ts";
 import type { SeenDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
-import { deleteEntry, saveEntry } from "@/data/entries.ts";
+import { deleteEntry } from "@/data/entries.ts";
 import { joinDevice, startGuest } from "@/data/local-data.ts";
 import { getMeta, getMode } from "@/data/meta.ts";
 import {
@@ -38,7 +38,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { until } from "../support/async.ts";
 import { ID_B, entryData, protocolData } from "../support/builders.ts";
-import { restoreEntry } from "../support/entries.ts";
+import { restoreEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 
 freshDatabasePerTest();
@@ -72,7 +72,7 @@ const switchAccount = async () => {
 
 // The starter's ids are the same in every account, so each of these would find its record in Bob's data
 const edits: [string, (tab: AppDatabase) => Promise<unknown>][] = [
-	["saving an entry", (tab) => saveEntry(DATE, ARMS, entryData(DATE, ARMS), null, tab)],
+	["saving an entry", (tab) => saveEntry(DATE, ARMS, entryData(DATE, ARMS), tab)],
 	["Undo", (tab) => restoreEntry(DATE, ARMS, entryData(DATE, ARMS), null, tab)],
 	["deleting an entry", (tab) => deleteEntry(DATE, ARMS, tab)],
 	["editing a protocol", (tab) => updateProtocol("standard", { name: "Old draft" }, tab)],
@@ -111,7 +111,7 @@ describe("a tab that still shows data another tab has cleared", () => {
 	it("#222: it writes again once it shows the new data", async () => {
 		await switchAccount();
 		holdGeneration((await readDevice()).generation, stale);
-		await saveEntry(DATE, ARMS, entryData(DATE, ARMS), null, stale);
+		await saveEntry(DATE, ARMS, entryData(DATE, ARMS), stale);
 		expect(await db.entries.count()).toBe(1);
 	});
 
@@ -126,7 +126,7 @@ describe("signing in with a guest's data", () => {
 		await resetDevice(await readDevice(), "all"); // a guest's device
 		holdGeneration((await readDevice()).generation, stale);
 		await joinDevice("bob");
-		await saveEntry(DATE, ARMS, entryData(DATE, ARMS), null, stale);
+		await saveEntry(DATE, ARMS, entryData(DATE, ARMS), stale);
 		expect(await db.entries.count()).toBe(1);
 		expect(await getMeta("accountId")).toBe("bob");
 	});

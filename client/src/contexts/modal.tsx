@@ -1,10 +1,10 @@
-// The modal (the menus that open over a page) and the toast that follows a Delete (M-17) or a copy that skipped
-// values (D-6) in the Entry modal. Replaces the Redux `modal` slice. None of this state is persisted. Duplicate's pick
-// mode belongs to the Tracker (`useDuplicate`).
+// The modal (the menus that open over a page) and the toast with Undo, such as the one after the Entry modal closes
+// (M-28). Replaces the Redux `modal` slice. None of this state is persisted. The pick mode of Duplicate and Move belongs
+// to the Tracker (`useTransfer`).
 import { readCell, restoreEntries } from "@/data/entries";
-import type { CellRead, CellUndo, EntryStamp } from "@/data/entries";
-import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData, PublicProtocol } from "@app/shared";
+import type { CellRead, CellUndo } from "@/data/entries";
+import type { EntryParts } from "@/data/entry-utils";
+import type { PublicProtocol } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -18,21 +18,22 @@ export interface CellRef {
 }
 
 /**
- * A cell with what the read at its click found, which decided what opened. The Entry modal keeps working from this: its
- * saves compare the stamp (M-24), and it needs the target even when no protocol holds it any more (ADR 0032).
+ * A cell with what the read at its click found, which decided what opened. The Entry modal starts from this, and it needs
+ * the target even when no protocol holds it any more (ADR 0032).
  */
 export interface OpenedCell extends CellRef, CellRead {}
 
-/**
- * Duplicate's source, with its entry as just saved and that save's stamp (D-5). The source's modal returns with them, so
- * its next save doesn't take this one for a change from elsewhere (M-24).
- */
-export interface SourceCell extends OpenedCell {
-	entry: EntryData;
-	stamp: EntryStamp;
+/** What an Entry modal that closed for a pick had stored, and what its Undo would have put back (D-1). */
+export interface EntryResume {
+	stored: EntryParts;
+	baseline: EntryParts;
 }
 
-export type StartPicking = (source: SourceCell) => void;
+/** Duplicate and Move, which write without the modal (D-7, D-8). */
+export type TransferKind = "duplicate" | "move";
+
+/** With `resume`, cancelling the pick opens the source's modal again (D-1). */
+export type StartPicking = (kind: TransferKind, source: CellRef, resume?: EntryResume) => void;
 
 /** In place of a target id: Add target's blank target, which only its editor holds until Save (P-17). */
 export const NEW_TARGET = "new";
@@ -40,8 +41,8 @@ export const NEW_TARGET = "new";
 interface EntryMenu {
 	mode: "entry";
 	cell: OpenedCell;
-	/** Duplicate: the copy to start from, instead of the cell's own entry, and the values it skipped (D-2, D-6). */
-	draft?: EntryCopy;
+	/** The modal returns after a cancelled pick (D-1). */
+	resume?: EntryResume;
 }
 interface TargetMenu {
 	mode: "protocol-target";
@@ -56,17 +57,21 @@ interface PreviewMenu {
 }
 /** What the dialog holds while it is open. */
 export type Menu = EntryMenu | TargetMenu | PreviewMenu;
-/** The menus that a page opens itself; the Entry modal opens through `openCell` and `openEntry`. */
+/** The menus that a page opens itself; the Entry modal opens through `openCell`. */
 export type PageMenu = TargetMenu | PreviewMenu;
+
+interface OpenOptions {
+	/** The modal returns after a cancelled pick (D-1). */
+	resume?: EntryResume;
+	/** Takes the cell instead of the Entry modal. */
+	onRead?: (cell: OpenedCell) => void;
+}
 
 /**
  * The cell just clicked, while it is read; a new object per click, so it also identifies the read. Only a closed modal
  * has it: elsewhere, its result would replace what is open there.
  */
-interface Opening extends CellRef {
-	/** Takes the cell instead of the Entry modal. */
-	onRead?: (cell: OpenedCell) => void;
-}
+interface Opening extends CellRef, OpenOptions {}
 interface Closed {
 	mode: "closed";
 	opening: Opening | null;
@@ -74,8 +79,8 @@ interface Closed {
 export type ModalView = Closed | Menu;
 
 /**
- * The toast about what a write did to a cell: a Delete, with what was deleted (M-17), or a copy's Save, with the values
- * that the copy skipped (D-6). One shows at a time.
+ * The toast about what a write did to a cell: what the Entry modal saved (M-28), what was deleted (M-17), or where a copy
+ * went and what it skipped (D-6, D-7). One shows at a time.
  */
 export interface Toast extends CellRef {
 	text: string;
@@ -91,11 +96,6 @@ export interface Toast extends CellRef {
 interface ModalState {
 	view: ModalView;
 	toast: Toast | null;
-	/**
-	 * The cells that the last Undo wrote, with what they hold since, for Duplicate, which may hold one of them as it was
-	 * before (#250). A new array per Undo.
-	 */
-	undone: CellUndo[] | null;
 }
 
 interface ModalValue extends ModalState {
@@ -103,21 +103,16 @@ interface ModalValue extends ModalState {
 	isUndoing: boolean;
 	openModal: (menu: PageMenu) => void;
 	/**
-	 * A click on a tracker cell; ignored once the modal is open. Reads the cell, then opens the Entry modal on it, or hands
-	 * it to `onRead` (Duplicate's destination). A failed read shows the alert and changes nothing else. Also ignored on the
-	 * cell that Undo is restoring: opening it ends the toast, and if the write then failed, what it restores would be lost.
+	 * Reads the cell, then opens the Entry modal on it, or hands it to `onRead`; ignored once the modal is open. A failed
+	 * read shows the alert and changes nothing else. Also ignored on the cell that Undo is restoring: opening it ends the toast, and if the write
+	 * then failed, what it restores would be lost.
 	 */
-	openCell: (cell: CellRef, onRead?: (cell: OpenedCell) => void) => void;
+	openCell: (cell: CellRef, options?: OpenOptions) => void;
 	/** Forgets a cell that is still being read. */
 	cancelOpening: () => void;
-	/** Closes the modal. The toast stays. */
-	closeModal: () => void;
-	/**
-	 * Opens the Entry modal on a cell that has been read; with `draft`, on the copy of Duplicate's source (D-2). A
-	 * click on a cell goes through `openCell`.
-	 */
-	openEntry: (cell: OpenedCell, draft?: EntryCopy) => void;
-	/** Starts Duplicate's pick mode in the Tracker on screen (D-1); null on the other pages. */
+	/** Closes the modal; with `only`, unless something else is open by now. The toast stays. */
+	closeModal: (only?: Menu) => void;
+	/** Starts the pick mode in the Tracker on screen (D-1); null on the other pages. */
 	startPicking: StartPicking | null;
 	/** For the Tracker, which owns the pick mode: sets `startPicking` while it is on screen. */
 	setStartPicking: (start: StartPicking | null) => void;
@@ -151,33 +146,33 @@ const openingOf = (view: ModalView) => (view.mode === "closed" ? view.opening : 
 const withOpening = (s: ModalState, opening: Opening | null): ModalState =>
 	s.view.mode === "closed" ? { ...s, view: { ...s.view, opening } } : s;
 
-const showEntry = (s: ModalState, cell: OpenedCell, draft?: EntryCopy): ModalState => ({
+const showEntry = (s: ModalState, cell: OpenedCell, resume?: EntryResume): ModalState => ({
 	...s,
-	view: { mode: "entry", cell, draft },
+	view: { mode: "entry", cell, resume },
 	toast: toastAfterOpening(s.toast, cell),
 });
 
 export function ModalProvider({ children }: { children: ReactNode }) {
-	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null, undone: null });
+	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null });
 	const [startPicking, setStart] = useState<StartPicking | null>(null);
 	const opening = openingOf(state.view);
 	const { showAlert } = useAlert();
 	const { isPending: isUndoing, commit: commitUndo } = useCommit();
 
 	// Reads the clicked cell. Only the read of the current `opening` counts: another click replaces it, and whatever opens
-	// or closes the modal clears it, so a late result does nothing. The updaters check it too (and `onRead` checks its own
-	// state), for a result that arrives between such a transition and this effect's cleanup.
+	// or closes the modal clears it, so a late result does nothing. The updaters check it too, for a result that arrives between such a
+	// transition and this effect's cleanup. So does `onRead`, with its own state.
 	useEffect(() => {
 		if (!opening) return;
 		let current = true;
 		readCell(opening.date, opening.targetId).then(
 			(read) => {
 				if (!current) return;
-				const { date, targetId, onRead } = opening;
+				const { date, targetId, resume, onRead } = opening;
 				const cell = { date, targetId, ...read };
 				setState((s) => {
 					if (openingOf(s.view) !== opening) return s;
-					return onRead ? withOpening(s, null) : showEntry(s, cell);
+					return onRead ? withOpening(s, null) : showEntry(s, cell, resume);
 				});
 				onRead?.(cell);
 			},
@@ -195,11 +190,11 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	// The click may come after a result was applied but before it rendered, when the grid can still be clicked. The
 	// modal is then already open, and the click is dropped like one on the page behind it.
 	const openCell = useCallback(
-		({ date, targetId }: CellRef, onRead?: (cell: OpenedCell) => void) =>
+		({ date, targetId }: CellRef, options?: OpenOptions) =>
 			setState((s) =>
 				isUndoing && isCellOf(s.toast, { date, targetId })
 					? s
-					: withOpening(s, { date, targetId, onRead })
+					: withOpening(s, { date, targetId, ...options })
 			),
 		[isUndoing]
 	);
@@ -209,9 +204,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	);
 
 	const openModal = useCallback((menu: PageMenu) => setState((s) => ({ ...s, view: menu })), []);
-	const closeModal = useCallback(() => setState((s) => ({ ...s, view: CLOSED })), []);
-	const openEntry = useCallback(
-		(cell: OpenedCell, draft?: EntryCopy) => setState((s) => showEntry(s, cell, draft)),
+	const closeModal = useCallback(
+		(only?: Menu) => setState((s) => (only && s.view !== only ? s : { ...s, view: CLOSED })),
 		[]
 	);
 	// Wrapped, because React would call a bare function to get the state
@@ -232,10 +226,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			void commitUndo(async () => {
 				if (!toast.undo) return;
 				const result = await restoreEntries(toast.undo);
-				if (result.status === "written") {
-					setState((s) => ({ ...s, undone: result.cells }));
-					return dismissToast(toast);
-				}
+				if (result.status === "written") return dismissToast(toast);
 				setState((s) => (s.toast === toast ? { ...s, toast: { ...toast, isOvertaken: true } } : s));
 			}),
 		[commitUndo, dismissToast]
@@ -251,7 +242,6 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			openCell,
 			cancelOpening,
 			closeModal,
-			openEntry,
 			startPicking,
 			setStartPicking,
 			showToast,
@@ -266,7 +256,6 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			openCell,
 			cancelOpening,
 			closeModal,
-			openEntry,
 			startPicking,
 			setStartPicking,
 			showToast,

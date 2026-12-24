@@ -16,6 +16,7 @@ import {
 	TODAY,
 	TWINS,
 	YOGA,
+	clearCell,
 	entryChanges,
 	entryLevel,
 	entryRecords,
@@ -24,6 +25,7 @@ import {
 	line,
 	lineItems,
 	openCell,
+	pressDone,
 	settleIo,
 	setupTracker,
 	stored,
@@ -34,14 +36,6 @@ fixToday();
 
 const button = (dialog, name) => within(dialog).getByRole("button", { name });
 const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-const cancel = async (user, dialog) => {
-	await user.click(button(dialog, "Cancel"));
-	await closed();
-};
-const save = async (user, dialog) => {
-	await user.click(button(dialog, "Save"));
-	await closed();
-};
 const field = (item, name) => within(item).getByRole("spinbutton", { name });
 const done = (item) => within(item).getByRole("checkbox", { name: "Done" });
 const setNumber = async (user, input, text) => {
@@ -74,12 +68,12 @@ describe("Entry modal: header and notes", () => {
 
 		let dialog = await openCell(user, container, NOW, ROW.stretch);
 		expect(within(dialog).getByText("Add entry")).toBeVisible();
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		for (const row of [ROW.squats, ROW.yoga, ROW.plain]) {
 			dialog = await openCell(user, container, NOW, row);
 			expect(within(dialog).getByText("Edit entry")).toBeVisible();
-			await cancel(user, dialog);
+			await pressDone(user, dialog);
 		}
 	});
 
@@ -90,7 +84,7 @@ describe("Entry modal: header and notes", () => {
 		expect(within(dialog).getByText("Barbell back squats")).toBeVisible();
 		expect(dialog.textContent).toMatch(/\b(Dec(ember)?|12)\b/);
 		expect(dialog.textContent).toMatch(/\b0?10\b/);
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		// A target without a description shows none, and the date follows the cell
 		const other = await openCell(user, container, PAST, ROW.stretch);
@@ -106,7 +100,7 @@ describe("Entry modal: header and notes", () => {
 		expect(notes.tagName).toBe("TEXTAREA");
 		await user.type(notes, "first line{Enter}second line");
 		expect(notes).toHaveValue("first line\nsecond line");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () =>
 			expect((await stored(NOW, YOGA.id))?.notes).toBe("first line\nsecond line")
@@ -119,8 +113,7 @@ describe("Entry modal: header and notes", () => {
 		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
 		await user.click(notes);
 		await user.paste("x".repeat(1005));
-		// The box may cut the text, or Save may refuse it; either way no entry holds more than 1000 characters
-		await user.click(button(dialog, "Save"));
+		await pressDone(user, dialog);
 		await settleIo();
 		const notesStored = (await stored(NOW, YOGA.id))?.notes ?? "";
 		expect(notesStored.length).toBeLessThanOrEqual(1000);
@@ -130,7 +123,7 @@ describe("Entry modal: header and notes", () => {
 		const { container, user } = await setupTracker([withLine(NOW, { notes: "today only" })]);
 		let dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(within(dialog).getByRole("textbox", { name: "Notes" })).toHaveValue("today only");
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(within(dialog).getByRole("textbox", { name: "Notes" })).toHaveValue("");
@@ -173,7 +166,7 @@ describe("Entry modal: details", () => {
 		const [item] = lineItems(dialog);
 		await user.clear(field(item, "kg"));
 		expect(field(item, "kg")).toHaveValue(null);
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () => {
 			const [saved] = (await stored(NOW, SQUATS.id)).details;
@@ -186,9 +179,7 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
 		await setNumber(user, field(item, "sets"), "1500");
-		// The box may clamp the value, or Save may be refused; either way no entry holds a value outside 0-999
-		const saveButton = button(dialog, "Save");
-		if (!saveButton.disabled) await user.click(saveButton);
+		await pressDone(user, dialog);
 		await settleIo();
 		const entry = await stored(NOW, SQUATS.id);
 		for (const { values } of entry.details) {
@@ -219,7 +210,7 @@ describe("Entry modal: details", () => {
 		expect(within(dialog).getByRole("textbox", { name: "Notes" })).toBeVisible();
 		expect(within(dialog).queryByRole("list", { name: "Details" })).toBeNull();
 		expect(within(dialog).queryByRole("button", { name: "Add log" })).toBeNull();
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		const withMetrics = await openCell(user, container, NOW, ROW.squats);
 		expect(within(withMetrics).getByRole("list", { name: "Details" })).toBeVisible();
@@ -239,7 +230,7 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
 		expect(pressed(dialog, "Medium")).toBe("true");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await settleIo();
 		expect(await stored(PAST, SQUATS.id)).toEqual(seeded[0]);
@@ -256,7 +247,7 @@ describe("Entry modal: details", () => {
 			const dialog = await openCell(user, container, offset, ROW.squats);
 			expect(!!within(dialog).queryByRole("button", { name: "Add log" })).toBe(log);
 			expect(!!within(dialog).queryByRole("button", { name: "Add plan" })).toBe(plan);
-			await cancel(user, dialog);
+			await pressDone(user, dialog);
 		}
 	});
 
@@ -277,7 +268,7 @@ describe("Entry modal: details", () => {
 		}
 		expect(done(plan)).not.toBeChecked();
 		expect(done(log)).toBeChecked();
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () =>
 			expect((await stored(NOW, SQUATS.id)).details.map((l) => l.done)).toEqual([true, false, true])
@@ -304,7 +295,7 @@ describe("Entry modal: details", () => {
 		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
 		expect(lineItems(dialog)).toHaveLength(1);
 		expect(field(lineItems(dialog)[0], "sets")).toHaveValue(4);
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).details).toEqual([second]));
 	});
@@ -328,13 +319,13 @@ describe("Entry modal: details", () => {
 		let dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(done(lineItems(dialog)[0])).toBeEnabled();
 		expect(done(lineItems(dialog)[0])).not.toBeChecked();
-		await save(user, dialog); // untouched: still a plan
+		await pressDone(user, dialog); // untouched: still a plan
 		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).details[0].done).toBe(false);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
 		await user.click(done(lineItems(dialog)[0]));
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await waitFor(async () => expect((await stored(PAST, SQUATS.id)).details[0].done).toBe(true));
 	});
 });
@@ -380,7 +371,7 @@ describe("Entry modal: level", () => {
 		expect(
 			within(within(dialog).getByRole("group", { name: "Level" })).queryByRole("checkbox")
 		).toBeNull();
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, FUTURE, ROW.squats);
 		expect(pressed(dialog, "Hard")).toBe("mixed");
@@ -440,7 +431,7 @@ describe("Entry modal: level", () => {
 
 		let dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("mixed");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).level).toEqual(planned);
 
@@ -450,14 +441,14 @@ describe("Entry modal: level", () => {
 		await waitFor(async () => expect((await stored(PAST, SQUATS.id)).level.done).toBe(true));
 	});
 
-	it("M-12: Save with the level untouched keeps its state, custom too", async () => {
+	it("M-12: other edits with the level untouched keep its state, custom too", async () => {
 		const custom = entryLevel({ intensity: 7, recovery: 5, done: false });
 		const { container, user } = await setupTracker([
 			withLine(PAST, { details: [], level: custom }),
 		]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "edited");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () =>
 			expect(await stored(PAST, SQUATS.id)).toMatchObject({ notes: "edited", level: custom })
@@ -474,16 +465,16 @@ describe("Entry modal: level", () => {
 		expect(toggle).toHaveAttribute("aria-checked", "true");
 		await user.click(toggle);
 		expect(toggle).toHaveAttribute("aria-checked", "false");
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(within(dialog).getByRole("switch")).toHaveAttribute("aria-checked", "true");
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		for (const offset of [PAST, FUTURE]) {
 			dialog = await openCell(user, container, offset, ROW.squats);
 			expect(within(dialog).queryByRole("switch")).toBeNull();
-			await cancel(user, dialog);
+			await pressDone(user, dialog);
 		}
 	});
 
@@ -506,7 +497,7 @@ describe("Entry modal: level", () => {
 		let dialog = await openCell(user, container, NOW, ROW.yoga);
 		expect(within(dialog).queryByRole("button", { name: "Clear level" })).toBeNull();
 		expect(within(dialog).getByRole("textbox", { name: "Notes" })).toHaveValue("no level here");
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, PAST, ROW.yoga);
 		await user.click(button(dialog, "Clear level"));
@@ -590,7 +581,7 @@ describe("Entry modal: level", () => {
 			expect(button(dialog, name)).toHaveAttribute("aria-expanded", "false");
 			expect(custom).toHaveAttribute("aria-pressed", value);
 			expect(within(dialog).queryByRole("button", { name: "Mark done" })).toBeNull();
-			await cancel(user, dialog);
+			await pressDone(user, dialog);
 		}
 	});
 
@@ -606,7 +597,7 @@ describe("Entry modal: level", () => {
 		expect(levelButton(dialog, "Medium")).toBeVisible();
 		expect(notes).toHaveValue("keep");
 		await settleIo();
-		expect(await entryChanges()).toEqual([]);
+		expect((await stored(NOW, SQUATS.id)).level).toBeNull();
 	});
 
 	it("M-15, M-14: discard restores just the custom inputs and a double tap sets or clears no level", async () => {
@@ -627,11 +618,11 @@ describe("Entry modal: level", () => {
 		await user.click(custom);
 		expect(field(dialog, "Intensity")).toHaveValue(7);
 		expect(field(dialog, "Recovery")).toHaveValue(5);
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		expect(await stored(NOW, SQUATS.id)).toMatchObject({ notes: "keep", level: LOST_PLAN });
 	});
 
-	it.each(["Save", "Custom"])(
+	it.each(["Done", "Custom"])(
 		"M-15: %s writes custom values with other edits and closes",
 		async (action) => {
 			const { container, user } = await setupTracker();
@@ -662,14 +653,14 @@ describe("Entry modal: level", () => {
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await waitFor(async () => expect((await stored(FUTURE, SQUATS.id)).level.done).toBe(false));
 
 		dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level.done).toBe(true));
 
 		dialog = await openCell(user, container, NOW, ROW.stretch);
@@ -677,7 +668,7 @@ describe("Entry modal: level", () => {
 		await user.click(button(dialog, "Custom"));
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await waitFor(async () => expect((await stored(NOW, STRETCH.id)).level.done).toBe(false));
 	});
 
@@ -692,7 +683,7 @@ describe("Entry modal: level", () => {
 		expect(pressed(dialog, "Medium")).toBe("mixed");
 		expect(exposes(dialog, "Medium", "planned")).toBe(true);
 		expect(within(dialog).getByRole("switch")).toHaveAttribute("aria-checked", "true");
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("true");
@@ -743,14 +734,14 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(pressed(dialog, "Hard")).toBe("true");
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "n");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () =>
 			expect(await stored(PAST, SQUATS.id)).toMatchObject({ notes: "n", level: old })
 		);
 	});
 
-	it("M-21: a lost level shows as Custom; unchanged Save keeps it", async () => {
+	it("M-21: a lost level shows as Custom; Done keeps it", async () => {
 		const gone = entryLevel({ levelId: "l-deleted", intensity: 4, recovery: 3, done: false });
 		const { container, user } = await setupTracker([withLine(PAST, { details: [], level: gone })]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
@@ -758,41 +749,38 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		expect(within(dialog).getByRole("spinbutton", { name: "Intensity" })).toHaveValue(4);
 		expect(within(dialog).getByRole("spinbutton", { name: "Recovery" })).toHaveValue(3);
 		expect(within(dialog).queryByRole("button", { name: /^Medium/ })).toBeNull();
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await settleIo();
 		expect((await stored(PAST, SQUATS.id)).level).toEqual(gone);
 	});
 
-	it("M-21: a line keeps removed metric values; Save writes current", async () => {
+	it("M-21: a line keeps the values of a removed metric until the lines are edited", async () => {
 		const old = line({ "m-sets": 3, "m-reps": 10, "m-old": 7 });
 		const { container, user } = await setupTracker([withLine(NOW, { details: [old] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
 		expect(within(item).getAllByRole("spinbutton")).toHaveLength(3); // sets, reps, kg: nothing for "m-old"
-		await user.click(button(dialog, "Cancel"));
-		await closed();
-		expect((await stored(NOW, SQUATS.id)).details[0].values).toEqual(old.values); // Cancel changed nothing
+		// Another part, and an edit that was taken back
+		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "n");
+		await user.type(field(item, "sets"), "1{Backspace}");
+		await pressDone(user, dialog);
+		expect(await stored(NOW, SQUATS.id)).toMatchObject({ notes: "n", details: [old] });
 
 		const again = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(again, "Save"));
-		await closed();
-		await waitFor(async () =>
-			expect((await stored(NOW, SQUATS.id)).details[0].values).toEqual({
-				"m-sets": 3,
-				"m-reps": 10,
-			})
-		);
+		await setNumber(user, field(lineItems(again)[0], "sets"), "4");
+		await pressDone(user, again);
+		expect((await stored(NOW, SQUATS.id)).details[0].values).toEqual({ "m-sets": 4, "m-reps": 10 });
 	});
 
-	it("M-21: a new metric shows empty; Save stores changed inputs only", async () => {
+	it("M-21: a new metric shows empty; only changed inputs are stored", async () => {
 		const old = line({ "m-sets": 3 });
 		const { container, user } = await setupTracker([withLine(NOW, { details: [old] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
 		expect(field(item, "reps")).toHaveValue(null);
 		expect(field(item, "kg")).toHaveValue(null);
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await settleIo();
 		expect((await stored(NOW, SQUATS.id)).details[0].values).toEqual({ "m-sets": 3 });
@@ -809,7 +797,7 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		let [item] = lineItems(dialog);
 		expect(within(item).getByRole("checkbox", { name: "warm" })).not.toBeChecked();
 		await user.click(within(item).getByRole("checkbox", { name: "warm" }));
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await waitFor(async () =>
 			expect((await stored(NOW, STRETCH.id)).details[0].values).toEqual({
 				"m-mins": 5,
@@ -821,37 +809,18 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		[item] = lineItems(dialog);
 		await user.click(within(item).getByRole("checkbox", { name: "warm" }));
 		await user.click(within(item).getByRole("checkbox", { name: "warm" }));
-		await save(user, dialog);
+		await pressDone(user, dialog);
 		await settleIo();
 		expect((await stored(PAST, STRETCH.id)).details[0].values).toEqual({ "m-mins": 5 });
 	});
 });
 
 describe("Entry modal: buttons", () => {
-	it("M-17: Delete removes the entry at once, without confirmation", async () => {
-		const { container, user } = await setupTracker([withLine(NOW, { notes: "gone soon" })]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(dialog, "Delete"));
-		await closed();
-
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
-	});
-
-	it("M-17: Delete is disabled for an empty cell", async () => {
-		const { container, user } = await setupTracker();
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		expect(button(dialog, "Delete")).toBeDisabled();
-		expect(button(dialog, "Duplicate")).toBeDisabled();
-	});
-
 	it("M-17: a toast summarizes what was deleted; Undo restores the entry", async () => {
 		const { container, user, seeded } = await setupTracker([
 			withLine(NOW, { level: MEDIUM_LEVEL, notes: "felt strong" }),
 		]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(dialog, "Delete"));
-		await closed();
+		await clearCell(user, container, NOW, ROW.squats);
 
 		const toast = await screen.findByRole("status");
 		// A non-empty summary besides the buttons
@@ -867,8 +836,7 @@ describe("Entry modal: buttons", () => {
 
 	it("M-17: Dismiss closes the toast and the entry stays deleted", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(dialog, "Delete"));
+		await clearCell(user, container, NOW, ROW.squats);
 		const toast = await screen.findByRole("status");
 		await user.click(within(toast).getByRole("button", { name: "Dismiss" }));
 		expect(screen.queryByRole("status")).toBeNull();
@@ -878,12 +846,11 @@ describe("Entry modal: buttons", () => {
 
 	it("M-17: the toast closes by itself after 10 seconds", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
 		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest); time still advances by itself
 		vi.useRealTimers();
 		vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
 		vi.setSystemTime(TODAY);
-		await user.click(button(dialog, "Delete"));
+		await clearCell(user, container, NOW, ROW.squats);
 		await screen.findByRole("status");
 
 		await vi.advanceTimersByTimeAsync(8000);
@@ -893,45 +860,39 @@ describe("Entry modal: buttons", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
-	it("M-18: Duplicate is enabled for a filled cell, disabled for empty", async () => {
+	it("M-18, M-17, M-19: Duplicate and Move, disabled while the modal holds nothing; no Delete, Save or Cancel", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		let dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(button(dialog, "Duplicate")).toBeEnabled();
-		expect(button(dialog, "Delete")).toBeEnabled();
-		await cancel(user, dialog);
+		expect(button(dialog, "Move")).toBeEnabled();
+		for (const name of ["Delete", "Save", "Cancel"])
+			expect(within(dialog).queryByRole("button", { name })).toBeNull();
+		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, NOW, ROW.stretch);
 		expect(button(dialog, "Duplicate")).toBeDisabled();
+		expect(button(dialog, "Move")).toBeDisabled();
+		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "n");
+		expect(button(dialog, "Duplicate")).toBeEnabled();
+		expect(button(dialog, "Move")).toBeEnabled();
 	});
 
-	it("M-19: Cancel closes the modal and discards the edits", async () => {
-		const { container, user, seeded } = await setupTracker([withLine(NOW, { notes: "before" })]);
-		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), " after");
-		await cancel(user, dialog);
-
-		await settleIo();
-		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
-	});
-
-	it("M-20: Save saves the edits and closes the modal", async () => {
+	it("M-20: Done stores the edits and closes the modal", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await setNumber(user, field(lineItems(dialog)[0], "sets"), "5");
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "saved");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
-		await waitFor(async () => {
-			const saved = await stored(NOW, SQUATS.id);
-			expect(saved.notes).toBe("saved");
-			expect(saved.details[0].values["m-sets"]).toBe(5);
-		});
+		const saved = await stored(NOW, SQUATS.id);
+		expect(saved.notes).toBe("saved");
+		expect(saved.details[0].values["m-sets"]).toBe(5);
 	});
 
-	it("M-22: Save on an empty cell writes nothing", async () => {
+	it("M-22, M-30: an empty cell that stays empty writes nothing", async () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await settleIo();
 		expect(await entryRecords()).toEqual([]);
@@ -942,17 +903,17 @@ describe("Entry modal: buttons", () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, NOW, ROW.yoga);
 		await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "   ");
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await settleIo();
 		expect(await entryRecords()).toEqual([]);
 	});
 
-	it("M-22: saving an entry that has become empty deletes it", async () => {
+	it("M-22: an entry that has become empty is deleted", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
-		await save(user, dialog);
+		await pressDone(user, dialog);
 
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 		const [record] = await entryRecords();
@@ -964,53 +925,51 @@ describe("Entry modal: buttons", () => {
 		const { container, user } = await setupTracker([withLine(NOW, { details: [orphan] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(within(dialog).getByText("Edit entry")).toBeVisible();
-		await user.click(button(dialog, "Delete"));
-		await closed();
+		await pressDone(user, dialog);
+		await clearCell(user, container, NOW, ROW.squats);
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 	});
 });
 
 describe("Entry modal: review follow-ups (#162)", () => {
-	it("M-21: Save drops removed metrics' values on every line, not only the first", async () => {
+	it("M-21: an edited line drops removed metrics' values on every line, not only its own", async () => {
 		const first = line({ "m-sets": 3, "m-old": 7 });
 		const second = line({ "m-reps": 8, "m-old": 9 }, false);
 		const { container, user } = await setupTracker([withLine(NOW, { details: [first, second] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await save(user, dialog);
-
-		await waitFor(async () =>
-			expect((await stored(NOW, SQUATS.id)).details).toEqual([
-				line({ "m-sets": 3 }),
-				line({ "m-reps": 8 }, false),
-			])
-		);
+		await user.click(done(lineItems(dialog)[1]));
+		await pressDone(user, dialog);
+		expect((await stored(NOW, SQUATS.id)).details).toEqual([
+			line({ "m-sets": 3 }),
+			line({ "m-reps": 8 }),
+		]);
 	});
 
 	it("M-17: opening the deleted entry's cell ends the toast, so Undo can't overwrite a new entry", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
-		let dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(button(dialog, "Delete"));
-		await closed();
+		await clearCell(user, container, NOW, ROW.squats);
 		expect(await screen.findByRole("status")).toBeVisible();
 
 		// Another cell leaves the toast
-		dialog = await openCell(user, container, PAST, ROW.squats);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
 		expect(screen.getByRole("status")).toBeVisible();
-		await cancel(user, dialog);
+		await pressDone(user, dialog);
 
 		// The deleted cell ends it
 		await openCell(user, container, NOW, ROW.squats);
 		expect(screen.queryByRole("status")).toBeNull();
 	});
 
-	it("M-22: Duplicate on an entry emptied on screen deletes it and starts no pick", async () => {
+	it("M-22, M-18, M-28: an entry emptied on screen can't be duplicated, and Done says what was deleted", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
-		await user.click(button(dialog, "Duplicate"));
-		await closed();
-
-		expect(screen.queryByText("Pick a day to copy to")).toBeNull();
-		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+		expect(button(dialog, "Duplicate")).toBeDisabled();
+		expect(button(dialog, "Move")).toBeDisabled();
+		await pressDone(user, dialog);
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Deleted squats, Thu Dec 10 2026: 1 line."
+		);
 	});
 });

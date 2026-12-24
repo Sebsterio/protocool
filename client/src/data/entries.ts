@@ -3,8 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { isEmptyEntry } from "./entry-utils.ts";
-import type { EntryCopy, SkippedValues } from "./entry-utils.ts";
+import { ENTRY_PARTS, isEmptyEntry, isSamePart, partsOf } from "./entry-utils.ts";
+import type { EntryCopy, EntryPart, EntryParts, SkippedValues } from "./entry-utils.ts";
 import type { Target } from "./protocol-targets.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { putEntry, write } from "./write.ts";
@@ -43,14 +43,11 @@ export interface CellRead extends EntryRead {
 }
 
 /**
- * What a save did. `written`: `stamp` is the new version's, and `replaced` the entry that the cell held until then, read in
- * the same transaction (none: it was empty). `changed`: it wrote nothing, because the cell holds another version than
- * expected: `stamp`.
+ * What a write did. `written`: `stamp` is the new version's, and `replaced` the entry that the cell held until then, read in
+ * the same transaction (none: it was empty).
  */
-export type SaveResult =
-	| { status: "written"; stamp: NonNullable<EntryStamp>; replaced?: EntryData }
-	| { status: "nothing-to-write" }
-	| { status: "changed"; stamp: EntryStamp };
+type Written = { status: "written"; stamp: NonNullable<EntryStamp>; replaced?: EntryData };
+type WriteResult = Written | { status: "nothing-to-write" };
 
 /** An entry just deleted, as it was then, and the stamp of the deletion, which Undo expects to find (M-17). */
 export interface Deletion {
@@ -58,7 +55,7 @@ export interface Deletion {
 	stamp: EntryStamp;
 }
 
-/** Reads the cell of one target on one local date, with the stamp that a later save compares. */
+/** Reads the cell of one target on one local date, with the stamp of its version. */
 export async function readEntry(
 	date: string,
 	targetId: string,
@@ -99,39 +96,10 @@ async function replaceEntry(
 	targetId: string,
 	entry: EntryData | null,
 	replaced: EntryData | undefined
-): Promise<Extract<SaveResult, { status: "written" }>> {
+): Promise<Written> {
 	const hlc = await putEntry(database, date, targetId, entry);
 	return { status: "written", stamp: { hlc, deleted: !entry }, replaced };
 }
-
-/**
- * Saves the entry of one target on one local date (`YYYY-MM-DD`) over the version `expected`; `null` empties the cell.
- * When the cell holds another version by now, it writes nothing and returns that one's stamp: saving again with that
- * stamp overwrites it (M-24). The comparison and the write are one transaction, so no other tab or sync can get between
- * them.
- *
- * - An empty entry deletes the cell's entry (M-22). When there is none to delete, because the cell was empty as expected
- *   or is by now, there is nothing to write, whatever the stamps say (M-24).
- * - A cell that was empty as expected and is empty now counts as unchanged, whatever the stamps say: there is nothing to
- *   overwrite.
- */
-export const saveEntry = (
-	date: string,
-	targetId: string,
-	data: EntryData | null,
-	expected: EntryStamp,
-	database: AppDatabase = db
-): Promise<SaveResult> =>
-	write(database, async () => {
-		const entry = storedForm(date, targetId, data);
-		const { entry: replaced, stamp } = await readEntry(date, targetId, database);
-		const wasEmpty = !holdsEntry(expected);
-		const isEmpty = !holdsEntry(stamp);
-		if (!entry && (wasEmpty || isEmpty)) return { status: "nothing-to-write" };
-		if (!(wasEmpty && isEmpty) && !isSameVersion(stamp, expected))
-			return { status: "changed", stamp };
-		return replaceEntry(database, date, targetId, entry, replaced);
-	});
 
 /** What Undo puts back in a cell (null empties it), over the write that left `stamp`. */
 export interface CellUndo {
@@ -142,9 +110,9 @@ export interface CellUndo {
 }
 
 /**
- * Undo: puts back what the cells of one write held before it: all of them or none (D-8). Stricter than `saveEntry`:
- * anything newer than that write in one of them stops it, also another deletion (M-17, D-6). Returns the cells that it
- * wrote, with their new stamps.
+ * Undo: puts back what the cells of one write held before it: all of them or none (D-8). Anything newer than
+ * that write in one of them stops it, also another deletion (M-17, D-6). Returns the cells that it wrote, with their new
+ * stamps.
  */
 export const restoreEntries = (
 	cells: CellUndo[],
@@ -176,7 +144,7 @@ export const updateEntry = (
 	targetId: string,
 	change: (entry: EntryData) => EntryData | null,
 	database: AppDatabase = db
-): Promise<Exclude<SaveResult, { status: "changed" }>> =>
+): Promise<WriteResult> =>
 	write(database, async () => {
 		const { entry: replaced } = await readEntry(date, targetId, database);
 		const changed = change(replaced ?? { date, targetId, details: [], level: null });
@@ -189,6 +157,52 @@ interface CellId {
 	date: string;
 	targetId: string;
 }
+
+/** What `updateEntryParts` found in the cell, and what it left there. */
+export interface PartsResult {
+	before: EntryRead;
+	/** The same as `before` when nothing was written. */
+	after: EntryRead;
+	/** The parts that it didn't write, because the cell holds another version of them than expected. */
+	conflicts: EntryPart[];
+}
+
+/**
+ * Writes some parts of the cell's entry, over the entry as it is now, so the other parts keep what they hold (M-30). A part
+ * that is no longer as `expected` stays as it is, unless it already holds what would be written. The level is always
+ * written (M-24). All in one transaction, so no other tab or sync can get between the comparison and the write.
+ *
+ * `generation` is the data the edits were made on (`shownGeneration`).
+ */
+export const updateEntryParts = (
+	{ date, targetId }: CellId,
+	edits: Partial<EntryParts>,
+	expected: EntryParts,
+	generation?: string,
+	database: AppDatabase = db
+): Promise<PartsResult> =>
+	write(
+		database,
+		async () => {
+			const before = await readEntry(date, targetId, database);
+			const found = partsOf(before.entry);
+			const wanted = { ...found, ...edits };
+			const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
+			const conflicts = edited.filter(
+				(part) => part !== "level" && !isSamePart(part, found, expected)
+			);
+			if (edited.length === conflicts.length) return { before, after: before, conflicts };
+			const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
+			const entry = storedForm(date, targetId, {
+				...(before.entry ?? { date, targetId }),
+				...wanted,
+				...kept,
+			});
+			const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry);
+			return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
+		},
+		generation
+	);
 
 /**
  * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds an
@@ -276,6 +290,10 @@ export async function listEntries(
 		.sort((a, b) => a.date.localeCompare(b.date) || a.targetId.localeCompare(b.targetId))
 		.flatMap((row) => (row.data ? [row.data] : []));
 }
+
+/** The cell as it is now, live; undefined while it loads. */
+export const useEntryRead = (date: string, targetId: string): EntryRead | undefined =>
+	useLiveQuery(() => readEntry(date, targetId), [date, targetId]);
 
 /** After its dates change, it returns the earlier dates' entries until the new ones have loaded. */
 export const useEntries = (fromDate: string, toDate: string) =>

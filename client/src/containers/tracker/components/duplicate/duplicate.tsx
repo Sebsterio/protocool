@@ -1,4 +1,4 @@
-import type { OpenedCell } from "@/contexts/modal";
+import type { OpenedCell, TransferKind } from "@/contexts/modal";
 import { useLayoutEffect } from "react";
 
 import { Fieldset } from "@/components";
@@ -10,8 +10,8 @@ interface PickBannerProps {
 	text: string;
 	onCancel: () => void;
 	/**
-	 * The picked copy or the toast's Undo is being written. During an Undo, cancelling reopens the source, which ends the toast when it is about that cell: if
-	 * the write then failed, what Undo restores would be lost.
+	 * The picked copy or the toast's Undo is being written. During an Undo, cancelling could open the source's modal, which
+	 * ends the toast when it is about that cell: if the write then failed, what Undo restores would be lost.
 	 */
 	isPending: boolean;
 }
@@ -43,11 +43,10 @@ export const PickBanner = ({ text, onCancel, isPending }: PickBannerProps) => {
 
 interface ReplaceConfirmProps {
 	cell: OpenedCell;
-	/** What Replace does at once (D-7, D-8). Without it, Continue opens the copy in the modal (D-3). */
-	action?: "duplicate" | "move";
+	action: TransferKind;
 	/** The entry has changed since the last question. */
 	isAgain?: boolean;
-	onContinue: () => void;
+	onReplace: () => void;
 	onCancel: () => void;
 	/** The replacement or the toast's Undo is being written. */
 	isPending: boolean;
@@ -58,13 +57,13 @@ export const ReplaceConfirm = ({
 	cell,
 	action,
 	isAgain,
-	onContinue,
+	onReplace,
 	onCancel,
 	isPending,
 }: ReplaceConfirmProps) => (
 	<AskDialog
 		title="Replace the entry?"
-		choices={[{ label: action ? "Replace" : "Continue", onChoose: onContinue }]}
+		choices={[{ label: "Replace", onChoose: onReplace }]}
 		onCancel={onCancel}
 		opener={findTrackerCell(cell.date, cell.targetId)}
 		isPending={isPending}
@@ -72,7 +71,7 @@ export const ReplaceConfirm = ({
 		<p>
 			{cell.target.name} on {fromLocalDate(cell.date).toDateString()}{" "}
 			{isAgain ? "has changed since you were asked." : "already has an entry."}{" "}
-			{action === "move" ? "Moving" : action ? "Copying" : "Saving the copy"} here replaces it.
+			{action === "move" ? "Moving" : "Copying"} here replaces it.
 		</p>
 	</AskDialog>
 );

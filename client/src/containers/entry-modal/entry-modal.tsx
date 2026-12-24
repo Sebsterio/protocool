@@ -1,79 +1,47 @@
 import type { OpenedCell } from "@/contexts/modal";
-import type { EntryCopy } from "@/data/entry-utils";
-import type { EntryData, EntryLevel } from "@app/shared";
-import { useState } from "react";
 
 import { Button, Fieldset, Input, Menu, Row, Separator, Stack, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
 
 import { DetailsSection, LevelsSection } from "./components";
-import { cleanNotes, dayOf, doneOn, lineOf, openingEntry, rowOf } from "./entry-modal.utils";
-import type { Row as LineRow } from "./entry-modal.utils";
-import { useLevelDraft } from "./use-level-draft";
+import type { Day } from "./entry-modal.utils";
+import type { useEntryDraft } from "./use-entry-draft";
+import type { useLevelDraft } from "./use-level-draft";
+
+import "./entry-modal.scss";
 
 interface EntryModalProps {
-	/** No `entry` means the cell is empty. */
 	cell: OpenedCell;
-	/** Duplicate: the copy of the source's saved entry, which the modal opens on instead (D-2). */
-	draft?: EntryCopy;
+	day: Day;
 	/** The heading's id, which names the dialog. */
 	titleId?: string;
-	/** A write is under way: the modal is blocked until it has committed or failed. */
+	/** Closing waits for a write: the modal is blocked until it has committed or failed. */
 	isPending: boolean;
-	/** Saves the entry, then closes the modal. */
-	saveEntry: (data: EntryData) => void;
-	/** Deletes the cell's stored entry, then closes the modal (M-17). */
-	deleteEntry: () => void;
-	/** Saves the edits, then starts picking the destination with the saved entry (D-1, D-5). */
-	duplicateEntry: (data: EntryData) => void;
-	closeModal: () => void;
+	entryDraft: ReturnType<typeof useEntryDraft>;
+	levelDraft: ReturnType<typeof useLevelDraft>;
+	/** The Planning / Logging switch (M-13). */
+	logging: boolean;
+	setLogging: (logging: boolean) => void;
+	/** The state a level set now takes. */
+	done: boolean;
 }
 
-// The Entry modal (spec: tracker.md, M-1 to M-25). It edits a copy of the entry in its own state; Save, a level button
-// and Clear level write it, and Cancel drops it. A failed write leaves the draft as it is. "Today" is the device's
-// local date (ADR 0032).
+// The Entry modal (spec: tracker.md, M-1 to M-30). It stores every edit by itself (`useEntryDraft`)
 const EntryModal = ({
 	cell: { date, target, entry },
-	draft,
+	day,
 	titleId,
 	isPending,
-	saveEntry,
-	deleteEntry,
-	duplicateEntry,
-	closeModal,
+	entryDraft,
+	levelDraft,
+	logging,
+	setLogging,
+	done,
 }: EntryModalProps) => {
-	const day = dayOf(date);
-	const [opening] = useState(() => openingEntry(entry, draft, day));
-
-	const [rows, setRows] = useState<LineRow[]>(() => opening.details.map((l) => rowOf(target, l)));
-	const [notes, setNotes] = useState(opening.notes ?? "");
-	// The level as stored: Save keeps it, its state included, unless a level button, Custom or Clear level sets it
-	const level = opening.level;
-	// The switch starts at Logging each time the modal opens (M-13)
-	const [logging, setLogging] = useState(true);
-	const done = doneOn(day, logging);
-
-	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = useLevelDraft(
-		target,
-		level,
-		done
-	);
-
-	// The entry as the modal holds it; `chosen` is a level just tapped, or null from Clear level
-	const build = (chosen?: EntryLevel | null): EntryData => {
-		const data: EntryData = {
-			date,
-			targetId: target.id,
-			details: rows.map((row) => lineOf(target, row)),
-			level: chosen !== undefined ? chosen : (customLevel() ?? level),
-		};
-		if (notes.trim()) data.notes = notes;
-		return data;
-	};
-
-	// Save, a level button (M-12) and Clear level (M-14) save the edits and close. An entry left empty is deleted by the
-	// data layer, and an empty cell stays unwritten (M-22).
-	const submit = (chosen?: EntryLevel | null) => saveEntry(build(chosen));
+	const { draft, isStored, setNotes, setRows, leaveField, touch, close } = entryDraft;
+	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = levelDraft;
+	const { rows, notes, level } = draft;
+	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
 
 	const header = (
 		<Stack compact>
@@ -90,52 +58,63 @@ const EntryModal = ({
 
 	const footer = (
 		<Row spread>
-			<Button text="Delete" handler={deleteEntry} disabled={!entry} />
-			<Button text="Duplicate" handler={() => duplicateEntry(build())} disabled={!entry} />
-			<Button text="Cancel" handler={closeModal} />
-			<Button primary text="Save" handler={() => submit()} />
+			<Button text="Duplicate" handler={() => close("duplicate")} disabled={isEmpty} />
+			<Button text="Move" handler={() => close("move")} disabled={isEmpty} />
+			{/* Always there, so that nothing moves when it shows. It is announced once per opening (M-20) */}
+			<span className="entry-saved" data-shown={isStored} aria-hidden="true">
+				Saved
+			</span>
+			<span className="sr-only" aria-live="polite">
+				{draft.hasStored && "Saved"}
+			</span>
+			<Button primary text="Done" handler={() => close()} />
 		</Row>
 	);
 
 	return (
-		<Fieldset disabled={isPending}>
-			<Menu header={header} footer={footer} contentLabel="Entry">
-				<Stack compact>
-					{target.description && (
-						<Row>
-							<Text size="small">{target.description}</Text>
-						</Row>
-					)}
+		// The user is busy with the entry (M-29)
+		<div onKeyDownCapture={touch} onPointerDownCapture={touch} onInputCapture={touch}>
+			<Fieldset disabled={isPending}>
+				<Menu header={header} footer={footer} contentLabel="Entry">
+					<div onBlur={leaveField}>
+						<Stack compact>
+							{target.description && (
+								<Row>
+									<Text size="small">{target.description}</Text>
+								</Row>
+							)}
 
-					<Row stretch>
-						<Input
-							type="textarea"
-							label="Notes"
-							name="notes"
-							rows={3}
-							value={notes}
-							handler={(text) => setNotes(cleanNotes(text))}
-						/>
-					</Row>
+							<Row stretch>
+								<Input
+									type="textarea"
+									label="Notes"
+									name="notes"
+									rows={3}
+									value={notes}
+									handler={setNotes}
+								/>
+							</Row>
 
-					{/* A target with no metrics has no Details section (M-4) */}
-					{!!target.metrics.length && (
-						<>
-							<Separator text="Details" />
-							<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
-						</>
-					)}
+							{/* A target with no metrics has no Details section (M-4) */}
+							{!!target.metrics.length && (
+								<>
+									<Separator text="Details" />
+									<DetailsSection target={target} day={day} rows={rows} setRows={setRows} />
+								</>
+							)}
 
-					<Separator text="Level" />
-					<LevelsSection
-						{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
-						onTap={submit}
-						onCustom={() => pressCustom(submit)}
-						onDiscard={discardCustom}
-					/>
-				</Stack>
-			</Menu>
-		</Fieldset>
+							<Separator text="Level" />
+							<LevelsSection
+								{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
+								onTap={(tapped) => close("close", tapped)}
+								onCustom={() => pressCustom(() => close())}
+								onDiscard={discardCustom}
+							/>
+						</Stack>
+					</div>
+				</Menu>
+			</Fieldset>
+		</div>
 	);
 };
 

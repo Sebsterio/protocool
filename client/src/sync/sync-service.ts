@@ -25,6 +25,8 @@ import { SYNC_LIMITS, sync } from "@app/shared";
 import type { Change } from "@app/shared";
 import { useSyncExternalStore } from "react";
 
+import { heldEntries, lockEntry } from "./entry-locks.ts";
+
 export type SyncStatus = "idle" | "syncing" | "error";
 
 export interface SyncOptions {
@@ -142,6 +144,39 @@ export function syncNow(): Promise<void> {
 	if (!config) return Promise.resolve();
 	setProgress({ isStopped: false });
 	return request();
+}
+
+/** An open entry is sent once the user has left it alone for this long (M-29). */
+export const HOLD_IDLE_MS = 30_000;
+
+export interface EntryHold {
+	/** The user does something with the entry: the time starts again, and so does a hold that had ended. */
+	touch: () => void;
+	/** Ends the hold, and starts a sync. */
+	release: () => void;
+}
+
+/** Holds back the changes of the cell's entry while the user edits it (M-29). Everything else syncs as usual. */
+export function holdEntry(date: string, targetId: string): EntryHold {
+	let unlock: (() => Promise<void>) | null = null;
+	let idle: ReturnType<typeof setTimeout> | undefined;
+	const release = () => {
+		clearTimeout(idle);
+		const ended = unlock?.();
+		unlock = null;
+		void ended?.then(() => {
+			if (!config || progress.isStopped) return;
+			clearTimeout(debounceTimer); // this run sends what that one would
+			void request();
+		});
+	};
+	const touch = () => {
+		clearTimeout(idle);
+		idle = setTimeout(release, HOLD_IDLE_MS);
+		unlock ??= lockEntry(`${date}:${targetId}`);
+	};
+	touch();
+	return { touch, release };
 }
 
 /**
@@ -272,7 +307,7 @@ interface Run {
 }
 
 async function push(run: Run) {
-	const changes = await pendingChanges(run.device);
+	const changes = await pendingChanges(run.device, await heldEntries());
 	for (const changesOfRequest of batch(changes, await getCursor()))
 		await send(run, changesOfRequest);
 }

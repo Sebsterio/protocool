@@ -1,6 +1,6 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import type { CellRef } from "@/contexts/modal";
+import type { CellRef, TransferKind } from "@/contexts/modal";
 import type { PressFunction } from "@/data/appearance";
 import { updateEntry } from "@/data/entries";
 import type { Target } from "@/data/protocol-targets";
@@ -14,7 +14,6 @@ import { fromLocalDate } from "@/utils/date";
 
 import { cycleLevel, markAllDone, markNextDone } from "./press-functions";
 import { visibleTargets } from "./tracker.utils";
-import type { TransferKind } from "./use-transfer";
 
 interface Edit {
 	change: (entry: EntryData, target: Target, day: Day) => EntryData | null;
@@ -83,9 +82,11 @@ export function usePressFunctions({ write, startTransfer, openNote }: PressFunct
 					return openCell(cell);
 				case "duplicate":
 				case "move":
-					return openCell(cell, ({ entry }) => {
-						if (entry) startTransfer(name, cell);
-						else showToast({ ...cell, text: `Nothing to ${name}: ${cellName}.` });
+					return openCell(cell, {
+						onRead: ({ entry }) => {
+							if (entry) startTransfer(name, cell);
+							else showToast({ ...cell, text: `Nothing to ${name}: ${cellName}.` });
+						},
 					});
 			}
 			const edit = EDITS[name];
