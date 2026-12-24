@@ -42,8 +42,9 @@ spec; before it, the code said program, field, param and log entry).
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
 | Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` |
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
-| Skin | *(later)* A look that needs its own stylesheet. A theme is a set of values within a skin; v1 has one skin. | none |
-| Device settings | Theme, mode, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
+| Skin | A look that needs its own stylesheet. A theme is a set of values within a skin. v1 has two skins, Classic and Vivid, for the tracker's grid only ([A-24](#app-wide)). | `trackerSkin` |
+| Wide screen | A window at least 700 px wide, where some pages use more columns *(derived)*. Anything narrower is laid out as on a phone. | none yet |
+| Device settings | Theme, mode, tracker skin, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -104,7 +105,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   has a name. *(derived from the WCAG 2.2 AA target)*
 - **A-8** While a dialog is open, the page behind it is inert: Tab and the pointer can't reach it (user, 2026-12-12).
   Escape, a press outside the dialog and Back (A-22) close it; when that would lose unsaved edits, the app asks first
-  (A-23). The Entry modal stores them instead (M-27). (user, 2026-12-24, for the Entry modal and the target editor;
+  (A-23). The Entry modal stores them instead (M-30). (user, 2026-12-24, for the Entry modal and the target editor;
   *Escape and a press outside are derived for the other dialogs*) A confirmation, such as M-24's warning, closes as with
   its Cancel. *(derived)*
 - **A-9** In guest mode the account page offers **Leave guest mode**. After a confirmation that says what will be lost
@@ -116,16 +117,19 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   works, but a session that goes on opens the account at the next start. *(the last three sentences are derived)*
 - **A-10** The **Settings** page offers three themes: **Sky** (blue, the default), **Mint** (close to the colours before
   M4b) and **Ember** (warm). A theme sets a plain background colour, an accent colour, a done colour and a planned
-  colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14)
+  colour (T-6), each with a value for light and one for dark. There is no free colour picker. (user, 2026-12-14) For the
+  Vivid skin (A-24) it also sets its own done and planned colours. *(derived)*
 - **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
   follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
-- **A-13** Theme, mode, tracker scale, cell height and the presses (A-21) apply at once, without a Save button, and
-  are saved on the device. They survive a reload, signing out and Leave guest mode (A-9), and they don't sync
-  (user, 2026-12-14). The first paint already uses them: the wrong colours never flash. *(applying at once is derived)* The same goes for the state of the tracker's
-  target column ([T-4](tracker.md)), which is switched on the tracker itself (user, 2026-12-22).
-- **A-14** In every theme and mode, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text), and so do the
-  parts of controls needed to recognize them (3:1). *(derived from the WCAG 2.2 AA target)*
+- **A-13** Theme, mode, tracker skin, tracker scale, cell height and the presses (A-21) apply at once, without a Save
+  button, and are saved on the device. They survive a reload, signing out and Leave guest mode (A-9), and they don't
+  sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash. *(applying at once is
+  derived)* The same goes for the state of the tracker's target column ([T-4](tracker.md)), which is switched on the
+  tracker itself (user, 2026-12-22).
+- **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
+  and so do the parts of controls needed to recognize them, and a planned pill's dashed border ([T-6](tracker.md))
+  against its fill (3:1). *(derived from the WCAG 2.2 AA target)*
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14)
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
@@ -143,8 +147,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   a guest: the installed app has its own storage there and would open without the guest's data. *(derived)*
 - **A-19** Settings has a slider for the **tracker scale**. It scales everything in the tracker's grid: the cells and
   their content, the timeline and the sidebar. It is meant mainly for accessibility. At 100%, the default, a column is
-  90 px wide, a single value in the code. Everyone starts at 100%, whatever cell size they had. (user, 2026-12-24) The
-  range is 70% to 150% in steps of 10. *(derived)*
+  90 px wide in the Classic skin ([T-23](tracker.md) has the widths in Vivid), a single value in the code. Everyone
+  starts at 100%, whatever cell size they had. (user, 2026-12-24) The range is 70% to 150% in steps of 10. *(derived)*
 - **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
   ([T-8](tracker.md)). The default is 1. (user, 2026-12-24)
 - **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
@@ -157,7 +161,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   with its edits when the save fails. A save closes only the dialog that it belongs to. While a dialog is open, Forward
   does nothing, and it never reopens a dialog that was closed. The app doesn't ask on a reload, when the tab is closed
   or on a longer jump in the history: the target editor's unsaved edits are then lost, and the Entry modal stores what
-  it can (M-27). Pick mode (D-1) isn't a dialog, so Back there leaves the Tracker as usual.
+  it can (M-30). Pick mode (D-1) isn't a dialog, so Back there leaves the Tracker as usual.
 - **A-23** Closing the target editor (P-24) with unsaved edits, by Escape, a press outside or Back, asks first, with
   three choices (user, 2026-12-24):
 
@@ -173,3 +177,10 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   blank (P-17) doesn't either. Keep editing has the focus first, and Escape, a press outside and Back do the same as it.
   Save closes the question first. When it can't finish, because a value isn't valid or the write fails, the editor stays
   open with its edits and shows why.
+- **A-24** Settings offers two skins for the tracker's grid: **Classic**, the look before M6a3 and the default, and
+  **Vivid**. A skin changes only how the grid looks: both show the same entries and work in the same way, in every theme
+  and mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
+  [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names and the default are derived*) Skins for the rest
+  of the app are *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*.
+- **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
+  choice to Claude, 2026-12-24)*

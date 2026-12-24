@@ -45,3 +45,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0037](0037-rename-to-protocool.md) | The app is named Protocool; workspace packages use the neutral `@app` scope | Accepted |
 | [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional) |
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |
+| [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted |

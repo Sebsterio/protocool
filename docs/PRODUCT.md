@@ -78,8 +78,9 @@ Requirements:
 - The UI stays minimal and theme-agnostic. Components use semantic design tokens (CSS custom properties) only, never
   hard-coded colours.
 - v1 ships a token contract ([ADR 0036](decisions/0036-theming-tokens-and-first-paint.md)) and three themes with a light
-  and a dark mode, switchable at runtime, with the choice saved on the device. Skins, looks with their own stylesheet,
-  may come later.
+  and a dark mode, switchable at runtime, with the choice saved on the device. A skin is a look with its own
+  stylesheet: v1 has two for the tracker's grid ([ADR 0040](decisions/0040-tracker-skins.md)), and v2 brings skins for
+  the whole app.
 - After v1: an in-app theme editor, themes that users create, and possibly theme sharing (a candidate paid feature).
 
 Lessons from the 2024 experiments (git history was mined once; don't repeat it):

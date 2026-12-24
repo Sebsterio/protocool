@@ -27,6 +27,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
   "Reset"; when it is the starter, Delete is disabled. *(today)* Reset has its own dialog, "Reset <name>?", which says
   that the starter protocol replaces it (user, 2026-12-12). It offers P-6's choices. *(derived)* Deleting a protocol
   that isn't current leaves the current one as it is. *(today)*
+- **P-37** The lists show one card per protocol: in one column on a phone, and in two on a wide screen. (user, 2026-12-24)
 
 ## Starter protocol
 - **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
@@ -81,6 +82,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   derived)* Edit opens its target editor, and the target stays hidden. *(derived)* Delete opens P-21's choices without
   Hide. Each Show button is named for its target ("Show Squats"), and so are Edit and Delete. *(the last two are
   derived)*
+- **P-38** On a phone the editor is one column, with one target per row. On a wide screen the name and the description
+  are on the left, and the targets on the right in three columns. Each target shows all of P-16's buttons, and Edit is
+  an icon that always shows. (user, 2026-12-24)
 
 ## Deleting a target
 - **P-21** Delete asks for confirmation, with four choices:
