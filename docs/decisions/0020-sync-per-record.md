@@ -173,3 +173,7 @@ From M6's sync steps (#30). The wire format is unchanged.
 - **The cursor is compared with the counter as it was before the push**
   ([#225](https://github.com/Sebsterio/protocool/issues/225)). A push raises the counter, which could hide a cursor from
   before a restore.
+
+Note, 2026-12-24: while the Entry modal is open, sync doesn't send its entry (M-29 in
+[tracker.md](../spec/tracker.md)); everything else, and all receiving, goes on. The change stays in the outbox, so it is
+sent after the hold, or at the next start.

@@ -243,3 +243,7 @@ then the shapes in #161.
 - A snapshot keeps its `levelId` even when the current protocol no longer has that level, so switching to a protocol
   that still has it shows it selected again. *(Superseded by [0033](0033-targets-per-protocol.md): no other protocol
   holds the target, so the `levelId` is kept only to record what was logged.)*
+
+Note, 2026-12-24: the Entry modal saves by itself, one part of the entry at a time (M-27). So a line keeps the values of
+removed metrics until the entry's lines are edited, not until any save of the entry, and Clear in the quick bar is the
+only Delete (M-17). Where this ADR says Save (M-20), it means these saves.

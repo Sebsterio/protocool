@@ -143,8 +143,30 @@ What the presses that the user can set do (T-19). Each function works on the pre
 Edit in the quick bar (Q-12) opens the Entry modal for the selected cell's target and day. So can a press or a long
 press (T-19).
 
+Saving:
+- **M-27** The modal has no Save button: it stores every edit itself, and only the part that was edited, over the entry
+  as it is stored by then (user, 2026-12-24). *(everything below is derived)* The parts are the lines together, the
+  level, and the notes. A tick, a new or removed line and a level are stored at once. A number and the notes are stored
+  when the user leaves the field, one second after the last key, when the modal closes, and when the app goes to the
+  background. The Custom inputs (M-15) are stored only with a tap on Custom and when the modal closes, because both make
+  one level. Storing never blocks the modal. A modal in which nothing was edited writes nothing. When a write fails, the
+  app says so and the edits stay in the modal; the next edit, or closing, tries again. When closing fails to store them,
+  the app asks, with three buttons: **Try again**, **Close without saving**, and **Cancel**, which returns to the modal.
+- **M-28** After the modal closes, a toast with **Undo** and **Dismiss** says that the entry was saved. Undo restores
+  the entry as it was when the modal opened. (user, 2026-12-24) *(everything below is derived)* It never takes back a
+  change from elsewhere: once one has arrived in a part (M-24), Undo goes back to that version of the part. Parts that
+  weren't edited stay as they are, and M-17's rules for Undo apply. There is no toast when there is nothing to take
+  back. When the edits emptied the entry, the toast says what was deleted, as in M-17.
+- **M-29** While the modal is open, sync doesn't send its entry. Every other change is sent, and changes from elsewhere
+  still arrive. The hold ends when the modal closes, when the app goes to the background and after 30 seconds without
+  input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
+  It covers all tabs of the browser where the browser can share it between them, and otherwise the tab with the modal.
+  If the app is closed during a hold, the entry is sent at the next start. For the sync status (T-11), a change that is
+  held back is being sent. Another tab can still open and change the same entry (M-24).
+
 Header and notes:
-- **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise.
+- **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise. It doesn't change while the modal is
+  open. *(the second sentence is derived)*
 - **M-2** The modal shows the target's name, the date and the target's description (if any).
 - **M-3** A Notes box holds free text for this entry (this target on this day), not for the target. It takes several
   lines, up to 1000 characters. *(derived)*
@@ -174,9 +196,9 @@ Level:
   recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
   marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
   level (M-15) is linked to no level. Likewise, a line keeps its values for a metric that was removed later, stored
-  but not shown, until its entry is saved again: Save writes only the current metrics' values, so a line never holds
+  but not shown, until the entry's lines are edited: that writes only the current metrics' values, so a line never holds
   more than 3 (P-27). A metric added later has no value in existing lines: the modal shows an empty box (or an
-  unticked checkbox), and Save stores a value only for an input the user changed: one whose final state differs from
+  unticked checkbox), and stores a value only for an input the user changed: one whose state differs from
   how it opened. *(the meaning of changed is derived)* When the target no longer has the entry's level (it was
   deleted, or the entry was copied from another target, D-2), the modal shows it as Custom, prefilled with its
   intensity and recovery, and saving it unchanged keeps it as it was.
@@ -184,7 +206,7 @@ Level:
   half-selected for planned, fully selected for done. A level that has no button of its own (a custom one, or one the
   target no longer has, M-21) shows on the Custom button in the same way (user, 2026-12-14). The level has no Done
   box.
-- **M-12** Tapping a level sets it as the entry's level, saves the entry (with any other edits) and closes the modal.
+- **M-12** Tapping a level sets it as the entry's level, saves it (with any other edits) and closes the modal.
   The day decides the level's state:
 
   | Day | A tap sets the level as |
@@ -194,8 +216,8 @@ Level:
   | Future | planned |
 
   Levels can't be planned for the past or done in the future. A level planned earlier stays planned after its day
-  passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)* A Save that
-  leaves the level untouched keeps its state, for a custom level too. *(derived)* For a planned level that has no
+  passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)* Other edits
+  leave the level's state as it is, for a custom level too. *(derived)* For a planned level that has no
   button to tap, see M-23.
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
@@ -203,79 +225,82 @@ Level:
   and closes the modal. If the entry then holds nothing (no lines, no notes), it is deleted. *(the deletion is
   derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, in
-  the same row, and Save writes them. Tapping Custom again saves them straight away, like a level tap (M-12): it saves
-  the entry, with any other edits, and closes the modal. Save does the same while the inputs show (user, 2026-12-14).
-  If the inputs are as they opened, the tap writes nothing and only brings the level buttons back. *(derived)* An "×"
-  to the right of the inputs discards what was typed there and brings the level buttons back; the modal stays open
-  (user, 2026-12-14). While the inputs show, this "×" takes the place of Clear level's, and its accessible name says
-  what it does. *(derived)* The change slides: the levels move out to and in from the right, the inputs to and from
+  the same row. Tapping Custom again saves them, like a level tap (M-12): it saves the entry, with any other edits, and
+  closes the modal. Closing the modal while the inputs show saves them too. (user, 2026-12-14, for Save; *derived* for
+  closing) If the inputs are as they opened, the tap writes nothing and only brings the level buttons back. *(derived)*
+  An "×" to the right of the inputs discards what was typed there and brings the level buttons back; the modal stays
+  open (user, 2026-12-14). While the inputs show, this "×" takes the place of Clear level's, and its accessible name
+  says what it does. *(derived)* The change slides: the levels move out to and in from the right, the inputs to and from
   the left, and the Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced
-  motion. *(derived)* Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If
-  one of the two inputs is left empty, Save writes it as 0 (user, 2026-12-12); with both empty, Save keeps the stored
-  level. *(the second part is today)* Clear level (M-14) is how to remove a level.
+  motion. *(derived)* Their state follows M-12: past done, future planned, today as the switch says. *(derived)* If one
+  of the two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays. *(the
+  second part is today)* Clear level (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
 Buttons:
-- **M-17** **Delete** removes the whole entry at once, without confirmation. It is disabled for an empty cell. A
-  prominent toast then summarizes what was deleted (its lines, level and notes), with two buttons: **Undo**, which
-  restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is derived: 10 seconds, or until
-  dismissed)* If something newer has replaced the deletion by then, such as an entry saved in that cell on another
-  device, Undo writes nothing and the toast says so (user, 2026-12-12). Delete never asks, even when the entry changed
-  elsewhere after the modal opened (M-24): it removes the entry as it is now, and the toast and Undo use that version.
-  If the entry was already deleted elsewhere, Delete writes nothing and closes the modal without a toast. *(the last
-  two sentences are derived)*
-- **M-18** **Duplicate** copies the entry to another cell (see Duplicate). It is disabled for an empty cell.
-- **M-19** **Cancel** closes the modal and discards the edits, without a question. Escape, a press outside and Back ask
-  first when there are unsaved edits (A-23). (user, 2026-12-24)
-- **M-20** **Save** saves the edits and closes the modal.
-- **M-24** When the entry changed elsewhere (on another device or in another tab) after the modal opened, the app warns
-  before overwriting it (user, 2026-12-12). This covers everything that saves the entry: Save, a level tap (M-12),
-  Clear level (M-14), Mark done (M-23) and Duplicate (D-5). An entry created in or deleted from that cell meanwhile
-  counts as a change. The warning has two buttons:
-  - **Overwrite** carries out the action over the version the warning was about, and then goes on as usual (closes the
-    modal, or starts pick mode). If the entry changed yet again meanwhile, the app warns again.
-  - **Cancel** writes nothing and returns to the modal as it was before the action, with the edits kept.
+- **M-17** *(the modal's Delete button is retired: Clear in the quick bar does the same, Q-12)* (user, 2026-12-24)
+  Deleting an entry never asks. A prominent toast then summarizes what was deleted (its lines, level and notes), with
+  two buttons: **Undo**, which restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is
+  derived: 10 seconds, or until dismissed)* If something newer has replaced the deletion by then, such as an entry saved
+  in that cell on another device, Undo writes nothing and the toast says so (user, 2026-12-12). A deletion removes the
+  entry as it is at that moment, and the toast and Undo use that version. If the entry was already deleted elsewhere, it
+  writes nothing and there is no toast. *(the last two sentences are derived)*
+- **M-18** **Duplicate** and **Move** copy or move the entry to another cell (see Duplicate and Move). They are disabled
+  while the modal holds nothing. (user, 2026-12-24; *the last part is derived*)
+- **M-19** *(retired: with M-27 there is nothing to cancel; M-28's Undo takes its place)* Cancel (user, 2026-12-24).
+- **M-20** **Done** closes the modal, and so do Escape, a press outside and Back (A-22). Next to it, a small "Saved"
+  shows once an edit is stored. (user, 2026-12-24) *(everything below is derived)* Closing first stores what isn't stored
+  yet (M-27). "Saved" goes away while an edit waits to be stored, and assistive technology hears it once per opening.
+- **M-24** When the entry changes elsewhere (on another device or in another tab) while the modal is open, the modal
+  shows the change, except in a part that the user is editing. The app warns only when the change touches that part.
+  (user, 2026-12-24) *(everything below is derived)* A part (M-27) is being edited while it holds an edit that isn't
+  stored yet. The warning comes when such an edit of the lines or the notes is about to be stored, and has three
+  buttons:
+  - **Overwrite** stores the edit over the version the warning was about, and then goes on as usual (closes the modal,
+    or starts pick mode). If that part changed yet again meanwhile, the app warns again.
+  - **Use the newer one** drops the edit, shows the other version, and then goes on as usual too.
+  - **Cancel** stores nothing and returns to the modal, with the edit kept. The next edit, or closing, asks again.
 
-  An action with nothing to write never warns: a modal that opened empty and is still empty writes nothing, whatever
-  the cell holds by now, and neither does an emptied one whose entry is already gone (M-22). *(everything after the
-  first sentence is derived)*
+  The level never warns: a tap, Clear level (M-14), Mark done (M-23) and the Custom inputs set it whatever it was. It is
+  stored first, so Cancel in a warning about the lines or the notes doesn't take it back. In the background the app
+  can't ask: the edit stays in the modal, and the warning comes when the user returns. A change from elsewhere that is
+  older than what this device stored last is lost (M-26), so the modal doesn't show it.
 - **M-26** When two devices change the same cell before they sync, the later edit wins as a whole, and the other is lost
   without a message. Accepted for v1. (user, 2026-12-23)
-- **M-22** An entry with no lines, no level and no notes is never stored. Save on an empty cell writes nothing, and
-  saving an entry that has become empty deletes it. Lines that hold only values of removed metrics (M-21) still count,
-  so such an entry can be deleted even when its cell shows no text. *(derived)*
+- **M-22** An entry with no lines, no level and no notes is never stored. An empty cell that stays empty writes nothing,
+  and an entry that has become empty is deleted. Lines that hold only values of removed metrics (M-21) still count, so
+  such an entry can be deleted even when its cell shows no text. *(derived)*
 - **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
   target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
   intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal. *(derived)* It sits in
   the level row, after the Recovery input (user, 2026-12-14).
 
-## Duplicate
-- **D-1** Duplicate hides the modal and puts the grid in pick mode; the next cell clicked, in any row, is the
-  destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**; Escape also cancels. Either way, the
-  source's modal returns. Leaving the Tracker also cancels pick mode (user, 2026-12-12), and then the source's modal
-  doesn't return. *(derived: the source's edits are already saved, D-5)* Row headers do nothing in pick mode (T-5).
-- **D-2** The modal reopens on the destination, prefilled with a copy of the source's lines, level (with its state) and
-  notes. Nothing is written until Save; Cancel leaves the destination as it was. In another target's row, each value goes
-  to the destination's metric with the same label (case-insensitive) and type, and values with no such metric are
-  skipped (user, 2026-12-12). The level is copied as recorded (M-21), so it may open as Custom there.
-- **D-3** If the destination already holds an entry, the app asks for confirmation; saving replaces it.
+## Duplicate and Move
+- **D-1** Duplicate and Move put the grid in pick mode, from the modal (M-18), the quick bar (Q-12) or a press function
+  (T-20); the next cell clicked is the destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**;
+  Escape also cancels. From the modal, this closes the modal, and cancelling brings it back. Leaving the Tracker also
+  cancels pick mode. (user, 2026-12-12, for Duplicate; 2026-12-24, for Move) *(everything below is derived)* Then the
+  modal doesn't return. Row headers do nothing in pick mode (T-5). The modal first stores its edits (M-27), and pick
+  mode starts only once that is done. It shows no toast for them (M-28); when the modal returns, its Undo still goes
+  back to when it first opened.
+- **D-2** A copy takes the source's lines, level (with its state) and notes. In another target's row, each value goes to
+  the destination's metric with the same label (case-insensitive) and type, and values with no such metric are skipped
+  (user, 2026-12-12). The level is copied as recorded (M-21), so the modal may show it as Custom there. *(derived:
+  the modal no longer opens on the copy before it is written, D-7)*
+- **D-3** If the destination already holds an entry, the app asks before it replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
   planned. *(derived)*
-- **D-5** Duplicate first saves the source's unsaved edits, then copies the saved entry, so the copy matches what was on
-  screen.
-- **D-6** When the copy skipped values (D-2), Save shows a toast like M-17's: it says what was skipped, **Undo**
-  restores the destination as it was before the copy, and **Dismiss** closes it (user, 2026-12-12). *(showing it on
-  Save, so Undo has something to undo, is derived)* If the destination changed again after that Save, Undo writes
-  nothing and the toast says so. *(derived from M-17)*
-- **D-7** Duplicate in the quick bar (Q-12) or as a function (T-20) works without the modal: the grid goes into pick
-  mode at once, and picking a destination writes the copy there at once. A toast with **Undo** follows. A destination that
-  already holds an entry asks first, as in D-3. (user, 2026-12-24) *(everything below is derived)* D-2's rules for
-  another target's row and D-4's for a future day apply, and the toast also says which values were skipped (D-6). The
-  copy is of the source as it is when it is written. If the source is gone by then, or the copy would
-  hold nothing (M-22) because all its values were skipped, nothing is written, the destination stays as it is and
-  the toast says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is selected.
-  After the write, the destination is selected.
+- **D-5** *(retired: M-27 and D-1 replace it)*
+- **D-6** When a copy skipped values (D-2), its toast (D-7) also says which (user, 2026-12-12).
+- **D-7** Picking a destination writes the copy there at once. A toast with **Undo** follows, which restores the
+  destination as it was. A destination that already holds an entry asks first (D-3). (user, 2026-12-24, for the quick
+  bar; *derived* for the modal) *(everything below is derived)* D-4's rule for a future day applies. If the destination
+  changed again after that, Undo writes nothing and the toast says so (M-17). The copy is of the source as it is when it
+  is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its values were skipped,
+  nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
+  ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
+  destination is selected.
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -290,7 +315,7 @@ A bar with quick actions for the selected cell.
   2026-12-24) *(everything below is derived)* They form one row, which scrolls sideways when it doesn't fit. Clear, Done,
   Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
-  a future day (M-8, M-12). A toast with **Undo** follows, as after Delete (M-17). (user, 2026-12-24) It is also
+  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
 - **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-15, M-23), without the
   Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
@@ -307,15 +332,15 @@ A bar with quick actions for the selected cell.
 - **Q-11** A quick action changes the entry as it is at that moment, also when it changed elsewhere since the cell was
   selected, so it never warns as in M-24. Undo follows M-17: if something newer has replaced the change, it writes
   nothing and the toast says so. *(derived)*
-- **Q-12** **Clear** removes the whole entry, as the modal's Delete does, with the same toast and **Undo** (M-17).
-  **Move** and **Duplicate** start pick mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user,
-  2026-12-24) Clear, Move and Duplicate are disabled on an empty cell. *(what Clear removes and
-  when they are disabled is derived)*
+- **Q-12** **Clear** removes the whole entry, with a toast and **Undo** (M-17). **Move** and **Duplicate** start pick
+  mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user, 2026-12-24) Clear, Move and Duplicate are
+  disabled on an empty cell. *(what Clear removes and when they are disabled is derived)*
 - **Q-13** The **Note** function (T-20) replaces the bar's content with a text box that holds the entry's note, with "×"
-  on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24). *(everything below is derived)* OK saves the
-  note, also an emptied one (M-22), and × discards the change. Both bring the quick actions back. The box shows several
-  lines, up to 1000 characters (M-3). If the note changed elsewhere since the box opened, OK
-  warns before overwriting it, as in M-24, because a note can be long: this is the exception to Q-11.
+  on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24). *(everything below is derived)* OK saves
+  the note, also an emptied one (M-22), and × discards the change. Both bring the quick actions back. The box shows
+  several lines, up to 1000 characters (M-3). If the note changed elsewhere since the box opened, OK warns before
+  overwriting it, because a note can be long: this is the exception to Q-11. The warning has M-24's Overwrite and
+  Cancel.
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in
