@@ -321,12 +321,18 @@ export class TrackerPage {
 	}
 
 	/** Presses today's cell at the table's bottom edge twice, at the same point. */
-	async doublePressAtBottom() {
+	async doublePressAtBottom(delay, hold) {
 		const [column, table] = await Promise.all([
 			new TrackerDays(this.page).today.boundingBox(),
 			this.table.boundingBox(),
 		]);
-		await this.page.mouse.dblclick(column.x + column.width / 2, table.y + table.height - 5);
+		await this.page.mouse.move(column.x + column.width / 2, table.y + table.height - 5);
+		await this.page.mouse.down();
+		await this.page.mouse.up();
+		await this.page.waitForTimeout(delay);
+		await this.page.mouse.down();
+		await this.page.waitForTimeout(hold);
+		await this.page.mouse.up();
 	}
 
 	async expectToast(text) {
