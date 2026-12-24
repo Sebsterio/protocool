@@ -22,8 +22,8 @@
 	}
 
 	&__icon {
-		width: 1.5rem;
-		height: 1.5rem;
+		width: calc(1.5rem * var(--tracker-scale));
+		height: calc(1.5rem * var(--tracker-scale));
 		fill: none;
 		stroke: currentcolor;
 		stroke-width: 2;

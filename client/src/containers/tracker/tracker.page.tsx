@@ -9,6 +9,7 @@ import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
 import { Day, Side, TrackerTable } from "./components";
+import type { TrackerSizes } from "./tracker.sizes";
 import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
 import { useGridFocus } from "./use-grid-focus";
@@ -19,7 +20,8 @@ import { useToday } from "./use-today";
 const MAX_RECOVERY_DAYS = DATA_LIMITS.recovery;
 
 interface TrackerPageProps {
-	cellSize: number;
+	/** The tracker scale and the cell height, in px (A-19, A-20). */
+	sizes: TrackerSizes;
 	/** The target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
 	/** A click on a cell: opens it, or picks it as Duplicate's destination. */
@@ -28,7 +30,8 @@ interface TrackerPageProps {
 	isPickingDate: boolean;
 }
 
-const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: TrackerPageProps) => {
+const TrackerPage = ({ sizes, targetsExpanded, openCell, isPickingDate }: TrackerPageProps) => {
+	const { cellWidth } = sizes;
 	const [cols, setCols] = useState(0); // N of cols loaded
 	const [firstDayRendered, setFirstDayRendered] = useState(0); // leftmost col
 
@@ -51,7 +54,7 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 		// is left over on a side (`moveContent`): with fewer than four to spare, the other side would run out
 		// NOTE: don't extract (useEffect warning)
 		const fillTable = () => {
-			let cols = Math.ceil(table.offsetWidth / cellSize) + 4;
+			let cols = Math.ceil(table.offsetWidth / cellWidth) + 4;
 			if (cols % 2 === 0) cols++;
 
 			setCols(cols);
@@ -63,7 +66,7 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 
 		window.addEventListener("resize", fillTable);
 		return () => window.removeEventListener("resize", fillTable);
-	}, [cellSize]);
+	}, [cellWidth]);
 
 	// The protocol and the entries of the days on screen (and the days before them, for the recovery display), read
 	// from the local database; a write there updates the table.
@@ -94,7 +97,7 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 
 	const dates = Array.from({ length: cols }, (_, i) => dateOf(firstDayRendered + i));
 	const { tabStop, onCellFocus, tableHandlers } = useGridFocus({
-		cellSize,
+		cellWidth,
 		dates,
 		targetIds: targets.map((target) => target.id),
 		inView,
@@ -108,9 +111,14 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 			tableRef={tableRef}
 			setFirstDayRendered={setFirstDayRendered}
 			setInView={setInView}
-			cellSize={cellSize}
+			sizes={sizes}
 			sideColumn={
-				<Side protocol={protocol} isExpanded={targetsExpanded} isPickingDate={isPickingDate} />
+				<Side
+					protocol={protocol}
+					isExpanded={targetsExpanded}
+					isPickingDate={isPickingDate}
+					isLow={sizes.lines === 1}
+				/>
 			}
 		>
 			{dates.map((date) => (
@@ -124,6 +132,7 @@ const TrackerPage = ({ cellSize, targetsExpanded, openCell, isPickingDate }: Tra
 					byTarget={byTarget}
 					openCell={openCell}
 					isPickingDate={isPickingDate}
+					lineCount={sizes.lines}
 					tabStopTargetId={tabStop?.date === date ? tabStop.targetId : null}
 					onCellFocus={onCellFocus}
 				/>

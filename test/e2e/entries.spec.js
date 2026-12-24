@@ -4,6 +4,7 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { Appearance } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
 import { ProtocolsPage } from "./pages/protocols.js";
@@ -11,6 +12,9 @@ import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 const TARGET = "arms";
+
+// The tallest cells, so that every line shows (A-20)
+test.beforeEach(({ page }) => new Appearance(page).saveBeforeLoad({ cellHeight: 3 }));
 
 // A guest with the starter protocol on the tracker
 async function openAsGuest(page) {

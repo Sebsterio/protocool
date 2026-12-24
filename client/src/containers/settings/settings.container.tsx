@@ -1,9 +1,10 @@
 import {
-	CELL_SIZE_MAX,
-	CELL_SIZE_MIN,
-	CELL_SIZE_STEP,
+	CELL_HEIGHTS,
 	COLOR_MODES,
 	THEMES,
+	TRACKER_SCALE_MAX,
+	TRACKER_SCALE_MIN,
+	TRACKER_SCALE_STEP,
 	saveAppearance,
 	useAppearance,
 } from "@/data/appearance";
@@ -16,8 +17,8 @@ const themeNames = { sky: "Sky", mint: "Mint", ember: "Ember" };
 const modeNames = { system: "System", light: "Light", dark: "Dark" };
 
 export const Settings = () => {
-	const { theme, colorMode, cellSize } = useAppearance();
-	const sizeText = cellSize + " px";
+	const { theme, colorMode, trackerScale, cellHeight } = useAppearance();
+	const scaleText = trackerScale + "%";
 	return (
 		<>
 			<Picker
@@ -40,19 +41,26 @@ export const Settings = () => {
 				label={(id) => modeNames[id]}
 			/>
 			<div className="settings-size">
-				<label htmlFor="cell-size">Cell size</label>
-				<span>{sizeText}</span>
+				<label htmlFor="tracker-scale">Tracker scale</label>
+				<span>{scaleText}</span>
 				<input
-					id="cell-size"
+					id="tracker-scale"
 					type="range"
-					min={CELL_SIZE_MIN}
-					max={CELL_SIZE_MAX}
-					step={CELL_SIZE_STEP}
-					value={cellSize}
-					aria-valuetext={sizeText}
-					onChange={(event) => saveAppearance({ cellSize: event.currentTarget.valueAsNumber })}
+					min={TRACKER_SCALE_MIN}
+					max={TRACKER_SCALE_MAX}
+					step={TRACKER_SCALE_STEP}
+					value={trackerScale}
+					aria-valuetext={scaleText}
+					onChange={(event) => saveAppearance({ trackerScale: event.currentTarget.valueAsNumber })}
 				/>
 			</div>
+			<Picker
+				legend="Cell height"
+				options={CELL_HEIGHTS}
+				value={cellHeight}
+				onChange={(cellHeight) => saveAppearance({ cellHeight })}
+				label={(lines) => (lines === 1 ? "1 line" : `${lines} lines`)}
+			/>
 		</>
 	);
 };

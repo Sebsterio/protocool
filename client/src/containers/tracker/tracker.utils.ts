@@ -15,11 +15,11 @@ export interface ColumnRange {
 export const columnsInView = (
 	start: number,
 	viewWidth: number,
-	cellSize: number
+	cellWidth: number
 ): ColumnRange | null => {
 	// A pixel of tolerance: browsers round the scroll position
-	const first = Math.max(0, Math.ceil((-start - 1) / cellSize));
-	const last = Math.floor((viewWidth - start + 1) / cellSize) - 1;
+	const first = Math.max(0, Math.ceil((-start - 1) / cellWidth));
+	const last = Math.floor((viewWidth - start + 1) / cellWidth) - 1;
 	return last < first ? null : { first, last };
 };
 

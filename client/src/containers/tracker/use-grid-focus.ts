@@ -10,7 +10,7 @@ import type { ColumnRange } from "./tracker.utils";
 import { gridTabStop } from "./tracker.utils";
 
 interface GridFocusOptions {
-	cellSize: number;
+	cellWidth: number;
 	/** The days drawn, as local dates. */
 	dates: string[];
 	/** The rows' target ids. */
@@ -21,7 +21,7 @@ interface GridFocusOptions {
 }
 
 /** The keyboard in the grid of cells (T-12): one Tab stop, and the arrow keys move between the cells. */
-export const useGridFocus = ({ cellSize, dates, targetIds, inView, today }: GridFocusOptions) => {
+export const useGridFocus = ({ cellWidth, dates, targetIds, inView, today }: GridFocusOptions) => {
 	const [lastCell, setLastCell] = useState<CellRef | null>(null);
 	const [hasFocus, setHasFocus] = useState(false);
 	// A cell to focus as soon as it is drawn
@@ -48,7 +48,7 @@ export const useGridFocus = ({ cellSize, dates, targetIds, inView, today }: Grid
 		const [firstDate] = dates;
 		const drawn = firstDate === undefined ? null : find(firstDate);
 		if (firstDate !== undefined && drawn)
-			revealTrackerCell(drawn, daysBetween(firstDate, cell.date) * cellSize);
+			revealTrackerCell(drawn, daysBetween(firstDate, cell.date) * cellWidth);
 	};
 
 	// After every render, because any can draw the cell

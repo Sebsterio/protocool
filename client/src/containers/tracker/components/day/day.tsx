@@ -6,7 +6,7 @@ import type { EntryData } from "@app/shared";
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
-import { Column, Entry } from "../index";
+import { Column, Pill } from "../index";
 
 // `byCell` holds the entries on screen by id (`<date>:<targetId>`), `byTarget` the same by target.
 interface DayProps {
@@ -18,6 +18,8 @@ interface DayProps {
 	byTarget: Map<string, EntryData[]>;
 	openCell: (cell: CellRef) => void;
 	isPickingDate: boolean;
+	/** How many lines a pill has room for (A-20). */
+	lineCount: number;
 	/** The target whose cell on this day is the grid's Tab stop. */
 	tabStopTargetId: string | null;
 	onCellFocus: (cell: CellRef) => void;
@@ -31,6 +33,7 @@ const Day = ({
 	byTarget,
 	openCell,
 	isPickingDate,
+	lineCount,
 	tabStopTargetId,
 	onCellFocus,
 }: DayProps) => {
@@ -45,13 +48,14 @@ const Day = ({
 				const targetEntries = byTarget.get(target.id) ?? [];
 				const entry = byCell.get(`${date}:${target.id}`);
 				return (
-					<Entry
+					<Pill
 						key={target.id}
 						date={date}
 						target={target}
 						entry={entry}
 						openCell={openCell}
 						isPickingDate={isPickingDate}
+						lineCount={lineCount}
 						isTabStop={target.id === tabStopTargetId}
 						onFocus={onCellFocus}
 						recoveryLevel={getRecoveryLevel(

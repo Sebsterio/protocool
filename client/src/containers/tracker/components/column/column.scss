@@ -11,13 +11,15 @@ $gap: 4px; // $spacing-xxs;
 		top: 0;
 		z-index: 101; // above a hovered or focused cell
 		height: $head-height;
-		width: $cell-size;
+		width: var(--cell-width);
+		font-size: calc(1em * var(--tracker-scale));
 		display: flex;
 		justify-content: center;
 		align-items: center;
 		overflow: hidden;
-		padding-bottom: calc($gap / 2);
-		margin-bottom: calc(-1 * $gap / 2);
+		// It covers the gap above the first pill, which is that wide too
+		padding-bottom: calc($gap / 2 * var(--tracker-scale));
+		margin-bottom: calc(-1 * $gap / 2 * var(--tracker-scale));
 		background: var(--color-background);
 		color: var(--color-text-weak);
 		user-select: none;
@@ -29,8 +31,8 @@ $gap: 4px; // $spacing-xxs;
 
 	&__cell {
 		box-sizing: border-box;
-		height: $cell-size;
-		width: $cell-size;
+		height: var(--cell-height);
+		width: var(--cell-width);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -66,7 +68,6 @@ $gap: 4px; // $spacing-xxs;
 	&--side {
 		z-index: 999;
 		width: $side-width;
-		min-width: 50px;
 		background: inherit;
 	}
 

@@ -1,5 +1,6 @@
-// The device settings (A-10, A-11, A-12, A-13; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
+// The device settings (A-10, A-11, A-13, A-19, A-20; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
 // runs before the app's own script: every case runs both and compares <html>.
+// The tracker's settings aren't on <html>: only the app draws the tracker.
 import { readAppearance, saveAppearance, startAppearance } from "@/data/appearance.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,32 +27,19 @@ beforeEach(() => {
 function applied(run: () => void) {
 	delete root.dataset.theme;
 	delete root.dataset.mode;
-	root.style.removeProperty("--cell-size");
 	run();
-	const size = root.style.getPropertyValue("--cell-size");
-	expect(size).toMatch(/^\d+px$/);
 	return {
-		cellSize: Number.parseInt(size, 10),
 		theme: root.dataset.theme,
 		colorMode: root.dataset.mode,
 	};
 }
 
-const DEFAULTS = { theme: "sky", colorMode: "system", cellSize: 90 };
+const DEFAULTS = { theme: "sky", colorMode: "system" };
+const TRACKER_DEFAULTS = { trackerScale: 100, cellHeight: 1, targetsExpanded: false };
 const themes = ["sky", "mint", "ember"];
 const modes = ["system", "light", "dark"];
 
 const CASES: [string, string | null, typeof DEFAULTS][] = [
-	...[60, 70, 80, 90, 100, 110, 120].map((cellSize): [string, string, typeof DEFAULTS] => [
-		"cell size " + cellSize,
-		JSON.stringify({ cellSize }),
-		{ ...DEFAULTS, cellSize },
-	]),
-	...[59, 65, 130, "90", null, 1e9].map((cellSize): [string, string, typeof DEFAULTS] => [
-		"invalid cell size " + JSON.stringify(cellSize),
-		JSON.stringify({ theme: "mint", cellSize }),
-		{ ...DEFAULTS, theme: "mint" },
-	]),
 	["nothing saved", null, DEFAULTS],
 	...themes.flatMap((theme) =>
 		modes.map((colorMode): [string, string, typeof DEFAULTS] => [
@@ -74,14 +62,40 @@ const CASES: [string, string | null, typeof DEFAULTS][] = [
 
 describe("A-13: the saved appearance", () => {
 	it.each(CASES)(
-		"A-12, A-13: %s: the app and the first-paint script agree",
+		"A-13: %s: the app and the first-paint script agree",
 		(_name, stored, expected) => {
 			if (stored !== null) localStorage.setItem("appearance", stored);
 			expect(applied(startAppearance)).toEqual(expected);
-			expect(readAppearance()).toEqual({ ...expected, targetsExpanded: false });
+			expect(readAppearance()).toEqual({ ...TRACKER_DEFAULTS, ...expected });
 			expect(applied(() => window.eval(firstPaintScript))).toEqual(expected);
 		}
 	);
+
+	it.each([
+		...[70, 80, 90, 100, 110, 120, 130, 140, 150].map((scale) => [scale, scale]),
+		...[60, 95, 160, "90", null, 1e9].map((scale) => [scale, 100]),
+	])("A-19: a saved tracker scale of %j loads as %j", (trackerScale, expected) => {
+		localStorage.setItem("appearance", JSON.stringify({ theme: "mint", trackerScale }));
+		startAppearance();
+		expect(readAppearance()).toMatchObject({ theme: "mint", trackerScale: expected });
+	});
+
+	it.each([
+		...[1, 2, 3].map((lines) => [lines, lines]),
+		...[0, 4, 1.5, "2", null].map((lines) => [lines, 1]),
+	])("A-20: a saved cell height of %j loads as %j", (cellHeight, expected) => {
+		localStorage.setItem("appearance", JSON.stringify({ cellHeight }));
+		startAppearance();
+		expect(readAppearance().cellHeight).toBe(expected);
+	});
+
+	it("A-19: a cell size saved before the tracker scale is ignored, and goes with the next save", () => {
+		localStorage.setItem("appearance", '{"theme":"mint","cellSize":120}');
+		startAppearance();
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...TRACKER_DEFAULTS, theme: "mint" });
+		saveAppearance({ cellHeight: 2 });
+		expect(localStorage.getItem("appearance")).not.toContain("cellSize");
+	});
 
 	it("falls back to the defaults when localStorage is blocked", () => {
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
@@ -98,20 +112,20 @@ describe("A-13: the saved appearance", () => {
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
 			theme: "mint",
 			colorMode: "dark",
-			cellSize: 90,
-			targetsExpanded: false,
+			...TRACKER_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "mint", mode: "dark" });
 	});
 
-	it("A-12: saving cell size preserves theme and mode", () => {
+	it("A-19, A-20: saving the scale and the cell height preserves theme and mode", () => {
 		localStorage.setItem("appearance", '{"theme":"mint","colorMode":"dark"}');
 		startAppearance();
-		saveAppearance({ cellSize: 70 });
+		saveAppearance({ trackerScale: 70, cellHeight: 2 });
 		expect(JSON.parse(localStorage.getItem("appearance") ?? "null")).toEqual({
 			theme: "mint",
 			colorMode: "dark",
-			cellSize: 70,
+			trackerScale: 70,
+			cellHeight: 2,
 			targetsExpanded: false,
 		});
 	});
@@ -126,6 +140,7 @@ describe("A-13: the saved appearance", () => {
 		startAppearance();
 		expect(readAppearance()).toEqual({
 			...DEFAULTS,
+			...TRACKER_DEFAULTS,
 			theme: "mint",
 			targetsExpanded: expected,
 		});
@@ -143,19 +158,19 @@ describe("A-13: the saved appearance", () => {
 			...DEFAULTS,
 			theme: "ember",
 			colorMode: "light",
-			targetsExpanded: false,
+			...TRACKER_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
 	});
 
 	it("A-13: follows a change made in another tab, and no other key", () => {
 		startAppearance();
-		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellSize":120}');
+		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellHeight":3}');
 		window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
 		expect(root.dataset.theme).toBe("sky");
-		expect(root.style.getPropertyValue("--cell-size")).toBe("90px");
+		expect(readAppearance().cellHeight).toBe(1);
 		window.dispatchEvent(new StorageEvent("storage", { key: "appearance" }));
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "dark" });
-		expect(root.style.getPropertyValue("--cell-size")).toBe("120px");
+		expect(readAppearance().cellHeight).toBe(3);
 	});
 });

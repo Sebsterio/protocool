@@ -2,7 +2,7 @@ import { type ReactNode, useId } from "react";
 
 import "./picker.scss";
 
-interface PickerProps<T extends string> {
+interface PickerProps<T extends string | number> {
 	legend: string;
 	options: readonly T[];
 	value: T;
@@ -10,7 +10,7 @@ interface PickerProps<T extends string> {
 	label: (value: T) => ReactNode;
 }
 
-export function Picker<T extends string>({
+export function Picker<T extends string | number>({
 	legend,
 	options,
 	value,

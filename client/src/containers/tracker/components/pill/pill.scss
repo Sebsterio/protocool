@@ -1,12 +1,15 @@
 @use "@/style/library" as *;
 
-.entry {
+.pill {
 	// vars derived from recoveryLevel
 	--background-width-multiplier: 1;
 	--background-pos-x-multiplier: 0;
 
-	// shared with .entry__excercise
-	$entry-radius: $radius-1;
+	// shared with .pill__exercise
+	$pill-radius: $radius-1;
+	// Between a pill and the next one
+	$gap: calc(4.5px * var(--tracker-scale));
+	$sign-size: calc(13px * var(--tracker-scale));
 
 	box-sizing: border-box;
 	border: 0;
@@ -14,13 +17,13 @@
 	font: inherit;
 	color: inherit;
 	text-align: inherit;
-	height: 95%;
-	width: 95%;
+	height: calc(100% - $gap);
+	width: calc(100% - $gap);
 	overflow: hidden;
 	position: relative;
 	user-select: none;
 
-	border-radius: $entry-radius;
+	border-radius: $pill-radius;
 	background: linear-gradient(to right, var(--color-cell-empty), var(--color-cell-empty-end));
 	box-shadow: 1px 1px 3px 0 var(--color-cell-shadow);
 	transition:
@@ -35,8 +38,8 @@
 	// A planned level and its tail differ in colour from a done one (T-6, T-7).
 	&--recovery {
 		background: linear-gradient(to right, var(--color-done), var(--color-cell-empty));
-		background-size: calc(var(--background-width-multiplier) * var(--cell-size)) 100%;
-		background-position-x: calc(var(--background-pos-x-multiplier) * var(--cell-size) * -1);
+		background-size: calc(var(--background-width-multiplier) * var(--cell-width)) 100%;
+		background-position-x: calc(var(--background-pos-x-multiplier) * var(--cell-width) * -1);
 	}
 
 	&--recovery-planned {
@@ -67,7 +70,7 @@
 		height: 100%;
 		width: 100%;
 		box-sizing: border-box;
-		border-radius: $entry-radius;
+		border-radius: $pill-radius;
 
 		--r: 0; // blur-radius, offset x & y
 		--intensity-shadow: transparent;
@@ -109,18 +112,48 @@
 		justify-content: center;
 		align-items: center;
 		white-space: nowrap;
+
+		// Clear of the signs on the right
+		&--signed {
+			padding-right: $sign-size;
+			box-sizing: border-box;
+		}
+	}
+
+	// ---------------- Signs (T-8, T-13) ---------------
+
+	&__note,
+	&__more {
+		position: absolute;
+		right: calc(2.5px * var(--tracker-scale));
+		height: $sign-size;
+	}
+
+	&__note {
+		top: calc(2.5px * var(--tracker-scale));
+		width: $sign-size;
+		fill: var(--color-cell-plan);
+	}
+
+	&__more {
+		bottom: calc(2.5px * var(--tracker-scale));
+		color: var(--color-cell-log);
+		font-size: calc(12px * var(--tracker-scale));
+		font-weight: 700;
+		line-height: $sign-size;
 	}
 
 	// One text line per line: logs and plans in different font styles (T-8)
 	&__line {
-		line-height: 1.1;
-		// 12-10-100 and four lines fit at every cell size (T-8, A-12)
-		font-size: min(1rem, calc(var(--cell-size) * 0.19));
-		// A longer line is trimmed at its end
+		line-height: var(--line-height);
+		// 12-10-100 fits next to the signs
+		font-size: calc(15px * var(--tracker-scale));
+		// A longer line is cut at its end (T-8)
 		max-width: 100%;
 		box-sizing: border-box;
-		padding-inline: 2px; // room for the text's shadow
+		padding-inline: 1px; // room for the text's shadow
 		overflow-x: clip;
+		text-overflow: ellipsis;
 
 		&--plan {
 			color: var(--color-cell-plan);

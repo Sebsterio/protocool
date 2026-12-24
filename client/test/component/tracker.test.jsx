@@ -1,7 +1,7 @@
 // The Tracker page (route "/", the app's home once signed in or as a guest; main container: containers/tracker).
 import { readAppearance, saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -59,13 +59,28 @@ describe("Tracker page", () => {
 		expectExpanded(false);
 	});
 
+	it("T-4, A-20: only rows of 2 or 3 lines have room for a name on hover", async () => {
+		await startGuest();
+		const { container } = await renderAt(Tracker, { url: "/" });
+		await screen.findByText("arms");
+		for (const [cellHeight, isIconOnly] of [
+			[1, true],
+			[2, false],
+			[3, false],
+		]) {
+			act(() => saveAppearance({ cellHeight }));
+			for (const header of container.querySelectorAll(".tracker-target"))
+				expect(header.classList.contains("tracker-target--icon-only")).toBe(isIconOnly);
+		}
+	});
+
 	it("T-2: renders exactly one column for today and no logged entries", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
 
 		expect(container.querySelectorAll(".tracker-column--today")).toHaveLength(1);
-		expect(container.querySelectorAll(".entry--activity")).toHaveLength(0);
+		expect(container.querySelectorAll(".pill--activity")).toHaveLength(0);
 	});
 
 	it("T-5: opens the target editor in the modal when a target is clicked", async () => {
@@ -87,7 +102,7 @@ describe("Tracker page", () => {
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 		expect(container.querySelector('[data-line="log"]')).toHaveTextContent("3-10-20");
 	});
 
@@ -102,14 +117,14 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 
 		// Yesterday's entry with 2 days of recovery: the recovery shows today and tomorrow
-		await waitFor(() => expect(container.querySelectorAll(".entry--recovery")).toHaveLength(2));
+		await waitFor(() => expect(container.querySelectorAll(".pill--recovery")).toHaveLength(2));
 	});
 
 	// Opens today's arms cell in the Entry modal
 	const openArms = async (container) => {
 		const cell = container
 			.querySelectorAll(".tracker-column--today .tracker-column__cell")[1]
-			.querySelector(".entry");
+			.querySelector(".pill");
 		await userEvent.click(cell);
 		await screen.findByRole("heading", { name: /entry$/ });
 	};
@@ -137,7 +152,7 @@ describe("Tracker page", () => {
 			notes: "kept",
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
 		await openArms(container);
 		await userEvent.type(notesBox(), "!");
@@ -159,7 +174,7 @@ describe("Tracker page", () => {
 			level: null,
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await waitFor(() => expect(container.querySelector(".entry__details")).not.toBeNull());
+		await waitFor(() => expect(container.querySelector(".pill__details")).not.toBeNull());
 
 		await openArms(container);
 		expect(screen.getByLabelText("kg")).toHaveValue(null);
@@ -201,11 +216,11 @@ describe("Tracker page", () => {
 			level: { levelId: "arms-level-1", intensity: 1, recovery: 0, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await userEvent.click(container.querySelector(".entry--activity"));
+		await userEvent.click(container.querySelector(".pill--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(0));
+		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(0));
 		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
 	});
 
@@ -218,19 +233,19 @@ describe("Tracker page", () => {
 			level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await waitFor(() => expect(container.querySelectorAll(".entry--activity")).toHaveLength(1));
+		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await userEvent.click(container.querySelector(".entry--activity"));
+		await userEvent.click(container.querySelector(".pill--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
 		// The menu is gone and the cells wait for a pick
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
-		expect(container.querySelectorAll(".entry--selecting").length).toBeGreaterThan(0);
+		expect(container.querySelectorAll(".pill--selecting").length).toBeGreaterThan(0);
 
 		// Yesterday's arms cell: the column before today's, same row
 		const todayColumn = container.querySelector(".tracker-column--today");
 		const yesterdayColumn = todayColumn.previousElementSibling;
 		await userEvent.click(
-			yesterdayColumn.querySelectorAll(".tracker-column__cell")[1].querySelector(".entry")
+			yesterdayColumn.querySelectorAll(".tracker-column__cell")[1].querySelector(".pill")
 		);
 
 		expect(await screen.findByRole("heading", { name: "Add entry" })).toBeVisible();

@@ -217,7 +217,7 @@ export const scrollAhead = (container, row) => {
 	table.scrollLeft = 20 * 90 + 690;
 	fireEvent.scroll(table);
 	const column = container.querySelectorAll(".tracker-column:not(.tracker-column--side)")[2];
-	return column.querySelectorAll(".tracker-column__cell")[row].querySelector(".entry");
+	return column.querySelectorAll(".tracker-column__cell")[row].querySelector(".pill");
 };
 
 /** The cell wrapper of the row `row` on the day `offset` from today (the tracker shows -2 to +2 here). */
@@ -230,7 +230,7 @@ export const cellWrapper = (container, offset, row) => {
 /** What the user clicks in a cell. */
 export const cellButton = (container, offset, row) => {
 	const wrapper = cellWrapper(container, offset, row);
-	return wrapper.querySelector(".entry") ?? wrapper;
+	return wrapper.querySelector(".pill") ?? wrapper;
 };
 
 /** Clicks the cell and returns the Entry modal's element. */
