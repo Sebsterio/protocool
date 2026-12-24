@@ -199,5 +199,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   ([#348](https://github.com/Sebsterio/protocool/issues/348)). The question says that all entries and protocols on the
   device go, including what was changed there as a guest, how many changes are unsent and how to keep them: by logging
   in to that account. Cancel deletes nothing and doesn't sign in; an account that was just created stays, and the app
-  says that it isn't used on this device. The same question comes at the start, when the browser's session is another
-  account's, except in guest mode (A-6). A guest's own data joins the account without a question. *(derived)*
+  says that it isn't used on this device. The same question comes at the start, when the server answers in time and the
+  browser's session is another account's, except in guest mode (A-6). A guest's own data joins the account without a
+  question. *(derived)*

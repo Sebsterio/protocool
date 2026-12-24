@@ -37,7 +37,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
     and 2 for the rest;
   - metrics: sets 1, reps 10 and kg 20 for strength targets; mins 20 and km 2 for cardio.
 
-  Its description says what it is for and how to change it, and each target's names a few exercises. *(Claude's text)*
+  Its description says what it is for and how to change it, and each target's names a few exercises. *(derived)*
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
