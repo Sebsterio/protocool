@@ -1,0 +1,316 @@
+// Two devices on one account, offline and back (M6, epic #30 step 4): ADR 0020's scenarios and the spec's rules for
+// changes that meet. Device A is the test's page, device B a second browser context.
+import { expect, test } from "./fixtures.js";
+import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
+import { EntryModal } from "./pages/entry-modal.js";
+import { ApiLog } from "./pages/network.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
+import { ProtocolsPage } from "./pages/protocols.js";
+import { TrackerDays } from "./pages/tracker-days.js";
+import { TrackerPage } from "./pages/tracker.js";
+
+// The devices here are cut off from the server on purpose, and Chromium logs every request that fails so
+const DISCONNECTED = {
+	pattern: /^Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/,
+	issue: "https://github.com/Sebsterio/protocool/issues/30",
+};
+
+// Both devices must agree on which day is "today". A zone where it is about noon keeps midnight away from the run, also
+// for the device whose clock is fast.
+const hoursFromNoon = new Date().getUTCHours() - 12;
+const noonZone = `Etc/GMT${hoursFromNoon < 0 ? "" : "+"}${hoursFromNoon}`;
+
+test.use({ allowConsole: [DISCONNECTED], timezoneId: noonZone });
+
+const FIVE_MINUTES = 5 * 60_000;
+
+const deviceOf = (page) => ({
+	page,
+	context: page.context(),
+	api: new ApiLog(page),
+	app: new App(page),
+	account: new AccountPage(page),
+	tracker: new TrackerPage(page),
+	days: new TrackerDays(page),
+	modal: new EntryModal(page),
+	protocols: new ProtocolsPage(page),
+	editor: new ProtocolEditor(page),
+});
+
+/** A signs up, B signs in to the same account. Both are on the tracker and in sync. */
+async function twoDevices({ page, newContext, watch }) {
+	const a = deviceOf(page);
+	const user = await a.account.signUp("Conflict");
+	await a.account.expectSynced();
+	const pageB = await (await newContext()).newPage();
+	watch(pageB);
+	const b = deviceOf(pageB);
+	await b.account.goto();
+	await b.account.login(user);
+	await b.tracker.expectVisible();
+	await b.account.expectSynced();
+	return { a, b };
+}
+
+const goOffline = (...devices) => Promise.all(devices.map((d) => d.context.setOffline(true)));
+
+/**
+ * Back online, and everything the device had to say is said and heard. The device edited something while it was away,
+ * and first shows that it couldn't send it: it really was cut off.
+ */
+async function reconnect({ context, tracker }) {
+	await tracker.expectUnsent();
+	await context.setOffline(false);
+	await tracker.syncByHand();
+}
+
+/** Writes a cell through the Entry modal: the notes, then either a level tap (which saves, M-12) or Save. */
+async function log({ days, modal }, target, offset, { notes, sets, level }) {
+	await days.open(target, offset);
+	await expect(modal.title).toBeVisible();
+	if (sets !== undefined) {
+		await modal.addLog();
+		await modal.fillMetric(0, "sets", sets);
+	}
+	if (notes !== undefined) await modal.notes.fill(notes);
+	if (level) await modal.tapLevel(level);
+	else await modal.save();
+	await modal.expectClosed();
+}
+
+async function remove({ days, modal }, target, offset) {
+	await days.open(target, offset);
+	await modal.delete();
+	await modal.expectClosed();
+}
+
+/** What the cell holds, as its modal shows it. */
+async function expectCell({ days, modal }, target, offset, { notes, lines, level }) {
+	await days.open(target, offset);
+	await modal.expectOpen("Edit entry");
+	await expect(modal.notes).toHaveValue(notes);
+	await expect(modal.lines()).toHaveCount(lines);
+	await modal.expectLevelState(level, "true");
+	await modal.cancel();
+	await modal.expectClosed();
+}
+
+/** The device's stored entry of a target today, tombstone or not (IndexedDB, ADR 0022). */
+async function storedEntries({ account }, targetId) {
+	const { tables } = await account.localData();
+	return tables.entries.filter((row) => row.targetId === targetId);
+}
+
+/** Nothing told the user that something was overwritten or lost. */
+async function expectNoMessage({ app, modal }) {
+	await expect(app.alertText()).toHaveCount(0);
+	await expect(modal.warning).toHaveCount(0);
+	await expect(modal.overtakenToast).toHaveCount(0);
+}
+
+test("ADR 0020: edits made offline reach the other device, and different cells of one day are all kept", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+
+	await goOffline(a);
+	// B's earlier entry, which A doesn't have yet
+	await log(b, "back", 0, { level: "Medium" });
+	await b.tracker.syncByHand();
+	await goOffline(b);
+	await log(a, "arms", 0, { level: "Hard" });
+	await log(b, "chest", 0, { level: "Light" });
+	await a.tracker.expectNoEntry("back");
+
+	await reconnect(a);
+	await a.tracker.expectEntry("back");
+	await a.tracker.expectNoEntry("chest");
+	await reconnect(b);
+	await a.tracker.syncByHand();
+
+	for (const device of [a, b]) {
+		for (const target of ["arms", "back", "chest"]) await device.tracker.expectEntry(target);
+		await expect(device.tracker.activityCount()).toHaveCount(3);
+	}
+});
+
+for (const { order, earlierSyncsFirst } of [
+	{ order: "the earlier edit syncs first", earlierSyncsFirst: true },
+	{ order: "the later edit syncs first", earlierSyncsFirst: false },
+]) {
+	test(`M-26: both devices change one cell offline and ${order}: the later edit wins as a whole, without a message`, async ({
+		page,
+		newContext,
+		watch,
+	}) => {
+		const { a, b } = await twoDevices({ page, newContext, watch });
+		await goOffline(a, b);
+
+		// The earlier edit has a line, notes and a level; the later one only a level
+		await log(a, "arms", 0, { sets: 7, notes: "earlier", level: "Light" });
+		await log(b, "arms", 0, { level: "Hard" });
+
+		const [first, second] = earlierSyncsFirst ? [a, b] : [b, a];
+		await reconnect(first);
+		await reconnect(second);
+		await first.tracker.syncByHand();
+
+		for (const device of [a, b]) {
+			await expectCell(device, "arms", 0, { notes: "", lines: 0, level: "Hard" });
+			await expectNoMessage(device);
+		}
+	});
+}
+
+test("ADR 0020: delete against edit: the later one wins, in both directions", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await log(a, "arms", 0, { notes: "old", level: "Light" });
+	await log(a, "chest", 0, { notes: "old", level: "Light" });
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
+	await b.tracker.expectEntry("arms");
+	await b.tracker.expectEntry("chest");
+
+	await goOffline(a, b);
+	// arms: deleted, then edited later. chest: edited, then deleted later
+	await remove(a, "arms", 0);
+	await log(a, "chest", 0, { notes: "edited before the delete" });
+	await log(b, "arms", 0, { notes: "edited after the delete" });
+	await remove(b, "chest", 0);
+
+	// The later device syncs first, so the earlier changes arrive as stale ones
+	await reconnect(b);
+	await reconnect(a);
+	await b.tracker.syncByHand();
+
+	for (const device of [a, b]) {
+		await expectCell(device, "arms", 0, {
+			notes: "edited after the delete",
+			lines: 0,
+			level: "Light",
+		});
+		await device.days.expectEmpty("chest", 0);
+		expect(await storedEntries(device, "standard-chest")).toMatchObject([{ deleted: true }]);
+	}
+});
+
+test("#135: M-24: a device whose clock is fast takes over a later edit, warns before overwriting it, and not for its own", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	// A's clock runs 5 minutes ahead of the server's
+	await page.clock.install({ time: new Date(Date.now() + FIVE_MINUTES) });
+	const { a, b } = await twoDevices({ page, newContext, watch });
+
+	// A opens its own entry before that has been sent. The server stores it under an earlier stamp: no change to A
+	await goOffline(a);
+	await log(a, "arms", 0, { notes: "fast", level: "Light" });
+	await a.tracker.expectUnsent();
+	await a.days.open("arms", 0);
+	await expect(a.modal.notes).toHaveValue("fast");
+	await a.context.setOffline(false);
+	await a.account.expectSynced();
+	await a.modal.notes.fill("fast, saved again");
+	await a.modal.save();
+	await a.modal.expectClosed();
+	await expectNoMessage(a);
+	await a.account.expectSynced();
+
+	// A has the modal open while B changes the cell
+	await a.days.open("arms", 0);
+	await expect(a.modal.notes).toHaveValue("fast, saved again");
+	await b.tracker.syncByHand();
+	// B got A's entry under the stamp that the server stored: earlier than the one that A's clock gave it
+	const sent = a.api.pushed().filter((c) => c.id.endsWith(":standard-arms"));
+	const [received] = await storedEntries(b, "standard-arms");
+	expect(received.hlc < sent.at(-1).hlc, "the server cut the fast clock's stamp").toBe(true);
+	await log(b, "arms", 0, { notes: "later, from B" });
+	await b.account.expectSynced();
+	await a.page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+	await expect
+		.poll(async () => (await storedEntries(a, "standard-arms"))[0].data.notes)
+		.toBe("later, from B");
+
+	await a.modal.notes.fill("A again");
+	await a.modal.save();
+	await a.modal.expectWarning("arms");
+	await a.modal.cancelWarning();
+	await a.modal.cancel();
+	await expectCell(a, "arms", 0, { notes: "later, from B", lines: 0, level: "Light" });
+});
+
+test("#225: a device that starts while the server can't be reached sends its edits once it's back, without a reload", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+
+	// The app still loads (no service worker yet), but no API call gets through
+	const api = (url) => url.pathname.startsWith("/api/");
+	const unreachable = (route) => route.abort("internetdisconnected");
+	await a.context.route(api, unreachable);
+	await a.page.reload();
+	await a.tracker.expectVisible();
+	await log(a, "arms", 0, { notes: "made while away", level: "Hard" });
+	await expect(a.tracker.syncStatus).toHaveAccessibleName("Sync status: Not syncing");
+
+	await a.context.unroute(api, unreachable);
+	const back = a.api.mark();
+	await a.page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+	expect((await a.api.waitFor("GET", "/api/auth/get-session", { after: back })).status).toBe(200);
+	await a.account.expectSynced();
+
+	await b.tracker.syncByHand();
+	await expectCell(b, "arms", 0, { notes: "made while away", lines: 0, level: "Hard" });
+});
+
+test("P-35, P-21: deleting a target with its data covers what that device has seen, and keeps the rest unshown", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	// Two entries that both devices know
+	await log(a, "arms", -2, { notes: "left alone", level: "Light" });
+	await log(a, "arms", -1, { notes: "old", level: "Light" });
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
+	await b.days.expectLevel("arms", -1, "done");
+
+	await goOffline(a, b);
+	await a.app.goTo("Protocols");
+	await a.protocols.edit("Standard protocol");
+	await a.editor.expectOpen();
+	await a.editor.deleteTarget("arms");
+	await a.editor.done();
+	await a.app.goTo("Tracker");
+	// B, after that: a new entry, which A has never seen, and a change to one that A knew
+	await log(b, "arms", 0, { notes: "never seen by A", level: "Hard" });
+	await log(b, "arms", -1, { notes: "changed after the delete" });
+
+	await reconnect(a);
+	await reconnect(b);
+	await a.tracker.syncByHand();
+
+	for (const device of [a, b]) {
+		await expect(device.tracker.target("chest")).toBeVisible();
+		await expect(device.tracker.target("arms")).toHaveCount(0);
+		await expect(device.tracker.activityCount()).toHaveCount(0);
+		const rows = await storedEntries(device, "standard-arms");
+		expect(
+			rows
+				.sort((x, y) => x.date.localeCompare(y.date))
+				.map((row) => (row.deleted ? "deleted" : row.data.notes))
+		).toEqual(["deleted", "changed after the delete", "never seen by A"]);
+		await expectNoMessage(device);
+	}
+});

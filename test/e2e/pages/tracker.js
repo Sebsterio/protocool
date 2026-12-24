@@ -30,6 +30,35 @@ export class TrackerPage {
 		return this.page.getByRole("button", { name: "Sync now" });
 	}
 
+	/**
+	 * Syncs through the status panel (T-11) and resolves when that run has ended with everything sent and the other
+	 * devices' changes checked for.
+	 */
+	async syncByHand() {
+		await this.syncStatus.click();
+		const answered = this.page.waitForResponse(
+			(response) => new URL(response.url()).pathname === "/api/sync" && response.ok()
+		);
+		await this.syncNow.click();
+		await answered;
+		// The button reads "Syncing…" until the run has ended
+		await expect(this.syncNow).toBeVisible();
+		await expect(this.syncPanel).toContainText(
+			"Everything on this device was sent to your account."
+		);
+		await this.page.keyboard.press("Escape");
+	}
+
+	// What the status button opens; a toast has the status role too
+	get syncPanel() {
+		return this.page.locator(".sync-status__panel");
+	}
+
+	/** The last run failed with changes still on the device (T-11), as after an edit made offline. */
+	async expectUnsent() {
+		await expect(this.syncStatus).toHaveAccessibleName(/ changes? not sent yet$/);
+	}
+
 	get showNames() {
 		return this.page.getByRole("button", { name: "Show target names" });
 	}

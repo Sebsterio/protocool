@@ -91,6 +91,16 @@ export class ProtocolEditor {
 		await expect(this.targetRow(name)).toHaveCount(0);
 	}
 
+	// "Delete" among P-21's choices: the target goes, and its entries with it
+	async deleteTarget(name) {
+		await this.targetRow(name).getByRole("button", { name: "Delete" }).click();
+		await this.page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Delete", exact: true })
+			.click();
+		await expect(this.targetRow(name)).toHaveCount(0);
+	}
+
 	async hideAndRevealTarget(name) {
 		await this.targetRow(name).getByRole("button", { name: "Delete" }).click();
 		await this.page.getByRole("alertdialog").getByRole("button", { name: "Hide" }).click();
