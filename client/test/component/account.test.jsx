@@ -2,7 +2,7 @@
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
 import { db } from "@/data/db.ts";
 import { getMode, setMeta, setMode } from "@/data/meta.ts";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -34,6 +34,19 @@ describe("Account page", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		expect(await screen.findByText(/disk full/)).toBeVisible();
 		expect(await getMode()).toBeUndefined();
+	});
+
+	it("A-18: tells a guest that the data is only on this device, and nobody else", async () => {
+		await renderAt(Account, { url: "/account" });
+		await screen.findByRole("button", { name: "Continue as guest" });
+		expect(screen.queryByText(/only on this device/)).toBeNull();
+
+		await act(startGuest);
+		const notice = await screen.findByText(/Your data is only on this device/);
+		expect(notice).toHaveTextContent("Some browsers delete a site's data");
+		expect(notice).toHaveTextContent("With an account, there is a copy on the server.");
+		// No offer from the browser, as on an iPhone: nothing about installing
+		expect(screen.queryByText(/install/i)).toBeNull();
 	});
 
 	const askToLeave = async () => {

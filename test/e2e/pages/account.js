@@ -23,6 +23,11 @@ export class AccountPage {
 		});
 	}
 
+	/** What a guest is told about the data (A-18). */
+	guestNotice() {
+		return this.page.getByText("Your data is only on this device.");
+	}
+
 	async goto() {
 		await this.page.goto("/");
 	}

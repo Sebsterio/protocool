@@ -40,6 +40,7 @@ test("A-9: leaving guest mode deletes the data, after a confirmation", async ({ 
 	await tracker.expectEntry("arms");
 
 	await account.open("Account");
+	await expect(account.guestNotice()).toBeVisible();
 	await account.leaveGuestButton.click();
 	await account.cancelLeaveButton.click();
 	await expect(account.leaveDialog).toHaveCount(0);
