@@ -82,6 +82,64 @@ describe("GET /api/library", () => {
 		expect(JSON.stringify(res.body)).not.toContain(authorId.toString());
 	});
 
+	describe("the next pages", () => {
+		const doc = (name, publishedAt) => ({
+			id: randomUUID(),
+			authorId: new mongoose.Types.ObjectId(),
+			author: "Ann",
+			name,
+			description: "",
+			targets: [targetData(randomUUID())],
+			sources: [],
+			allowRepublish: true,
+			publishedAt,
+		});
+		const list = async (query) => (await api().get(LIBRARY).query(query).expect(200)).body;
+		const after = ({ publishedAt, id }) => ({ before: publishedAt, beforeId: id });
+
+		it("P-9: go on after the last protocol, also between those of the same moment", async () => {
+			const now = new Date();
+			const same = Array.from({ length: 6 }, (_, i) => doc(`Same ${i}`, now));
+			const older = doc("Older", new Date(now - 1));
+			await published().insertMany([older, ...same]);
+
+			const pages = [await list({ limit: 3 })];
+			while (pages.at(-1).length)
+				pages.push(await list({ limit: 3, ...after(pages.at(-1).at(-1)) }));
+			expect(pages.map((page) => page.length)).toEqual([3, 3, 1, 0]);
+			const names = pages.flat().map(({ name }) => name);
+			expect(names.at(-1)).toBe("Older");
+			expect(new Set(names).size).toBe(7);
+		});
+
+		it("P-9: don't change when another protocol is published, or the last one is gone", async () => {
+			const now = Date.now();
+			const docs = [1, 2, 3, 4].map((i) => doc(`P${i}`, new Date(now - i * 1000)));
+			await published().insertMany(docs);
+			const [, last] = await list({ limit: 2 });
+			await published().insertOne(doc("Newest", new Date(now)));
+			await published().deleteOne({ id: last.id });
+			expect((await list({ limit: 2, ...after(last) })).map(({ name }) => name)).toEqual([
+				"P3",
+				"P4",
+			]);
+		});
+
+		it.each([
+			[{ limit: 0 }, "query.limit"],
+			[{ limit: 22 }, "query.limit"],
+			[{ limit: "all" }, "query.limit"],
+			[{ before: "yesterday", beforeId: randomUUID() }, "query.before"],
+			[{ before: "2026-12-01T00:00:00.000Z" }, "query.beforeId"],
+			[{ beforeId: randomUUID() }, "query.beforeId"],
+			[{ before: { $gt: "" }, beforeId: randomUUID() }, "query.beforeId"],
+		])("P-9: 400 for %j", async (query, field) => {
+			const res = await api().get(LIBRARY).query(query);
+			expect(res.status).toBe(400);
+			expect(res.body.error.fields).toEqual([field]);
+		});
+	});
+
 	it("matches the contract's PublicProtocol list", async () => {
 		const user = await registerUser();
 		await publish(user, publishBody());

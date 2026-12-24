@@ -19,7 +19,7 @@ const schema = new mongoose.Schema(
 	{ strict: "throw", versionKey: false }
 );
 schema.index({ id: 1 }, { unique: true });
-schema.index({ publishedAt: -1 });
+schema.index({ publishedAt: -1, id: -1 }); // the list's order
 schema.index({ authorId: 1 });
 
 export default mongoose.model("PublicProtocol", schema, "publicProtocols");

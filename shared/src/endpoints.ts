@@ -5,7 +5,7 @@
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
 import { z } from "zod";
 
-import { Uuid, endpoint } from "./contract.ts";
+import { LIBRARY_PAGE, Uuid, endpoint } from "./contract.ts";
 import { ProtocolData, PublicProtocol } from "./sync.ts";
 
 export const health = endpoint({
@@ -18,12 +18,32 @@ export const health = endpoint({
 
 // Public library (step 9) -------------------------------------------------------------------------------------------
 
-/** The 20 newest, newest first. */
+/**
+ * Newest first. `before` and `beforeId` are the `publishedAt` and `id` of the last protocol the client has: the answer
+ * starts after it, also when newer ones were published since or that one is gone. A client that asks for one more than it
+ * shows learns whether more are left. Without a query it is the first page, which clients from before M6 ask for.
+ */
 export const listLibrary = endpoint({
 	method: "GET",
 	path: "/api/library",
 	auth: "none",
-	request: {},
+	request: {
+		query: z
+			.object({
+				limit: z.coerce
+					.number()
+					.int()
+					.min(1)
+					.max(LIBRARY_PAGE + 1)
+					.default(LIBRARY_PAGE),
+				before: z.iso.datetime().optional(),
+				beforeId: Uuid.optional(),
+			})
+			.refine(({ before, beforeId }) => (before === undefined) === (beforeId === undefined), {
+				message: "before and beforeId belong together",
+				path: ["beforeId"],
+			}),
+	},
 	response: { status: 200, body: z.array(PublicProtocol) },
 });
 

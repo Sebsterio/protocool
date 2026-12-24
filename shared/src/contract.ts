@@ -99,3 +99,6 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 
 /** Client-generated record ids (ADR 0021): UUIDs, except the fixed ids `standard` and `settings`. */
 export const Uuid = z.uuid();
+
+/** The public library shows this many protocols at a time (P-9). */
+export const LIBRARY_PAGE = 20;

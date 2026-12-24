@@ -25,8 +25,8 @@ test("P-11: the public list before anything is published: the API answers 200 wi
 	await protocols.openPublic();
 
 	expect((await api.waitFor("GET", "/api/library")).status).toBe(200);
-	await expect(protocols.moreButton()).toBeVisible();
 	await protocols.expectNoRows();
+	await expect(protocols.moreButton()).toHaveCount(0);
 	// An empty library is not an error
 	await expect(app.alertText()).toHaveCount(0);
 });
