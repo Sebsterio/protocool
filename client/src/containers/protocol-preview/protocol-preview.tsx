@@ -1,6 +1,7 @@
 import type { PublicProtocol } from "@app/shared";
 
 import { Button, Fieldset, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
+import { ProtocolSources } from "@/containers/protocol-sources";
 
 import { TargetPreview } from "./components";
 
@@ -28,7 +29,7 @@ const ProtocolPreview = ({
 	activate,
 	closeModal,
 }: ProtocolPreviewProps) => {
-	const { name, description, targets, author, publishedAt } = protocol;
+	const { name, description, targets, sources, author, publishedAt } = protocol;
 
 	const menuHeader = <Heading small text={name}></Heading>;
 
@@ -57,6 +58,7 @@ const ProtocolPreview = ({
 						By {author}, published {new Date(publishedAt).toDateString()}
 					</Text>
 					<Text>{description}</Text>
+					<ProtocolSources sources={sources} />
 
 					<Separator text="Targets" />
 

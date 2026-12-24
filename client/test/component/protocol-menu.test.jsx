@@ -1,10 +1,10 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
 import { setMeta } from "@/data/meta.ts";
-import { updateProtocol } from "@/data/protocol-edits.ts";
+import { hideTargetIn, updateProtocol } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { onlineManager } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -125,6 +125,114 @@ describe("Protocol editor", () => {
 });
 
 describe("Protocol editor, publishing (#121)", () => {
+	const askToPublish = async () => {
+		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		return within(await screen.findByRole("alertdialog"));
+	};
+	const publish = async () =>
+		userEvent.click((await askToPublish()).getByRole("button", { name: "Publish" }));
+
+	const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+	const source = (name, author, allowRepublish = true) => ({
+		id: crypto.randomUUID(),
+		name,
+		author,
+		allowRepublish,
+	});
+	const renderWith = async (changes) => {
+		await startAccount();
+		await withProtocol("p1", { ...protocol, ...changes });
+		await renderApp("/protocols/p1/edit", { user });
+		return screen.findByRole("button", { name: "Publish" });
+	};
+
+	it("P-32: asks whether others may republish the copy, ticked by default, and sends the choice", async () => {
+		const received = [];
+		server.use(
+			http.post("*/api/library", async ({ request }) => {
+				received.push(await request.json());
+				return HttpResponse.json({ id: LIB_ID }, { status: 201 });
+			})
+		);
+		await renderEditor();
+		let ask = await askToPublish();
+		const choice = () => ask.getByRole("checkbox", { name: "Allow others to republish" });
+		expect(choice()).toBeChecked();
+		await userEvent.click(choice());
+		await userEvent.click(ask.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(received).toEqual([]);
+
+		ask = await askToPublish();
+		expect(choice()).toBeChecked();
+		await userEvent.click(choice());
+		await userEvent.click(ask.getByRole("button", { name: "Publish" }));
+		await screen.findByRole("button", { name: "Published" });
+		expect(received.map(({ allowRepublish }) => allowRepublish)).toEqual([false]);
+	});
+
+	it("P-32: the question's own text names the choice, and a publish that failed is asked again as it was", async () => {
+		server.use(http.post("*/api/library", () => HttpResponse.error()));
+		await renderEditor();
+		let ask = await askToPublish();
+		expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
+			/unless you untick the box/
+		);
+		await userEvent.click(ask.getByRole("checkbox"));
+		await userEvent.click(ask.getByRole("button", { name: "Publish" }));
+		await screen.findByRole("alert");
+		ask = await askToPublish();
+		expect(ask.getByRole("checkbox")).not.toBeChecked();
+	});
+
+	it("P-31: the question goes when the protocol is deleted elsewhere, and an unsaved draft stays", async () => {
+		await renderEditor();
+		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		await askToPublish();
+		await act(() => deleteProtocol("p1", undefined, { deleteData: true }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(screen.getByLabelText("Description:")).toHaveValue("Pull and push draft");
+	});
+
+	it("#30: says before publishing that unsaved changes aren't in it", async () => {
+		await renderEditor();
+		let ask = await askToPublish();
+		expect(ask.queryByText(/unsaved changes/)).toBeNull();
+		await userEvent.click(ask.getByRole("button", { name: "Cancel" }));
+		await userEvent.type(screen.getByLabelText("Description:"), " draft");
+		ask = await askToPublish();
+		expect(ask.getByText(/unsaved changes/)).toBeVisible();
+	});
+
+	it("P-14, P-32: shows the sources in order, and why Publish is disabled when one doesn't allow it", async () => {
+		const button = await renderWith({
+			sources: [source("Strength", "Bob"), source("Strength 2", "Cleo", false)],
+			targets: [{ ...arms, hidden: true }], // the source is what the user can't change, so it comes first
+		});
+		const list = screen.getByRole("list", { name: "Imported from" });
+		expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+		expect(list).toHaveTextContent("Strength, by BobStrength 2, by Cleo");
+		expect(button).toBeDisabled();
+		expect(screen.getByText(/Cleo doesn't allow others to republish "Strength 2"/)).toBeVisible();
+	});
+
+	it("P-31: says why Publish is disabled when no target is visible, also when that happens while it asks", async () => {
+		await renderEditor();
+		expect(screen.queryByText(/You can't publish/)).toBeNull();
+		await askToPublish();
+		await act(async () => {
+			await hideTargetIn("p1", arms.id);
+			await hideTargetIn("p1", back.id);
+		});
+		expect(await screen.findByText(/it has no visible target/)).toBeVisible();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+	});
+
+	it("P-14: shows no sources for a protocol of the user's own", async () => {
+		await renderEditor();
+		expect(screen.queryByText("Imported from")).toBeNull();
+	});
 	it("P-31: hides Publish when nobody is signed in", async () => {
 		await renderEditor({ signedIn: false });
 		expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull();
@@ -139,7 +247,7 @@ describe("Protocol editor, publishing (#121)", () => {
 			})
 		);
 		await renderEditor();
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 
 		const published = await screen.findByRole("button", { name: "Published" });
 		expect(published).toBeDisabled();
@@ -161,7 +269,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		const release = await holdWrites(() =>
 			updateProtocol("p1", { description: "Changed elsewhere" })
 		);
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 		await release();
 
 		expect(await screen.findByRole("button", { name: "Published" })).toBeDisabled();
@@ -179,7 +287,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		await renderEditor();
 		// With its data: "p1" isn't an id that archived targets could name
 		const release = await holdWrites(() => deleteProtocol("p1", undefined, { deleteData: true }));
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 		await release();
 
 		expect(await screen.findByText(/no longer exists/)).toBeVisible();
@@ -197,7 +305,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		await renderEditor();
 		onlineManager.setOnline(false);
 		onTestFinished(() => onlineManager.setOnline(true));
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 
 		expect(await screen.findByRole("alert")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
@@ -217,7 +325,7 @@ describe("Protocol editor, publishing (#121)", () => {
 			)
 		);
 		await renderEditor();
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 		expect(await screen.findByText("Too many protocols")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
 	});
@@ -241,7 +349,7 @@ describe("Protocol editor, publishing (#121)", () => {
 				HttpResponse.json({ user: { id: "u2", name: "Bob" }, session: { id: "s2" } })
 			)
 		);
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 
 		expect(await screen.findByText(CHANGED)).toBeVisible();
 		expect(account).toBe("u1");
@@ -261,7 +369,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)));
 		// Another tab joins another account just before the click; this tab hasn't seen it
 		const release = await holdWrites(() => setMeta("accountId", "u2"));
-		await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+		await publish();
 		await release();
 
 		expect(await screen.findByText(CHANGED)).toBeVisible();

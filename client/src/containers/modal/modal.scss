@@ -48,6 +48,13 @@
 		margin-bottom: $spacing-m;
 	}
 
+	&__setting {
+		display: flex;
+		align-items: center;
+		gap: $spacing-xs;
+		min-height: 2.75rem;
+	}
+
 	&__actions {
 		display: flex;
 		margin-top: $spacing-m;

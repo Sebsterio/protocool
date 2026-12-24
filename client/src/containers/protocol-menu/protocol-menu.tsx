@@ -18,15 +18,17 @@ import {
 	Row,
 	Separator,
 	Stack,
+	Text,
 	TextArea,
 	TextInput,
 } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
 import NotFound from "@/containers/not-found";
+import { ProtocolSources } from "@/containers/protocol-sources";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
 
-import { HiddenTargetSnippet, ProtocolTargetSnippet } from "./components";
+import { HiddenTargetSnippet, ProtocolTargetSnippet, PublishDialog } from "./components";
 
 type Field = "name" | "description";
 /** An edited field: its text, and the saved value the edit started from. */
@@ -34,6 +36,16 @@ interface Edit {
 	text: string;
 	from: string;
 }
+
+/** Why the server would refuse to publish the protocol (P-31, P-32); null when it wouldn't. */
+const publishProblem = ({ targets, sources }: SavedProtocol) => {
+	const closed = sources.find((source) => !source.allowRepublish);
+	if (closed)
+		return `You can't publish this protocol: ${closed.author} doesn't allow others to republish "${closed.name}".`;
+	if (targets.every((target) => target.hidden))
+		return "You can't publish this protocol: it has no visible target.";
+	return null;
+};
 
 interface ProtocolMenuProps {
 	protocol: SavedProtocol;
@@ -48,7 +60,7 @@ interface ProtocolMenuProps {
 	showTarget: (targetId: string) => void;
 	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
-	publish: () => void;
+	publish: (allowRepublish: boolean) => void;
 	isPublishing: boolean;
 	isPublished: boolean;
 }
@@ -92,6 +104,13 @@ const ProtocolMenu = ({
 	// Hidden section is open (P-20)
 	const [deleting, setDeleting] = useState<Target | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
+
+	const [isAskingToPublish, setAskingToPublish] = useState(false);
+	// Ticked in each new question (P-32), but a publish that failed is asked again as it was
+	const [allowRepublish, setAllowRepublish] = useState(true);
+	const problem = canPublish && !isPublished ? publishProblem(protocol) : null;
+	// Something changed elsewhere while the dialog was open, so there is nothing to ask any more
+	if (isAskingToPublish && (!canPublish || problem)) setAskingToPublish(false);
 
 	const visible = targets.filter((t) => !t.hidden);
 	const hidden = targets.filter((t) => t.hidden);
@@ -149,16 +168,19 @@ const ProtocolMenu = ({
 	const menuHeader = <Heading>Edit Protocol</Heading>;
 
 	const menuFooter = (
-		<Row>
-			{canPublish && (
-				<Button
-					text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-					handler={publish}
-					disabled={isPublishing || isPublished}
-				/>
-			)}
-			<Button text="Done" handler={goBack} />
-		</Row>
+		<Stack compact>
+			{problem && <Text>{problem}</Text>}
+			<Row>
+				{canPublish && (
+					<Button
+						text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
+						handler={() => setAskingToPublish(true)}
+						disabled={isPublishing || isPublished || !!problem}
+					/>
+				)}
+				<Button text="Done" handler={goBack} />
+			</Row>
+		</Stack>
 	);
 
 	return (
@@ -188,6 +210,8 @@ const ProtocolMenu = ({
 							<Button text="Cancel" handler={() => setDraft({})} disabled={!isDirty} />
 							<Button primary text="Save" handler={handleSubmit} disabled={!isDirty} />
 						</Row>
+
+						<ProtocolSources sources={protocol.sources} />
 
 						<Separator text="Targets" />
 
@@ -234,6 +258,23 @@ const ProtocolMenu = ({
 					</Stack>
 				</Menu>
 			</Fieldset>
+
+			{isAskingToPublish && (
+				<PublishDialog
+					name={saved.name}
+					isDirty={isDirty}
+					allowRepublish={allowRepublish}
+					onAllowRepublish={setAllowRepublish}
+					onCancel={() => {
+						setAskingToPublish(false);
+						setAllowRepublish(true);
+					}}
+					publish={() => {
+						setAskingToPublish(false);
+						publish(allowRepublish);
+					}}
+				/>
+			)}
 
 			{deleting && (
 				<AskDialog
