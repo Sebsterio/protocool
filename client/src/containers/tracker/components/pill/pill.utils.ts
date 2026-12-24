@@ -34,6 +34,10 @@ export function cellName(target: Target, date: string, entry?: EntryData) {
 	return [target.name, fromLocalDate(date).toDateString(), ...parts].join(", ");
 }
 
+/** Whether every line of an entry is done, those there is no room for included. */
+export const linesStateOf = (entry: EntryData) =>
+	(entry.details ?? []).every((line) => line.done) ? "done" : "planned";
+
 export const getIntensity = (intensity: number | undefined) =>
 	intensity !== undefined && intensity < 3 ? intensity : "3";
 

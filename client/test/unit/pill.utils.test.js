@@ -4,6 +4,7 @@ import {
 	cellName,
 	getIntensity,
 	getRecoveryLevelStyles,
+	linesStateOf,
 } from "@/containers/tracker/components/pill/pill.utils";
 
 describe("cellName", () => {
@@ -48,6 +49,14 @@ describe("pill.utils", () => {
 		expect(getIntensity(2)).toBe(2);
 		expect(getIntensity(3)).toBe("3");
 		expect(getIntensity(7)).toBe("3");
+	});
+
+	it("T-23: a cell's lines are planned while any of them isn't done", () => {
+		expect(linesStateOf({ details: [{ done: true }, { done: true }, { done: false }] })).toBe(
+			"planned"
+		);
+		expect(linesStateOf({ details: [{ done: true }] })).toBe("done");
+		expect(linesStateOf({ notes: "remember" })).toBe("done");
 	});
 
 	it("getRecoveryLevelStyles gives the CSS custom properties", () => {

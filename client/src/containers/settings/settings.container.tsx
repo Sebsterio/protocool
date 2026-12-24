@@ -5,6 +5,7 @@ import {
 	TRACKER_SCALE_MAX,
 	TRACKER_SCALE_MIN,
 	TRACKER_SCALE_STEP,
+	TRACKER_SKINS,
 	saveAppearance,
 	useAppearance,
 } from "@/data/appearance";
@@ -17,9 +18,10 @@ import "./settings.scss";
 
 const themeNames = { sky: "Sky", mint: "Mint", ember: "Ember" };
 const modeNames = { system: "System", light: "Light", dark: "Dark" };
+const skinNames = { classic: "Classic", vivid: "Vivid" };
 
 export const Settings = () => {
-	const { theme, colorMode, trackerScale, cellHeight } = useAppearance();
+	const { theme, colorMode, trackerSkin, trackerScale, cellHeight } = useAppearance();
 	const scaleText = trackerScale + "%";
 	return (
 		<>
@@ -41,6 +43,13 @@ export const Settings = () => {
 				value={colorMode}
 				onChange={(colorMode) => saveAppearance({ colorMode })}
 				label={(id) => modeNames[id]}
+			/>
+			<Picker
+				legend="Tracker skin"
+				options={TRACKER_SKINS}
+				value={trackerSkin}
+				onChange={(trackerSkin) => saveAppearance({ trackerSkin })}
+				label={(id) => skinNames[id]}
 			/>
 			<div className="settings-size">
 				<label htmlFor="tracker-scale">Tracker scale</label>

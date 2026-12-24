@@ -8,12 +8,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
-import { Day, Side, TrackerTable } from "./components";
+import { Day, Side, TrackerTable, TrackerTitle } from "./components";
 import type { TrackerSizes } from "./tracker.sizes";
 import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
 import { useGridFocus } from "./use-grid-focus";
 import { useToday } from "./use-today";
+
+import "./vivid.scss";
 
 // No recovery lasts longer than this (the sync's limit), so entries this far before the first day are enough to show
 // every recovery that reaches into the table.
@@ -22,6 +24,8 @@ const MAX_RECOVERY_DAYS = DATA_LIMITS.recovery;
 interface TrackerPageProps {
 	/** The tracker scale and the cell height, in px (A-19, A-20). */
 	sizes: TrackerSizes;
+	/** The month shows over the grid, with a Today button (T-23). */
+	hasTitle: boolean;
 	/** The target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
 	/** How many lines the selected pill has room for (T-16). */
@@ -40,6 +44,7 @@ interface TrackerPageProps {
 
 const TrackerPage = ({
 	sizes,
+	hasTitle,
 	targetsExpanded,
 	selectedLines,
 	selected,
@@ -56,6 +61,8 @@ const TrackerPage = ({
 	// The columns in full view, or null until that is known
 	const [inView, setInView] = useState<ColumnRange | null>(null);
 
+	// A new table starts with today in the middle (T-2)
+	const [tableKey, setTableKey] = useState(0);
 	const tableRef = useRef<HTMLDivElement>(null);
 
 	// Put "today" col in the middle
@@ -122,11 +129,18 @@ const TrackerPage = ({
 		today,
 		onMove: moveSelection,
 	});
+	const showToday = () => {
+		centerTable(cols);
+		setTableKey((key) => key + 1);
+	};
+	const middleDate = inView ? dates[Math.round((inView.first + inView.last) / 2)] : undefined;
 	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 
 	return (
 		<>
+			{hasTitle && <TrackerTitle date={middleDate ?? today} today={today} onToday={showToday} />}
 			<TrackerTable
+				key={tableKey}
 				hasCells={!!tabStop}
 				handlers={tableHandlers}
 				isPicking={isPickingDate}

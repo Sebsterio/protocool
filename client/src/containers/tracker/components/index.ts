@@ -5,6 +5,7 @@ export * from "./side-toggle";
 export * from "./column";
 export * from "./pill";
 export * from "./tracker-target";
+export * from "./tracker-title";
 export * from "./quick-bar";
 export * from "./sync-status";
 export * from "./duplicate";

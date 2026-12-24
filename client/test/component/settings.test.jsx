@@ -36,6 +36,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "system",
+		trackerSkin: "classic",
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
@@ -46,6 +47,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "dark",
+		trackerSkin: "classic",
 		trackerScale: 100,
 		cellHeight: 1,
 		targetsExpanded: false,
@@ -80,6 +82,18 @@ it("A-19, A-13: Tracker scale shows its range and applies and saves changes imme
 	expect(screen.getByText("120%")).toBeVisible();
 	expect(JSON.parse(localStorage.getItem("appearance")).trackerScale).toBe(120);
 	expect(screen.queryByRole("slider", { name: "Cell size" })).toBeNull();
+});
+
+it("A-24, A-13: Tracker skin is Classic or Vivid, Classic by default, and applies at once", async () => {
+	await renderApp("/settings");
+	const skin = within(await screen.findByRole("group", { name: "Tracker skin" }));
+	expect(skin.getAllByRole("radio")).toHaveLength(2);
+	expect(skin.getByRole("radio", { name: "Classic" })).toBeChecked();
+	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("classic");
+	await userEvent.click(skin.getByRole("radio", { name: "Vivid" }));
+	expect(skin.getByRole("radio", { name: "Vivid" })).toBeChecked();
+	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("vivid");
+	expect(JSON.parse(localStorage.getItem("appearance")).trackerSkin).toBe("vivid");
 });
 
 it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {

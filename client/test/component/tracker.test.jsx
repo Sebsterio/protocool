@@ -75,6 +75,21 @@ describe("Tracker page", () => {
 		}
 	});
 
+	it("T-23, A-24: the month and the Today button show only in the Vivid skin", async () => {
+		await startGuest();
+		await renderAt(Tracker, { url: "/" });
+		await screen.findByText("arms");
+		expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
+		act(() => saveAppearance({ trackerSkin: "vivid" }));
+		const month = new Date().toLocaleDateString("en", { month: "long" });
+		expect(screen.getByRole("heading", { name: month })).toBeVisible();
+		const button = screen.getByRole("button", { name: "Today" });
+		await userEvent.click(button);
+		expect(button).toHaveFocus();
+		act(() => saveAppearance({ trackerSkin: "classic" }));
+		expect(screen.queryByRole("heading", { name: month })).toBeNull();
+	});
+
 	it("T-2: renders exactly one column for today and no logged entries", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });

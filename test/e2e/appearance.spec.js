@@ -342,3 +342,30 @@ test("T-3, T-4: the target column's width correction doesn't stop a scroll in pr
 	await tracker.expectCenteredToday(90);
 	expect(await tracker.smoothScroll(260)).toBeCloseTo(260, -1);
 });
+
+test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings today back", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	await page.clock.setFixedTime(new Date("2026-03-12T12:00:00Z"));
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await expect(tracker.todayButton).toBeHidden();
+
+	await new Appearance(page).changeFromAnotherTab({
+		theme: "sky",
+		colorMode: "light",
+		trackerSkin: "vivid",
+	});
+	await expect(tracker.month).toHaveText("March");
+	await tracker.expectCenteredToday(146);
+
+	for (let day = 0; day < 20; day++) await tracker.scrollBy(146);
+	await expect(tracker.month).toHaveText("April");
+
+	await tracker.todayButton.click();
+	await expect(tracker.month).toHaveText("March");
+	await tracker.expectCenteredToday(146);
+});

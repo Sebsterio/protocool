@@ -20,6 +20,8 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // What axe leaves unmeasured for a known reason that isn't the colours:
 // - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
 //   and the unit test of the tokens (client/test/unit/contrast.test.js) covers the text on them.
+// - Text in a cell that a recovery tail crosses in the Vivid skin: the tail is a pseudo-element under the cell's own
+//   background (T-23). The unit test covers the text on that background.
 // - A snippet partly scrolled out of sight at the end of the preview's list, or a level at the end of the Entry modal's
 //   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
 //   background found, that would be a measured contrast that's too low.
@@ -40,16 +42,19 @@ const isCoveredElsewhere = (node, selectedCell) =>
 				(node.html.includes('class="pill__line') ||
 					node.html.includes('class="pill__more') ||
 					node.html.includes('class="level-button__'))) ||
+			(data?.messageKey === "pseudoContent" &&
+				(node.html.includes('class="pill__line') || node.html.includes('class="pill__more'))) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);
 
 // Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
 // entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
-async function violatedRules(page, label, selectedCell) {
+async function violatedRules(page, label, selectedCell, trackerSkin = "classic") {
 	const appearance = new Appearance(page);
+	await appearance.changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 	for (const combination of COMBINATIONS) {
-		await appearance.changeFromAnotherTab(combination);
+		await appearance.changeFromAnotherTab({ ...combination, trackerSkin });
 		const id = `color-contrast (${combination.theme}, ${combination.colorMode})`;
 		const result = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
 		violations.push(...result.violations.map((v) => ({ ...v, id })));
@@ -58,7 +63,7 @@ async function violatedRules(page, label, selectedCell) {
 			if (nodes.length) violations.push({ ...v, id: `incomplete ${id}`, nodes });
 		}
 	}
-	await appearance.changeFromAnotherTab(COMBINATIONS[0]);
+	await appearance.changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
 	for (const v of violations) {
 		console.log(
 			`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.nodes[0].any[0]?.message ?? v.help}`
@@ -201,11 +206,13 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.expectLevel("core", 0, "done");
 	await days.expectLevel("arms", 1, "planned");
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
+	expect(await violatedRules(page, "tracker-entries-vivid", undefined, "vivid")).toEqual([]);
 
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
 	const selected = "standard-core > .pill__details";
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
+	expect(await violatedRules(page, "tracker-selected-vivid", selected, "vivid")).toEqual([]);
 });
 
 test("A-14: The quick bar's new line, level and note", async ({ page }) => {
