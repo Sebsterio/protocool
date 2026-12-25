@@ -6,6 +6,7 @@ import { App } from "./pages/app.js";
 
 const issue = "https://github.com/Sebsterio/protocool/issues/423";
 const NOT_STARTED = "Protocool hasn't started yet";
+const WAITING = "Close Protocool's other tabs";
 const NO_STORAGE = "Protocool can't open its data";
 
 for (const [what, refuse] of [
@@ -99,9 +100,10 @@ test.describe(() => {
 		);
 		await page.goto("/");
 		const app = new App(page);
-		await expect(app.startProblem(NOT_STARTED)).toBeInViewport({ timeout: 15_000 });
+		await expect(app.startProblem(WAITING)).toBeInViewport({ timeout: 10_000 });
+		await expect(app.startProblem(NOT_STARTED)).toBeHidden();
 		await other.close();
 		await new AccountPage(page).expectChoices();
-		await expect(app.startProblem(NOT_STARTED)).toHaveCount(0);
+		await expect(app.startProblem(WAITING)).toHaveCount(0);
 	});
 });

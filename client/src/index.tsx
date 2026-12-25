@@ -1,6 +1,7 @@
 import { AlertProvider } from "@/contexts/alert";
 import { AuthProvider } from "@/contexts/auth";
 import { startAppearance } from "@/data/appearance";
+import { releaseWhenHidden } from "@/data/release";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
 );
 
 watchInstall();
+releaseWhenHidden();
 startDialogHistory();
 
 // Only a build has one (ADR 0026)

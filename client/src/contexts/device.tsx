@@ -16,18 +16,28 @@ const CLEARED_ELSEWHERE =
 type Generation = string | undefined;
 const UNREADABLE = "unreadable";
 
-/** `unopened` gives what shows instead of the app when the database can't be opened. */
+/** How long the database may take to open before `waiting` shows. */
+export const WAITING_MS = 5000;
+
+/** `unopened` gives what shows instead of the app when the database can't be opened, `waiting` is for when it takes long. */
 export function DeviceBoundary({
 	children,
 	unopened,
+	waiting,
 }: {
 	children: ReactNode;
 	unopened: (error: unknown) => ReactNode;
+	waiting: ReactNode;
 }) {
 	const [generation, setGeneration] = useState<Generation>();
 	const [openError, setOpenError] = useState<unknown>();
+	const [isLate, setIsLate] = useState(false);
 	const { showAlert } = useAlert();
 
+	useEffect(() => {
+		const timer = setTimeout(setIsLate, WAITING_MS, true);
+		return () => clearTimeout(timer);
+	}, []);
 	useEffect(
 		() =>
 			watchDevice(
@@ -55,6 +65,7 @@ export function DeviceBoundary({
 		return () => holdGeneration(undefined);
 	}, [generation, showAlert]);
 
-	if (generation === undefined && openError) return unopened(openError);
-	return generation === undefined ? null : <Fragment key={generation}>{children}</Fragment>;
+	if (generation !== undefined) return <Fragment key={generation}>{children}</Fragment>;
+	if (openError) return unopened(openError);
+	return isLate ? waiting : null;
 }
