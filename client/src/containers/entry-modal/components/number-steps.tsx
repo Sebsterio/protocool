@@ -16,13 +16,15 @@ interface NumberStepsProps {
 	/** The name of the box that the row is for. */
 	label: string;
 	value: Value | undefined;
+	max: number;
 	onStep: (step: number) => void;
 }
 
 /** The row of buttons for the number box that was tapped last (M-31). `useNumberSteps` says which that is. */
-export const NumberSteps = ({ label, value, onStep }: NumberStepsProps) => {
+export const NumberSteps = ({ label, value, max, onStep }: NumberStepsProps) => {
 	const row = useRef<HTMLDivElement>(null);
-	const [hasStepped, setHasStepped] = useState(false);
+	/** The number that the last press made. Typing makes others, which the box itself tells. */
+	const [stepped, setStepped] = useState<number | null>(null);
 	// The second tap of a double tap on the box must not press a button that has just come in under the finger
 	const shownAt = useRef<number>(undefined);
 	useEffect(() => {
@@ -51,7 +53,7 @@ export const NumberSteps = ({ label, value, onStep }: NumberStepsProps) => {
 						onClick={(e) => {
 							const isTooSoon = performance.now() - (shownAt.current ?? 0) < GUARD_MS;
 							if (e.detail && isTooSoon) return; // the keyboard's clicks have no `detail`
-							setHasStepped(true);
+							setStepped(stepValue(value, step, max));
 							onStep(step);
 						}}
 					>
@@ -60,7 +62,7 @@ export const NumberSteps = ({ label, value, onStep }: NumberStepsProps) => {
 				);
 			})}
 			<span className="sr-only" aria-live="polite">
-				{hasStepped && `${label} ${String(value ?? 0)}`}
+				{stepped !== null && stepped === value && `${label} ${stepped}`}
 			</span>
 		</div>
 	);

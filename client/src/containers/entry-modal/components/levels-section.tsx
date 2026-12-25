@@ -178,6 +178,7 @@ export const LevelsSection = ({
 					key={stepped.id}
 					label={stepped.label}
 					value={custom[stepped.id]}
+					max={stepped.max}
 					onStep={(step) => setInput(stepped.id, stepValue(custom[stepped.id], step, stepped.max))}
 				/>
 			)}

@@ -407,3 +407,38 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
 	await context.close();
 });
+
+for (const lines of [1, 2])
+	test(`M-31: on a phone, a box in the entry stays under the finger as its step buttons come, with ${lines} lines`, async ({
+		browser,
+		baseURL,
+		watch,
+	}) => {
+		const context = await browser.newContext({
+			baseURL,
+			hasTouch: true,
+			isMobile: true,
+			viewport: { width: 390, height: 760 },
+		});
+		const page = await context.newPage();
+		watch(page);
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await new TrackerDays(page).open("chest", 0);
+		for (let i = 0; i < lines; i++) await modal.addPlan();
+		const box = modal.metric(lines - 1, "reps");
+		const { x, y, width, height } = await box.boundingBox();
+		const point = [x + width / 2, y + height * 0.7];
+		await page.touchscreen.tap(...point);
+		await expect(modal.stepButton("+1 reps")).toBeVisible();
+		await page.waitForTimeout(700); // the row has scrolled into view, and takes presses
+		expect((await box.boundingBox()).y).toBeCloseTo(y, 0);
+		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+		await page.touchscreen.tap(...point);
+		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await expect(box).toHaveValue("10");
+
+		await page.setViewportSize({ width: 660, height: 360 }); // the phone is turned
+		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+		await context.close();
+	});

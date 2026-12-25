@@ -88,6 +88,11 @@
 		}
 	}
 
+	// `holdPlace` does it
+	.menu__content {
+		overflow-anchor: none;
+	}
+
 	&__footer {
 		display: flex;
 		justify-content: flex-end;
@@ -118,11 +123,6 @@
 
 			&:not([type="checkbox"]) {
 				min-height: 2.75rem;
-				appearance: textfield; // the browser's arrows take the room of a digit
-
-				&::-webkit-inner-spin-button {
-					appearance: none;
-				}
 			}
 		}
 

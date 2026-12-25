@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, MouseEvent, PointerEvent } from "react";
 import { flushSync } from "react-dom";
+
+import { holdPlace } from "./keep-in-place";
 
 /** The attribute that marks a number box, with its id (`Input` renders it from `data`). */
 const MARK = "number";
@@ -14,8 +16,11 @@ const isBox = (element: unknown): element is HTMLInputElement =>
  */
 export function useNumberSteps() {
 	const [active, setActive] = useState<{ id: string; hasKeyboard: boolean } | null>(null);
-	/** The press under way: whether its box had the focus before, and whether a finger or a pen makes it. */
-	const press = useRef({ isSecond: false, isTouch: false });
+	/**
+	 * The press under way: whether its box had the focus before, and whether a finger or a pen makes it. Null for a click
+	 * that no pointer made, such as a screen reader's.
+	 */
+	const press = useRef<{ isSecond: boolean; isTouch: boolean } | null>(null);
 	const isRefocusing = useRef(false);
 	const cancelLeave = useRef<() => void>(undefined);
 	useEffect(() => () => cancelLeave.current?.(), []);
@@ -48,8 +53,22 @@ export function useNumberSteps() {
 		};
 	};
 
+	// The row that comes or goes moves the box that has the focus, in this group or in the next one
+	const activeId = active?.id ?? null;
+	const restorePlace = useRef<() => void>(undefined);
+	useLayoutEffect(() => {
+		if (activeId === null) return;
+		restorePlace.current?.();
+		restorePlace.current = undefined;
+		return () => {
+			// Runs before the row is removed, and the microtask after it, still before the next paint
+			const box = document.activeElement;
+			if (isBox(box)) queueMicrotask(holdPlace(box));
+		};
+	}, [activeId]);
+
 	return {
-		activeId: active?.id ?? null,
+		activeId,
 		box: (id: string) => ({
 			data: mark(id),
 			// "none" keeps the on-screen keyboard away until the second tap. A physical keyboard types in the box anyway
@@ -66,6 +85,7 @@ export function useNumberSteps() {
 				if (isRefocusing.current || !isBox(target)) return;
 				cancelLeave.current?.();
 				const id = target.dataset[MARK] ?? "";
+				restorePlace.current = holdPlace(target);
 				setActive((last) => (last?.id === id ? last : { id, hasKeyboard: false }));
 			},
 			onBlur: ({ relatedTarget, currentTarget }: FocusEvent) => {
@@ -77,8 +97,10 @@ export function useNumberSteps() {
 				if (!isKept) leave();
 			},
 			onClick: ({ target }: MouseEvent) => {
-				const { isSecond, isTouch } = press.current;
-				if (!isBox(target) || !isSecond || !isTouch || active?.hasKeyboard) return;
+				if (!isBox(target)) return;
+				const { isSecond, isTouch } = press.current ?? { isSecond: true, isTouch: true };
+				press.current = null;
+				if (!isSecond || !isTouch || active?.hasKeyboard) return;
 				// The browser looks at the mode only as the box gets the focus, and opens the keyboard only during a tap
 				flushSync(() => setActive({ id: target.dataset[MARK] ?? "", hasKeyboard: true }));
 				isRefocusing.current = true;

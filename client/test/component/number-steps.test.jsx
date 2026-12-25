@@ -1,6 +1,6 @@
 // The step buttons for number boxes (spec: tracker.md, M-31). The bar's height and real taps: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -96,7 +96,7 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 	});
 
-	it("M-31: a physical keyboard types at once, reaches the buttons, and leaving takes the row away", async () => {
+	it("M-31: a physical keyboard types at once, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await user.click(box(0, "reps"));
 		await user.keyboard("2");
@@ -106,11 +106,21 @@ describe("The step buttons for numbers", () => {
 		expect(rows()).toHaveLength(0);
 		await user.tab({ shift: true });
 		expect(rows()).toHaveLength(1);
-		step("+1 kg").focus();
-		await user.keyboard("{Enter}");
+		await user.click(step("+1 kg"));
 		expect(box(0, "kg")).toHaveValue(999);
 		expect(rows()).toHaveLength(1);
 		expect(screen.getByText("kg 999")).toHaveAttribute("aria-live", "polite");
+		await user.clear(box(0, "kg"));
+		expect(screen.queryByText(/^kg \d/)).toBeNull(); // only what a button made
+	});
+
+	it("M-31: a click that no pointer made, as from a screen reader, opens the keyboard at once", async () => {
+		const { box } = await openLines([LINE]);
+		act(() => box(0, "reps").focus());
+		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
+		fireEvent.click(box(0, "reps"));
+		expect(box(0, "reps")).toHaveAttribute("inputmode", "numeric");
+		expect(box(0, "reps")).toHaveFocus();
 	});
 
 	it("M-31: the row stays until a press elsewhere has ended, so that nothing moves under it", async () => {

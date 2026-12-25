@@ -86,6 +86,7 @@ export const LineSteps = ({
 			key={metric.id}
 			label={metric.label}
 			value={row.inputs[metric.id]}
+			max={MAX_VALUE}
 			onStep={(step) =>
 				onChange((r) => {
 					const value = stepValue(r.inputs[metric.id], step, MAX_VALUE);
