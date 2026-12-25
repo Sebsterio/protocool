@@ -250,6 +250,33 @@ for (const [width, count, fits] of [
 	});
 }
 
+for (const [width, name, fromRight] of [
+	[390, "the sync status", 42],
+	[1280, "a cell", 0],
+])
+	test(`Q-14: the second tap of a double tap on Close doesn't press ${name} under it, ${width} px wide`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height: 600 });
+		await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
+		await openAsGuest(page);
+		await tracker.selectToday("chest");
+		await page.waitForTimeout(700); // the bar takes presses by then
+		const close = await tracker.quickButton("Close").boundingBox();
+		const x = fromRight ? width - fromRight : close.x + close.width / 2;
+		expect(x).toBeGreaterThan(close.x);
+		const y = close.y + close.height / 2;
+		await page.mouse.dblclick(x, y);
+		await page.waitForTimeout(500);
+		await expect(tracker.quickBar).toHaveCount(0);
+		await tracker.expectNoneSelected();
+		await expect(tracker.syncPanel).toBeHidden();
+		// It is only for a moment
+		await page.mouse.click(x, y);
+		await expect(fromRight ? tracker.syncPanel : tracker.quickBar).toBeVisible();
+	});
+
 test("Q-14: on a phone, Close is where the finger is after a quick action", async ({ page }) => {
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);

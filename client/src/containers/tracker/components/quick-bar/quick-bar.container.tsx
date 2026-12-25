@@ -4,6 +4,7 @@ import type { CellRef, TransferKind } from "@/contexts/modal";
 import { deleteEntry, updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
+import { useEffect } from "react";
 
 import { dayFrom, deletedSummary } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
@@ -47,6 +48,10 @@ const QuickBarContainer = ({
 	const { isPending, commit } = write;
 	const today = useToday();
 	const isWide = useIsWide();
+	useEffect(() => {
+		// There is no second view on a wide screen, such as a phone that was turned (Q-6)
+		if (isWide && view === "more") setView("actions");
+	}, [isWide, view, setView]);
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
 	const entries = useDayEntries(date);
 	const entry = entries?.find((e) => e.targetId === targetId);

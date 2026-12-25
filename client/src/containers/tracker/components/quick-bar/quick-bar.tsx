@@ -30,7 +30,7 @@ interface ActionProps {
 	isPinned?: boolean;
 	/** The view that the action opens, which gives the focus back to it. */
 	opens?: QuickView;
-	onPress: () => void;
+	onPress: (e: MouseEvent) => void;
 }
 
 // On a narrow screen the row scrolls, and the browser leaves an action that is only partly in view where it is. Not for a
@@ -44,6 +44,18 @@ const revealAction = (e: FocusEvent<HTMLButtonElement>) => {
 	if (pinned === action) return;
 	const end = pinned?.getBoundingClientRect().left ?? view.right;
 	row.scrollLeft += scrollDistance(box.left, box.right, view.left, end);
+};
+
+/** After a tap that closes the bar, the second tap of a double tap would press the cell or the sync status under it. */
+const dropClicksIn = (area: DOMRect) => {
+	const drop = (e: globalThis.MouseEvent) => {
+		const { clientX: x, clientY: y } = e;
+		if (!e.detail || x < area.left || x >= area.right || y < area.top || y >= area.bottom) return;
+		e.preventDefault();
+		e.stopPropagation();
+	};
+	window.addEventListener("click", drop, true);
+	setTimeout(() => window.removeEventListener("click", drop, true), DOUBLE_PRESS_MS);
 };
 
 /** Matches nothing in the bar. */
@@ -203,9 +215,9 @@ const QuickBar = ({
 	const lastCell = useRef(cellName);
 	const toFocus = useRef<string | null>(null);
 	// A press function can open the note too (T-20). The focus then goes back to the cell
-	const isOpenedHere = useRef(false);
+	const openedHere = useRef<QuickView | null>(null);
 	const open = (next: QuickView) => {
-		isOpenedHere.current = true;
+		openedHere.current = next;
 		setView(next);
 	};
 	useLayoutEffect(() => {
@@ -214,14 +226,15 @@ const QuickBar = ({
 			lastCell.current = cellName;
 			lastView.current = view;
 			toFocus.current = null;
-			isOpenedHere.current = false;
+			openedHere.current = null;
 		}
 		if (isPending) return;
 		if (lastView.current !== view) {
 			if (view !== "actions") toFocus.current = "button";
 			else {
-				toFocus.current = isOpenedHere.current ? `[data-opens=${lastView.current}]` : NO_CONTROL;
-				isOpenedHere.current = false;
+				toFocus.current =
+					openedHere.current === lastView.current ? `[data-opens=${lastView.current}]` : NO_CONTROL;
+				openedHere.current = null;
 			}
 			lastView.current = view;
 		}
@@ -307,7 +320,8 @@ const QuickBar = ({
 								icon="close"
 								label="Close"
 								isPinned
-								onPress={() => {
+								onPress={(e) => {
+									if (e.detail && root.current) dropClicksIn(root.current.getBoundingClientRect());
 									focusCell();
 									close();
 								}}

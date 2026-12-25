@@ -391,6 +391,17 @@ describe("The quick bar", () => {
 			expect(names()).toEqual(MAIN);
 		});
 
+		it("Q-6: a phone that is turned to a wide screen leaves the second view", async () => {
+			const { container, user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+			await user.click(button("More"));
+			act(() => {
+				globalThis.innerWidth = 800;
+				globalThis.dispatchEvent(new Event("resize"));
+			});
+			expect(names()).toEqual(["Clear", "Move", "Duplicate", ...MAIN.slice(1)]);
+			expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
+		});
+
 		it("Q-6, D-7: Duplicate in the second view starts the pick, and the bar returns with its first view", async () => {
 			const { container, user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
 			await user.click(button("More"));
