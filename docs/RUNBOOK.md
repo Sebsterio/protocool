@@ -21,9 +21,9 @@ Nothing checks from outside whether the app answers: `scripts/setup-gcp.sh` crea
 hand: `gcloud run jobs execute backup --project=<project> --region=europe-west1 --wait`. If it works, check that Cloud
 Scheduler's job `backup` isn't paused. Backups are deleted after 30 days, so don't leave it.
 
-**"Logical Size" from Atlas:** the free database is getting full. When it is, every write fails, so nobody can sign up or
-sync; what people enter stays on their devices. See in Atlas (Collections) which collection grows and whether one account
-causes it. If the growth is real use, the way out is a larger cluster, which costs money.
+**"Logical Size" from Atlas:** the free database is getting full. When it is, every write fails, so nobody can sign
+up, log in or sync; what people enter stays on their devices. See in Atlas (Collections) which collection grows. The
+accounts that hold the most: `db.syncCounters.find().sort({ bytes: -1 }).limit(10)`. If the growth is real use, the way out is a larger cluster, which costs money.
 
 ## Take down a published protocol
 v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
