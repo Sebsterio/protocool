@@ -1,7 +1,7 @@
 import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
 import { ApiError, isApiError } from "@/api/call";
 import { ACCOUNT_HEADER } from "@app/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 // fetch stub; Better Auth's client calls the global fetch. Calls are read back as {path, method, body}.
 const stub = (response) => {
@@ -143,6 +143,26 @@ describe("auth wrapper", () => {
 			await vi.waitFor(() => expect(paths(requests)).toEqual(["sign-in/email", "get-session"]));
 			requests[1].answer(Response.json(null));
 			expect(await lookup).toBeNull();
+		});
+
+		it("one that starts meanwhile waits 30 seconds for a sign-in that hangs, and is made again if it succeeds", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			onTestFinished(() => void vi.useRealTimers());
+			const requests = holdRequests();
+			const started = signIn(credentials);
+			const lookup = getSession();
+			await vi.advanceTimersByTimeAsync(29_900);
+			expect(paths(requests)).toEqual(["sign-in/email"]);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(paths(requests)).toEqual(["sign-in/email", "get-session"]);
+
+			requests[0].answer(Response.json(session));
+			await started;
+			await vi.advanceTimersByTimeAsync(0);
+			expect(requests[1].signal.aborted).toBe(true);
+			expect(paths(requests)).toEqual(["sign-in/email", "get-session", "get-session"]);
+			requests[2].answer(Response.json(session));
+			expect(await lookup).toEqual({ id: "u1", name: "Ann" });
 		});
 	});
 

@@ -72,8 +72,13 @@ const OVERTAKEN = new Error("A sign-in has started since");
  * hangs.
  */
 function startSession<T>(request: () => Promise<T>): Promise<T> {
-	for (const lookup of lookups) lookup.abort(OVERTAKEN);
+	const overtake = () => {
+		for (const lookup of lookups) lookup.abort(OVERTAKEN);
+	};
+	overtake();
 	const run = request();
+	// Again once it has succeeded: one that is out by then was sent with the old cookie, after the time ran out below
+	run.then(overtake, () => undefined);
 	const done: Promise<void> = settled(run, SESSION_TIMEOUT_MS).then(() => {
 		if (starting === done) starting = null;
 	});

@@ -13,7 +13,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
 import { useEffect, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import Account from "@/containers/account";
 
@@ -884,6 +884,68 @@ describe("a start while the server can't be reached", () => {
 			);
 		}
 	);
+
+	describe("#345: a log in while a lookup is out", () => {
+		/** Logs in with a lookup out, which is made again after the sign-in's answer. Returns every alert there was. */
+		const logIn = async (answer, sessionUser) => {
+			await startAccount();
+			await userData();
+			await start();
+			const alerts = [];
+			const seen = new globalThis.MutationObserver(() => {
+				const text = globalThis.document.getElementById("alert")?.textContent;
+				if (text && text !== alerts.at(-1)) alerts.push(text);
+			});
+			seen.observe(globalThis.document.body, {
+				childList: true,
+				subtree: true,
+				characterData: true,
+			});
+			onTestFinished(() => seen.disconnect());
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "b@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			let asked = 0;
+			server.use(
+				http.get("*/api/auth/get-session", async () => {
+					asked++;
+					if (asked === 1) await delay("infinite");
+					return HttpResponse.json(
+						sessionUser ? { user: sessionUser, session: { id: "s2" } } : null
+					);
+				}),
+				http.post("*/api/auth/sign-in/email", answer)
+			);
+			globalThis.dispatchEvent(new Event("online"));
+			await waitFor(() => expect(asked).toBe(1));
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await waitFor(() => expect(asked).toBeGreaterThan(1));
+			return alerts;
+		};
+
+		it("that fails says why, and not that the session has ended", async () => {
+			const alerts = await logIn(
+				() => HttpResponse.json({ message: "Invalid email or password" }, { status: 401 }),
+				null
+			);
+			await flushIo();
+			expect(await screen.findByText("Invalid email or password")).toBeVisible();
+			expect(alerts).toEqual([expect.stringMatching(/^Invalid email or password/)]);
+		});
+
+		it("to another account doesn't say that the tab has stopped syncing", async () => {
+			vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+			const bob = { id: "u2", name: "Bob" };
+			routeSync();
+			const alerts = await logIn(
+				() => HttpResponse.json({ user: { ...bob, email: "b@example.com" }, token: "t" }),
+				bob
+			);
+			expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			await flushIo();
+			expect(alerts).toEqual([]);
+		});
+	});
 
 	it("#225: signs in once the browser is back online, also while an earlier lookup hangs", async () => {
 		await startAccount();
