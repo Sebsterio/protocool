@@ -13,7 +13,7 @@ import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
 import type { ClearResult } from "@/data/empty-tables.ts";
-import { hasGuestStarter } from "@/data/guest-starter.ts";
+import { isJoining } from "@/data/guest-data.ts";
 import { getMode, getPosition, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import {
@@ -26,7 +26,7 @@ import {
 	setAfterWrite,
 } from "@/data/sync-store.ts";
 import { SYNC_LIMITS, sync } from "@app/shared";
-import type { Change } from "@app/shared";
+import type { Change, PulledChange } from "@app/shared";
 import { useSyncExternalStore } from "react";
 
 import { heldEntries, lockEntry } from "./entry-locks.ts";
@@ -309,8 +309,7 @@ const MAX_RESTARTS = 2;
 
 async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<void> {
 	try {
-		// The account's own starter protocol first, or the guest's would replace it
-		if (await hasGuestStarter()) await pull(run);
+		if (await isJoining()) await pullAll(run);
 		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
 	} catch (error) {
@@ -419,6 +418,29 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 }
 
 // --- Pull ----------------------------------------------------------------------------------------------------------
+
+/**
+ * The first sync of a guest's data: gets everything the account has, and stores it in one go. Whatever stops it, the next
+ * run starts it over.
+ */
+async function pullAll(run: Run) {
+	const position = await getPosition();
+	const changes: PulledChange[] = [];
+	let cursor = 0;
+	for (;;) {
+		await assertAccount(run);
+		const response = await call(sync, {
+			account: run.accountId,
+			body: { cursor, changes: [] },
+			signal: run.signal(),
+		});
+		changes.push(...response.changes);
+		cursor = response.cursor;
+		// Another tab may have done it meanwhile
+		if (!(await isJoining())) return;
+		if (!response.more) return applyResponse(run.device, { ...response, changes }, [], position);
+	}
+}
 
 async function pull(run: Run) {
 	for (;;) {

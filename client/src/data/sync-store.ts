@@ -7,7 +7,7 @@ import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/sh
 import { db, outboxKey } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
-import { settleGuestStarterIn } from "./guest-starter.ts";
+import { isJoining, settleGuestDataIn } from "./guest-data.ts";
 import { startOverIn } from "./local-data.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
 import type { Position } from "./meta.ts";
@@ -79,6 +79,8 @@ export async function clearRejectedMarks() {
  *
  * `sentFrom`: the position the request was sent with. When the answer comes from a restored server, nothing of it is
  * applied: everything is queued again, and this throws `ServerRestored`, also when another tab has done so meanwhile.
+ *
+ * While a guest's data joins (`isJoining`), the first response has to hold everything the account has.
  */
 export async function applyResponse(
 	device: Device,
@@ -115,7 +117,10 @@ export async function applyResponse(
 		}
 
 		// Before the clock is read: it writes records of its own
-		const isPulledAgain = await settleGuestStarterIn(db, response.changes, !response.more);
+		if (await isJoining(db)) {
+			await settleGuestDataIn(db, response.changes);
+			await setMeta("isJoining", false, db);
+		}
 
 		const node = await nodeIn(db);
 		let clock = (await getMeta("clock", db)) ?? null;
@@ -132,7 +137,7 @@ export async function applyResponse(
 		if (clock) await setMeta("clock", clock, db);
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
-		await setMeta("cursor", isPulledAgain ? 0 : response.cursor, db);
+		await setMeta("cursor", response.cursor, db);
 		return false;
 	});
 	// Outside the transaction, which an error would undo
