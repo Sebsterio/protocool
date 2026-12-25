@@ -1609,6 +1609,35 @@ describe("a push is one transaction", () => {
 		expect(retry.body.changes.map((c) => c.rev)).toEqual([2, 3, 4]);
 	});
 
+	it("#423: a transaction that runs again answers for its last run only", async () => {
+		const user = await registerUser();
+		const d = createDevice(user, { now: at(0) });
+		const stale = settingsChange(d.stamp());
+		await pushOnly(user, [settingsChange(d.stamp())]);
+		const changes = [stale, entryChange(day(0), TARGET, d.stamp())];
+
+		// The first commit loses against another write, so the driver starts the transaction over
+		const { ClientSession } = mongoose.mongo;
+		const conflict = new mongoose.mongo.MongoServerError({ message: "forced conflict", code: 112 });
+		conflict.addErrorLabel("TransientTransactionError");
+		const commit = vi
+			.spyOn(ClientSession.prototype, "commitTransaction")
+			.mockImplementationOnce(async function () {
+				await this.abortTransaction();
+				throw conflict;
+			});
+		let res;
+		try {
+			res = await post(user, { cursor: 0, changes });
+			expect(commit.mock.calls.length).toBeGreaterThanOrEqual(2);
+		} finally {
+			commit.mockRestore();
+		}
+		expect(res.status).toBe(200);
+		expect(res.body.accepted).toEqual([refOf(changes[1])]);
+		expect(res.body.ignored).toEqual([refOf(stale)]);
+	});
+
 	it("a failure on a new user's first push leaves no counter behind", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
