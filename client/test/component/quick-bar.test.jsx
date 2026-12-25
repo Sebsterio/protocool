@@ -142,7 +142,7 @@ describe("The quick bar", () => {
 		expect(within(bar()).queryByRole("button", { name: "Back" })).toBeNull();
 		await act(async () => release());
 		await waitFor(() => expect(button("Back")).toHaveFocus());
-		expect(button("Clear level")).toBeVisible();
+		expect(button("None")).toBeVisible();
 		spy.mockRestore();
 	});
 
@@ -228,7 +228,7 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Level")).toHaveFocus());
 	});
 
-	it("Q-8, M-14, M-15: Level has Custom and Clear level, and Back changes nothing", async () => {
+	it("Q-8, M-14, M-15: Level has Custom and None, and Back changes nothing", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL, notes: "kept" }]]);
 		const before = await entryRecords();
 		await user.click(button("Level"));
@@ -252,8 +252,8 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Level")).toBeVisible());
 		await user.click(button("Level"));
 		// A custom level opens in Custom
-		await user.click(button("Discard custom level"));
-		await user.click(button("Clear level"));
+		await user.click(button("Custom (done)"));
+		await user.click(button("None"));
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
 	});
 

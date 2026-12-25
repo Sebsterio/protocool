@@ -1,0 +1,33 @@
+@use "@/style/library" as *;
+
+.number-with-arrows {
+	position: relative; // for the text that only assistive technology gets
+	display: flex;
+	align-items: flex-end; // the arrows beside the box, under its label's line
+
+	&__arrow {
+		flex: none;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		width: 1.75rem; // both boxes and Custom fit a 360 px wide phone
+		min-width: 0;
+		min-height: 2.25rem;
+		margin-bottom: 2px; // as the input's padding
+		padding: 0;
+		touch-action: manipulation; // quick taps don't zoom
+
+		@include min-width("s") {
+			width: 2.25rem;
+		}
+	}
+
+	.input {
+		flex: none;
+		width: 2.75rem;
+	}
+
+	.input input {
+		text-align: center;
+	}
+}

@@ -96,11 +96,7 @@ interface LevelViewProps {
 // The modal's level row without its switch (Q-8)
 const LevelView = ({ target, day, level, setLevel, onBack }: LevelViewProps) => {
 	const done = doneOn(day, true);
-	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = useLevelDraft(
-		target,
-		level,
-		done
-	);
+	const { known, custom, setCustom, pressCustom } = useLevelDraft(target, level, done);
 	return (
 		<>
 			<Button compact aria-label="Back" handler={onBack}>
@@ -108,15 +104,9 @@ const LevelView = ({ target, day, level, setLevel, onBack }: LevelViewProps) => 
 			</Button>
 			<LevelsSection
 				{...{ target, day, level, known, custom, setCustom, done }}
-				onTap={setLevel}
-				onCustom={() =>
-					pressCustom(() => {
-						const next = customLevel();
-						if (next) setLevel(next);
-						else onBack(); // both inputs were emptied
-					})
-				}
-				onDiscard={discardCustom}
+				// None without a level has nothing to store
+				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
+				onCustom={() => pressCustom(setLevel)}
 			/>
 		</>
 	);

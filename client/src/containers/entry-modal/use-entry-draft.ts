@@ -39,7 +39,7 @@ interface Question {
 	next: Next;
 	/** What had the focus before the save, which can block it. */
 	opener: Element | null;
-	/** The level that was tapped, or null from Clear level: it closes the modal (M-12). */
+	/** The level that was tapped, or null from None: it closes the modal (M-12). */
 	level?: EntryLevel | null;
 }
 /** An edited part that holds another version than expected (M-24). */
@@ -249,7 +249,7 @@ export function useEntryDraft({
 				clearFailure();
 				// Every edited part, also one that was stored: it may have changed elsewhere just now
 				const before = latest.current;
-				// Not in the draft unless it is stored, so that × can still discard it after a failure (M-15)
+				// Not in the draft unless it is stored, so that a failure leaves it in the inputs, to change or to try again (M-15)
 				if (typed) latest.current = editPart(before, "level", { level: typed });
 				const conflicts = await write(latest.current.edited).catch((error: unknown) => {
 					latest.current = before;
@@ -276,7 +276,7 @@ export function useEntryDraft({
 		if (!latest.current.edited.size && !typed) return finish(next);
 		void commit(() => saveAndFinish(origin, { typed }));
 	};
-	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from Clear level. */
+	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from None. */
 	const close = (next: Next = "close", level?: EntryLevel | null) =>
 		// The focus before the save: it disables the modal, and the control loses it
 		begin({ next, level, opener: document.activeElement });
@@ -348,6 +348,8 @@ export function useEntryDraft({
 		setNotes: (text: string) => edit("notes", { notes: cleanNotes(text) }, true),
 		setRows: (update: (rows: Row[]) => Row[], isTyped: boolean) =>
 			edit("details", { rows: update(latest.current.rows) }, isTyped),
+		/** Custom's button (M-15). A tap on a level closes the modal instead. */
+		setLevel: (level: EntryLevel) => edit("level", { level }, false),
 		/** The user has left a field. A save that failed isn't tried again before the next edit. */
 		leaveField: () => {
 			if (timer.current !== undefined) store();

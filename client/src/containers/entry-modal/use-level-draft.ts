@@ -34,14 +34,15 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 		custom,
 		setCustom,
 		customLevel,
-		/** Custom's button: `save` when its inputs changed, or else it shows or hides them. */
-		pressCustom: (save: () => void) => {
-			if (custom.open && changed) save();
-			else setCustom({ ...custom, open: !custom.open });
+		/** Custom's button: shows the inputs, or hides them, after `save` when they hold another level (M-15). */
+		pressCustom: (save: (level: EntryLevel) => void) => {
+			const next = customLevel();
+			// Two emptied inputs go back to the stored level
+			setCustom({ ...customInputs(target, next ?? level), open: !custom.open });
+			if (next) save(next);
 		},
 		/** Another level was tapped, or this one marked done: what was typed in the inputs goes (M-23). */
 		followTap: (tapped: EntryLevel | null) => setCustom(customInputs(target, tapped)),
-		discardCustom: () => setCustom({ ...customInputs(target, level), open: false }),
 	};
 }
 
