@@ -1243,7 +1243,31 @@ describe("a start while the server can't be reached", () => {
 		expect(seen).not.toContain("GET /api/auth/get-session"); // there is nothing left to find out
 	});
 
-	it("#225, A-6: a guest's start asks once, and never says that a session has ended", async () => {
+	it("A-6, #423: guest mode chosen in another tab during the start holds, and the data goes to no account", async () => {
+		const late = Promise.withResolvers();
+		const asked = vi.fn();
+		void renderAt(Account, { url: "/account" });
+		server.use(
+			http.get("*/api/auth/get-session", async () => {
+				asked();
+				await late.promise;
+				return HttpResponse.json({ user, session: { id: "s2" } });
+			})
+		);
+		const seen = record();
+		await waitFor(() => expect(asked).toHaveBeenCalled());
+		await setMode("guest");
+		await act(async () => {
+			late.resolve();
+			await flushIo();
+		});
+		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		expect(await getMode()).toBe("guest");
+		expect(await getMeta("accountId")).toBeUndefined();
+		expect(seen).not.toContain("POST /api/sync");
+	});
+
+	it("#225, A-6: a guest's start never says that a session has ended", async () => {
 		await startGuest();
 		await start();
 		const seen = record();

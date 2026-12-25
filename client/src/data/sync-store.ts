@@ -203,7 +203,8 @@ function isCut(stored: Hlc, sent: Hlc): boolean {
  *
  * `answered`: the server has compared this device's version of these with its own, and what comes is the winner. It replaces
  * the local version whatever the stamps say: the server may have stored ours under an earlier stamp, which another device's
- * change can beat although it looks older than ours here (#135).
+ * change can beat although it looks older than ours here (#135). The server reads a page from one snapshot, so it holds a
+ * record once.
  */
 async function applyPulledChanges(changes: PulledChange[], answered: ReadonlySet<string>) {
 	const pendings = await pendingOf(changes);
@@ -213,8 +214,8 @@ async function applyPulledChanges(changes: PulledChange[], answered: ReadonlySet
 	for (const change of changes) {
 		const key = outboxKey(change.type, change.id);
 		const pending = pendings.get(key);
-		if (pending && pending.hlc >= change.hlc) continue; // ours is newer and will be pushed
 		const local = records.get(key);
+		if (pending && local && pending.hlc >= change.hlc) continue; // ours is newer and will be pushed
 		const row = winnerOf(change, local, answered.has(key));
 		if (!row) continue;
 		// The pulled change replaces the record, so a pending (older) local change of it is obsolete
