@@ -12,6 +12,7 @@
 	&:focus {
 		outline: none;
 	}
+
 	&:focus &__input {
 		outline: 2px solid var(--color-focus);
 	}
