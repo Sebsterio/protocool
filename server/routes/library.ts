@@ -3,6 +3,8 @@ import {
 	endpoints,
 	isFullLibraryPage,
 	isReadableName,
+	isTooLargeToPublish,
+	publishedPart,
 } from "@app/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
@@ -113,10 +115,13 @@ export function register(route: Route, logger: Logger): void {
 				"bad_request",
 				"The protocol's name must have visible characters, and none that turn the text around"
 			);
-		// Hidden targets aren't published (P-31), and the copy has no `hidden` key.
-		const targets = protocol.targets
-			.filter((target) => !target.hidden)
-			.map(({ hidden: _hidden, ...target }) => target);
+		// Here and not in the contract, whose refusals have no message of their own: an app from before the limit shows it
+		if (isTooLargeToPublish(protocol))
+			throw new HttpError(
+				400,
+				"bad_request",
+				"This protocol is too large to publish. Shorten its descriptions, or hide or delete some targets."
+			);
 		const authorId = new mongoose.Types.ObjectId(user.id);
 		await mongoose.connection.transaction(async (session) => {
 			const limits = await lockOwner(authorId, session);
@@ -127,10 +132,7 @@ export function register(route: Route, logger: Logger): void {
 						id,
 						authorId,
 						author: user.name,
-						name: protocol.name,
-						description: protocol.description,
-						targets,
-						sources: protocol.sources,
+						...publishedPart(protocol),
 						allowRepublish,
 						publishedAt: new Date(),
 					},

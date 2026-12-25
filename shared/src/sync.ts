@@ -193,6 +193,25 @@ export const ProtocolData = z
 	.refine(hasUniqueTargets, uniqueTargets);
 export type ProtocolData = z.infer<typeof ProtocolData>;
 
+/** What publishing copies of a protocol: everything but its hidden targets (P-22, P-31). */
+export const publishedPart = ({ name, description, targets, sources }: ProtocolData) => ({
+	name,
+	description,
+	targets: targets
+		.filter((target) => !target.hidden)
+		.map(({ hidden: _hidden, ...target }) => target),
+	sources,
+});
+
+/**
+ * A published protocol takes at most this many characters as JSON (P-31). The starter takes about 4,500, and one of 20 targets
+ * with 4 levels and descriptions of 400 characters about 25,000.
+ */
+export const MAX_PUBLISHED_CHARACTERS = 40_000;
+
+export const isTooLargeToPublish = (protocol: ProtocolData): boolean =>
+	JSON.stringify(publishedPart(protocol)).length > MAX_PUBLISHED_CHARACTERS;
+
 /**
  * A target that left its protocol while its entries were kept (ADR 0039): the target as it was, hidden or not, and the
  * protocol it was in. The statistics need it to name the entries.

@@ -50,7 +50,7 @@ export const listLibrary = endpoint({
 /**
  * The published copy gets a new id (target ids are kept); the author is the session user's name. The server publishes
  * only the visible targets (P-31) and the sources as sent. A protocol with no visible target (P-31) or with a source
- * that disallows republishing (P-32) is refused (400).
+ * that disallows republishing (P-32) is refused (400), and so is one that is too large (P-31), by the handler, whose message the user sees.
  */
 export const publishToLibrary = endpoint({
 	method: "POST",

@@ -136,6 +136,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   sources are P-14's)* The app asks for confirmation first, because publishing can't be taken back, and says when
   unsaved edits won't be in the copy. *(derived)* The description may be empty. *(today)* A protocol with no visible
   target can't be published: the server refuses it (user, 2026-12-12), and the editor disables Publish, with the reason.
+  A published protocol takes at most 40,000 characters, counted as JSON without its hidden targets (user, 2026-12-25).
+  Beyond that, Publish is disabled too, with the reason.
   When publishing fails, the editor shows the server's message as an alert and offers Publish again. *(today)* An
   account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)* When the server
   doesn't answer, the app says that the copy may or may not be published. The protocol's name must have visible characters,

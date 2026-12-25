@@ -5,7 +5,7 @@ import type { ProtocolChanges } from "@/data/protocol-edits";
 import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
-import { DATA_LIMITS } from "@app/shared";
+import { DATA_LIMITS, isTooLargeToPublish } from "@app/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -39,12 +39,15 @@ interface Edit {
 }
 
 /** Why the server would refuse to publish the protocol (P-31, P-32); null when it wouldn't. */
-const publishProblem = ({ targets, sources }: SavedProtocol) => {
+const publishProblem = (protocol: SavedProtocol) => {
+	const { targets, sources } = protocol;
 	const closed = sources.find((source) => !source.allowRepublish);
 	if (closed)
 		return `You can't publish this protocol: ${closed.author} doesn't allow others to republish "${closed.name}".`;
 	if (targets.every((target) => target.hidden))
 		return "You can't publish this protocol: it has no visible target.";
+	if (isTooLargeToPublish(protocol))
+		return "You can't publish this protocol: it is too large. Shorten its descriptions, or hide or delete some targets.";
 	return null;
 };
 
