@@ -43,8 +43,8 @@ jobs:
         run: ./gitleaks git --redact --no-banner --verbose .
 
   # Decides whether the heavy jobs run, and reads the Playwright version for the e2e job's container image. A pull
-  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, image, lint and typecheck; pushes to
-  # main run them all.
+  # request that changes only docs (`*.md`, `docs/**`) skips install-build, test, e2e, image, lint, typecheck and lighthouse;
+  # pushes to main run them all, except lighthouse.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -360,13 +360,74 @@ jobs:
           node --test .claude/hooks/guard.test.mjs
           node --test .claude/skills/codex/run.test.mjs
 
+  # Lighthouse on the pull request's preview (lighthouserc.cjs, ADR 0031). preview.yml deploys the preview and then posts its
+  # URL with the commit, which this job waits for; a preview that fails to deploy fails this job. A fork's pull request gets
+  # no preview, and neither does a push to main.
+  lighthouse:
+    name: lighthouse
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      checks: read # to see a failed deploy
+      pull-requests: read # to read the URL
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Wait for the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The newest deploy of this commit decides: a reopened pull request still has the comment of its removed preview. The
+          # run that removes a preview leaves a skipped `deploy`.
+          for _ in $(seq 90); do
+            deploy=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=deploy&per_page=100" \
+              --jq '.check_runs | max_by(.id).conclusion // empty') || deploy=""
+            case "$deploy" in
+              ""|skipped) ;;
+              success)
+                url=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[]
+                  | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"(at $SHA)\"))) | .body
+                  | capture(\"Preview:\\\\*\\\\* (?<url>https://[a-z0-9.-]+)\").url] | last // empty") || url=""
+                if [ -n "$url" ]; then echo "BASE_URL=$url" >> "$GITHUB_ENV"; echo "$url"; exit 0; fi ;;
+              *) echo "::error::The preview's deploy: $deploy. Rerun it, then this job."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::No preview of $SHA after 15 minutes"
+          exit 1
+      - name: Lighthouse
+        run: npm run test:lighthouse
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: .lighthouseci/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The only required check in the ruleset. Add every new job to `needs`, never to the ruleset. The exception is `publish`,
   # which comes after it. A job counts as passed when it succeeded, or when it was skipped because the changes job found
-  # a docs-only pull request. Any failure, cancellation, or other skip fails.
+  # a docs-only pull request. `lighthouse` may also be skipped where there is no preview: on main, and for a fork. Any
+  # failure, cancellation, or other skip fails.
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [changes, gitleaks, install-build, test, e2e, image, lint, typecheck, test-guard, hooks]
+    needs: [changes, gitleaks, install-build, test, e2e, image, lint, typecheck, test-guard, hooks, lighthouse]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -374,6 +435,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           CODE: ${{ needs.changes.outputs.code }}
+          PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           echo "code changed: ${CODE:-unknown}"
           fail=0
@@ -381,7 +443,10 @@ jobs:
             r=$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')
             ok=no
             [ "$r" = "success" ] && ok=yes
-            case "$job" in install-build|test|e2e|image|lint|typecheck) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;; esac
+            case "$job" in
+              install-build|test|e2e|image|lint|typecheck) [ "$r" = "skipped" ] && [ "$CODE" = "false" ] && ok=yes;;
+              lighthouse) [ "$r" = "skipped" ] && { [ "$CODE" = "false" ] || [ "$PREVIEW" = "false" ]; } && ok=yes;;
+            esac
             echo "$job: $r ($ok)"
             [ "$ok" = yes ] || fail=1
           done
@@ -392,7 +457,11 @@ jobs:
   publish:
     name: publish
     needs: ci-pass
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # With a condition of its own on ci-pass: GitHub otherwise skips a job when any job before it was skipped, and
+    # `lighthouse` always is on main.
+    if: >-
+      !cancelled() && needs.ci-pass.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

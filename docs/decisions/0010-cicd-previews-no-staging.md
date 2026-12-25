@@ -1,7 +1,7 @@
 # 0010. CI/CD: PR checks, previews, releases on approval, no staging
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-22 and 2026-12-24 (see the amendments)
+- Status: Accepted, amended 2026-12-22, 2026-12-24 and 2026-12-25 (see the amendments)
 
 ## Context
 There is one developer, and the project needs feature branches, checks on every PR, and separate preview and
@@ -44,3 +44,4 @@ may carry several merges at once.
   request that gets a preview.
 - **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
   none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.
+  *Changed 2026-12-25:* it does wait, through the `lighthouse` job ([ADR 0031](0031-performance-no-ssr.md)).

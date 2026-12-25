@@ -1,7 +1,7 @@
 # 0031. Performance: no SSR, and the tuning pass just before v1
 
 - Date: 2026-12-05
-- Status: Accepted, amended 2026-12-25 (see the amendment)
+- Status: Accepted, amended 2026-12-25 (see the amendments)
 
 ## Context
 The user wants common web optimisations, such as code splitting and SSR, on the roadmap. The state on 2026-12-05:
@@ -32,6 +32,14 @@ The user wants common web optimisations, such as code splitting and SSR, on the 
 - ROADMAP gains the M5 items, the M6 changes and the M6b outline. Lighthouse CI moves from M6 to M6b.
 - M6b's measurements come from the PR preview URL, so they depend on M5's previews.
 - React Compiler and list virtualisation are adopted only if profiling shows a need.
+
+## Amendment (2026-12-25): Lighthouse in CI
+- **`@lhci/cli`** (approved by the user, 2026-12-25) runs in CI's `lighthouse` job, a need of `ci-pass`: the five pages of
+  the header, as a guest on an emulated phone, three times each on the pull request's preview.
+- **It fails** when a page's median run has a performance score under 90, accessibility under 100, best practices under 90,
+  a largest contentful paint over 2.5 seconds or a layout shift over 0.1 (`lighthouserc.cjs`).
+- **The cost:** a preview that can't deploy now blocks a merge. Rerun its deploy, then the `lighthouse` job. The reports are
+  kept with the run for a week, and go to no other service.
 
 ## Amendment (2026-12-25): M6b's loading changes
 - **Library files.** React with the router, Better Auth, Dexie, TanStack Query and Zod are files of their own

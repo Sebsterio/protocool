@@ -2,7 +2,8 @@ name: Preview
 
 # Every pull request with code changes gets its own copy of the app, at a URL of its own and with a database of its own
 # (ADR 0010): a tagged revision of the previews project's Cloud Run service (scripts/setup-gcp.sh). When the pull
-# request closes, both are removed. `ci-pass` doesn't wait for this workflow, so a broken preview never blocks a merge.
+# request closes, both are removed. CI's `lighthouse` job tests the preview, so a broken one blocks the merge. That job reads
+# the URL and the commit from the comment, and looks for the `deploy` job by name.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
