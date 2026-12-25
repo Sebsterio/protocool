@@ -5,7 +5,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Protocols page
 - **P-1** Two buttons switch between the Private list (the user's saved protocols) and the Public list (the library).
-  The active list's button is disabled. The page opens on the Private list. *(today)*
+  The active list's button is marked as pressed. *(derived)* The page opens on the Private list. *(today)*
 - **P-2** The Private list shows the saved protocols: the current one first, then the rest by name, A to Z. *(today;
   the 2024 app ordered them by recency)*
 - **P-3** Each protocol shows Activate, Edit, Duplicate and Delete. The current protocol is highlighted, and its
@@ -41,7 +41,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
-  View button. **More** loads the next 20, and hides when none are left.
+  View button. **More** loads the next 20, and hides when none are left. A page of very large protocols can hold fewer than
+  20. *(derived)*
 - **P-10** Protocols the user has already saved are greyed out. *(today)*
 - **P-11** Browsing and saving need the network, not an account. An empty library shows an empty list; a failed load
   shows an error. *(today)* When nothing could be loaded, **Try again** loads the list again. *(derived)*
@@ -74,7 +75,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-17** **Add target** adds a blank target at the end of the list and opens its target editor. Cancel in that editor
   discards the new target. *(the discard is derived)*
 - **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
-  history. *(today)*
+  history. *(today)* When that name is taken, the copy is named "<name> (copy 2)", and so on (P-25). *(derived)*
 - **P-19** A protocol holds at most 30 targets, hidden ones included. At 30, Add target and Duplicate are disabled.
   *(today; counting hidden targets is derived)*
 - **P-20** Hidden targets (P-22) are listed in a collapsed **Hidden** section under the target list, each with **Show**,
@@ -136,7 +137,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   unsaved edits won't be in the copy. *(derived)* The description may be empty. *(today)* A protocol with no visible
   target can't be published: the server refuses it (user, 2026-12-12), and the editor disables Publish, with the reason.
   When publishing fails, the editor shows the server's message as an alert and offers Publish again. *(today)* An
-  account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)*
+  account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)* When the server
+  doesn't answer, the app says that the copy may or may not be published. The protocol's name must have visible characters,
+  and none that turn the text around. *(derived)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. *(asking it in P-31's
   confirmation is derived)* When it's off, a copy imported from it (and that copy's duplicates) can be edited, but its
   Publish button is disabled, with the reason.

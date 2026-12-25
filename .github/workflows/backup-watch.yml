@@ -1,0 +1,45 @@
+name: Backup watch
+
+# Fails when the newest backup of production is over two days old (#423): the bucket deletes backups after 30 days, also
+# when no new ones come. GitHub then emails whoever last changed the schedule below. It needs none of Google's alerts,
+# which stay silent when the backup's own schedule is paused or deleted.
+#
+# GitHub stops a schedule after 60 days without activity in the repository; then start this by hand, or turn it on again.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write # to sign in to Google
+    env:
+      BUCKET: gs://protocool-production-backups
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/870187025335/locations/global/workloadIdentityPools/backup-watch/providers/github
+          # It may list the bucket, and not read, add or delete a backup (scripts/setup-gcp.sh)
+          service_account: backup-watcher@protocool-production.iam.gserviceaccount.com
+          create_credentials_file: true
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Check the newest backup
+        run: |
+          names=$(gcloud storage ls "$BUCKET")
+          # The names hold the time (backup/backup.mjs): protocool-2026-12-25T03-30-07.123Z.archive.gz
+          newest=$(sed -nE 's|.*/protocool-([0-9-]{10})T([0-9]{2})-([0-9]{2})-([0-9]{2}).*\.archive\.gz$|\1T\2:\3:\4Z|p' <<< "$names" | sort | tail -n 1)
+          if [ -z "$newest" ]; then echo "::error::There is no backup in $BUCKET"; exit 1; fi
+          hours=$(( ($(date -u +%s) - $(date -u -d "$newest" +%s)) / 3600 ))
+          echo "The newest backup is from $newest, $hours hours ago" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$hours" -ge 48 ]; then
+            echo "::error::No backup for $hours hours. Look at the Cloud Run job 'backup' and its schedule in Google Cloud."
+            exit 1
+          fi

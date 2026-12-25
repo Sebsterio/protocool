@@ -201,6 +201,14 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   in to that account. Cancel deletes nothing and doesn't sign in; an account that was just created stays, and the app
   says that it isn't used on this device. The same question comes at the start, when the server answers in time and the
   browser's session is another account's, except in guest mode (A-6). A guest's own data joins the account without a
-  question. *(derived)*
+  question. *(derived)* When the account already holds data, a protocol that both have, such as the starter protocol,
+  stays as the account has it, and the guest's becomes a protocol of its own if they changed it (user, 2026-12-25). It
+  gets " (guest)" after its name when both have the same name. The guest's entries join the account's target when it means
+  the same there; otherwise they stay with the guest's protocol. Nothing that one side deleted disappears from the other.
+  When both chose the current protocol, the account's choice wins if the guest's was a protocol that both have and the account's version of it stays. *(the last
+  four sentences are derived; the rules are in [ADR 0020](../decisions/0020-sync-per-record.md))*
 - **A-28** Every page has its own title, which the browser shows on the tab and in the history, and which a screen reader
   says: "Statistics · Protocool". An editor's says what it edits. *(derived from the WCAG 2.2 AA target)*
+- **A-29** The Account page offers a signed-in user **Change password** and **Log out other devices**. A new password
+  needs the old one, and logs the user out on every other device too. Those devices keep their copy of the data, as after
+  an expired session. *(derived)*

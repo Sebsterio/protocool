@@ -135,3 +135,9 @@ From the 2026-12-11 audit (A5-05). Code: `server/logger.ts`.
   for failed connections. Others can quote data: MongoDB and Mongoose the record, and the JavaScript engine the full URL.
   So don't put request data in the message of an `Error`.
 - Redaction stays, as a second net.
+
+## Addendum: other bodies, and deleted accounts in the log (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
+- **A body that isn't JSON gets 415** from `route()` too, not only from the auth endpoints.
+- **The deletion of an account is logged with its user id** ("Account deleted"). It is the only line that names an account.
+  After a restore, it tells which accounts to delete again (`scripts/restore-test.sh`). M7's privacy policy must name it.
+- **A request without an answer after 25 seconds gets a 503.** What it was doing may still go through.

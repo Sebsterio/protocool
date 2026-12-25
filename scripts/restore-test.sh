@@ -14,17 +14,45 @@
 #    collection without its unique index.
 # 3. Make a backup of what is there now, unless the database is empty, and wait until it has succeeded:
 #    `gcloud run jobs execute backup --project=<production project id> --region=europe-west1 --wait`
-# 4. In Atlas, make a temporary user with `readWrite` on `protocool`. With this same image, run
-#    `mongorestore --archive=<file> --gzip --drop --stopOnError`, with that user's address in a --config file. Without
-#    --stopOnError it reports success even when documents fail.
-# 5. In Atlas, delete the collection `syncEpochs`, if there is one. That tells every device that the server was restored,
-#    so that it sends all its data again and fetches everything (#338). Without this step, devices miss changes, and what
-#    they sent after the backup stays lost.
+# 4. In Atlas, make a temporary user with `readWrite` on `protocool`. Then, in Cloud Shell, from this repository, with a
+#    file `config.yaml` in the folder that holds `uri: "<address of the temporary user>"`:
+#      folder=$(mktemp -d) && nano "$folder/config.yaml"
+#      gcloud storage cp gs://<production project id>-backups/<backup> "$folder/backup"
+#      chmod 755 "$folder" && chmod 644 "$folder"/*
+#      docker run --rm --volume="$folder:/backup:ro" protocool-backup mongorestore --config=/backup/config.yaml \
+#        --archive=/backup/backup --gzip --drop --stopOnError
+#      rm -r "$folder"
+#    Step 1 has built the image; if Cloud Shell has forgotten it, run step 1 again. Without --stopOnError, mongorestore
+#    reports success even when documents fail. While the app's user is read-only, the app answers with errors.
+# 5. As the temporary user, in mongosh. This asks for the password:
+#      docker run --rm -it mongo:8 mongosh "mongodb+srv://<host>/protocool" --username <temporary user>
+#    Then, in this order:
+#    - `db.session.deleteMany({})`: the backup brings back sessions that have been ended since, such as one on a lost
+#      phone. Everyone has to log in again. What a device hasn't sent yet stays on it. (Not `drop()`: the indexes would go
+#      too, and the app makes them only when it starts.)
+#    - Raise each account's counter to its newest record. A backup made while someone synced can hold records that are
+#      newer than the counter, and devices would then miss changes:
+#        const synced = ["protocols", "entries", "settings", "archivedTargets"];
+#        for (const name of synced)
+#          db[name].aggregate([{ $group: { _id: "$userId", rev: { $max: "$rev" } } }]).forEach(({ _id, rev }) =>
+#            db.syncCounters.updateOne({ userId: _id }, { $max: { rev } }, { upsert: true }));
+#    - Delete the accounts again that were deleted since the backup. The app's log names them for as long as it is kept
+#      (30 days, unless that was changed). In Cloud Shell:
+#        gcloud logging read 'jsonPayload.message="Account deleted" AND timestamp>="<time of the backup>"' \
+#          --project=<production project id> --format="value(jsonPayload.userId)"
+#      Then, for each id:
+#        const userId = ObjectId("<id>");
+#        for (const name of [...synced, "syncCounters", "session", "account"]) db[name].deleteMany({ userId });
+#        db.publicProtocols.deleteMany({ authorId: userId });
+#        db.user.deleteOne({ _id: userId });
+#    - Take down again the published protocols that you have taken down since the backup (docs/RUNBOOK.md).
+#    - `db.syncEpochs.drop()`, last. That tells every device that the server was restored, so that it sends all its data
+#      again and fetches everything (#338). Without this step, devices miss changes, and what they sent after the backup
+#      stays lost.
 # 6. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
 # Synced records that were written since the backup come back from the devices that still hold them, at their next sync. So
 # a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies,
-# password changes, and the changes of a device that has never got an epoch. Accounts deleted since then come back: delete
-# them again.
+# password changes, and the changes of a device that has never got an epoch.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then

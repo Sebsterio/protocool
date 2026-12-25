@@ -150,9 +150,22 @@ generate_secret() { # project, secret
 ADDRESS='^mongodb\+srv://[^:/@[:space:]]+:[^:/@[:space:]]+@([[:alnum:].-]+)(/[^@[:space:]]*)?$'
 BAD_ESCAPE='%(.?$|[^[:xdigit:]]|.[^[:xdigit:]])'
 PRODUCTION_HOST=""
+# From an earlier run, when production's address has a value already. False when it has none yet
+read_production_host() {
+	[ -z "$PRODUCTION_HOST" ] || return 0
+	has_value "$PROD" mongo-uri || return 1
+	PRODUCTION_HOST=$(query gcloud secrets versions access latest --secret=mongo-uri --project="$PROD" |
+		sed -nE 's|^mongodb\+srv://[^@]*@([^/@?]+).*$|\1|p') || exit 1
+	[ -n "$PRODUCTION_HOST" ] || die "Can't tell which database is production's, so previews could get it"
+}
 ask_secret() { # project, secret, question
 	local value host path
 	has_value "$1" "$2" && return
+	if [ "$1" = "$PREVIEWS" ] && ! read_production_host; then
+		echo "Skipped: add production's database address first, so that previews can't get the same one"
+		MISSING+="  $2 in $1"$'\n'
+		return
+	fi
 	while true; do
 		read -rsp "$3 (not shown; Enter to skip for now): " value
 		echo
@@ -174,7 +187,7 @@ ask_secret() { # project, secret, question
 			echo "Add the database's name after the host: $host/protocool (before the ? if there is one)"
 			continue
 		fi
-		if [ "$1" = "$PREVIEWS" ] && [ "$host" = "$PRODUCTION_HOST" ]; then
+		if [ "$1" = "$PREVIEWS" ] && [ "${host,,}" = "${PRODUCTION_HOST,,}" ]; then
 			echo "That is the production database ($host): previews run code that nobody has reviewed"
 			continue
 		fi
@@ -297,9 +310,11 @@ create_account "$PROD" "$RUNTIME" "Runs the app"
 create_account "$PROD" backup "Runs the daily backup"
 create_account "$PROD" image-builder "GitHub Actions: stores the images built from main"
 create_account "$PROD" releaser "GitHub Actions: deploys an approved release"
+create_account "$PROD" backup-watcher "GitHub Actions: checks that there are new backups"
 trust_github "$PROD" main-builds " && assertion.event_name == 'push' && assertion.ref == 'refs/heads/main'" image-builder
 # GitHub adds `environment` when the job names one. It waits for an approval only if the environment has a reviewer.
 trust_github "$PROD" releases " && assertion.environment == 'production' && assertion.event_name == 'workflow_dispatch' && assertion.ref == 'refs/heads/main'" releaser
+trust_github "$PROD" backup-watch " && assertion.event_name in ['schedule', 'workflow_dispatch'] && assertion.ref == 'refs/heads/main'" backup-watcher
 
 step "Production: images"
 create_registry "$PROD" 30 10
@@ -318,6 +333,9 @@ rm "$lifecycle"
 # It can add a backup, but not read, replace or delete one
 retry gcloud storage buckets add-iam-policy-binding "$BUCKET" \
 	--member="serviceAccount:$(account "$PROD" backup)" --role=roles/storage.objectCreator
+# It can list the backups, but not read one: this role is about the bucket, not about what is in the files
+retry gcloud storage buckets add-iam-policy-binding "$BUCKET" \
+	--member="serviceAccount:$(account "$PROD" backup-watcher)" --role=roles/storage.legacyBucketReader
 
 step "Production: secrets"
 create_secret "$PROD" better-auth-secret "$RUNTIME"

@@ -41,3 +41,10 @@ The numbers are in `server/limits.ts`.
 - A person with several accounts can use more: sign-up is limited only per IP address.
 - The library shows the 20 newest copies, so one account can still fill it within two days. That belongs to the hardened
   public library on the roadmap. *(2026-12-24: it now loads 20 at a time (P-9), so this is about its first page.)*
+
+## Addendum: reading without an account (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
+Provisional numbers, in `server/limits.ts`.
+- **Requests to the public library,** signed in or not: 120 per minute and IP address (for IPv6, per /64 network). People
+  on one network can share an address.
+- **A page of the library ends at 250,000 characters,** however few protocols that is.
+- **The server keeps the first page for 10 seconds,** so many readers cost one read.

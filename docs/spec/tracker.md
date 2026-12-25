@@ -19,7 +19,7 @@
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's or Move's pick mode (D-1,
   D-8), row headers do nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that
-  says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
+  says its target, and for a cell its date, whether that is today, and what it holds, a recovery too. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
   2026-12-14; *the names and the focus are derived*) When what the selected cell's name says it holds changes, for example
@@ -121,7 +121,8 @@
   derived)* Where 25% of the screen is less than that, as for the width on a phone or the height of a phone on its side,
   the 1.25 and the 4/3 win. An entry with many lines can cover all of the cell below it. What still doesn't fit is cut
   and signed as in T-8. The pill stays below the dates, and the grid scrolls as far as needed to show it in full, clear
-  of the sidebar and the quick bar. Nothing is animated when the device asks for reduced motion.
+  of the sidebar and the quick bar. On a low screen, such as a phone on its side, the quick bar is lower and the grid
+  leaves less room below it; in Vivid at the tallest cells, part of the pill can still be covered there. Nothing is animated when the device asks for reduced motion.
 - **T-17** The selected cell's row header grows to 4/3 of its height, and its date to 1.25 times its width, as in T-16,
   over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon at every
   cell height. Its icon is visibly larger than in the other rows, as far as the row header's width and height and the
@@ -191,7 +192,7 @@ Saving:
   input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
   It covers all tabs of the browser where the browser can share it between them, and otherwise the tab with the modal.
   If the app is closed during a hold, the entry is sent at the next start. For the sync status (T-11), a change that is
-  held back is being sent. Another tab can still open and change the same entry (M-24).
+  held back is being sent. The first sync after a guest logs in (A-27) waits for the hold to end. Another tab can still open and change the same entry (M-24).
 
 Header and notes:
 - **M-1** The title is "Add entry" for an empty cell, and "Edit entry" otherwise. It doesn't change while the modal is

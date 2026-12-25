@@ -14,7 +14,7 @@ export const MAX_PUBLISHED = 50;
 /** Requests per account and minute, over all endpoints that need a session, Better Auth's own excepted. */
 export const MAX_REQUESTS_PER_MINUTE = 300;
 
-/** Requests without a session per IP address (IPv6: per /64 network) and minute. A gym or an office can share one. */
+/** Requests to the public endpoints per IP address (IPv6: per /64 network) and minute, signed in or not. A gym or an office can share one. */
 export const MAX_ANONYMOUS_REQUESTS_PER_MINUTE = 120;
 
 /** Wrong passwords in a row for one email address or account without a delay, then the first delay, which doubles, and the longest. */
