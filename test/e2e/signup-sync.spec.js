@@ -132,6 +132,8 @@ test("registering after editing as a guest uploads the edited protocol, and it i
 	await account.register(user);
 	expect((await api.waitFor("POST", "/api/auth/sign-up/email")).status).toBe(200);
 	expect((await api.waitFor("POST", "/api/sync")).status).toBe(200);
+	await new TrackerPage(page).expectVisible(); // A-30
+	await app.goTo("Account");
 	await account.expectWelcome(user.name);
 	await expect(app.alertText()).toHaveCount(0);
 	// Everything that was on the device went up: the edited copy among it

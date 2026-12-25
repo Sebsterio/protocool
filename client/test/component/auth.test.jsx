@@ -82,7 +82,7 @@ const record = () => {
 
 const signedInAccountPage = async () => {
 	await startAccount();
-	await renderAt(Account, { url: "/account", user });
+	await renderAt(Account, { url: "/", user });
 	await screen.findByRole("heading", { name: "Welcome, Ann" });
 };
 
@@ -393,7 +393,7 @@ describe("Change password, and Log out other devices", () => {
 			return null;
 		};
 		answerSession(user);
-		await renderAt(Account, { url: "/account", user, Startup: Refresh });
+		await renderAt(Account, { url: "/", user, Startup: Refresh });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		server.use(
 			http.post(PATH, () => HttpResponse.error()),
@@ -709,7 +709,7 @@ describe("Delete account", () => {
 	it("#223: after an unconfirmed deletion, a Log out that clears the device leaves no alert about its data", async () => {
 		await startAccount();
 		server.use(http.post("*/api/sync", () => HttpResponse.error())); // offline at first
-		await renderAt(Account, { url: "/account", user, Startup });
+		await renderAt(Account, { url: "/", user, Startup });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		await pauseSync();
 		resumeSync();
@@ -759,7 +759,7 @@ describe("Delete account", () => {
 	it("#223, #321: after a deletion that worked, no alert says that it wasn't confirmed", async () => {
 		await startAccount();
 		server.use(http.post("*/api/sync", () => HttpResponse.error())); // offline at first
-		await renderAt(Account, { url: "/account", user, Startup });
+		await renderAt(Account, { url: "/", user, Startup });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		await pauseSync();
 		resumeSync();
@@ -828,7 +828,7 @@ describe("Clear this device", () => {
 	const signedOut = async () => {
 		await startAccount();
 		await userData();
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 	};
 	const openDialog = async () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Clear this device" }));
@@ -845,7 +845,7 @@ describe("Clear this device", () => {
 	});
 
 	it("#223: isn't offered to a visitor, whose device holds no account's data", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await screen.findByRole("button", { name: "Continue as guest" });
 		await flushIo();
 		expect(button()).toBeNull();
@@ -854,7 +854,7 @@ describe("Clear this device", () => {
 	it("#223: isn't offered in guest mode, also when the device holds an account's data: Leave guest mode is", async () => {
 		await startGuest();
 		await setMeta("accountId", "u1");
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await screen.findByRole("button", { name: "Leave guest mode" });
 		await flushIo();
 		expect(button()).toBeNull();
@@ -984,7 +984,7 @@ describe("Sign up", () => {
 				});
 			})
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		stop = startSync({
 			userId: () => (signedIn ? "u1" : null),
 			debounceMs: 60_000,
@@ -1017,7 +1017,7 @@ describe("a start that can't join the session's account", () => {
 		await startAccount();
 		await setMeta("accountId", bob.id);
 		let hasFoundAnn = false;
-		const started = renderAt(Account, { url: "/account", user: bob });
+		const started = renderAt(Account, { url: "/", user: bob });
 		server.use(
 			http.get("*/api/auth/get-session", () => {
 				if (hasFoundAnn) return next();
@@ -1033,7 +1033,7 @@ describe("a start that can't join the session's account", () => {
 
 	it("#253: says why when the device can't be written", async () => {
 		failWrites(db.meta);
-		await renderAt(Account, { url: "/account", user });
+		await renderAt(Account, { url: "/", user });
 		expect(await alert()).toHaveTextContent("disk full");
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 	});
@@ -1070,7 +1070,7 @@ describe("a start that can't join the session's account", () => {
 });
 
 describe("a start while the server can't be reached", () => {
-	const start = () => renderAt(Account, { url: "/account", user, isUnreachable: true });
+	const start = () => renderAt(Account, { url: "/", user, isUnreachable: true });
 	const backOnline = async (sessionUser) => {
 		await flushIo();
 		answerSession(sessionUser);
@@ -1088,7 +1088,7 @@ describe("a start while the server can't be reached", () => {
 			return null;
 		};
 		stop = startSync({ userId: () => userId(), debounceMs: 60_000, intervalMs: 60_000 });
-		await renderAt(Account, { url: "/account", user, isUnreachable: true, Startup: Probe });
+		await renderAt(Account, { url: "/", user, isUnreachable: true, Startup: Probe });
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 		expect(fake.requests).toEqual([]);
 
@@ -1232,7 +1232,7 @@ describe("a start while the server can't be reached", () => {
 				({ userId, refresh } = useAuth());
 				return null;
 			};
-			await renderAt(Account, { url: "/account", user: null, Startup: Probe });
+			await renderAt(Account, { url: "/", user: null, Startup: Probe });
 			stop = startSync({
 				userId: () => userId(),
 				onUnauthorized: () => refresh(),
@@ -1282,7 +1282,7 @@ describe("a start while the server can't be reached", () => {
 		await startAccount();
 		await userData();
 		const never = new Promise(() => {});
-		await renderAt(Account, { url: "/account", user, isUnreachable: never }); // until it has loaded
+		await renderAt(Account, { url: "/", user, isUnreachable: never }); // until it has loaded
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 		await backOnline(user);
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
@@ -1292,7 +1292,7 @@ describe("a start while the server can't be reached", () => {
 		await startGuest();
 		const asked = vi.fn(() => delay("infinite"));
 		server.use(http.get("*/api/auth/get-session", asked));
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 		await flushIo();
 		expect(asked).not.toHaveBeenCalled();
@@ -1330,7 +1330,7 @@ describe("a start while the server can't be reached", () => {
 			({ clearAlert } = useAlert());
 			return null;
 		};
-		await renderAt(Account, { url: "/account", isUnreachable: true, Startup: Probe });
+		await renderAt(Account, { url: "/", isUnreachable: true, Startup: Probe });
 		await backOnline(null);
 		expect(await screen.findByText(/session has expired/)).toBeVisible();
 		await act(async () => clearAlert());
@@ -1360,7 +1360,7 @@ describe("a start while the server can't be reached", () => {
 			await startGuest();
 			if (owner) await setMeta("accountId", owner);
 			await saveProtocol(P1, { name: "Guest's own", description: "", targets: [], sources: [] });
-			await renderAt(Account, { url: "/account", user });
+			await renderAt(Account, { url: "/", user });
 			expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
 			await flushIo();
 			expect(await getMode()).toBe("guest");
@@ -1378,7 +1378,7 @@ describe("a start while the server can't be reached", () => {
 			);
 		const leave = async () => {
 			await startGuest();
-			await renderAt(Account, { url: "/account", user });
+			await renderAt(Account, { url: "/", user });
 			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
 		};
@@ -1400,7 +1400,7 @@ describe("a start while the server can't be reached", () => {
 
 		it("A-9, #423: leaves the session of a user who logs in in another tab meanwhile", async () => {
 			await startGuest();
-			await renderAt(Account, { url: "/account", user });
+			await renderAt(Account, { url: "/", user });
 			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 			const seen = record();
 			server.use(
@@ -1450,7 +1450,7 @@ describe("a start while the server can't be reached", () => {
 		});
 
 		it("A-9: a lookup from before that answers late doesn't sign in again", async () => {
-			await renderAt(Account, { url: "/account", isUnreachable: true });
+			await renderAt(Account, { url: "/", isUnreachable: true });
 			await flushIo(); // that lookup has failed, so it is made again after the choice too
 			await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 			await screen.findByRole("button", { name: "Leave guest mode" });
@@ -1480,7 +1480,7 @@ describe("a start while the server can't be reached", () => {
 		it("A-9: a guest without a connection can leave", async () => {
 			server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
 			await startGuest();
-			await renderAt(Account, { url: "/account", isUnreachable: true });
+			await renderAt(Account, { url: "/", isUnreachable: true });
 			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
 			await startPage();
@@ -1520,7 +1520,7 @@ describe("a start while the server can't be reached", () => {
 	it("A-6, #423: guest mode chosen in another tab during the start holds, and the data goes to no account", async () => {
 		const late = Promise.withResolvers();
 		const asked = vi.fn();
-		void renderAt(Account, { url: "/account" });
+		void renderAt(Account, { url: "/" });
 		server.use(
 			http.get("*/api/auth/get-session", async () => {
 				asked();
@@ -1578,7 +1578,7 @@ describe("An expired session, and signing in as another user", () => {
 				return HttpResponse.json({ success: true });
 			})
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), `${id}@example.com`);
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1588,7 +1588,7 @@ describe("An expired session, and signing in as another user", () => {
 
 	it("shows an alert, keeps the data and the outbox, and offers to sign in (#124)", async () => {
 		await joinedDevice({ pending: true });
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 
 		expect(await screen.findByText(EXPIRED)).toBeVisible();
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
@@ -1598,7 +1598,7 @@ describe("An expired session, and signing in as another user", () => {
 	});
 
 	it("shows no alert for a device that was never in account mode", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		expect(screen.queryByText(EXPIRED)).toBeNull();
 	});
 
@@ -1621,7 +1621,7 @@ describe("An expired session, and signing in as another user", () => {
 				});
 			})
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), "u1@example.com");
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1672,7 +1672,7 @@ describe("An expired session, and signing in as another user", () => {
 			}),
 			http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(await screen.findByRole("button", { name: "Create account" }));
 		await userEvent.type(screen.getByLabelText("Name"), "Bob");
 		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
@@ -1704,7 +1704,7 @@ describe("An expired session, and signing in as another user", () => {
 					HttpResponse.json({ message: "Invalid password" }, { status: 400 })
 				)
 			);
-			await renderAt(Account, { url: "/account", Startup });
+			await renderAt(Account, { url: "/", Startup });
 			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1731,7 +1731,7 @@ describe("An expired session, and signing in as another user", () => {
 					return HttpResponse.json({ user: { ...user, email: "a@example.com" }, token: "t" });
 				})
 			);
-			await renderAt(Account, { url: "/account" });
+			await renderAt(Account, { url: "/" });
 			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1762,7 +1762,7 @@ describe("An expired session, and signing in as another user", () => {
 					</>
 				);
 			};
-			await renderAt(Pages, { url: "/account" });
+			await renderAt(Pages, { url: "/" });
 			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1844,7 +1844,7 @@ describe("data never crosses accounts", () => {
 			})
 		);
 		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
-		await renderAt(Account, { url: "/account", user: u2, Startup });
+		await renderAt(Account, { url: "/", user: u2, Startup });
 
 		await waitFor(() => expect(signOut).toHaveLength(1));
 		expect(confirm).toHaveBeenCalledTimes(1);
@@ -1860,12 +1860,12 @@ describe("data never crosses accounts", () => {
 		routeSync();
 		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
 		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
-		const first = await renderAt(Account, { url: "/account", user: u2, Startup });
+		const first = await renderAt(Account, { url: "/", user: u2, Startup });
 		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible();
 		first.unmount();
 
 		// A reload: the same session cookie, the same device
-		await renderAt(Account, { url: "/account", user: u2, Startup });
+		await renderAt(Account, { url: "/", user: u2, Startup });
 		await waitFor(() => expect(globalThis.confirm).toHaveBeenCalledTimes(2));
 		expect(await screen.findByText(/Couldn't sign out/)).toBeVisible(); // abandoning the session has run to its end
 		expect(fake.requests).toEqual([]);
@@ -1892,7 +1892,7 @@ describe("data never crosses accounts", () => {
 			void syncNow();
 			return true;
 		});
-		await renderAt(Account, { url: "/account", Startup });
+		await renderAt(Account, { url: "/", Startup });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), "u2@example.com");
 		await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
@@ -1925,7 +1925,7 @@ describe("the browser's session is another account's by now", () => {
 		routeSync();
 		fake.push(0, storedFrom(1));
 		fake.nothingNewAfter(2);
-		await renderAt(Account, { url: "/account", user, Startup });
+		await renderAt(Account, { url: "/", user, Startup });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		await waitFor(async () => expect(await countPending()).toBe(0));
 		await syncNow(); // behind the first run, so that has ended
@@ -2066,7 +2066,7 @@ describe("the browser's session is another account's by now", () => {
 			})
 		);
 		vi.spyOn(globalThis, "confirm").mockReturnValue(false);
-		await renderAt(Account, { url: "/account", user: u2 });
+		await renderAt(Account, { url: "/", user: u2 });
 
 		await waitFor(() => expect(named).toEqual(["u2"]));
 		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
@@ -2224,7 +2224,7 @@ describe("another tab changes the device's data", () => {
 				return null;
 			};
 			await startAccount();
-			await renderAt(Account, { url: "/account", user, Startup: Probe });
+			await renderAt(Account, { url: "/", user, Startup: Probe });
 			await screen.findByRole("heading", { name: "Welcome, Ann" });
 			await db.outbox.clear();
 			server.use(handler());
@@ -2264,7 +2264,7 @@ describe("another tab changes the device's data", () => {
 
 	it("#222: when a guest signed in there, this tab is signed in too, its log in form closes (#374), and no alert says the data was cleared", async () => {
 		await startGuest();
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Leave guest mode" }));
 		await screen.findByRole("alertdialog");
 		await setMode("account"); // closes only the question, which no longer applies
@@ -2323,7 +2323,7 @@ describe("another tab changes the device's data", () => {
 		await joinDevice("u1");
 		await userData();
 		await db.outbox.clear();
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		server.use(
 			http.post("*/api/auth/sign-in/email", () => {
@@ -2401,7 +2401,7 @@ describe("another tab changes the device's data", () => {
 			({ refresh } = useAuth());
 			return null;
 		};
-		await renderAt(Account, { url: "/account", user, Startup: Probe });
+		await renderAt(Account, { url: "/", user, Startup: Probe });
 		await screen.findByRole("heading", { name: "Welcome, Ann" });
 		const late = Promise.withResolvers();
 		const first = Promise.withResolvers();
@@ -2482,7 +2482,7 @@ describe("another tab changes the device's data", () => {
 		const signedOutPage = async () => {
 			await startAccount();
 			await joinDevice("u1");
-			await renderAt(Account, { url: "/account" });
+			await renderAt(Account, { url: "/" });
 		};
 		const skip = () => userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 

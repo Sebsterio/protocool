@@ -54,8 +54,7 @@ test("A-9, A-18: leaving guest mode deletes the data, after a confirmation", asy
 	expect(await account.localCounts()).toMatchObject({ entries: 0 });
 
 	await account.continueAsGuest();
-	await account.open("Tracker");
-	await tracker.expectVisible();
+	await tracker.expectVisible(); // A-30
 	await tracker.expectNoEntry("arms");
 	expect(api.requestedPaths("/api/sync")).toEqual([]);
 });

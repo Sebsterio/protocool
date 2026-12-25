@@ -56,6 +56,8 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	// Ann signs in again: her entry is sent, to her account
 	await app.goTo("Account");
 	await account.login(ann);
+	await tracker.expectVisible(); // A-30
+	await app.goTo("Account");
 	await account.expectWelcome(ann.name);
 	await expect.poll(async () => (await account.localData()).tables.outbox).toEqual([]);
 	const answers = api.entries
@@ -156,6 +158,8 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 			await first.account.logOut();
 			await first.account.expectChoices();
 			await first.account.login(bob);
+			await first.tracker.expectVisible(); // A-30
+			await first.app.goTo("Account");
 			await first.account.expectWelcome(bob.name);
 		};
 		return { second, bob, change };
