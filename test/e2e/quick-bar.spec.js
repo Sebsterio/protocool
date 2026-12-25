@@ -54,8 +54,8 @@ for (const viewport of [
 
 for (const [width, height, cellHeight] of [
 	[360, 500, 3],
-	[667, 375, 1], // a phone on its side (#423)
-	[844, 390, 1],
+	[667, 375, 3], // a phone on its side (#423)
+	[844, 390, 3],
 ])
 	test(`T-16, Q-6: a cell in the last row scrolls clear of the bar (${width} x ${height})`, async ({
 		page,
@@ -487,3 +487,38 @@ test("M-31: the entry's dialog and lines stay in place as the step buttons come 
 	await expect(plus).toHaveCount(1);
 	expect((await next.boundingBox()).y).toBeCloseTo(before.y, 0);
 });
+
+for (const [width, height] of [
+	[667, 331], // a phone on its side
+	[320, 332], // as with a 200% font size, where the whole dialog scrolls
+])
+	test(`M-31, #423: a box in the entry stays under the finger on a low screen (${width} x ${height})`, async ({
+		browser,
+		baseURL,
+		watch,
+	}) => {
+		const context = await browser.newContext({
+			baseURL,
+			hasTouch: true,
+			isMobile: true,
+			viewport: { width, height },
+		});
+		const page = await context.newPage();
+		watch(page);
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await new TrackerDays(page).open("chest", 0);
+		for (let i = 0; i < 3; i++) await modal.addPlan();
+		await modal.metric(0, "reps").tap();
+		await expect(modal.stepButton("+1 reps")).toBeVisible();
+		await page.waitForTimeout(700); // the row takes presses
+		const box = modal.metric(1, "reps");
+		await box.scrollIntoViewIfNeeded();
+		const { x, y, width: w, height: h } = await box.boundingBox();
+		const point = [x + w / 2, y + h * 0.7];
+		await page.touchscreen.tap(...point);
+		await page.waitForTimeout(700); // it can have moved a little, where there is no room to scroll
+		await page.touchscreen.tap(...point);
+		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await context.close();
+	});

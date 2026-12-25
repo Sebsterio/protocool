@@ -16,7 +16,7 @@
 		align-items: center;
 
 		// As in menu.scss
-		@media (max-height: 22rem) {
+		@media (max-height: 22rem) and (max-width: 30rem) {
 			flex-wrap: wrap;
 		}
 

@@ -21,8 +21,9 @@
 		overflow-y: auto;
 	}
 
-	// With a very large font size, or zoomed in on a small screen, the header alone fills it: the dialog's card scrolls
-	@media (max-height: 22rem) {
+	// With a very large font size on a phone, or zoomed in on a small screen, the header alone fills it: the dialog's card
+	// scrolls. A phone on its side is as low, but wider, and there the content scrolls as usual
+	@media (max-height: 22rem) and (max-width: 30rem) {
 		&--h-xl {
 			max-height: none;
 		}

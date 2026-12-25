@@ -22,8 +22,10 @@ export function holdPlace(box: Element): () => void {
 	const menu = box.closest<HTMLElement>(".menu");
 	const content = box.closest(".menu__content");
 	if (!card || !menu || !content) return () => {};
-	if (getComputedStyle(card).overflowY === "auto") return () => {}; // on a very low screen the card scrolls (menu.scss)
 	const [cardTop, boxTop] = [topOf(card), topOf(box)];
+	// On a very low and narrow screen the card scrolls, and it keeps its place by itself (menu.scss)
+	if (getComputedStyle(card).overflowY === "auto")
+		return () => void (card.scrollTop += topOf(box) - boxTop);
 	return () => {
 		releasePlace();
 		reset = () => {

@@ -354,11 +354,15 @@ test("#423: in forced colours a done level, a tail, the selected cell and today 
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
 	await days.expectTail("chest", 1, "done");
+	await days.open("chest", 2); // a tail on a cell with lines
+	await modal.addPlan();
+	await modal.close();
 
 	for (const trackerSkin of ["vivid", "classic"]) {
 		await new Appearance(page).changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
 		await days.press("core", 0);
 		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
+		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 2], selected: ["core", 0] });
 		await days.press("core", 0);
 	}
 });
@@ -376,4 +380,5 @@ test("A-28, #423: a page opened from the navigation has its title read out, the 
 	await app.expectAnnounced("Statistics");
 	await app.goTo("Tracker");
 	await app.expectAnnounced("Tracker");
+	await app.expectAnnounced(""); // it doesn't stay for a user who reads through the page
 });

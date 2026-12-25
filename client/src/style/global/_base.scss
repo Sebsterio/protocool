@@ -12,6 +12,14 @@ body {
 	// The pill too: it scrolls clear of the bar as it is selected, when the bar still loads
 	&:has(.quick-bar, .pill--selected) {
 		--quick-bar-height: 5.5rem;
+
+		// On a phone on its side, the selected cell needs the room (T-16)
+		@media (max-height: 30rem) {
+			/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
+			&:not(:has(.quick-bar__content:not(.quick-bar__content--actions))) {
+				--quick-bar-height: 3.75rem;
+			}
+		}
 	}
 
 	// Higher with the row of buttons for a number (M-31)
