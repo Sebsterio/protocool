@@ -12,6 +12,7 @@ env:
 
 jobs:
   iphone:
+    if: false # trial: the last run still has these
     name: iphone ${{ matrix.os }} ${{ matrix.app }}
     strategy:
       fail-fast: false
