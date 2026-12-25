@@ -17,7 +17,15 @@ import { isCommonPassword } from "./common-passwords.ts";
 import { HttpError } from "./middleware/errors.ts";
 import { deleteAccount, touchOwner } from "./owner.ts";
 import { forgetFirstPages } from "./routes/library.ts";
-import { countSignIn, forgetFailures } from "./sign-in-limit.ts";
+import {
+	KNOWN_BROWSER_COOKIE,
+	KNOWN_BROWSER_SECONDS,
+	MAX_EMAIL_LENGTH,
+	countAttempt,
+	forgetFailures,
+	isAttempt,
+	newKnownBrowser,
+} from "./sign-in-limit.ts";
 
 /**
  * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
@@ -57,10 +65,7 @@ const DisplayName = cleanString()
 	.max(100)
 	.refine((name) => name.trim().length > 0);
 
-/** The longest address that mail can be sent to (RFC 5321). */
-const MAX_EMAIL_LENGTH = 254;
-
-/** What our own rules refuse in a sign-up, beyond Better Auth's: it takes any size, and a picture the app doesn't have. */
+/** What our own rules refuse in a sign-up, beyond Better Auth's. */
 function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
 	if (image !== undefined) return "An account has no image";
 	if (typeof email !== "string" || typeof password !== "string") return undefined; // Better Auth refuses these
@@ -196,6 +201,14 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
+				const countOrRefuse = async (email: string) => {
+					const cookie = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
+					if (!(await countAttempt(email, secret, cookie || null)))
+						throw new APIError("TOO_MANY_REQUESTS", {
+							message: "Too many attempts for this email address. Please try again in a minute.",
+						});
+				};
+				let sessionEmail: string | undefined;
 				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
 				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
 				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
@@ -210,6 +223,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
 						});
+					sessionEmail = found?.user.email;
 				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
@@ -218,6 +232,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Password is required to delete the account",
 						});
 					}
+					if (sessionEmail) await countOrRefuse(sessionEmail);
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
 				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
@@ -231,17 +246,27 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					const problem = signUpProblem(ctx.body ?? {});
 					if (problem) throw new APIError("BAD_REQUEST", { message: problem });
 				}
-				const email: unknown = ctx.body?.email;
-				if (ctx.path === "/sign-in/email" && typeof email === "string")
-					if (!(await countSignIn(email, secret)))
-						throw new APIError("TOO_MANY_REQUESTS", {
-							message: "Too many wrong passwords. Please wait a minute and try again.",
-						});
+				const { email, password }: Record<string, unknown> = ctx.body ?? {};
+				if (ctx.path === "/sign-in/email" && isAttempt(email, password)) await countOrRefuse(email);
 			}),
 			after: createAuthMiddleware(async (ctx) => {
-				const email: unknown = ctx.body?.email;
-				if (ctx.path === "/sign-in/email" && ctx.context.newSession && typeof email === "string")
-					await forgetFailures(email, secret);
+				// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
+				const isSignIn = ctx.path === "/sign-in/email";
+				if (!ctx.context.newSession || !(isSignIn || ctx.path === "/sign-up/email")) return;
+				const { email } = ctx.context.newSession.user;
+				const cookie = (await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret)) || null;
+				if (isSignIn)
+					// The session is stored already, and the count goes by itself after a day
+					await forgetFailures(email, secret, cookie).catch((err: unknown) =>
+						logger.error({ err, component: "better-auth" }, "Resetting the attempts failed")
+					);
+				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, newKnownBrowser(email, secret), secret, {
+					httpOnly: true,
+					sameSite: "lax",
+					secure: appOrigin.startsWith("https:"),
+					path: "/api/auth",
+					maxAge: KNOWN_BROWSER_SECONDS,
+				});
 			}),
 		},
 		telemetry: { enabled: false },

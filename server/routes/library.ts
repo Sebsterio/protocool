@@ -13,7 +13,7 @@ import PublicProtocol from "../models/public-protocol.ts";
 import { lockOwner } from "../owner.ts";
 import type { Route } from "../route.ts";
 
-const READ_AT_ONCE = 7;
+const READ_AT_ONCE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Throws when the account has published as much as it may (#134). After `lockOwner`, so two requests can't both fit. */
@@ -61,19 +61,23 @@ async function readPage(
 		.lean()
 		.cursor({ batchSize: READ_AT_ONCE });
 	const page: PublicProtocolBody[] = [];
-	for await (const doc of docs) {
-		const { id, name, description, targets, sources, author, publishedAt, allowRepublish } = doc;
-		page.push({
-			id,
-			name,
-			description,
-			targets,
-			sources,
-			author,
-			publishedAt: publishedAt.toISOString(),
-			allowRepublish,
-		});
-		if (isFullLibraryPage(page)) break;
+	try {
+		for await (const doc of docs) {
+			const { id, name, description, targets, sources, author, publishedAt, allowRepublish } = doc;
+			page.push({
+				id,
+				name,
+				description,
+				targets,
+				sources,
+				author,
+				publishedAt: publishedAt.toISOString(),
+				allowRepublish,
+			});
+			if (isFullLibraryPage(page)) break;
+		}
+	} finally {
+		await docs.close(); // `break` doesn't, and the database would keep it open for 10 minutes
 	}
 	return page;
 }
