@@ -1281,11 +1281,19 @@ describe("An expired session, and signing in as another user", () => {
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 			await userEvent.click(screen.getByRole("button", { name: "Login" }));
-			await waitFor(async () => expect(await getMeta("accountId")).toBe(user.id));
-			await userEvent.click(screen.getByRole("button", { name: "Back" }));
-			await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+			await screen.findByRole("heading", { name: /^Welcome/ });
 			return firstSync;
 		};
+
+		it("#374: closes the log in form as soon as there is a user, before the first sync has ended", async () => {
+			const firstSync = await signInSlowly();
+			expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
+			expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
+			firstSync.resolve();
+			await syncNow();
+			await act(flushIo);
+			expect(screen.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
+		});
 
 		it("#321: closes another signed-out form that was opened before the answer", async () => {
 			const answer = Promise.withResolvers();
@@ -1310,6 +1318,7 @@ describe("An expired session, and signing in as another user", () => {
 
 		it("#321: leaves the form open and the newer alert there", async () => {
 			const firstSync = await signInSlowly();
+			await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
 			await userEvent.type(screen.getByLabelText("Password"), "wrong");
 			await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
 			expect(await screen.findByText("Invalid password")).toBeVisible();
@@ -1867,7 +1876,6 @@ describe("another tab changes the device's data", () => {
 		expect(await screen.findByText(/Nothing was done/)).toBeVisible();
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
-		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
