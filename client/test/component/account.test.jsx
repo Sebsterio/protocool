@@ -267,7 +267,7 @@ describe("Where a log in leads (A-30)", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
 		await screen.findByRole("button", { name: "Continue as guest" });
 		// The UI starts over for the emptied device, and a click on the old button does nothing. After a click that works,
-		// the button can be gone before the mode is stored
+		// the mode can be stored just after this reads it, and then the button is gone on the next try
 		await waitFor(async () => {
 			const button = screen.queryByRole("button", { name: "Continue as guest" });
 			if (button) await userEvent.click(button);
