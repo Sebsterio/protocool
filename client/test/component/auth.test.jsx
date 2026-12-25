@@ -942,7 +942,10 @@ describe("a start while the server can't be reached", () => {
 				() => HttpResponse.json({ user: { ...bob, email: "b@example.com" }, token: "t" }),
 				bob
 			);
-			expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			// Queried again each time: the page starts over once the device is cleared
+			await waitFor(() =>
+				expect(screen.getByRole("heading", { name: "Welcome, Bob" })).toBeVisible()
+			);
 			await flushIo();
 			expect(alerts).toEqual([]);
 		});
