@@ -6,11 +6,13 @@ import type { EntryData } from "@app/shared";
 import { UNRATED } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 
-/** Done has something to set: a line, a planned level, or the level that an entry without one gets (Q-7). */
+/** Done has something to set: a line, a planned level, or the level that lines without one get (Q-7). */
 export const canMarkDone = (entry: EntryData | undefined) =>
-	!!entry && (entry.details.some((line) => !line.done) || !entry.level?.done);
+	!!entry &&
+	(entry.details.some((line) => !line.done) ||
+		(entry.level ? !entry.level.done : entry.details.length > 0));
 
-/** Without a level, the entry gets one with intensity 0, for the done colour. */
+/** Lines without a level get one with intensity 0, for the done colour. */
 export const markAllDone = (entry: EntryData): EntryData | null =>
 	canMarkDone(entry)
 		? {

@@ -130,7 +130,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
   and so do the parts of controls needed to recognize them, and a planned pill's dashed border ([T-6](tracker.md))
-  against its fill (3:1). *(derived from the WCAG 2.2 AA target)*
+  against its fill (3:1). *(derived from the WCAG 2.2 AA target)* Classic's planned tail is an exception (T-7).
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has two
   sections, whose titles stand out from those of the single settings: **Appearance**, and **Tracker presses** for A-21
   (user, 2026-12-24; *the names are derived*).

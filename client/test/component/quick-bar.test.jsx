@@ -196,14 +196,13 @@ describe("The quick bar", () => {
 	it.each([
 		["lines that are all done", { details: [LOG] }],
 		["a plan", { details: [PLAN] }],
-		["only notes", { notes: "x" }],
 	])("Q-7: Done gives an entry with %s a done level with intensity 0", async (_, data) => {
 		const { user, seeded } = await setup([[NOW, SQUATS.id, data]]);
 		await pressDone(user);
 		await waitFor(async () =>
 			expect(await stored(NOW, SQUATS.id)).toEqual({
 				...seeded[0],
-				details: data.details ? [LOG] : [],
+				details: [LOG],
 				level: { intensity: 0, recovery: 0, done: true },
 			})
 		);
@@ -217,6 +216,7 @@ describe("The quick bar", () => {
 
 	it.each([
 		["an empty cell", [], NOW],
+		["an entry with only notes", [[NOW, SQUATS.id, { notes: "x" }]], NOW],
 		["an entry that is done", [[NOW, SQUATS.id, { details: [LOG], level: MEDIUM_LEVEL }]], NOW],
 		["a future day", [[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE],
 	])("Q-7: Done is disabled for %s", async (_, entries, offset) => {

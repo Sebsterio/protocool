@@ -203,13 +203,28 @@ describe("The warning about the part being edited (M-24)", () => {
 		await expectStored({ ...SEED, notes: "before, mine" });
 	});
 
+	it("M-24, M-28: Undo of an emptied entry goes back to the version that Overwrite replaced", async () => {
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { notes: "before" }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.clear(notes());
+		await act(() => seedEntry(NOW, SQUATS.id, { notes: "theirs" }));
+		await user.click(button(dialog, "Done"));
+		await choose(user, await warning(), "Overwrite");
+		await gone("dialog");
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+		await undo(user);
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).notes).toBe("theirs"));
+	});
+
 	it("M-24, M-28: Use the newer one drops the edit, closes, and leaves nothing to undo", async () => {
-		const { dialog, user } = await openEdited();
-		await changeElsewhere({ notes: "theirs" });
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { notes: "before" }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.type(notes(), ", mine");
+		await deleteElsewhere();
 		await user.click(button(dialog, "Done"));
 		await choose(user, await warning(), "Use the newer one");
 		await gone("dialog");
-		await expectStored({ ...SEED, notes: "theirs" });
+		await expectStored(null);
 		expect(toast()).toBeNull();
 	});
 

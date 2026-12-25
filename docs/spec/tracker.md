@@ -188,8 +188,7 @@ Saving:
   *(everything below is derived)* Only when the edits emptied the entry does a toast say what was deleted, with **Undo**
   and **Dismiss**, as in M-17. Undo restores the entry as it was when the modal opened. It never takes back a change from
   elsewhere: once the modal shows one in a part, or one was overwritten (M-24), Undo goes back to that version of the
-  part. M-17's rules for Undo apply. When the modal has changed an entry, an earlier toast about the same cell goes,
-  because its Undo is no longer possible.
+  part. M-17's rules for Undo apply. Opening the modal ends an earlier toast about the same cell.
 - **M-29** While the modal is open, sync doesn't send its entry. Every other change is sent, and changes from elsewhere
   still arrive. The hold ends when the modal closes, when the app goes to the background and after 30 seconds without
   input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
@@ -349,7 +348,7 @@ Buttons:
   the modal no longer opens on the copy before it is written, D-7)*
 - **D-3** If the destination already holds an entry, the app asks before it replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
-  planned. *(derived)*
+  planned, or goes when nobody rated it (Q-7). *(derived)*
 - **D-5** *(retired: M-30 and D-1 replace it)*
 - **D-6** When a copy skipped values (D-2), its toast (D-7) also says which (user, 2026-12-12).
 - **D-7** Picking a destination writes the copy there at once. A toast with **Undo** follows, which restores the
@@ -379,12 +378,13 @@ A bar with quick actions for the selected cell.
   brings the quick actions back. More is disabled on an empty cell, where none of the three can be used (Q-12). A row
   that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
-  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) An entry without a
-  level gets a done one with intensity 0 and no recovery, mainly for the done colour: it means that the effort wasn't
-  rated, unlike no level at all (user, 2026-12-26). *(everything below is derived)* So Done also works on an entry whose
-  lines are all done, or that has only a note, as long as it has no level. It is disabled when there is nothing left to
-  set. The level row marks such a level on the Custom button, as any level without a button of its own (M-11), but opens
-  on the level buttons and not on Custom's inputs, so that a real level is one tap away.
+  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) An entry with
+  lines and without a level gets a done one with intensity 0 and no recovery, mainly for the done colour: it means
+  that the effort wasn't rated, unlike no level at all (user, 2026-12-26). *(everything below is derived)* So Done
+  also works when all lines are done, as long as there is no level. It is disabled when there is nothing left to set,
+  and for an entry with only a note, because a done level counts as training (S-3). The level row marks such a level
+  on the Custom button, as any level without a button of its own (M-11), but opens on the level buttons and not on
+  Custom's inputs, so that a real level is one tap away.
 - **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15, M-23), without the
   Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
   saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)

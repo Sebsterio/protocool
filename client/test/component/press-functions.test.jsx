@@ -182,6 +182,11 @@ describe("What the functions write", () => {
 			{ details: [PLAN, PLAN], level: PLANNED },
 			{ details: [LOG, LOG], level: MEDIUM_LEVEL },
 		],
+		[
+			"doneAll",
+			{ details: [PLAN], level: null },
+			{ details: [LOG], level: { intensity: 0, recovery: 0, done: true } },
+		],
 		["cycleLevel", { details: [PLAN], level: PLANNED }, { level: MEDIUM_LEVEL }],
 	])("T-20 to T-22: %s, and its Undo", async (longPress, before, change) => {
 		const { user, seeded, cell } = await setup([[NOW, SQUATS.id, { ...before, notes: "x" }]], {
@@ -212,6 +217,7 @@ describe("What the functions write", () => {
 		["doneNext", NOW, { details: [LOG], level: PLANNED }, "No line to tick"],
 		["doneNext", FUTURE, { details: [PLAN] }, "No line to tick"],
 		["doneAll", NOW, { details: [LOG], level: MEDIUM_LEVEL }, "Nothing to set to done"],
+		["doneAll", NOW, { notes: "x" }, "Nothing to set to done"],
 		["doneAll", FUTURE, { details: [PLAN] }, "Nothing to set to done"],
 	])(
 		"T-22: %s with nothing to do writes nothing: day %i, %j",

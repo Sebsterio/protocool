@@ -11,7 +11,7 @@ import { isUnrated } from "./entry-modal.utils";
  * that a level set now takes.
  */
 export function useLevelDraft(target: Target, level: EntryLevel | null, done: boolean) {
-	// A custom level, or one the target no longer has, opens in Custom, prefilled with its snapshot (M-21)
+	// A custom level, or one the target no longer has, opens in Custom, prefilled with its snapshot (M-21), except Done's own (Q-7)
 	const known = isLevelOf(target, level);
 	const [shownLevel, setShownLevel] = useState(level);
 	const [custom, setCustom] = useState(() => customInputs(target, level));

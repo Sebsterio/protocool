@@ -43,13 +43,16 @@ export const isUnrated = (level: EntryLevel): boolean =>
 	level.intensity === UNRATED.intensity &&
 	level.recovery === UNRATED.recovery;
 
-/** A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). */
+/**
+ * A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). A level that nobody
+ * rated goes, because there is nothing in it to plan.
+ */
 export function copyForDay<T extends Pick<EntryData, "details" | "level">>(copy: T, day: Day): T {
 	if (day !== "future") return copy;
 	return {
 		...copy,
 		details: copy.details.map((line) => ({ ...line, done: false })),
-		level: copy.level && { ...copy.level, done: false },
+		level: copy.level && !isUnrated(copy.level) ? { ...copy.level, done: false } : null,
 	};
 }
 

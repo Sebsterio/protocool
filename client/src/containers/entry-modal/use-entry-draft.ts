@@ -1,6 +1,6 @@
 import { errorMessage, useAlert } from "@/contexts/alert";
 import type { Commit } from "@/contexts/alert";
-import { isCellOf, useModal } from "@/contexts/modal";
+import { useModal } from "@/contexts/modal";
 import type { EntryResume, OpenedCell, TransferKind } from "@/contexts/modal";
 import { shownGeneration } from "@/data/device";
 import { readEntry, updateEntryParts, useEntryRead } from "@/data/entries";
@@ -83,7 +83,7 @@ export function useEntryDraft({
 	commit,
 }: EntryDraftOptions) {
 	const { date, target } = cell;
-	const { startPicking, toast, showToast, dismissToast } = useModal();
+	const { startPicking, showToast } = useModal();
 	const { showAlert, clearAlert } = useAlert();
 	const [draft, setDraft] = useState(() => openDraft(target, cell.entry, resume));
 	const [question, setQuestion] = useState<PartConflict | CloseFailure | null>(null);
@@ -226,8 +226,6 @@ export function useEntryDraft({
 			(part) => !isSamePart(part, stored, baseline)
 		);
 		if (!hasChanged) return;
-		// The Undo of an earlier write is no longer possible
-		if (toast && isCellOf(toast, where)) dismissToast(toast);
 		const before = entryOf(where, baseline);
 		if (!isEmptyEntry(entry) || isEmptyEntry(before)) return;
 		showToast({
