@@ -115,22 +115,24 @@
   it and opens the target's editor (T-5). In Duplicate's or Move's pick mode a press picks the destination at once and
   nothing is selected (D-1). Leaving the Tracker ends the selection. When the selection changes or ends, what was typed
   in the quick bar and not confirmed is dropped.
-- **T-16** The selected cell's pill grows over part of its neighbours: to 1.25 times the cell's width and 4/3 of its
-  height, and further when its lines need it: to the height of all lines and the width of the longest, each up to 25% of
-  the screen. In Vivid (A-24) at cell height 1, three lines fit inside the dashed border (T-6) without growing further;
-  in Classic, whose rows are lower, it has room for one and grows for more. The 1.25, the 4/3 and the 25% are each one
-  value in the code. (user, 2026-12-24; *the 1.25, the 4/3 and what fits in Classic are derived*) *(everything below is
-  derived)* Where 25% of the screen is less than that, as for the width on a phone or the height of a phone on its side,
-  the 1.25 and the 4/3 win. An entry with many lines can cover all of the cell below it. What still doesn't fit is cut
-  and signed as in T-8. The pill stays below the dates, and the grid scrolls as far as needed to show it in full, clear
-  of the sidebar and the quick bar. On a low screen, such as a phone on its side, the quick bar is lower and the grid
-  leaves less room below it; in Vivid at the tallest cells, part of the pill can still be covered there. Nothing is animated when the device asks for reduced motion.
-- **T-17** The selected cell's row header grows to 4/3 of its height, and its date to 1.25 times its width, as in T-16,
-  over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon at every
-  cell height. Its icon is visibly larger than in the other rows, as far as the row header's width and height and the
-  name leave room, and never touches its edges. (user, 2026-12-24) In Classic at cell height 1 it may be only slightly
-  larger, and the name takes one line. In the expanded sidebar the icon is larger too. *(the last two sentences are
-  derived)* What hover does, the keyboard's focus does too. *(today)*
+- **T-16** The selected cell's pill grows over part of its neighbours: to 1.12 times the cell's width and 1.15 times
+  its height, and further when its lines need it: to the height of all lines and the width of the longest, each up to
+  25% of the screen. In Vivid (A-24) at cell height 1, two lines fit without growing further, and in Classic, whose
+  rows are lower, one. The 1.12, the 1.15 and the 25% are each one value in the code. (user, 2026-12-24, and
+  2026-12-25 for the 1.12 and the 1.15; *how many lines fit is derived*) *(everything below is derived)* Where 25% of
+  the screen is less than that, as for the width on a phone or the height of a phone on its side, the 1.12 and the
+  1.15 win. A cell under the mouse grows too, but less than the selected one. An entry with many lines can cover all
+  of the cell below it. What still doesn't fit is cut and signed as in T-8. The pill stays below the dates, and the
+  grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar. On a low screen, such as a
+  phone on its side, the quick bar is lower and the grid leaves less room below it; in Vivid at the tallest cells,
+  part of the pill can still be covered there. Nothing is animated when the device asks for reduced motion.
+- **T-17** The selected cell's row header grows to 1.15 times its height, and its date to 1.12 times its width, as in
+  T-16, over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon
+  at every cell height. Its icon is visibly larger than in the other rows, as far as the row header's width and height
+  and the name leave room, and never touches its edges. (user, 2026-12-24, and 2026-12-25 for the sizes) *(derived)*
+  At cell height 1 the row header grows to 4/3 of its height, or the name and the larger icon would have no room. In
+  Classic at cell height 1 the icon may be only slightly larger, and at cell heights 1 and 2 the name takes one line.
+  In the expanded sidebar the icon is larger too. What hover does, the keyboard's focus does too. *(today)*
 - **T-18** Assistive technology announces that a cell is selected, and the quick bar's name says which cell it is for.
   *(derived)*
 
