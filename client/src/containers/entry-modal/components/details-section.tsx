@@ -5,7 +5,8 @@ import { Button } from "@/components";
 import { MAX_LINES, newRow } from "../entry-modal.utils";
 import type { Day, Row as LineRow } from "../entry-modal.utils";
 
-import { LineInputs } from "./line-inputs";
+import { LineInputs, LineSteps } from "./line-inputs";
+import { useNumberSteps } from "./use-number-steps";
 
 import "./details-section.scss";
 
@@ -16,6 +17,29 @@ interface DetailsSectionProps {
 	/** `isTyped`: a key press in a number box, which more will probably follow. */
 	setRows: (update: (rows: LineRow[]) => LineRow[], isTyped: boolean) => void;
 }
+
+interface DetailsLineProps {
+	target: Target;
+	day: Day;
+	row: LineRow;
+	/** Its place in the list, from 1. */
+	number: number;
+	onChange: (change: (row: LineRow) => LineRow, isTyped: boolean) => void;
+	onRemove: () => void;
+}
+
+const DetailsLine = ({ target, day, row, number, onChange, onRemove }: DetailsLineProps) => {
+	const steps = useNumberSteps();
+	return (
+		<li {...steps.group}>
+			<div className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}>
+				<Button compact text="×" aria-label={`Remove line ${number}`} handler={onRemove} />
+				<LineInputs {...{ target, day, row, onChange, steps }} />
+			</div>
+			<LineSteps {...{ target, row, onChange, steps }} />
+		</li>
+	);
+};
 
 // The entry's lines (M-4 to M-9): one input per metric and a Done box each, a Remove button, and Add log / Add plan
 // under the list. A ticked line is a log, an unticked one a plan.
@@ -30,23 +54,15 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 		<>
 			<ul className="entry-lines" aria-label="Details">
 				{rows.map((row, index) => (
-					<li
+					<DetailsLine
 						key={row.key}
-						className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}
-					>
-						<Button
-							compact
-							text="×"
-							aria-label={`Remove line ${index + 1}`}
-							handler={() => setRows((all) => all.filter((r) => r.key !== row.key), false)}
-						/>
-						<LineInputs
-							target={target}
-							day={day}
-							row={row}
-							onChange={(change, isTyped) => update(row.key, change, isTyped)}
-						/>
-					</li>
+						target={target}
+						day={day}
+						row={row}
+						number={index + 1}
+						onChange={(change, isTyped) => update(row.key, change, isTyped)}
+						onRemove={() => setRows((all) => all.filter((r) => r.key !== row.key), false)}
+					/>
 				))}
 			</ul>
 

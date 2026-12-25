@@ -9,6 +9,8 @@ import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-moda
 import type { Day } from "../entry-modal.utils";
 
 import { GUARD_MS } from "./changed-warning";
+import { NumberSteps, stepValue } from "./number-steps";
+import { useNumberSteps } from "./use-number-steps";
 
 import "./levels-section.scss";
 
@@ -18,6 +20,11 @@ export interface CustomInputs {
 	intensity: number | undefined;
 	recovery: number | undefined;
 }
+
+const CUSTOM_BOXES = [
+	{ id: "intensity", label: "Intensity", max: MAX_INTENSITY },
+	{ id: "recovery", label: "Recovery", max: MAX_RECOVERY },
+] as const;
 
 interface LevelsSectionProps {
 	target: Target;
@@ -64,8 +71,12 @@ export const LevelsSection = ({
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
+	const steps = useNumberSteps();
+	const setInput = (id: string, value: number | undefined) => setCustom({ ...custom, [id]: value });
+	const stepped = CUSTOM_BOXES.find(({ id }) => custom.open && id === steps.activeId);
+
 	return (
-		<div className="entry-level" role="group" aria-label="Level">
+		<div className="entry-level" role="group" aria-label="Level" {...steps.group}>
 			{day === "today" && setLogging && (
 				<div className="entry-level__switch">
 					<span aria-hidden="true">Planning</span>
@@ -142,32 +153,35 @@ export const LevelsSection = ({
 						inert={!custom.open}
 						aria-hidden={!custom.open}
 					>
-						<Input
-							type="number"
-							label="Intensity"
-							column
-							narrow
-							min={0}
-							max={MAX_INTENSITY}
-							value={custom.intensity ?? ""}
-							handler={(text) => setCustom({ ...custom, intensity: toNumber(text, MAX_INTENSITY) })}
-						/>
-						<Input
-							type="number"
-							label="Recovery"
-							column
-							narrow
-							min={0}
-							max={MAX_RECOVERY}
-							value={custom.recovery ?? ""}
-							handler={(text) => setCustom({ ...custom, recovery: toNumber(text, MAX_RECOVERY) })}
-						/>
+						{CUSTOM_BOXES.map(({ id, label, max }) => (
+							<Input
+								key={id}
+								type="number"
+								label={label}
+								column
+								narrow
+								min={0}
+								max={max}
+								value={custom[id] ?? ""}
+								handler={(text) => setInput(id, toNumber(text, max))}
+								{...steps.box(id)}
+							/>
+						))}
 						{level && !known && !level.done && day !== "future" && (
 							<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
 						)}
 					</div>
 				</div>
 			</div>
+			{stepped && (
+				<NumberSteps
+					key={stepped.id}
+					label={stepped.label}
+					value={custom[stepped.id]}
+					max={stepped.max}
+					onStep={(step) => setInput(stepped.id, stepValue(custom[stepped.id], step, stepped.max))}
+				/>
+			)}
 		</div>
 	);
 };

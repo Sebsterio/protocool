@@ -14,6 +14,7 @@
 	}
 
 	&__card {
+		position: relative; // for `holdPlace`
 		z-index: 1;
 		overflow-wrap: anywhere;
 		width: 96vw;

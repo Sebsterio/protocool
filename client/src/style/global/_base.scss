@@ -14,7 +14,12 @@ body {
 		--quick-bar-height: 5.5rem;
 	}
 
-	// The note is higher (Q-13)
+	// Higher with the row of buttons for a number (M-31)
+	&:has(.quick-bar .number-steps) {
+		--quick-bar-height: 8.75rem;
+	}
+
+	// And with the note (Q-13)
 	&:has(.quick-bar textarea) {
 		--quick-bar-height: 7.25rem;
 	}
