@@ -238,6 +238,18 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(ask.getByRole("checkbox")).toBeChecked();
 	});
 
+	it("P-31: says why Publish is disabled when the protocol is too large", async () => {
+		const targets = Array.from({ length: 40 }, (_, i) => ({
+			...arms,
+			id: crypto.randomUUID(),
+			name: `t${i}`,
+			description: "x".repeat(1000),
+		}));
+		const button = await renderWith({ targets });
+		expect(button).toBeDisabled();
+		expect(screen.getByText(/it is too large/)).toBeVisible();
+	});
+
 	it("P-14: shows no sources for a protocol of the user's own", async () => {
 		await renderEditor();
 		expect(screen.queryByText("Imported from")).toBeNull();

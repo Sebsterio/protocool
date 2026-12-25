@@ -5,8 +5,8 @@
 //   saveProtocol / saveEntry / setCurrentProtocol / saveLibraryProtocol reject (throw Error "That can't be saved: …")
 //   when the data fails ProtocolData / EntryData / SettingsData, and write nothing (no record, no outbox entry).
 //   duplicateProtocol cuts the base name so that name + " (copy)" is at most 100 characters.
-//   duplicateTarget cuts the base name so that name + " (copy)" is at most 50, and adds nothing at 30 targets;
-//   addTarget adds nothing at 30 targets (MAX_TARGETS).
+//   duplicateTarget cuts the base name so that name + " (copy)" is at most 50, and adds nothing at 40 targets;
+//   addTarget adds nothing at 40 targets (MAX_TARGETS).
 import { db } from "@/data/db.ts";
 import { MAX_TARGETS, addTarget, duplicateTarget } from "@/data/protocol-targets.ts";
 import { duplicateProtocol } from "@/data/protocols.ts";
@@ -70,7 +70,7 @@ describe("generated names and counts fit the schema", () => {
 		expect(ProtocolData.safeParse(protocolData("P", [copy!])).success).toBe(true);
 	});
 
-	it("P-19: duplicating or adding at 30 targets changes nothing", () => {
+	it("P-19: duplicating or adding at 40 targets changes nothing", () => {
 		const targets = Array.from({ length: MAX_TARGETS }, (_, i) =>
 			target(crypto.randomUUID(), `f${i}`)
 		);

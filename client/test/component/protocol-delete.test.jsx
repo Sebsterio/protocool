@@ -118,15 +118,15 @@ describe("Protocol editor: Add target (P-17)", () => {
 		expect(globalThis.document.querySelectorAll(".card")).toHaveLength(before);
 	});
 
-	it("P-19: at 30 targets, hidden ones included, Add target and Duplicate are disabled", async () => {
+	it("P-19: at 40 targets, hidden ones included, Add target and Duplicate are disabled", async () => {
 		await startGuest();
-		const thirty = Array.from({ length: 30 }, (_, i) => ({
+		const forty = Array.from({ length: 40 }, (_, i) => ({
 			...SQUATS,
 			id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`,
 			name: `t${i}`,
 			...(i < 10 ? { hidden: true } : {}),
 		}));
-		await withProtocol(OWN, { name: "Full", sources: [], targets: thirty });
+		await withProtocol(OWN, { name: "Full", sources: [], targets: forty });
 		await renderApp(`/protocols/${OWN}/edit`);
 		await screen.findByRole("heading", { name: "Edit protocol" });
 

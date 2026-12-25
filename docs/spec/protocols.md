@@ -76,8 +76,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   discards the new target. *(the discard is derived)*
 - **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
   history. *(today)* When that name is taken, the copy is named "<name> (copy 2)", and so on (P-25). *(derived)*
-- **P-19** A protocol holds at most 30 targets, hidden ones included. At 30, Add target and Duplicate are disabled.
-  *(today; counting hidden targets is derived)*
+- **P-19** A protocol holds at most 40 targets, hidden ones included. At 40, Add target and Duplicate are disabled.
+  *(the number: user, 2026-12-25; counting hidden targets is derived)*
 - **P-20** Hidden targets (P-22) are listed in a collapsed **Hidden** section under the target list, each with **Show**,
   **Edit** and **Delete** (user, 2026-12-12). Show returns the target to the end of the list. *(the position is
   derived)* Edit opens its target editor, and the target stays hidden. *(derived)* Delete opens P-21's choices without
@@ -136,6 +136,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   sources are P-14's)* The app asks for confirmation first, because publishing can't be taken back, and says when
   unsaved edits won't be in the copy. *(derived)* The description may be empty. *(today)* A protocol with no visible
   target can't be published: the server refuses it (user, 2026-12-12), and the editor disables Publish, with the reason.
+  A published protocol takes at most 40,000 characters, counted as JSON without its hidden targets (user, 2026-12-25).
+  Beyond that, Publish is disabled too, with the reason.
   When publishing fails, the editor shows the server's message as an alert and offers Publish again. *(today)* An
   account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)* When the server
   doesn't answer, the app says that the copy may or may not be published. The protocol's name must have visible characters,

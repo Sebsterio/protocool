@@ -163,7 +163,7 @@ describe("GET /api/library", () => {
 	it("#423: a page of very large protocols holds fewer, and the pages together still hold all", async () => {
 		const authorId = new mongoose.Types.ObjectId();
 		const description = "x".repeat(1000);
-		const targets = Array.from({ length: 30 }, () => ({
+		const targets = Array.from({ length: 40 }, () => ({
 			...targetData(randomUUID()),
 			description,
 		}));
@@ -336,8 +336,8 @@ describe("POST /api/library", () => {
 			(b) => Object.assign(b.protocol.targets[0], { levels: [], metrics: [] }),
 		],
 		[
-			"more than 30 targets",
-			(b) => (b.protocol.targets = Array.from({ length: 31 }, () => targetData())),
+			"more than 40 targets",
+			(b) => (b.protocol.targets = Array.from({ length: 41 }, () => targetData())),
 		],
 		["a repeated target id", (b) => b.protocol.targets.push({ ...b.protocol.targets[0] })],
 		[
@@ -452,18 +452,30 @@ describe("POST /api/library: what a synced protocol may hold, it may publish", (
 		expect(published).toMatchObject({ id: res.body.id, description: "" });
 	});
 
-	it("ADR 0032: takes the largest valid protocol (about 170 kB, over the global 100 kB limit), as /api/sync does", async () => {
+	it("P-31: takes 40,000 characters without the hidden targets, in a body over the global 100 kB limit, and refuses one more", async () => {
 		const user = await registerUser();
-		// 30 visible targets of 6 levels and 3 metrics, 20 sources, all in a 3-byte script.
-		const body = publishBody(largestProtocol({ hidden: false }));
-		const size = Buffer.byteLength(JSON.stringify(body));
-		expect(size).toBeGreaterThan(150_000);
-		expect(size).toBeLessThan(shared.SYNC_LIMITS.serverBodyLimitBytes);
-		const res = await authed("post", LIBRARY, user.token).send(body);
-		expect(res.status).toBe(201);
-		const [listed] = (await api().get(LIBRARY)).body;
-		expect(listed.targets).toEqual(body.protocol.targets);
-		expect(listed.sources).toEqual(body.protocol.sources);
+		const COUNT = 32;
+		const ids = Array.from({ length: COUNT }, () => randomUUID());
+		const withText = (perTarget, rest) =>
+			protocolData({
+				description: "あ".repeat(rest),
+				targets: [
+					...largestProtocol().targets.slice(0, 8),
+					...ids.map((id) => targetData(id, { description: "あ".repeat(perTarget) })),
+				],
+			});
+		const sizeOf = (protocol) => JSON.stringify(shared.publishedPart(protocol)).length;
+		const room = shared.MAX_PUBLISHED_CHARACTERS - sizeOf(withText(0, 0));
+		const fits = publishBody(withText(Math.floor(room / COUNT), room % COUNT));
+		expect(sizeOf(fits.protocol)).toBe(40_000);
+		expect(Buffer.byteLength(JSON.stringify(fits))).toBeGreaterThan(100_000);
+		expect((await publish(user, fits)).status).toBe(201);
+
+		fits.protocol.name += "x";
+		const res = await publish(user, fits);
+		expect(res.status).toBe(400);
+		expect(res.body.error.fields).toEqual(["protocol"]);
+		expect(await published().countDocuments()).toBe(1);
 	});
 
 	it("413 for a library body over the 256 kB limit", async () => {

@@ -105,7 +105,7 @@ const hasUniqueIds = (items: readonly { id: string }[]) =>
 export const DATA_LIMITS = {
 	protocolName: 100,
 	protocolDescription: 2000,
-	targets: 30, // P-19, hidden ones included
+	targets: 40, // P-19, hidden ones included
 	sources: 20, // P-14
 	author: 100,
 	targetName: 50, // P-25
@@ -192,6 +192,25 @@ export const ProtocolData = z
 	.strictObject(protocolFields(Target))
 	.refine(hasUniqueTargets, uniqueTargets);
 export type ProtocolData = z.infer<typeof ProtocolData>;
+
+/** What publishing copies of a protocol: everything but its hidden targets (P-22, P-31). */
+export const publishedPart = ({ name, description, targets, sources }: ProtocolData) => ({
+	name,
+	description,
+	targets: targets
+		.filter((target) => !target.hidden)
+		.map(({ hidden: _hidden, ...target }) => target),
+	sources,
+});
+
+/**
+ * A published protocol takes at most this many characters as JSON (P-31). The starter takes about 4,500, and one of 20 targets
+ * with 4 levels and descriptions of 400 characters about 25,000.
+ */
+export const MAX_PUBLISHED_CHARACTERS = 40_000;
+
+export const isTooLargeToPublish = (protocol: ProtocolData): boolean =>
+	JSON.stringify(publishedPart(protocol)).length > MAX_PUBLISHED_CHARACTERS;
 
 /**
  * A target that left its protocol while its entries were kept (ADR 0039): the target as it was, hidden or not, and the
@@ -338,7 +357,7 @@ export const Cursor = z.int().min(0);
 export const SYNC_LIMITS = {
 	/**
 	 * The JSON body limit for POST /api/sync only; the rest of the API keeps step 6's 100 kb. The largest valid
-	 * protocol (ADR 0032) is about 76 kB in ASCII and about 167 kB in a 3-byte script. This keeps it pushable.
+	 * protocol (ADR 0032) is about 98 kB in ASCII and about 216 kB in a 3-byte script. This keeps it pushable.
 	 */
 	serverBodyLimitBytes: 256_000,
 	/** Push: at most this many changes per request… */

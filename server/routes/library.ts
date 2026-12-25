@@ -3,6 +3,7 @@ import {
 	endpoints,
 	isFullLibraryPage,
 	isReadableName,
+	publishedPart,
 } from "@app/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
@@ -110,10 +111,6 @@ export function register(route: Route): void {
 				"bad_request",
 				"The protocol's name must have visible characters, and none that turn the text around"
 			);
-		// Hidden targets aren't published (P-31), and the copy has no `hidden` key.
-		const targets = protocol.targets
-			.filter((target) => !target.hidden)
-			.map(({ hidden: _hidden, ...target }) => target);
 		const authorId = new mongoose.Types.ObjectId(user.id);
 		await mongoose.connection.transaction(async (session) => {
 			await lockOwner(authorId, session);
@@ -124,10 +121,7 @@ export function register(route: Route): void {
 						id,
 						authorId,
 						author: user.name,
-						name: protocol.name,
-						description: protocol.description,
-						targets,
-						sources: protocol.sources,
+						...publishedPart(protocol),
 						allowRepublish,
 						publishedAt: new Date(),
 					},

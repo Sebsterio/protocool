@@ -359,7 +359,7 @@ describe("The target editor's Save (P-30)", () => {
 	});
 
 	it("P-17, P-19: a new target is refused when the protocol filled up meanwhile, and the draft stays", async () => {
-		const filler = Array.from({ length: 29 }, (_, i) =>
+		const filler = Array.from({ length: 39 }, (_, i) =>
 			target(`00000000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`, `t${i}`)
 		);
 		await openEditor(filler);
@@ -372,7 +372,7 @@ describe("The target editor's Save (P-30)", () => {
 		await pressInMenu("Save");
 		await release();
 
-		expect(await screen.findByText("A protocol holds at most 30 targets.")).toBeVisible();
+		expect(await screen.findByText("A protocol holds at most 40 targets.")).toBeVisible();
 		expect(screen.getByRole("heading", { name: "Add Target" })).toBeVisible();
 		expect(await names()).toEqual([...filler.map((t) => t.name), "arms"]);
 	});

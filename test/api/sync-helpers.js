@@ -74,8 +74,8 @@ export const entryData = (date, targetId, overrides = {}) => ({
 });
 
 /**
- * The largest valid protocol (ADR 0032): 30 targets with 6 levels and 3 metrics each, and 20 sources, every string at
- * its cap and in a 3-byte script. About 167 kB as JSON when all the targets are hidden.
+ * The largest valid protocol (ADR 0032): 40 targets with 6 levels and 3 metrics each, and 20 sources, every string at
+ * its cap and in a 3-byte script. About 216 kB as JSON when all the targets are hidden.
  */
 export const largestProtocol = ({ hidden = true } = {}) => {
 	const text = (n) => "あ".repeat(n);
@@ -83,7 +83,7 @@ export const largestProtocol = ({ hidden = true } = {}) => {
 	return {
 		name: text(100),
 		description: text(2000),
-		targets: Array.from({ length: 30 }, () => ({
+		targets: Array.from({ length: 40 }, () => ({
 			id: randomUUID(),
 			name: text(50),
 			description: text(1000),

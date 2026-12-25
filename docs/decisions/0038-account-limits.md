@@ -16,6 +16,7 @@ The numbers are in `server/limits.ts`.
 |---|---|---|
 | Synced data | 20 MB | 400 that names the changes that don't fit |
 | Published copies | 10 in 24 hours, 50 in total | 429, 403 |
+| Size of a published copy (user, 2026-12-25; in `shared/src/sync.ts`, because the client checks it too) | 40,000 characters of JSON | 400 |
 | Requests to our endpoints that need a session | 300 per minute | 429 |
 
 - **Synced data is limited in bytes, not in records.** An entry takes about 100 bytes to several kB, so a number of

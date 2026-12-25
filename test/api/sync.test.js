@@ -519,9 +519,9 @@ describe("POST /api/sync: validation", () => {
 			["an empty protocol name", protocol, (c) => (c.data.name = "  ")],
 			["a protocol name over 100 characters", protocol, (c) => (c.data.name = "x".repeat(101))],
 			[
-				"more than 30 targets",
+				"more than 40 targets",
 				protocol,
-				(c) => (c.data.targets = Array.from({ length: 31 }, () => targetData())),
+				(c) => (c.data.targets = Array.from({ length: 41 }, () => targetData())),
 			],
 			["an intensity of 11", entry, (c) => (c.data.level = entryLevel(11))],
 			["a recovery of 15", entry, (c) => (c.data.level = { ...entryLevel(1), recovery: 15 })],
@@ -1266,7 +1266,7 @@ describe("POST /api/sync: pull paging", () => {
 	it("ADR 0020: stops a page once its serialized size passes 1 MB, always sends at least one change, and loses none", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
-		// A protocol as large as the schemas allow in ASCII: about 60 kB.
+		// A protocol as large as the schemas allow in ASCII: about 80 kB.
 		const big = (name) =>
 			protocolChange(
 				randomUUID(),
@@ -1274,7 +1274,7 @@ describe("POST /api/sync: pull paging", () => {
 				protocolData({
 					name,
 					description: "d".repeat(2000),
-					targets: Array.from({ length: 30 }, () =>
+					targets: Array.from({ length: 40 }, () =>
 						targetData(randomUUID(), {
 							name: "n".repeat(50),
 							description: "x".repeat(1000),
@@ -1337,11 +1337,11 @@ describe("POST /api/sync: pull paging", () => {
 describe("POST /api/sync: body limit", () => {
 	const size = (body) => Buffer.byteLength(JSON.stringify(body));
 
-	it("ADR 0032: accepts the largest valid protocol (30 targets x 6 levels x 3 metrics, all hidden, 20 sources) in a 3-byte script", async () => {
+	it("ADR 0032: accepts the largest valid protocol (40 targets x 6 levels x 3 metrics, all hidden, 20 sources) in a 3-byte script", async () => {
 		const user = await registerUser();
 		const change = protocolChange(randomUUID(), stampAt(BASE), largestProtocol());
 		const body = { cursor: 0, changes: [change] };
-		// About 167 kB: past the global 100 kB limit, under this path's 256 kB.
+		// About 216 kB: past the global 100 kB limit, under this path's 256 kB.
 		expect(size(body)).toBeGreaterThan(150_000);
 		expect(size(body)).toBeLessThan(SYNC_LIMITS.serverBodyLimitBytes);
 		const res = await post(user, body);

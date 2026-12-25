@@ -29,8 +29,8 @@ const seed = (targets = [X, Y]) =>
 	saveProtocol(ID_A, { ...protocolData("Mine", targets), sources });
 const saved = async () => (await getProtocol(ID_A))!;
 const targets = async () => (await saved()).targets;
-const thirty = () =>
-	Array.from({ length: 30 }, (_, i) =>
+const forty = () =>
+	Array.from({ length: 40 }, (_, i) =>
 		target(i ? crypto.randomUUID() : TARGET_X, `t${i}`, i % 2 ? { hidden: true } : {})
 	);
 
@@ -118,12 +118,12 @@ describe("the list of targets", () => {
 		expect(await targets()).toHaveLength(2);
 	});
 
-	it("P-19: at 30 targets, hidden ones included, a new target and a copy are refused", async () => {
-		await seed(thirty());
-		const full = "A protocol holds at most 30 targets.";
+	it("P-19: at 40 targets, hidden ones included, a new target and a copy are refused", async () => {
+		await seed(forty());
+		const full = "A protocol holds at most 40 targets.";
 		await expect(addTargetTo(ID_A, target(NEW, "Legs"))).rejects.toThrow(full);
 		await expect(duplicateTargetIn(ID_A, TARGET_X)).rejects.toThrow(full);
-		expect(await targets()).toHaveLength(30);
+		expect(await targets()).toHaveLength(40);
 	});
 
 	it("P-16, P-18, P-20, P-21: duplicates, moves, hides and shows a target by its id", async () => {
