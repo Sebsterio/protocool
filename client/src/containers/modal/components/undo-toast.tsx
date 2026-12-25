@@ -4,6 +4,7 @@ import type { FocusEvent } from "react";
 
 import { Fieldset } from "@/components";
 import { focusFirst } from "@/utils/focus";
+import { isUndoPress, undoKeyName } from "@/utils/undo-key";
 
 /** How long the toast stays unless dismissed (M-17). It starts over when the mouse or the keyboard leaves the toast. */
 export const TOAST_MS = 10_000;
@@ -52,8 +53,21 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 		return () => clearTimeout(timer);
 	}, [toast, onDismiss, isUndoing, isHeld]);
 
-	// The Undo button is gone then, so the focus it had goes to Dismiss
 	const { text, undo, isOvertaken } = toast;
+	const canUndo = !!undo && !isOvertaken;
+	// From the page, Tab takes too long to reach the button before the toast closes (M-17)
+	useEffect(() => {
+		if (!canUndo || isPending) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (!isUndoPress(e)) return;
+			e.preventDefault();
+			onUndo();
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [canUndo, isPending, onUndo]);
+
+	// The Undo button is gone then, so the focus it had goes to Dismiss
 	const dismiss = useRef<HTMLButtonElement>(null);
 	useLayoutEffect(() => {
 		if (isOvertaken && !isPending && document.activeElement === document.body)
@@ -109,11 +123,17 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 				{text}
 				{isOvertaken &&
 					" Undo restored nothing: the entry has changed since in another tab or on another device."}
+				{canUndo && <span className="toast__key"> {undoKeyName()} undoes it.</span>}
 			</p>
 			<div className="toast__actions">
 				<Fieldset disabled={isPending}>
-					{undo && !isOvertaken && (
-						<button type="button" className="button button--primary" onClick={onUndo}>
+					{canUndo && (
+						<button
+							type="button"
+							className="button button--primary"
+							aria-keyshortcuts="Control+Z Meta+Z"
+							onClick={onUndo}
+						>
 							Undo
 						</button>
 					)}

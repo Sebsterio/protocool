@@ -844,6 +844,33 @@ describe("Entry modal: buttons", () => {
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
 	});
 
+	it.each([
+		["Ctrl+Z", "{Control>}z{/Control}"],
+		["Cmd+Z", "{Meta>}z{/Meta}"],
+	])("M-17: #416: %s undoes while the toast shows", async (_, keys) => {
+		const { container, user, seeded } = await setupTracker([withLine(NOW)]);
+		await clearCell(user, container, NOW, ROW.squats);
+		expect(await screen.findByRole("status")).toHaveTextContent("Ctrl+Z undoes it");
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+		await user.keyboard("z{Control>}{Shift>}z{/Shift}{/Control}");
+		expect(screen.getByRole("status")).toBeVisible();
+		await user.keyboard(keys);
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
+		await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+	});
+
+	it("M-17: #416: Ctrl+Z in a text field leaves the deletion alone", async () => {
+		const { container, user } = await setupTracker([withLine(NOW)]);
+		await clearCell(user, container, NOW, ROW.squats);
+		await screen.findByRole("status");
+		const dialog = await openCell(user, container, NOW, ROW.stretch);
+		await user.click(within(dialog).getByRole("textbox", { name: "Notes" }));
+		await user.keyboard("{Control>}z{/Control}");
+		await settleIo();
+		expect(screen.getByRole("status")).toHaveTextContent("Ctrl+Z undoes it");
+		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
 	it("M-17: Dismiss closes the toast and the entry stays deleted", async () => {
 		const { container, user } = await setupTracker([withLine(NOW)]);
 		await clearCell(user, container, NOW, ROW.squats);

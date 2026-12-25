@@ -373,6 +373,13 @@ test("M-17: Clear in the quick bar removes the entry at once, and Undo restores 
 	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 	await days.expectLevel(TARGET, -1, "done");
 
+	// Ctrl+Z does the same (#416)
+	await days.clear(TARGET, -1);
+	await days.expectEmpty(TARGET, -1);
+	await page.keyboard.press("Control+z");
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
+	await expect(modal.toast).toHaveCount(0);
+
 	// The restored entry is stored again: it survives a reload
 	await page.reload();
 	await new TrackerPage(page).expectVisible();
