@@ -1,5 +1,8 @@
 import { useAlert, useCommit } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
+import { useEffect, useRef } from "react";
+
+import { useGoToTracker } from "../../use-go-to-tracker";
 
 import Form from "./auth-form";
 import type { AuthFormData, AuthFormProps } from "./auth-form";
@@ -17,6 +20,17 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 	const { signIn, signUp, changePassword, deleteAccount } = useAuth();
 	const { clearAlert, showAlert } = useAlert();
 	const { isPending, commit } = useCommit();
+	const goToTracker = useGoToTracker();
+
+	// Not when the user has gone elsewhere while the server was slow
+	const isShown = useRef(false);
+	useEffect(() => {
+		isShown.current = true;
+		return () => void (isShown.current = false);
+	}, []);
+	const onUser = () => {
+		if (isShown.current) goToTracker();
+	};
 
 	const act = (action: (data: AuthFormData) => Promise<unknown>) => (data: AuthFormData) =>
 		void commit(async () => {
@@ -29,8 +43,8 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 		<Form
 			{...props}
 			isPending={isPending}
-			login={act(signIn)}
-			register={act(signUp)}
+			login={act((data) => signIn(data, onUser))}
+			register={act((data) => signUp(data, onUser))}
 			password={act(async (data) => {
 				await changePassword(data);
 				showAlert("Your password is changed, and you're logged out on all other devices.");

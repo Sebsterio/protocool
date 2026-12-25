@@ -11,21 +11,21 @@ import Account from "@/containers/account";
 
 import { flushIo } from "../unit/support/async.ts";
 
-import { renderAt } from "./render.jsx";
+import { getPath, renderApp, renderAt } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
 import { failWrites } from "./writes.js";
 
 describe("Account page", () => {
 	it("offers log in, create account and continue as guest to a visitor", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Continue as guest" })).toBeEnabled();
 	});
 
 	it("A-28, #374: the forms have a title, and tell the browser what it can fill in", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		const fills = (label) => screen.getByLabelText(label).getAttribute("autocomplete");
 
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
@@ -40,13 +40,13 @@ describe("Account page", () => {
 	});
 
 	it("continues as a guest: 'Continue as guest' sets the guest mode", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		await waitFor(async () => expect(await getMode()).toBe("guest"));
 	});
 
 	it("#213: shows the reason when saving the guest choice fails, and stays on the page", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		failWrites(db.meta);
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
 		expect(await screen.findByText(/disk full/)).toBeVisible();
@@ -54,7 +54,7 @@ describe("Account page", () => {
 	});
 
 	it("A-18: tells a guest that the data is only on this device, once they are one", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await screen.findByRole("button", { name: "Continue as guest" });
 		expect(screen.queryByText(/only on this device/)).toBeNull();
 
@@ -69,7 +69,7 @@ describe("Account page", () => {
 	it("A-18: sends a guest whose device holds an account's data to that account, not to a new one", async () => {
 		await startGuest();
 		await setMeta("accountId", "u1"); // its session expired
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		const notice = await screen.findByText(/This device also holds an account's data/);
 		expect(notice).toHaveTextContent("What you change as a guest is only on this device.");
 		expect(notice).toHaveTextContent("log in to that account");
@@ -77,7 +77,7 @@ describe("Account page", () => {
 	});
 
 	const askToLeave = async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 		return screen.findByRole("alertdialog", { name: "Leave guest mode?" });
 	};
@@ -134,14 +134,14 @@ describe("Account page", () => {
 
 	it("shows the welcome heading and account actions when signed in", async () => {
 		await startAccount();
-		await renderAt(Account, { url: "/account", user });
+		await renderAt(Account, { url: "/", user });
 		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Log in" })).not.toBeInTheDocument();
 	});
 
 	it("labels the register form's fields, so they can be found by label (#66)", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		expect(screen.getByLabelText("Name")).toHaveAttribute("name", "name");
 		expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
@@ -150,7 +150,7 @@ describe("Account page", () => {
 	});
 
 	it("gives every field of a form its own id, even with the same label in two forms (#66)", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		const ids = ["Name", "Email", "Password"].map((l) => screen.getByLabelText(l).id);
 		expect(ids.every(Boolean)).toBe(true);
@@ -158,7 +158,7 @@ describe("Account page", () => {
 	});
 
 	it("goes back from a form to the choices", async () => {
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		expect(screen.getByRole("button", { name: "Login" })).toBeVisible();
 		await userEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -176,7 +176,7 @@ describe("Account page", () => {
 				);
 			})
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
@@ -202,7 +202,7 @@ describe("Account page", () => {
 				return HttpResponse.json({ message: "Not now" }, { status: 401 });
 			})
 		);
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 		await userEvent.click(screen.getByRole("button", { name: button }));
 		for (const [index, label] of labels.entries()) {
 			await userEvent.type(screen.getByLabelText(label), "a{Enter}");
@@ -219,7 +219,7 @@ describe("Account page", () => {
 			)
 		);
 		await startGuest();
-		await renderAt(Account, { url: "/account" });
+		await renderAt(Account, { url: "/" });
 
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
@@ -229,5 +229,79 @@ describe("Account page", () => {
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 		expect(await getMode()).toBe("account");
 		await act(flushIo); // the sign-in ends after the form has closed
+	});
+});
+
+describe("Where a log in leads (A-30)", () => {
+	const takeSignIn = (answer) => {
+		const respond = async () => {
+			await answer;
+			return HttpResponse.json({ user: { ...user, email: "ann@example.com" }, token: "t" });
+		};
+		server.use(
+			http.post("*/api/auth/sign-in/email", respond),
+			http.post("*/api/auth/sign-up/email", respond)
+		);
+	};
+	const submit = async (button, fields, submitButton) => {
+		await userEvent.click(await screen.findByRole("button", { name: button }));
+		for (const [label, value] of fields) await userEvent.type(screen.getByLabelText(label), value);
+		await userEvent.click(screen.getByRole("button", { name: submitButton }));
+	};
+	const CREDENTIALS = [
+		["Email", "ann@example.com"],
+		["Password", "secret-pass-1"],
+	];
+	const logIn = () => submit("Log in", CREDENTIALS, "Login");
+	const expectTracker = async () => {
+		await waitFor(() => expect(getPath()).toBe("/"));
+		expect(await screen.findByRole("button", { name: "Today" })).toBeVisible();
+	};
+
+	it("A-30: Continue as guest on the Account page leads to the Tracker, also right after leaving guest mode", async () => {
+		await startGuest();
+		await renderApp("/account");
+		await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+		// The UI starts over for the emptied device, and a click on the old button does nothing
+		await waitFor(async () => {
+			await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+			expect(await getMode()).toBe("guest");
+		});
+		await expectTracker();
+	});
+
+	it.each([
+		["a log in", logIn],
+		[
+			"a new account",
+			() => submit("Create account", [["Name", "Ann"], ...CREDENTIALS], "Register"),
+		],
+	])("A-30: %s on the Account page leads to the Tracker", async (_name, act) => {
+		await startGuest();
+		takeSignIn();
+		await renderApp("/account");
+		await act();
+		await expectTracker();
+	});
+
+	it("A-30: a log in at another page's address opens that page", async () => {
+		takeSignIn();
+		await renderApp("/settings");
+		await logIn();
+		expect(await screen.findByRole("heading", { name: "Settings" })).toBeVisible();
+		expect(getPath()).toBe("/settings");
+	});
+
+	it("A-30: a user who has closed the form before the server answers stays where they are", async () => {
+		await startGuest();
+		const answer = Promise.withResolvers();
+		takeSignIn(answer.promise);
+		await renderApp("/account");
+		await logIn();
+		await userEvent.click(screen.getByRole("button", { name: "Back" }));
+		answer.resolve();
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+		expect(getPath()).toBe("/account");
 	});
 });

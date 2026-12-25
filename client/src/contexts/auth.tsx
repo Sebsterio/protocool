@@ -38,8 +38,12 @@ interface AuthValue {
 	 * an error that says so (#222). Stable.
 	 */
 	forAccount: <T>(request: (userId: string) => Promise<T>) => Promise<T>;
-	signIn: (credentials: { email: string; password: string }) => Promise<void>;
-	signUp: (details: { name: string; email: string; password: string }) => Promise<void>;
+	/** `onUser` runs as soon as there is a user, before the first sync has ended. The same for `signUp`. */
+	signIn: (credentials: { email: string; password: string }, onUser?: () => void) => Promise<void>;
+	signUp: (
+		details: { name: string; email: string; password: string },
+		onUser?: () => void
+	) => Promise<void>;
 	/**
 	 * Resolves false when the user chose to keep their unsent changes: nothing was done, or, for a change that another tab
 	 * saved while the session was ending, the user is signed out and the device keeps the data. Throws when the server
@@ -445,13 +449,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	}, [setSessionUser, showAlert, abandon, follow]);
 
 	const join = useCallback(
-		async (user: SessionUser, isNew = false) => {
+		async (user: SessionUser, isNew: boolean, onUser?: () => void) => {
 			unconfirmedDeletion.current = null; // the account they signed in to exists
 			unconfirmedPassword.current = null; // and they know its password
 			try {
 				const activate = () => {
 					setSessionUser(user);
 					clearSessionAlerts();
+					onUser?.();
 				};
 				if (await joinAccount(user, activate)) return;
 				await abandon(user, isNew);
@@ -464,11 +469,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[setSessionUser, clearSessionAlerts, abandon, refresh]
 	);
 	const logIn = useCallback(
-		async (request: Promise<SessionUser>, isNew?: boolean) => {
+		async (request: Promise<SessionUser>, isNew: boolean, onUser?: () => void) => {
 			logins.current.started++;
 			logins.current.underWay++;
 			try {
-				await join(await request, isNew);
+				await join(await request, isNew, onUser);
 			} finally {
 				logins.current.underWay--;
 			}
@@ -476,11 +481,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[join]
 	);
 	const signIn = useCallback<AuthValue["signIn"]>(
-		(credentials) => logIn(authApi.signIn(credentials)),
+		(credentials, onUser) => logIn(authApi.signIn(credentials), false, onUser),
 		[logIn]
 	);
 	const signUp = useCallback<AuthValue["signUp"]>(
-		(details) => logIn(authApi.signUp(details), true),
+		(details, onUser) => logIn(authApi.signUp(details), true, onUser),
 		[logIn]
 	);
 

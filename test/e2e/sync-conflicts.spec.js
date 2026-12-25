@@ -425,6 +425,8 @@ test("#423: a guest who edited the starter protocol and logs in keeps both, on e
 	await log(b, "arms", 0, { notes: "as a guest", level: "Hard" });
 	await b.app.goTo("Account");
 	await b.account.login(user);
+	await b.tracker.expectVisible(); // A-30
+	await b.app.goTo("Account");
 	await b.account.expectWelcome(user.name);
 	await b.account.expectSynced();
 
