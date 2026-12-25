@@ -38,7 +38,7 @@ describe("App startup", () => {
 		expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
 	});
 
-	it("#423: a sync that is refused although the user is still signed in starts again, once", async () => {
+	it("#423: a sync that is refused although the user is still signed in starts again, but not at once a second time", async () => {
 		await startAccount();
 		let syncs = 0;
 		server.use(

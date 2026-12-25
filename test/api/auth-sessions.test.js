@@ -102,6 +102,17 @@ describe("POST /api/auth/change-password", () => {
 		expect(await syncStatus(user, cookieHeader(changed))).toBe(200);
 	});
 
+	it("#423: a sign-in that the change overtakes later still doesn't make a known browser", async () => {
+		// Its session has passed the check on the password; forgetting its attempts is what comes next
+		const { changed, signedIn } = await signInDuringChange((until) =>
+			holdBack("signInFailures", "deleteMany", "before", until)
+		);
+		const known = (res) =>
+			(res.headers["set-cookie"] ?? []).some((c) => c.startsWith("protocool.known-browser="));
+		expect(known(changed)).toBe(true);
+		expect(known(signedIn)).toBe(false);
+	});
+
 	it("#423: a sign-in that ends while the change is being stored loses its session", async () => {
 		const user = await registerUser();
 		const stored = Promise.withResolvers();

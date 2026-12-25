@@ -27,9 +27,11 @@ const AppContainer = () => {
 	useEffect(() => {
 		let restartedAt = -Infinity;
 		let restart: ReturnType<typeof setTimeout> | undefined;
+		let isStopped = false;
 		const onUnauthorized = async () => {
 			const refused = userId();
 			await refresh();
+			if (isStopped) return;
 			// Still the same user: the request had an old cookie, from before a new password (#423). At most once a minute, in
 			// case the server goes on refusing
 			clearTimeout(restart);
@@ -42,6 +44,7 @@ const AppContainer = () => {
 		};
 		const stop = startSync({ userId, onUnauthorized: () => void onUnauthorized() });
 		return () => {
+			isStopped = true;
 			clearTimeout(restart);
 			stop();
 		};

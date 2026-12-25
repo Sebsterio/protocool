@@ -601,8 +601,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				dropUser(id);
 				await clearAfter(DELETED_NOT_CLEARED, id, device, "all");
 				clearEndedAlerts();
+				clearAlert(MAYBE_NEW_PASSWORD);
 			}),
-		[clearEndedAlerts, dropUser, forAccount, refresh]
+		[clearAlert, clearEndedAlerts, dropUser, forAccount, refresh]
 	);
 
 	const changePassword = useCallback<AuthValue["changePassword"]>(
