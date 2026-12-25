@@ -87,8 +87,10 @@ test("#222: a stale tab can't publish under the new session's name", async ({
 	await protocols.edit("Standard protocol");
 	await editor.expectOpen();
 
+	// While it asks: a press after the change is refused before there is a question (P-36)
+	await editor.openPublish();
 	await replaceSession(context, baseURL, bob);
-	await editor.publish();
+	await editor.confirmPublish();
 
 	await expect(app.alertText()).toHaveText(NOTHING_DONE);
 	const library = await (await request.get("/api/library")).json();
