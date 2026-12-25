@@ -281,8 +281,8 @@ Level:
   The change slides: None and the levels move out to and in from the right, the inputs to and from the left, and the
   Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* The
   state of a level set here follows M-12: past done, future planned, today as the switch says. *(derived)* If one of the
-  two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays. *(the second
-  part is today)* None (M-14) is how to remove a level.
+  two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays *(today)*, and
+  the tap on Custom brings the level buttons back *(derived)*. None (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 

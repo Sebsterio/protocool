@@ -68,7 +68,7 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21, M-23 and M-31, and from the Tracker Q-7, Q-8, T-20 and T-21
+- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21
   ([tracker.md](tracker.md)); levels: P-28.
 
 ## Naming
@@ -86,8 +86,8 @@ Decided by the user on 2026-12-05.
   "protocol", the domain term. Never change one into the other. (Decided 2026-12-22.)
 
 ## App-wide
-Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (see the
-[README](README.md)), except what happens to the device's data (A-6, A-9, A-27).
+Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (the
+[README](README.md) lists the exceptions).
 - **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)*
 - **A-2** An unknown URL shows a not-found view with a link home. So does a protocol URL whose id isn't saved, and a
   protocol list that doesn't exist. *(today)*
@@ -215,7 +215,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   needs the old one, and logs the user out on every other device too. Those devices keep their copy of the data, as after
   an expired session. *(derived)*
 - **A-30** Logging in, creating an account and Continue as guest on the Account page lead to the Tracker (user,
-  2026-12-25). *(everything below is derived)* It happens as soon as there is a user, without waiting for the first sync,
-  and Back from the Tracker doesn't return to the Account page. The start page at another page's address (A-1), such as a
-  link to the Public list, opens that page instead. A user who has closed the form, gone to another page, or cancelled
-  A-27's question by the time the server answers stays where they are.
+  2026-12-25). *(everything below is derived)* It happens as soon as there is a user, without waiting for the first
+  sync, and Back from the Tracker doesn't return to the Account page. The start page at another page's address (A-1),
+  such as a link to the Public list, opens that page instead. A user who has closed the form or gone to another page by
+  the time the server answers stays where they are, and so does one who cancels A-27's question.
