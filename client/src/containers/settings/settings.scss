@@ -16,6 +16,7 @@
 	&__section h3 {
 		margin: $spacing-xl 0 0;
 		font-size: 1.35rem;
+		font-weight: 700;
 	}
 }
 
@@ -95,6 +96,10 @@
 		display: grid;
 		gap: $spacing-xxs;
 		margin: $spacing-s 0 $spacing-m;
+	}
+
+	h3 + &__item {
+		margin-top: $spacing-l;
 	}
 
 	select {
