@@ -15,6 +15,14 @@ it("ADR 0031: once this tab has published, the browser's kept answers aren't tak
 	expect(caches()).toEqual([undefined, undefined, "no-cache"]);
 });
 
+it("#479: publishing while it is paused gives the server's own message", async () => {
+	const error = { code: "unavailable", message: "Publishing is paused at the moment." };
+	vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ error }, { status: 503 })));
+	onTestFinished(() => void vi.unstubAllGlobals());
+	const sent = publishToLibrary("u1", { protocol: protocolData(), allowRepublish: true });
+	await expect(sent).rejects.toMatchObject({ status: 503, body: { error } });
+});
+
 it.each([
 	["no answer, with a connection", true, /may or may not be published/],
 	["no connection", false, /Can't reach the server/],

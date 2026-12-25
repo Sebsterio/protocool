@@ -25,6 +25,17 @@ Scheduler's job `backup` isn't paused. Backups are deleted after 30 days, so don
 up, log in or sync; what people enter stays on their devices. See in Atlas (Collections) which collection grows. The
 accounts that hold the most: `db.syncCounters.find().sort({ bytes: -1 }).limit(10)`. If the growth is real use, the way out is a larger cluster, which costs money.
 
+## Turn off publishing or sign-ups
+Without a release, for example when someone floods the library or makes accounts by the hundred. In Atlas (Browse
+Collections), open `protocool`, then `switches`, and set `publishing` or `signUp` of the document `current` to `false`.
+Or in mongosh:
+```js
+db.switches.updateOne({ _id: "current" }, { $set: { publishing: false } }, { upsert: true })
+```
+It works within half a minute, and the app then says that it is paused. Reading the library, logging in and syncing go on.
+Set it to `true` to turn it on again: any other value counts as off. The server's log says "The switches have changed" when it next needs
+them, so after someone has tried to publish or sign up.
+
 ## Take down a published protocol
 v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
 ```js
