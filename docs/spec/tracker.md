@@ -218,7 +218,10 @@ Details:
   for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop at the box's limits, and
   an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
   once, and with a mouse one click is enough to type. Each button's name says the number that it changes, for assistive
-  technology. The protocol editor's number boxes stay as they are.
+  technology. The protocol editor's number boxes stay as they are. When the row comes, the box stays where it is on the
+  screen, so that the second tap finds it, and a double tap on the box presses no button. The box can still move when
+  the row above it goes and the lines have no room to scroll, or when its line is at the bottom edge and the row has to
+  scroll into view. A click by assistive technology, without a finger or a mouse, opens the on-screen keyboard at once.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
   (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
@@ -341,7 +344,8 @@ Buttons:
   nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
   ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
   destination is selected. When Undo then takes the write back while the destination is still selected, the destination
-  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*.
+  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*. When the
+  source's day is too far away to be drawn, no cell is selected. *(derived)*
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -390,8 +394,9 @@ A bar with quick actions for the selected cell.
   *(everything below is derived)* So every action that leaves a cell selected ends with the quick actions, and Close in
   the same place: also Clear in the second view, a level that was set, and OK or "×" in a new line or the note. After a
   Duplicate or Move, the bar returns for the destination. Close never scrolls out of sight when the row doesn't fit. A
-  double tap on OK, which is in the same place, doesn't also press Close. Close changes nothing in the entry, and works
-  on an empty cell too. The focus goes to the cell.
+  double tap on OK, which is in the same place, doesn't also press Close. A double tap on Close, Move or Duplicate
+  presses nothing that was under the bar. Close changes nothing in the entry, and works on an empty cell too. The focus
+  goes to the cell.
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in

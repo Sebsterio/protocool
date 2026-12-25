@@ -96,6 +96,13 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 	});
 
+	it("M-31: a tap on a box's label counts as the first tap", async () => {
+		const { user, box } = await openLines([LINE]);
+		await tap(user, screen.getAllByText("reps", { selector: "label" })[0]);
+		expect(box(0, "reps")).toHaveFocus();
+		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
+	});
+
 	it("M-31: a physical keyboard types at once, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await user.click(box(0, "reps"));
@@ -115,7 +122,9 @@ describe("The step buttons for numbers", () => {
 	});
 
 	it("#390: a click that no pointer made, as from a screen reader, opens the keyboard at once", async () => {
-		const { box } = await openLines([LINE]);
+		const { user, box } = await openLines([LINE]);
+		await tap(user, box(0, "kg"));
+		await tap(user, step("−1 kg")); // an earlier finger's press doesn't count for it
 		act(() => box(0, "reps").focus());
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 		fireEvent.click(box(0, "reps"));
