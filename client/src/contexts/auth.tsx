@@ -194,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const decisions = useRef(0);
 
 	// The log ins and sign-ups. A lookup says nothing about the session when the user starts one before it has answered:
-	// they are past it, and the alert would hide why their log in failed (#345)
+	// they are past it, and the alert would hide why their log in failed (#345). Once they are signed in, it is news again
 	const logins = useRef({ started: 0, underWay: 0 });
 
 	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
@@ -258,7 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				// device's account is all that is known of who was signed in.
 				const previous = userRef.current;
 				const wasOwner = previous ? previous.id === owner : isUnanswered.current && !isGuest;
-				if (owner && wasOwner && session?.id !== owner && !isLoggingIn())
+				if (owner && wasOwner && session?.id !== owner && (previous || !isLoggingIn()))
 					showAlert(
 						session
 							? SESSION_REPLACED

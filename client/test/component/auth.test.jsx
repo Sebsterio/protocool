@@ -27,6 +27,7 @@ import { startAccount, startGuest, target, user } from "./seed.js";
 import { server } from "./server.js";
 import { failWrites, holdWrites } from "./writes.js";
 
+const alertText = () => globalThis.document.getElementById("alert").textContent;
 const P1 = "11111111-1111-4111-8111-111111111111";
 const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
 // A sign-in or sign-up runs on after the form has closed (the sync, the starter protocol); a test must not end before it
@@ -946,6 +947,46 @@ describe("a start while the server can't be reached", () => {
 			expect(alerts).toEqual([]);
 		});
 	});
+
+	it.each([
+		["has ended", 401, null, /session has expired/],
+		["is another account's", 409, { id: "u2", name: "Bob" }, /signed in to another account now/],
+	])(
+		"#345, #222: a session that %s by the first sync after a log in is still reported",
+		async (_, status, sessionUser, message) => {
+			await startAccount();
+			await userData();
+			let userId = () => null;
+			let refresh;
+			const Probe = () => {
+				({ userId, refresh } = useAuth());
+				return null;
+			};
+			await renderAt(Account, { url: "/account", user: null, Startup: Probe });
+			stop = startSync({
+				userId: () => userId(),
+				onUnauthorized: () => refresh(),
+				debounceMs: 60_000,
+				intervalMs: 60_000,
+			});
+			server.use(
+				http.post("*/api/auth/sign-in/email", () =>
+					HttpResponse.json({ user: { ...user, email: "ann@example.com" }, token: "t" })
+				),
+				http.post("*/api/sync", () => {
+					answerSession(sessionUser);
+					return new HttpResponse(null, { status });
+				})
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "ann@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await waitFor(() => expect(alertText()).toMatch(message));
+			await flushIo();
+			expect(alertText()).toMatch(message);
+		}
+	);
 
 	it("#225: signs in once the browser is back online, also while an earlier lookup hangs", async () => {
 		await startAccount();
