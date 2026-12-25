@@ -1,9 +1,10 @@
 // Opening a tracker cell reads its entry at that moment (#212, audit A2-01):
 // what the grid has loaded decides nothing, and nothing opens until the read is back. The reads are held, not timed.
+import { saveAppearance } from "@/data/appearance.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Tracker from "@/containers/tracker";
 
@@ -33,6 +34,7 @@ import {
 import { renderAt } from "./render.jsx";
 
 fixToday();
+beforeEach(() => saveAppearance({ trackerSkin: "classic" })); // scrollAhead counts its columns
 afterEach(() => vi.restoreAllMocks());
 
 const squats = (offset, notes) => [

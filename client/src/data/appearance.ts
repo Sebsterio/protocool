@@ -56,14 +56,14 @@ export interface Appearance {
 const DEFAULTS: Appearance = {
 	theme: "sky",
 	colorMode: "system",
-	trackerSkin: "classic",
+	trackerSkin: "vivid",
 	targetIcons: "male",
 	trackerScale: 100,
-	cellHeight: 1,
+	cellHeight: 3, // For now: 1 again once the starter protocol fills a phone's screen (A-20, #391)
 	targetsExpanded: false,
 	secondPress: "deselect",
 	longPress: "edit",
-	longPressSelected: "doneNext",
+	longPressSelected: "edit",
 };
 const listeners = new Set<() => void>();
 let current: Appearance | undefined;

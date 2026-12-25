@@ -1,6 +1,6 @@
 @use "@/style/library" as *;
 
-// One column on a phone; on a wide screen the looks on the left, and the tracker's cells and presses on the right
+// One column on a phone; on a wide screen a column for each section
 .settings {
 	max-width: 20rem;
 	margin: auto;
@@ -10,6 +10,13 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		column-gap: $sizing-3xl;
 		max-width: 44rem;
+	}
+
+	// Larger than the titles of the single settings (A-15)
+	&__section h3 {
+		margin: $spacing-xl 0 0;
+		font-size: 1.35rem;
+		font-weight: 700;
 	}
 }
 
@@ -75,12 +82,7 @@
 }
 
 .press-settings {
-	margin: $spacing-l 0 0;
-	padding: 0;
-	border: 0;
-
-	legend {
-		padding: 0;
+	label {
 		font-weight: 700;
 	}
 
@@ -94,6 +96,10 @@
 		display: grid;
 		gap: $spacing-xxs;
 		margin: $spacing-s 0 $spacing-m;
+	}
+
+	h3 + &__item {
+		margin-top: $spacing-l;
 	}
 
 	select {
