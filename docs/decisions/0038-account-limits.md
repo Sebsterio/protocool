@@ -56,7 +56,6 @@ Decided by the user:
   `release.yml` lists, and they can't differ per account), numbers in the database, and an admin dashboard (it needs an admin role,
   stronger sign-in and a log of changes, for a few changes a year).
 - **V2 brings several tiers** with different limits.
-
 - **An unlimited tier now,** for the user's own accounts. Which accounts have it is only in the database, not in the repo.
 
 Claude's proposals for the tiers, provisional:
