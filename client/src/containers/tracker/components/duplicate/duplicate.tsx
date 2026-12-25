@@ -1,8 +1,9 @@
 import type { OpenedCell, TransferKind } from "@/contexts/modal";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { Fieldset } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
+import { announce } from "@/utils/announce";
 import { fromLocalDate } from "@/utils/date";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
@@ -29,8 +30,10 @@ export const PickBanner = ({ text, onCancel, isPending }: PickBannerProps) => {
 		return () => document.removeEventListener("keydown", onKey);
 	}, [onCancel, isPending]);
 
+	useEffect(() => announce(text), [text]);
+
 	return (
-		<div className="pick-banner" role="status">
+		<div className="pick-banner" role="status" aria-live="off">
 			<span>{text}</span>
 			<Fieldset disabled={isPending}>
 				<button type="button" className="button" onClick={onCancel}>

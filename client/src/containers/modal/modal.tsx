@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components";
 import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
+import { ANNOUNCER_ID } from "@/utils/announce";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { BrokenMenu, Dialog, TOAST_ID, UndoToast } from "./components";
@@ -120,6 +121,7 @@ const Modal = ({
 
 			{/* Always there, because the open dialog's `aria-owns` points at it */}
 			<div id={TOAST_ID}>
+				<p id={ANNOUNCER_ID} className="sr-only" aria-live="polite" />
 				{toast && (
 					<UndoToast
 						key={`${toast.date}:${toast.targetId}`}

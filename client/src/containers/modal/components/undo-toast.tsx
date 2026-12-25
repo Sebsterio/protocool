@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 
 import { Fieldset } from "@/components";
+import { announce } from "@/utils/announce";
 import { focusFirst } from "@/utils/focus";
 import { isUndoPress, undoKeyName } from "@/utils/undo-key";
 
@@ -68,6 +69,13 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, [canUndo, isPending, onUndo]);
 
+	// `innerText` is without the shortcut where that is hidden; jsdom has none
+	const message = useRef<HTMLParagraphElement>(null);
+	useEffect(() => {
+		const p = message.current;
+		if (p) announce(p.innerText ?? p.textContent);
+	}, [toast]);
+
 	// The Undo button is gone then, so the focus it had goes to Dismiss
 	const dismiss = useRef<HTMLButtonElement>(null);
 	useLayoutEffect(() => {
@@ -115,12 +123,13 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 			ref={root}
 			className="toast"
 			role="status"
+			aria-live="off" // `announce` does it
 			onFocus={keepFocus}
 			onBlur={leaveFocus}
 			onPointerEnter={(e) => setHovered(e.pointerType === "mouse")}
 			onPointerLeave={() => setHovered(false)}
 		>
-			<p className="toast__text">
+			<p className="toast__text" ref={message}>
 				{text}
 				{isOvertaken &&
 					" Undo restored nothing: the entry has changed since in another tab or on another device."}

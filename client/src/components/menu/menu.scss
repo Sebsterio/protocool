@@ -21,6 +21,17 @@
 		overflow-y: auto;
 	}
 
+	// With a very large font size, or zoomed in on a small screen, the header alone fills it: the dialog's card scrolls
+	@media (max-height: 22rem) {
+		&--h-xl {
+			max-height: none;
+		}
+
+		&--h-xl &__content {
+			overflow-y: visible;
+		}
+	}
+
 	&__footer {
 		padding-top: 1rem;
 		border-top: 1px solid var(--color-border-weak);

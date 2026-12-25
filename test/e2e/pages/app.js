@@ -12,6 +12,11 @@ export class App {
 		return this.header.getByRole("link", { name, exact: true });
 	}
 
+	/** What screen readers were last told (utils/announce.ts). */
+	async expectAnnounced(text) {
+		await expect(this.page.locator("#announcer")).toHaveText(text);
+	}
+
 	async goTo(name) {
 		await this.navLink(name).click();
 	}

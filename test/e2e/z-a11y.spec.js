@@ -362,3 +362,18 @@ test("#423: in forced colours a done level, a tail, the selected cell and today 
 		await days.press("core", 0);
 	}
 });
+
+test("A-28, #423: a page opened from the navigation has its title read out, the first one doesn't", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const app = new App(page);
+	await account.goto();
+	await app.expectAnnounced("");
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await app.goTo("Statistics");
+	await app.expectAnnounced("Statistics");
+	await app.goTo("Tracker");
+	await app.expectAnnounced("Tracker");
+});

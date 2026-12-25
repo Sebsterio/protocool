@@ -15,6 +15,11 @@
 		display: flex;
 		align-items: center;
 
+		// As in menu.scss
+		@media (max-height: 22rem) {
+			flex-wrap: wrap;
+		}
+
 		.heading {
 			font-size: 1.875rem;
 			text-align: start;

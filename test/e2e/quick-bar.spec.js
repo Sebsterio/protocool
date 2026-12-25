@@ -52,20 +52,27 @@ for (const viewport of [
 	});
 }
 
-test("T-16, Q-6: a cell in the last row scrolls clear of the bar", async ({ page }) => {
-	const tracker = new TrackerPage(page);
-	await page.setViewportSize({ width: 360, height: 500 });
-	await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
-	await openAsGuest(page);
-	await tracker.selectToday("calves");
-	const { bar } = await tracker.bottomBoxes();
-	const pillBottom = async () => {
-		const pill = await tracker.selectedPill.boundingBox();
-		return pill.y + pill.height;
-	};
-	await expect.poll(pillBottom).toBeLessThanOrEqual(bar.top);
-	await tracker.expectSelectedInView();
-});
+for (const [width, height, cellHeight] of [
+	[360, 500, 3],
+	[667, 375, 1], // a phone on its side (#423)
+	[844, 390, 1],
+])
+	test(`T-16, Q-6: a cell in the last row scrolls clear of the bar (${width} x ${height})`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height });
+		await new Appearance(page).saveBeforeLoad({ cellHeight });
+		await openAsGuest(page);
+		await tracker.selectToday("calves");
+		const { bar } = await tracker.bottomBoxes();
+		const pillBottom = async () => {
+			const pill = await tracker.selectedPill.boundingBox();
+			return pill.y + pill.height;
+		};
+		await expect.poll(pillBottom).toBeLessThanOrEqual(bar.top);
+		await tracker.expectSelectedInView();
+	});
 
 test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) => {
 	const tracker = new TrackerPage(page);

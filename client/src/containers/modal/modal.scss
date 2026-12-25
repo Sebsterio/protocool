@@ -30,6 +30,11 @@
 			overflow: hidden auto;
 		}
 
+		// As in menu.scss
+		@media (max-height: 22rem) {
+			overflow: hidden auto;
+		}
+
 		@include min-width("xs") {
 			max-width: 21.5rem;
 			padding: $spacing-l $spacing-m;

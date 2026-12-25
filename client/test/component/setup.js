@@ -4,11 +4,14 @@
 // log an error or warning needs an explicit opt-out added here.
 import { DB_NAME, db } from "@/data/db.ts";
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import Dexie from "dexie";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 
 import { server } from "./server.js";
+
+// `getByText` finds what is on the screen, not its copy for screen readers (utils/announce.ts)
+configure({ defaultIgnore: "script, style, #announcer" });
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
