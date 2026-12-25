@@ -156,7 +156,7 @@ describe("formatLine", () => {
 		{ id: "m-warm", label: "warm", type: "checkbox" as const, default: false },
 	];
 
-	it("T-8: joins the values with a dash", () => {
+	it("T-8: joins the values with a dot", () => {
 		expect(
 			formatLine(line(true, { "m-sets": 3, "m-reps": 10 }), { metrics: metrics.slice(0, 2) })
 		).toBe("3·10");

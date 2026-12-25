@@ -251,6 +251,21 @@
 	// From where a tail starts, under its entry's pill, to the edge of the first day's cell
 	$lead: calc($gap / 2 + $tuck);
 
+	// A raised cell (column.scss) is over its neighbours, and so is its tail: there it stops at their pills
+	.tracker-column__cell {
+		--tail-tuck: #{$tuck};
+
+		&:has(> :focus-visible) {
+			--tail-tuck: 0px;
+		}
+
+		@media (hover: hover) {
+			&:hover {
+				--tail-tuck: 0px;
+			}
+		}
+	}
+
 	.pill--recovery {
 		// How far the tail reaches beyond this day's pill: to the middle of the gap, where the next day's goes on
 		--tail-left: calc(#{$gap} / 2);
@@ -262,22 +277,22 @@
 		--tail-left: #{$gap};
 	}
 
-	// Under the pills beside it. Not while this pill is drawn as a layer of its own, which its neighbours can't cover
-	.pill--recovery-done:not(.pill--picking, .pill--disabled) {
-		--tail-right: calc(#{$gap} + #{$tuck});
+	// Under the pills beside it
+	.pill--recovery-done {
+		--tail-right: calc(#{$gap} + var(--tail-tuck));
 
 		&.pill--recovery-joined {
-			--tail-left: calc(#{$gap} + #{$tuck});
+			--tail-left: calc(#{$gap} + var(--tail-tuck));
 		}
-	}
 
-	@media (hover: hover) {
-		.pill--recovery-done:hover {
+		// Their filter and opacity make the pill a layer of its own, over the one before it
+		&:is(.pill--picking, .pill--disabled) {
+			--tail-tuck: 0px;
+		}
+
+		// See-through, so two days' tails mustn't overlap
+		&.pill--disabled {
 			--tail-right: calc(#{$gap} / 2);
-
-			&.pill--recovery-joined {
-				--tail-left: #{$gap};
-			}
 		}
 	}
 

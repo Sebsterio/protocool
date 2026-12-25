@@ -160,23 +160,36 @@ export class TrackerDays {
 		else await expect(cell).not.toHaveAttribute("data-tail", /.*/);
 	}
 
-	// The tail is a ::before of its day's cell. Neither pill is selected or hovered, which would make it larger
-	async expectTailAtPill(target, offset) {
+	// The tail is a ::before of its day's cell. In a raised cell, one with the keyboard focus, it is over the pills beside
+	// it, and has to stop at their edges. No pill is selected or hovered, which would make it larger
+	async expectTailAtPill(target, offset, { raised = false } = {}) {
 		await this.page.keyboard.press("Escape");
 		await this.page.mouse.move(0, 0);
-		const before = this.cell(target, offset - 1);
-		const tail = this.cell(target, offset);
+		const [before, tail, after] = [-1, 0, 1].map((day) => this.cell(target, offset + day));
 		await expect(before).not.toHaveClass(/pill--selected/);
 		await expect(tail).not.toHaveClass(/pill--selected/);
-		const gap = async () => {
-			const { x, width } = await before.boundingBox();
-			const start = await tail.evaluate((cell) => {
-				const { left } = globalThis.getComputedStyle(cell, "::before");
-				return cell.getBoundingClientRect().left + cell.clientLeft + parseFloat(left);
+		if (raised) {
+			await before.focus();
+			await this.page.keyboard.press("ArrowRight");
+			await expect(tail).toBeFocused();
+		}
+		const gaps = async () => {
+			const start = await before.boundingBox();
+			const end = await after.boundingBox();
+			const [left, right] = await tail.evaluate((cell) => {
+				const style = globalThis.getComputedStyle(cell, "::before");
+				const rect = cell.getBoundingClientRect();
+				return [
+					rect.left + cell.clientLeft + parseFloat(style.left),
+					rect.right - cell.clientLeft - parseFloat(style.right),
+				];
 			});
-			return start - (x + width);
+			const [atStart, atEnd] = [left - (start.x + start.width), end.x - right];
+			return raised
+				? Math.abs(atStart) < 0.5 && Math.abs(atEnd) < 0.5
+				: atStart < 0.5 && atEnd < 0.5;
 		};
-		await expect.poll(gap).toBeLessThan(0.5);
+		await expect.poll(gaps).toBe(true);
 	}
 
 	async expectEmpty(target, offset) {

@@ -427,10 +427,12 @@ test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after anothe
 	};
 	await add("arms", -2, "Hard");
 	await days.expectTailAtPill("arms", -1);
+	await days.expectTailAtPill("arms", -1, { raised: true });
 
 	await add("arms", -1, null, true);
 	await days.expectTail("arms", -1, "done");
 	await days.expectTailAtPill("arms", -1);
+	await days.expectTailAtPill("arms", -1, { raised: true });
 
 	// The second pill has no recovery, so the first one's tail goes on after it
 	await add("chest", -2, "Hard");
