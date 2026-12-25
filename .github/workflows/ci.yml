@@ -390,15 +390,18 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # The newest deploy of this commit decides: a reopened pull request still has the comment of its removed preview. The
+          # run that removes a preview leaves a skipped `deploy`.
           for _ in $(seq 90); do
-            url=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[]
-              | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"(at $SHA)\"))) | .body
-              | capture(\"Preview:\\\\*\\\\* (?<url>https://[a-z0-9.-]+)\").url] | last // empty") || url=""
-            if [ -n "$url" ]; then echo "BASE_URL=$url" >> "$GITHUB_ENV"; echo "$url"; exit 0; fi
-            deploy=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=deploy" \
-              --jq '.check_runs[0].conclusion // empty') || deploy=""
+            deploy=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=deploy&per_page=100" \
+              --jq '.check_runs | max_by(.id).conclusion // empty') || deploy=""
             case "$deploy" in
-              ""|success) ;;
+              ""|skipped) ;;
+              success)
+                url=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[]
+                  | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"(at $SHA)\"))) | .body
+                  | capture(\"Preview:\\\\*\\\\* (?<url>https://[a-z0-9.-]+)\").url] | last // empty") || url=""
+                if [ -n "$url" ]; then echo "BASE_URL=$url" >> "$GITHUB_ENV"; echo "$url"; exit 0; fi ;;
               *) echo "::error::The preview's deploy: $deploy. Rerun it, then this job."; exit 1 ;;
             esac
             sleep 10
@@ -454,7 +457,11 @@ jobs:
   publish:
     name: publish
     needs: ci-pass
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # With a condition of its own on ci-pass: GitHub otherwise skips a job when any job before it was skipped, and
+    # `lighthouse` always is on main.
+    if: >-
+      !cancelled() && needs.ci-pass.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

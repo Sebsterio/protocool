@@ -1,7 +1,7 @@
 # 0010. CI/CD: PR checks, previews, releases on approval, no staging
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-22 and 2026-12-24 (see the amendments)
+- Status: Accepted, amended 2026-12-22, 2026-12-24 and 2026-12-25 (see the amendments)
 
 ## Context
 There is one developer, and the project needs feature branches, checks on every PR, and separate preview and
