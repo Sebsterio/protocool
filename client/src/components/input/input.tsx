@@ -33,10 +33,8 @@ export interface InputProps {
 	max?: number | string;
 	/** For a number box whose empty text stands for 0. */
 	emptyIsZero?: boolean;
-	/** Which on-screen keyboard the box opens; "none" for none. */
-	inputMode?: "none" | "numeric";
-	/** A new value replaces the input's element. The typed text stays. */
-	elementKey?: number;
+	/** The element around the input can have the focus in its place, which opens no on-screen keyboard (M-31). */
+	isHolder?: boolean;
 	placeholder?: string;
 	/** What the browser can fill in: a token of the HTML autocomplete attribute. */
 	autoComplete?: string;
@@ -54,7 +52,7 @@ export interface InputProps {
  * round the text itself at each key would turn 12.25 into 125. A native number box would drop a "," in some languages,
  * and lets the mouse wheel change the number (M-31).
  */
-const useNumberText = ({ value, max, emptyIsZero, inputMode, handler }: InputProps) => {
+const useNumberText = ({ value, max, emptyIsZero, handler }: InputProps) => {
 	const [text, setText] = useState<string | null>(null);
 	const limit = max === undefined ? Infinity : Number(max);
 	const numberIn = (typed: string) =>
@@ -78,7 +76,7 @@ const useNumberText = ({ value, max, emptyIsZero, inputMode, handler }: InputPro
 		type: "text",
 		role: "spinbutton",
 		autoComplete: "off",
-		inputMode: inputMode ?? "numeric",
+		inputMode: "numeric",
 		"aria-valuemin": 0,
 		"aria-valuemax": max,
 		"aria-valuenow": current === "" ? undefined : Number(current),
@@ -141,7 +139,6 @@ export const Input = (props: InputProps) => {
 			"value",
 			"min",
 			"max",
-			"inputMode",
 			"placeholder",
 			"autoComplete",
 			"disabled",
@@ -157,7 +154,7 @@ export const Input = (props: InputProps) => {
 
 	// Render
 	return (
-		<div className={classes}>
+		<div className={classes} tabIndex={props.isHolder ? -1 : undefined}>
 			{label && (
 				<label className="input__label" htmlFor={attributes.id}>
 					{label}
@@ -175,7 +172,7 @@ export const Input = (props: InputProps) => {
 						))}
 				</select>
 			) : (
-				<input key={props.elementKey} {...attributes} />
+				<input {...attributes} />
 			)}
 		</div>
 	);

@@ -8,6 +8,14 @@
 	gap: 2px;
 	padding: 2px;
 
+	// It holds the focus for its box (M-31), which looks focused then
+	&:focus {
+		outline: none;
+	}
+	&:focus &__input {
+		outline: 2px solid var(--color-focus);
+	}
+
 	&--column {
 		justify-items: center;
 	}
