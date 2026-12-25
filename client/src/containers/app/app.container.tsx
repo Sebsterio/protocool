@@ -4,7 +4,7 @@ import { DeviceBoundary } from "@/contexts/device";
 import { ModalProvider } from "@/contexts/modal";
 import { removeLegacyStorage } from "@/data/local-data";
 import { ensureStarter } from "@/data/protocols";
-import { startSync } from "@/sync/sync-service";
+import { startSync, syncNow } from "@/sync/sync-service";
 import { useEffect } from "react";
 
 import { preloadPages } from "@/containers/pages";
@@ -24,7 +24,19 @@ const AppContainer = () => {
 		report(() => ensureStarter());
 	}, [report]);
 
-	useEffect(() => startSync({ userId, onUnauthorized: refresh }), [userId, refresh]);
+	useEffect(() => {
+		let restartedAt = -Infinity;
+		const onUnauthorized = async () => {
+			const refused = userId();
+			await refresh();
+			// Still the same user: the request had an old cookie, from before a new password (#423). Once a minute, in case the
+			// server goes on refusing
+			if (!refused || userId() !== refused || performance.now() - restartedAt < 60_000) return;
+			restartedAt = performance.now();
+			void syncNow();
+		};
+		return startSync({ userId, onUnauthorized: () => void onUnauthorized() });
+	}, [userId, refresh]);
 
 	// After the session lookup, which would otherwise wait for a free connection
 	useEffect(() => {

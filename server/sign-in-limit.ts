@@ -15,14 +15,19 @@ const DUPLICATE_KEY = 11000;
 
 export const MAX_EMAIL_LENGTH = 254; // the longest that mail can be sent to (RFC 5321)
 const MAX_PASSWORD_LENGTH = 128; // Better Auth's
+const MIN_NEW_PASSWORD_LENGTH = 8; // Better Auth's
 
-/** The cookie of a browser that has signed in: the account's id, signed. Signing out leaves it. */
+/** The cookie of a browser that has signed in (`knownBrowser`), signed. Signing out leaves it. */
 export const KNOWN_BROWSER_COOKIE = "protocool.known-browser";
 export const KNOWN_BROWSER_SECONDS = 400 * 24 * 60 * 60; // the longest that browsers keep one
 
 /** A password that Better Auth compares; it refuses others without a look. */
 export const isCheckable = (password: unknown): password is string =>
 	typeof password === "string" && password.length > 0 && password.length <= MAX_PASSWORD_LENGTH;
+
+/** A new password that Better Auth accepts; with another one it doesn't look at the old one. */
+export const isAcceptable = (password: unknown): password is string =>
+	isCheckable(password) && password.length >= MIN_NEW_PASSWORD_LENGTH;
 
 /** An attempt that Better Auth will check. What it refuses unchecked isn't counted, so it leaves no record. */
 export const isAttempt = (email: unknown, password: unknown): email is string =>
@@ -36,6 +41,13 @@ const hash = (secret: string, ...parts: string[]) =>
 	createHmac("sha256", secret)
 		.update(["sign-in", ...parts].join(":"))
 		.digest("hex");
+
+/**
+ * The value of a known browser's cookie. It ends with the password it signed in with: a new password makes strangers of
+ * the others, such as the browser of someone who knew the old one.
+ */
+export const knownBrowser = (secret: string, userId: string, passwordHash: string) =>
+	`${userId}.${hash(secret, "browser", passwordHash)}`;
 
 /** Under what an attempt counts. */
 export const attemptKeys = (secret: string) => ({

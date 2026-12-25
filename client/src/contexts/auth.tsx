@@ -101,6 +101,13 @@ const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 const SIGNED_OUT = "You're signed out. Sign in again first.";
+const CHANGING_PASSWORD = "Your password is still being changed. Try again in a moment.";
+const PASSWORD_NOT_CONFIRMED =
+	"The server didn't confirm the new password, and you're still logged in. Try again in a moment.";
+const PASSWORD_UNKNOWN =
+	"The server didn't answer properly, so your password may or may not be changed. Try again in a moment.";
+const MAYBE_NEW_PASSWORD =
+	"You're logged out, and your password may be changed. Log in with the new one. If that fails, use the old one.";
 
 // The way back when clearing the device fails after the session has ended (#223): the Account page offers it
 const CLEAR_AGAIN = 'To delete its data here, use "Clear this device".';
@@ -321,10 +328,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[follow, setSessionUser, userId]
 	);
 
+	const isChangingPassword = useRef(false);
 	const forAccount = useCallback<AuthValue["forAccount"]>(
 		async (request) => {
 			const id = userId();
 			if (id === null) throw new Error(SIGNED_OUT);
+			// This browser's session is being replaced: a request with the old one would fail, or its answer end the new one
+			if (isChangingPassword.current) throw new Error(CHANGING_PASSWORD);
 			try {
 				return await request(id);
 			} catch (error) {
@@ -584,25 +594,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[clearEndedAlerts, dropUser, forAccount, refresh]
 	);
 
-	/** Runs it for the signed-in user. A session that has ended meanwhile, on another device for example, ends here too. */
-	const withSession = useCallback(
-		(request: (userId: string) => Promise<void>) =>
+	/** The user whose new password the server may have set without this tab getting the answer. */
+	const unconfirmedPassword = useRef<string | null>(null);
+	const changePassword = useCallback<AuthValue["changePassword"]>(
+		(passwords) =>
+			forAccount(async (id) => {
+				isChangingPassword.current = true;
+				try {
+					await authApi.changePassword(passwords, id);
+				} catch (error) {
+					const status = isApiError(error) ? error.status : undefined;
+					const failure = (message: string) => new Error(message, { cause: error });
+					if (status === 401) {
+						const isUnconfirmed = unconfirmedPassword.current === id;
+						dropUser(id);
+						throw failure(isUnconfirmed ? MAYBE_NEW_PASSWORD : SIGNED_OUT);
+					}
+					if (status !== undefined && status < 500) throw error;
+					// No answer or a server error. A new password ends this session too, and its successor didn't arrive
+					unconfirmedPassword.current = id;
+					const session = await authApi.getSession().catch(() => undefined);
+					if (session === undefined) throw failure(PASSWORD_UNKNOWN);
+					if (session?.id === id) throw failure(PASSWORD_NOT_CONFIRMED);
+					dropUser(id);
+					throw failure(MAYBE_NEW_PASSWORD);
+				} finally {
+					isChangingPassword.current = false;
+				}
+				unconfirmedPassword.current = null;
+				void syncNow(); // one that ran meanwhile was refused, which stops the next ones
+			}),
+		[dropUser, forAccount]
+	);
+	const signOutElsewhere = useCallback(
+		() =>
 			forAccount(async (id) => {
 				try {
-					await request(id);
+					await authApi.signOutElsewhere(id);
 				} catch (error) {
 					if (!isApiError(error) || error.status !== 401) throw error;
-					dropUser(id);
+					dropUser(id); // the session has ended meanwhile, on another device for example
 					throw new Error(SIGNED_OUT, { cause: error });
 				}
 			}),
 		[dropUser, forAccount]
 	);
-	const changePassword = useCallback<AuthValue["changePassword"]>(
-		(passwords) => withSession((id) => authApi.changePassword(passwords, id)),
-		[withSession]
-	);
-	const signOutElsewhere = useCallback(() => withSession(authApi.signOutElsewhere), [withSession]);
 
 	const leaveGuest = useCallback(
 		async (device: Device) => {

@@ -6,6 +6,7 @@
 // endpoints read the session through sessionUser().
 import { ACCOUNT_HEADER, cleanString, isReadableName } from "@app/shared";
 import { betterAuth } from "better-auth";
+import type { AuthContext } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
@@ -24,8 +25,10 @@ import {
 	attemptKeys,
 	countAttempt,
 	forgetAttempts,
+	isAcceptable,
 	isAttempt,
 	isCheckable,
+	knownBrowser,
 } from "./sign-in-limit.ts";
 
 /**
@@ -99,6 +102,9 @@ const isDuplicateSignUp = (message: string, error: unknown) =>
 	error instanceof mongoose.mongo.MongoServerError &&
 	LOST_WRITE.includes(Number(error.code));
 
+/** Longer than any request takes: a password older than this wasn't changed during a sign-in. */
+const RECENT_MS = 10 * 60_000;
+
 export interface AuthOptions {
 	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
 	appOrigin: string;
@@ -150,6 +156,18 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		secure: appOrigin.startsWith("https:"),
 		path: "/api/auth",
 	} as const;
+	/** What the cookie of a browser that knows the account's present password holds. */
+	const knownValue = async (
+		{ internalAdapter }: Pick<AuthContext, "internalAdapter">,
+		userId: string
+	) => {
+		const account = await internalAdapter.findCredentialAccount(userId);
+		return knownBrowser(secret, userId, account?.password ?? "");
+	};
+	const endOtherSessions = ({ userId, token }: { userId: string; token: string }) =>
+		mongoose.connection
+			.collection("session")
+			.deleteMany({ userId: new mongoose.Types.ObjectId(userId), token: { $ne: token } });
 
 	return betterAuth({
 		appName: "Protocool",
@@ -205,7 +223,11 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					before: () => Promise.resolve({ data: { ipAddress: "", userAgent: "" } }),
 					// A sign-in that checked the password before the account was deleted can store its session during or after
 					// the deletion. This waits for a deletion under way, and then removes the session (#223).
-					after: async (session) => {
+					after: async (session, ctx) => {
+						const refuse = async (message: string) => {
+							await mongoose.connection.collection("session").deleteOne({ token: session.token });
+							throw new APIError("UNAUTHORIZED", { message });
+						};
 						const userId = new mongoose.Types.ObjectId(session.userId);
 						// The session is stored already, and maybe a new account too. When the check itself fails, they stay
 						const isGone = await touchOwner(userId).then(
@@ -218,15 +240,21 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 								return false;
 							}
 						);
-						if (!isGone) return;
-						await mongoose.connection.collection("session").deleteOne({ token: session.token });
-						throw new APIError("UNAUTHORIZED", { message: "This account no longer exists" });
+						if (isGone) return refuse("This account no longer exists");
+						if (ctx?.path !== "/sign-in/email") return;
+						// The same for a new password (#423): one that was set since the check ends this session. One that is set
+						// after this look ends it itself, in the hook below
+						const { internalAdapter, password } = ctx.context;
+						const account = await internalAdapter.findCredentialAccount(session.userId);
+						if (!account?.password || Date.now() - account.updatedAt.getTime() > RECENT_MS) return;
+						const given = { hash: account.password, password: String(ctx.body?.password) };
+						if (!(await password.verify(given))) return refuse("Invalid email or password");
 					},
 				},
 			},
 		},
 		hooks: {
-			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
+			// What acts on the session's account does so only for the account the request names (#222). Deleting an account always asks for
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
 				const countOrRefuse = async (key: string) => {
@@ -261,10 +289,15 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 						await countOrRefuse(keys.withSession(sessionUser.id));
 				}
 				if (ctx.path === "/change-password" && sessionUser) {
-					const { currentPassword, newPassword }: Record<string, unknown> = ctx.body ?? {};
+					const { currentPassword, newPassword, revokeOtherSessions }: Record<string, unknown> =
+						ctx.body ?? {};
+					if (revokeOtherSessions !== true)
+						throw new APIError("BAD_REQUEST", {
+							message: "A new password ends the other sessions: revokeOtherSessions must be true",
+						});
 					if (typeof newPassword === "string" && isCommonPassword(newPassword, sessionUser.email))
 						throw new APIError("BAD_REQUEST", { message: EASY_PASSWORD });
-					if (isCheckable(currentPassword) && isCheckable(newPassword))
+					if (isCheckable(currentPassword) && isAcceptable(newPassword))
 						await countOrRefuse(keys.withSession(sessionUser.id));
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
@@ -284,23 +317,33 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					// The cookie can be another account's, or one's with this address that was deleted since
 					const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
 					const found = known ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-					const isKnown = !!found && found.user.id === known;
-					await countOrRefuse(isKnown ? keys.knownBrowser(known) : keys.address(email));
+					const isKnown = !!found && known === (await knownValue(ctx.context, found.user.id));
+					await countOrRefuse(isKnown ? keys.knownBrowser(found.user.id) : keys.address(email));
 				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
 				if (isAPIError(ctx.context.returned)) return;
 				if (ctx.path === "/delete-user")
 					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
-				const user = ctx.context.newSession?.user;
-				if (user && ctx.path === "/change-password")
-					await forgetAttempts(keys.withSession(user.id)).catch(logForgetting);
-				if (!user || !["/sign-in/email", "/sign-up/email"].includes(ctx.path)) return;
-				// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
-				const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
-				const counted = known === user.id ? keys.knownBrowser(user.id) : keys.address(user.email);
-				await forgetAttempts(counted).catch(logForgetting);
-				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, user.id, secret, {
+				// Better Auth's own code reads at most 100 sessions, with the expired ones, so it can leave some (#423)
+				if (ctx.path === "/revoke-other-sessions" && ctx.context.session)
+					await endOtherSessions(ctx.context.session.session);
+				const { user, session } = ctx.context.newSession ?? {};
+				if (!user || !session) return;
+				const known = await knownValue(ctx.context, user.id);
+				if (ctx.path === "/change-password") {
+					// A sign-in with the old password can have stored its session while the transaction ran
+					await endOtherSessions(session);
+					await forgetAttempts(keys.withSession(user.id), keys.knownBrowser(user.id)).catch(
+						logForgetting
+					);
+				} else if (["/sign-in/email", "/sign-up/email"].includes(ctx.path)) {
+					// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
+					const sent = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
+					const counted = sent === known ? keys.knownBrowser(user.id) : keys.address(user.email);
+					await forgetAttempts(counted).catch(logForgetting);
+				} else return;
+				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, known, secret, {
 					...knownBrowserCookie,
 					maxAge: KNOWN_BROWSER_SECONDS,
 				});

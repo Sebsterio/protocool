@@ -1,6 +1,6 @@
 // A new password, and logging out on all other devices (#423, B2-02): POST /api/auth/change-password and
 // /api/auth/revoke-other-sessions. That both need the account's name in the request: account-binding.test.js.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	api,
@@ -54,10 +54,90 @@ describe("POST /api/auth/change-password", () => {
 		expect((await signIn(user.email, NEW_PASSWORD)).status).toBe(200);
 	});
 
+	// `hold`: the sign-in has checked the old password, and its next step waits for the change
+	const signInDuringChange = async (hold) => {
+		const user = await registerUser();
+		const changed = Promise.withResolvers();
+		const reached = hold(changed.promise);
+		const signingIn = signIn(user.email, user.password).then((res) => res);
+		await reached;
+		const res = await change(user);
+		expect(res.status).toBe(200);
+		changed.resolve();
+		return { user, changed: res, signedIn: await signingIn };
+	};
+	/** Lets the driver's first `method` on the collection `name` that `matches` wait for `until`, before or after it ran. */
+	const holdBack = (name, method, when, until) => {
+		const reached = Promise.withResolvers();
+		const proto = Object.getPrototypeOf(mongoose.connection.db.collection(name));
+		const original = proto[method];
+		let isHeld = false;
+		vi.spyOn(proto, method).mockImplementation(async function (...args) {
+			if (isHeld || this.collectionName !== name) return original.apply(this, args);
+			isHeld = true;
+			if (when === "after") {
+				const result = await original.apply(this, args);
+				reached.resolve();
+				await until;
+				return result;
+			}
+			reached.resolve();
+			await until;
+			return original.apply(this, args);
+		});
+		return reached.promise;
+	};
+	afterEach(() => vi.restoreAllMocks());
+
+	it.each([
+		["stores its session after the change", "before"],
+		["stored its session before the change", "after"],
+	])("#423: a sign-in with the old password that %s gets no session", async (_what, when) => {
+		const { user, changed, signedIn } = await signInDuringChange((until) =>
+			holdBack("session", "insertOne", when, until)
+		);
+		expect(signedIn.status).toBe(401);
+		expect(signedIn.headers["set-cookie"]?.join() ?? "").not.toContain("session_token=");
+		expect(await mongoose.connection.collection("session").countDocuments()).toBe(1);
+		expect(await syncStatus(user, cookieHeader(changed))).toBe(200);
+	});
+
+	it("#423: a browser that signed in with the old password isn't a known one any more", async () => {
+		const user = await registerUser();
+		const res = await change(user);
+		const attempt = (password, cookie) => signIn(user.email, password).set("Cookie", cookie);
+		for (let i = 0; i < 10; i++)
+			expect((await attempt("wrong-password", user.token)).status).toBe(401);
+		expect((await attempt(NEW_PASSWORD, user.token)).status).toBe(429);
+		expect((await attempt(NEW_PASSWORD, cookieHeader(res))).status).toBe(200);
+	});
+
+	it("#423: a session that is due for renewal goes on as the new one", async () => {
+		const user = await registerUser();
+		const soon = new Date(Date.now() + 24 * 60 * 60_000);
+		await mongoose.connection.collection("session").updateMany({}, { $set: { expiresAt: soon } });
+		const res = await change(user);
+		const cookies = res.headers["set-cookie"].filter((c) => c.includes("session_token="));
+		// A browser keeps the last one
+		expect(await syncStatus(user, cookies.at(-1).split(";")[0])).toBe(200);
+	});
+
+	it("#423: new passwords that are refused unseen don't count as attempts", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 11; i++)
+			expect((await change(user, { newPassword: "short" })).status).toBe(400);
+		expect((await change(user)).status).toBe(200);
+	});
+
 	it.each([
 		["the wrong old password", { currentPassword: "wrong-password" }, /Invalid password/],
 		["a new one that is too short", { newPassword: "short" }, /too short/],
 		["a new one that is too long", { newPassword: "ab1".repeat(43) }, /too long/],
+		[
+			"the other sessions kept",
+			{ revokeOtherSessions: undefined },
+			/revokeOtherSessions must be true/,
+		],
 		["a common new one", { newPassword: "Password123" }, /too easy to guess/],
 	])("#423: 400 for %s; nothing changes", async (_what, body, message) => {
 		const { user, other } = await withTwoSessions();
@@ -123,6 +203,22 @@ describe("POST /api/auth/revoke-other-sessions", () => {
 		expect(await syncStatus(user, user.token)).toBe(200);
 		expect(await syncStatus(user, other)).toBe(401);
 		expect(await syncStatus(stranger, stranger.token)).toBe(200);
+	});
+
+	it("#423: also ends one that comes after more than a hundred expired ones", async () => {
+		const user = await registerUser();
+		const sessions = mongoose.connection.collection("session");
+		const { _id, ...own } = await sessions.findOne();
+		const expired = { ...own, expiresAt: new Date(0) };
+		await sessions.insertMany(
+			Array.from({ length: 120 }, (_, i) => ({ ...expired, token: `expired-${i}` }))
+		);
+		const other = cookieHeader(await signIn(user.email, user.password));
+		expect(
+			(await authed("post", "/api/auth/revoke-other-sessions", user.token).send({})).status
+		).toBe(200);
+		expect(await syncStatus(user, other)).toBe(401);
+		expect(await sessions.countDocuments()).toBe(1);
 	});
 
 	it("#423: 401 without a session", async () => {
