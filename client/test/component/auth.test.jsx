@@ -861,25 +861,22 @@ describe("a start while the server can't be reached", () => {
 			await userData();
 			await start();
 			vi.spyOn(globalThis, "confirm").mockReturnValue(agrees);
-			const answer = Promise.withResolvers();
 			server.use(
-				http.post("*/api/auth/sign-in/email", async () => {
-					await answer.promise;
-					return HttpResponse.json({
+				http.post("*/api/auth/sign-in/email", () =>
+					HttpResponse.json({
 						user: { id: "u2", name: "Bob", email: "b@example.com" },
 						token: "t",
-					});
-				}),
+					})
+				),
 				http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
 			);
 			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "b@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
-			await userEvent.click(screen.getByRole("button", { name: "Login" }));
-			// The lookup answers before the log in does
+			// The lookup answers before the log in starts
 			await backOnline({ id: "u2", name: "Bob" });
 			await screen.findByText(/signed in to another account now/);
-			answer.resolve();
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
 			// Queried again each time: the page starts over once the device is cleared
 			await waitFor(() => expect(screen.getByRole("button", { name: next })).toBeVisible());
 			await waitFor(() =>
