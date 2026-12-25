@@ -41,7 +41,7 @@ interface LevelsSectionProps {
 	done: boolean;
 }
 
-// The level (M-10 to M-16): one row with Custom, then the target's levels or Custom's inputs. Both stay mounted, so that
+// The level (M-10 to M-16): one row with "×", Custom, then the target's levels or Custom's inputs. The last two stay mounted, so that
 // they can slide. On today's cells, the Planning / Logging switch decides whether a level set now is planned or done.
 export const LevelsSection = ({
 	target,
@@ -60,6 +60,7 @@ export const LevelsSection = ({
 	const customButton = useRef<HTMLButtonElement>(null);
 	// The second tap of a double tap on Discard would save whatever comes in under the finger: a level, or Clear level
 	const discardedAt = useRef(-Infinity);
+	const isAfterDiscard = () => performance.now() - discardedAt.current < GUARD_MS;
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
@@ -83,6 +84,31 @@ export const LevelsSection = ({
 			)}
 
 			<div className="entry-level__row">
+				{/* One place for both, so that the row doesn't move (M-14, M-15) */}
+				{custom.open ? (
+					<Button
+						key="discard"
+						compact
+						text="×"
+						aria-label="Discard custom level"
+						handler={() => {
+							discardedAt.current = performance.now();
+							customButton.current?.focus();
+							onDiscard();
+						}}
+					/>
+				) : (
+					<Button
+						key="clear"
+						compact
+						text="×"
+						aria-label="Clear level"
+						disabled={!level}
+						handler={() => {
+							if (!isAfterDiscard()) onTap(null);
+						}}
+					/>
+				)}
 				<LevelButton
 					ref={customButton}
 					label="Custom"
@@ -96,7 +122,7 @@ export const LevelsSection = ({
 						inert={custom.open}
 						aria-hidden={custom.open}
 						onClickCapture={(e) => {
-							if (performance.now() - discardedAt.current < GUARD_MS) e.stopPropagation();
+							if (isAfterDiscard()) e.stopPropagation();
 						}}
 					>
 						{target.levels.map((lvl) => (
@@ -110,10 +136,6 @@ export const LevelsSection = ({
 								}
 							/>
 						))}
-
-						{level && (
-							<Button compact text="×" aria-label="Clear level" handler={() => onTap(null)} />
-						)}
 					</div>
 					<div
 						className="entry-level__panel entry-level__panel--inputs"
@@ -143,16 +165,6 @@ export const LevelsSection = ({
 						{level && !known && !level.done && day !== "future" && (
 							<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
 						)}
-						<Button
-							compact
-							text="×"
-							aria-label="Discard custom level"
-							handler={() => {
-								discardedAt.current = performance.now();
-								customButton.current?.focus();
-								onDiscard();
-							}}
-						/>
 					</div>
 				</div>
 			</div>

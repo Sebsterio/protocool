@@ -26,9 +26,11 @@ interface ActionProps {
 	icon: GlyphName;
 	label: string;
 	isDisabled?: boolean;
+	/** It stays in sight while the row scrolls (Q-14). */
+	isPinned?: boolean;
 	/** The view that the action opens, which gives the focus back to it. */
 	opens?: QuickView;
-	onPress: () => void;
+	onPress: (e: MouseEvent) => void;
 }
 
 // On a narrow screen the row scrolls, and the browser leaves an action that is only partly in view where it is. Not for a
@@ -38,13 +40,33 @@ const revealAction = (e: FocusEvent<HTMLButtonElement>) => {
 	const row = action.parentElement;
 	if (!row || !action.matches(":focus-visible")) return;
 	const [box, view] = [action.getBoundingClientRect(), row.getBoundingClientRect()];
-	row.scrollLeft += scrollDistance(box.left, box.right, view.left, view.right);
+	const pinned = row.querySelector(".quick-bar__action--pinned");
+	if (pinned === action) return;
+	const end = pinned?.getBoundingClientRect().left ?? view.right;
+	row.scrollLeft += scrollDistance(box.left, box.right, view.left, end);
 };
 
-const Action = ({ icon, label, isDisabled, opens, onPress }: ActionProps) => (
+/** After a tap that closes the bar, the second tap of a double tap would press or focus what was under it. */
+const dropPressesIn = (area: DOMRect) => {
+	const drop = (e: globalThis.MouseEvent) => {
+		const { clientX: x, clientY: y } = e;
+		if (!e.detail || x < area.left || x >= area.right || y < area.top || y >= area.bottom) return;
+		e.preventDefault();
+		e.stopPropagation();
+	};
+	for (const type of ["mousedown", "click"] as const) {
+		window.addEventListener(type, drop, true);
+		setTimeout(() => window.removeEventListener(type, drop, true), DOUBLE_PRESS_MS);
+	}
+};
+
+/** Matches nothing in the bar. */
+const NO_CONTROL = ":not(*)";
+
+const Action = ({ icon, label, isDisabled, isPinned, opens, onPress }: ActionProps) => (
 	<button
 		type="button"
-		className="quick-bar__action"
+		className={`quick-bar__action ${isPinned ? "quick-bar__action--pinned" : ""}`}
 		// Not `disabled`: Done has nothing left to do after its press, and would lose the focus
 		aria-disabled={isDisabled || undefined}
 		data-opens={opens}
@@ -143,6 +165,8 @@ interface QuickBarProps {
 	noteBox: ReactNode;
 	/** Gives the cell the focus, for a view that no action here opened. */
 	focusCell: () => void;
+	/** There is room for every action in one row (Q-6). */
+	isWide: boolean;
 	/** A write is under way: the bar is blocked until it has committed or failed. */
 	isPending: boolean;
 	/** Removes the entry (Q-12). */
@@ -155,9 +179,11 @@ interface QuickBarProps {
 	setDone: () => void;
 	setLevel: (level: EntryLevel | null) => void;
 	addLine: (line: Line) => void;
+	/** Deselects the cell (Q-14). */
+	close: () => void;
 }
 
-/** The quick actions for the selected cell (Q-6 to Q-13). */
+/** The quick actions for the selected cell (Q-6 to Q-14). */
 const QuickBar = ({
 	day,
 	target,
@@ -168,6 +194,7 @@ const QuickBar = ({
 	setView,
 	noteBox,
 	focusCell,
+	isWide,
 	isPending,
 	clear,
 	move,
@@ -176,6 +203,7 @@ const QuickBar = ({
 	setDone,
 	setLevel,
 	addLine,
+	close,
 }: QuickBarProps) => {
 	const keyboardOffset = useKeyboardOffset();
 	const goBack = () => setView("actions");
@@ -188,16 +216,28 @@ const QuickBar = ({
 	const lastView = useRef<QuickView>("actions");
 	const lastCell = useRef(cellName);
 	const toFocus = useRef<string | null>(null);
+	// A press function can open the note too (T-20). The focus then goes back to the cell
+	const openedHere = useRef<QuickView | null>(null);
+	const open = (next: QuickView) => {
+		openedHere.current = next;
+		setView(next);
+	};
 	useLayoutEffect(() => {
 		if (lastCell.current !== cellName) {
 			// Another cell is selected: the focus is there
 			lastCell.current = cellName;
 			lastView.current = view;
 			toFocus.current = null;
+			openedHere.current = null;
 		}
 		if (isPending) return;
 		if (lastView.current !== view) {
-			toFocus.current = view === "actions" ? `[data-opens=${lastView.current}]` : "button";
+			if (view !== "actions") toFocus.current = "button";
+			else {
+				toFocus.current =
+					openedHere.current === lastView.current ? `[data-opens=${lastView.current}]` : NO_CONTROL;
+				openedHere.current = null;
+			}
 			lastView.current = view;
 		}
 		if (!toFocus.current || isViewLoading) return;
@@ -229,6 +269,18 @@ const QuickBar = ({
 	const style: CSSProperties & Record<`--${string}`, string> = {
 		"--keyboard-offset": `${keyboardOffset}px`,
 	};
+	/** For an action that closes the bar at once. */
+	const closing = (action: () => void) => (e: MouseEvent) => {
+		if (e.detail && root.current) dropPressesIn(root.current.getBoundingClientRect());
+		action();
+	};
+	const entryActions = (
+		<>
+			<Action icon="clear" label="Clear" isDisabled={!entry} onPress={clear} />
+			<Action icon="move" label="Move" isDisabled={!entry} onPress={closing(move)} />
+			<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={closing(duplicate)} />
+		</>
+	);
 	return (
 		<section
 			ref={root}
@@ -239,14 +291,22 @@ const QuickBar = ({
 		>
 			<Fieldset disabled={isPending}>
 				<div
-					className={`quick-bar__content ${view === "actions" ? "quick-bar__content--actions" : ""}`}
+					className={`quick-bar__content ${view === "actions" || view === "more" ? "quick-bar__content--actions" : ""}`}
 					onClickCapture={dropDoublePress}
 				>
 					{view === "actions" && (
 						<>
-							<Action icon="clear" label="Clear" isDisabled={!entry} onPress={clear} />
-							<Action icon="move" label="Move" isDisabled={!entry} onPress={move} />
-							<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={duplicate} />
+							{isWide ? (
+								entryActions
+							) : (
+								<Action
+									icon="more"
+									label="More"
+									isDisabled={!entry}
+									opens="more"
+									onPress={() => open("more")}
+								/>
+							)}
 							<Action icon="edit" label="Edit" onPress={edit} />
 							<Action
 								icon="done"
@@ -254,14 +314,32 @@ const QuickBar = ({
 								isDisabled={day === "future" || !hasPlans(entry)}
 								onPress={setDone}
 							/>
-							<Action icon="level" label="Level" opens="level" onPress={() => setView("level")} />
+							<Action icon="note" label="Note" opens="note" onPress={() => open("note")} />
+							<Action icon="level" label="Level" opens="level" onPress={() => open("level")} />
 							<Action
 								icon="input"
 								label={INPUT_LABELS[day]}
 								isDisabled={!target.metrics.length || (entry?.details.length ?? 0) >= MAX_LINES}
 								opens="input"
-								onPress={() => setView("input")}
+								onPress={() => open("input")}
 							/>
+							<Action
+								icon="close"
+								label="Close"
+								isPinned
+								onPress={closing(() => {
+									focusCell();
+									close();
+								})}
+							/>
+						</>
+					)}
+					{view === "more" && (
+						<>
+							<Button compact aria-label="Back" handler={goBack}>
+								<Glyph name="back" />
+							</Button>
+							{entryActions}
 						</>
 					)}
 					{view === "level" && !isLoading && (

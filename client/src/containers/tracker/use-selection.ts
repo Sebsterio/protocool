@@ -6,8 +6,8 @@ import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { isSameCell } from "./tracker.utils";
 
-/** What the quick bar shows (Q-6, Q-8, Q-9, Q-13). */
-export type QuickView = "actions" | "level" | "input" | "note";
+/** What the quick bar shows (Q-6, Q-8, Q-9, Q-13). `more` is a phone's second view of the actions. */
+export type QuickView = "actions" | "more" | "level" | "input" | "note";
 
 /** A press on these doesn't end the selection (T-15). The table marks its cells as grid cells. */
 const KEEPS_SELECTION =

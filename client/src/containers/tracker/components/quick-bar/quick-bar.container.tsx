@@ -4,11 +4,13 @@ import type { CellRef, TransferKind } from "@/contexts/modal";
 import { deleteEntry, updateEntry, useDayEntries } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
+import { useEffect } from "react";
 
 import { dayFrom, deletedSummary } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
+import { useIsWide } from "../../tracker.sizes";
 import { visibleTargets } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
 import { useToday } from "../../use-today";
@@ -26,6 +28,8 @@ interface QuickBarContainerProps {
 	setView: (view: QuickView) => void;
 	/** Sets everything in its entry to done (Q-7). */
 	setDone: () => void;
+	/** Deselects the cell (Q-14). */
+	close: () => void;
 	/** Its writes, which the selection waits for. */
 	write: Commit;
 }
@@ -35,6 +39,7 @@ const QuickBarContainer = ({
 	view,
 	setView,
 	setDone,
+	close,
 	write,
 	transfer,
 }: QuickBarContainerProps) => {
@@ -42,6 +47,11 @@ const QuickBarContainer = ({
 	const { toast, showToast, dismissToast, openCell, cancelOpening, isUndoing } = useModal();
 	const { isPending, commit } = write;
 	const today = useToday();
+	const isWide = useIsWide();
+	useEffect(() => {
+		// There is no second view on a wide screen, such as a phone that was turned (Q-6)
+		if (isWide && view === "more") setView("actions");
+	}, [isWide, view, setView]);
 	const target = visibleTargets(useCurrentProtocol()).find((t) => t.id === targetId);
 	const entries = useDayEntries(date);
 	const entry = entries?.find((e) => e.targetId === targetId);
@@ -69,6 +79,7 @@ const QuickBarContainer = ({
 		cancelOpening();
 		return commit(async () => {
 			const deletion = await deleteEntry(date, targetId);
+			setView("actions"); // from a phone's second view (Q-6)
 			if (deletion)
 				showToast({
 					...cell,
@@ -102,6 +113,7 @@ const QuickBarContainer = ({
 			}}
 			view={view}
 			setView={setView}
+			isWide={isWide}
 			isPending={isPending || isUndoing}
 			clear={clear}
 			move={() => transfer("move")}
@@ -110,6 +122,7 @@ const QuickBarContainer = ({
 			setDone={setDone}
 			setLevel={(level) => act((entry) => withLevel(entry, level))}
 			addLine={(line) => act((entry) => withLine(entry, line))}
+			close={close}
 		/>
 	);
 };

@@ -54,7 +54,7 @@
 		height: 100%;
 	}
 
-	// Seven actions fit from 360 px. On a narrower screen, or with larger text, the row scrolls (Q-6)
+	// A phone's seven actions fit from 360 px. On a narrower screen, or with larger text, the row scrolls (Q-6)
 	&__content--actions {
 		gap: 3px;
 		margin: 0 (-$spacing-xxs);
@@ -112,6 +112,13 @@
 
 		@media (min-width: $screen-s) {
 			font-size: 0.8rem;
+		}
+
+		// Close stays in sight, over the actions that scroll under it (Q-14)
+		&--pinned {
+			position: sticky;
+			right: 0;
+			box-shadow: 0 0 0 3px var(--color-background);
 		}
 
 		&:focus-visible {

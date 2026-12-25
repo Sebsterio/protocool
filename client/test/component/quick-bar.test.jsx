@@ -1,4 +1,4 @@
-// The tracker's quick bar (spec: tracker.md, Q-6 to Q-12). Its layout: test/e2e/quick-bar.spec.js.
+// The tracker's quick bar (spec: tracker.md, Q-6 to Q-14). Its layout: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -64,7 +64,7 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent)
-		).toEqual(["Clear", "Move", "Duplicate", "Edit", "Done", "Level", "Log/Plan"]);
+		).toEqual(["Clear", "Move", "Duplicate", "Edit", "Done", "Note", "Level", "Log/Plan", "Close"]);
 		await select(user, container, FUTURE, ROW.yoga);
 		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
 		await user.keyboard("{Escape}");
@@ -321,6 +321,96 @@ describe("The quick bar", () => {
 		await user.click(button("Clear"));
 		await settleIo();
 		expect(await entryRecords()).toEqual([]);
+	});
+
+	it("Q-14: Close deselects the cell, changes nothing and gives it the focus", async () => {
+		const { container, user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		const before = await entryRecords();
+		await user.click(button("Close"));
+		expect(bar()).toBeNull();
+		expect(cellButton(container, NOW, ROW.squats)).not.toHaveClass("pill--selected");
+		expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
+		expect(await entryRecords()).toEqual(before);
+		await select(user, container, NOW, ROW.yoga); // empty
+		await user.click(button("Close"));
+		expect(bar()).toBeNull();
+	});
+
+	it("Q-6, Q-13: Note opens the entry's note, and gets the focus back", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { notes: "Slow" }]]);
+		await user.click(button("Note"));
+		const box = within(bar()).getByRole("textbox", { name: "Note" });
+		expect(box).toHaveValue("Slow");
+		await user.type(box, "er");
+		await user.click(button("OK"));
+		await waitFor(() => expect(button("Note")).toHaveFocus());
+		expect((await stored(NOW, SQUATS.id)).notes).toBe("Slower");
+	});
+
+	it("Q-14: a double tap on OK doesn't also press Close", async () => {
+		const { user } = await setup([]);
+		await user.click(button(INPUT));
+		await user.click(button("OK"));
+		await waitFor(() => expect(button("Close")).toBeVisible());
+		performance.now.mockReturnValue(0); // before the view came up
+		await user.click(button("Close"));
+		expect(bar()).not.toBeNull();
+	});
+
+	describe("on a phone", () => {
+		const width = globalThis.innerWidth;
+		beforeEach(() => (globalThis.innerWidth = 390));
+		afterEach(() => (globalThis.innerWidth = width));
+		const names = () =>
+			within(bar())
+				.getAllByRole("button")
+				.map((b) => b.textContent || b.getAttribute("aria-label"));
+		const MAIN = ["More", "Edit", "Done", "Note", "Level", "Log/Plan", "Close"];
+
+		it("Q-6: Clear, Move and Duplicate are behind More; Back and Escape return", async () => {
+			const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+			expect(names()).toEqual(MAIN);
+			for (const leave of [() => user.click(button("Back")), () => user.keyboard("{Escape}")]) {
+				await user.click(button("More"));
+				expect(names()).toEqual(["Back", "Clear", "Move", "Duplicate"]);
+				expect(button("Back")).toHaveFocus();
+				await leave();
+				expect(names()).toEqual(MAIN);
+				expect(button("More")).toHaveFocus();
+			}
+		});
+
+		it("Q-6, Q-14: Clear brings the quick actions back, and More is disabled on an empty cell", async () => {
+			const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+			await user.click(button("More"));
+			await user.click(button("Clear"));
+			await waitFor(() => expect(names()).toEqual(MAIN));
+			expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+			await waitFor(() => expect(isDisabled("More")).toBe(true));
+			await user.click(button("More"));
+			expect(names()).toEqual(MAIN);
+		});
+
+		it("Q-6: a phone that is turned to a wide screen leaves the second view", async () => {
+			const { container, user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+			await user.click(button("More"));
+			act(() => {
+				globalThis.innerWidth = 800;
+				globalThis.dispatchEvent(new Event("resize"));
+			});
+			expect(names()).toEqual(["Clear", "Move", "Duplicate", ...MAIN.slice(1)]);
+			expect(cellButton(container, NOW, ROW.squats)).toHaveFocus();
+		});
+
+		it("Q-6, D-7: Duplicate in the second view starts the pick, and the bar returns with its first view", async () => {
+			const { container, user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+			await user.click(button("More"));
+			await user.click(button("Duplicate"));
+			expect(await screen.findByText("Pick a day to copy to")).toBeVisible();
+			await user.click(cellButton(container, PAST, ROW.squats));
+			await waitFor(() => expect(bar()).not.toBeNull());
+			expect(names()).toEqual(MAIN.with(5, "Log")); // a past day
+		});
 	});
 
 	it("Q-9, Q-10: × and Escape discard the line; the next Escape ends the selection", async () => {

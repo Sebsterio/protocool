@@ -86,6 +86,7 @@ const TrackerPageContainer = () => {
 					write={quickWrite}
 					transfer={(kind) => startTransfer(kind, selected)}
 					setDone={() => runFunction("doneAll", selected)}
+					close={() => select(null)}
 				/>
 			)}
 			<SyncStatus />

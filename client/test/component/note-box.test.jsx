@@ -79,6 +79,20 @@ describe("The note in the quick bar", () => {
 		expect(cell).toHaveFocus();
 	});
 
+	it("Q-13, T-20: after a note that replaced another view of the bar, the focus is on the cell", async () => {
+		saveAppearance({ longPressSelected: "note" });
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, ENTRY]]);
+		const cell = cellButton(container, NOW, ROW.squats);
+		await user.click(cell);
+		await waitFor(() => expect(bar()).not.toBeNull());
+		await user.click(within(bar()).getByRole("button", { name: "Level" }));
+		longPress(cell);
+		await waitFor(() => expect(box()).toHaveFocus());
+		await user.click(ok());
+		await waitFor(() => expect(box()).toBeNull());
+		expect(cell).toHaveFocus();
+	});
+
 	it("Q-13, T-15: Note on another cell shows that cell's note, and drops what was typed", async () => {
 		const { container, user } = await setup(ENTRY);
 		await user.keyboard("er");

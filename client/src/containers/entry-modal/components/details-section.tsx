@@ -34,17 +34,17 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 						key={row.key}
 						className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}
 					>
-						<LineInputs
-							target={target}
-							day={day}
-							row={row}
-							onChange={(change, isTyped) => update(row.key, change, isTyped)}
-						/>
 						<Button
 							compact
 							text="×"
 							aria-label={`Remove line ${index + 1}`}
 							handler={() => setRows((all) => all.filter((r) => r.key !== row.key), false)}
+						/>
+						<LineInputs
+							target={target}
+							day={day}
+							row={row}
+							onChange={(change, isTyped) => update(row.key, change, isTyped)}
 						/>
 					</li>
 				))}

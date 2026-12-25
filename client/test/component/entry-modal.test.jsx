@@ -331,19 +331,20 @@ describe("Entry modal: details", () => {
 });
 
 describe("Entry modal: level", () => {
-	it("M-10: the section lists the levels with recovery, and Custom", async () => {
+	it("M-10, M-14: the row has ×, Custom, and the levels with their recovery", async () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const group = within(dialog).getByRole("group", { name: "Level" });
 		const buttons = within(group).getAllByRole("button");
 
-		expect(buttons).toHaveLength(4);
+		expect(buttons).toHaveLength(5);
 		["Light", "Medium", "Hard"].forEach((label, i) =>
-			expect(buttons[i + 1].textContent.startsWith(label)).toBe(true)
+			expect(buttons[i + 2].textContent.startsWith(label)).toBe(true)
 		);
-		expect(buttons[2]).toHaveTextContent("1"); // Medium: 1 day of recovery
-		expect(buttons[3]).toHaveTextContent("2"); // Hard: 2 days
-		expect(buttons[0]).toHaveTextContent("Custom");
+		expect(buttons[3]).toHaveTextContent("1"); // Medium: 1 day of recovery
+		expect(buttons[4]).toHaveTextContent("2"); // Hard: 2 days
+		expect(buttons[0]).toHaveAccessibleName("Clear level");
+		expect(buttons[1]).toHaveTextContent("Custom");
 	});
 
 	it("M-10: a target with no levels shows only Custom", async () => {
@@ -351,8 +352,9 @@ describe("Entry modal: level", () => {
 		const dialog = await openCell(user, container, NOW, ROW.plain);
 		const group = within(dialog).getByRole("group", { name: "Level" });
 		const buttons = within(group).getAllByRole("button");
-		expect(buttons).toHaveLength(1);
-		expect(buttons[0]).toHaveTextContent("Custom");
+		expect(buttons).toHaveLength(2);
+		expect(buttons[0]).toBeDisabled(); // Clear level
+		expect(buttons[1]).toHaveTextContent("Custom");
 	});
 
 	it("M-11: selected level: planned half, done full, no Done box", async () => {
@@ -488,14 +490,21 @@ describe("Entry modal: level", () => {
 		);
 	});
 
-	it("M-14: Clear level shows only with a level; empty entry deleted", async () => {
+	it("M-7: a line's Remove button is the first control of its row", async () => {
+		const { container, user } = await setupTracker([withLine(PAST, { level: null })]);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		const row = within(dialog).getByRole("listitem");
+		expect(row.querySelector("button, input")).toHaveAccessibleName("Remove line 1");
+	});
+
+	it("M-14: Clear level is disabled without a level; empty entry deleted", async () => {
 		const { container, user } = await setupTracker([
 			[PAST, YOGA.id, { level: entryLevel({ levelId: "l-calm", intensity: 1, recovery: 0 }) }],
 			[NOW, YOGA.id, { details: [], level: null, notes: "no level here" }],
 		]);
 
 		let dialog = await openCell(user, container, NOW, ROW.yoga);
-		expect(within(dialog).queryByRole("button", { name: "Clear level" })).toBeNull();
+		expect(button(dialog, "Clear level")).toBeDisabled();
 		expect(within(dialog).getByRole("textbox", { name: "Notes" })).toHaveValue("no level here");
 		await pressDone(user, dialog);
 

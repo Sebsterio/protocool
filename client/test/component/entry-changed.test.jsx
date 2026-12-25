@@ -102,7 +102,7 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		await deleteElsewhere();
 		await waitFor(() => expect(notes()).toHaveValue(""));
 		expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
-		expect(within(dialog).queryByRole("button", { name: "Clear level" })).toBeNull();
+		expect(within(dialog).getByRole("button", { name: "Clear level" })).toBeDisabled();
 		expect(within(dialog).getByText("Edit entry")).toBeVisible();
 	});
 

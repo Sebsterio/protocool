@@ -1,4 +1,4 @@
-// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-13). What each action writes is in
+// The tracker's quick bar on a real layout and by keyboard (Q-6 to Q-14). What each action writes is in
 // client/test/component/quick-bar.test.jsx.
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
@@ -83,6 +83,8 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 		if (name !== "Done") await page.keyboard.press("Tab");
 	}
 	await page.keyboard.press("Tab");
+	await expect(tracker.quickButton("Note")).toBeFocused();
+	await page.keyboard.press("Tab");
 	await page.keyboard.press("Enter");
 	await expect(tracker.quickButton("Back")).toBeFocused();
 	await tracker.tabTo(tracker.quickLevel("Medium"));
@@ -160,7 +162,7 @@ test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within it
 	await days.expectEmpty("chest", 1);
 });
 
-test("D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
+test("#390, D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
 	page,
 }) => {
 	const tracker = new TrackerPage(page);
@@ -170,10 +172,13 @@ test("D-7: a double tap on Duplicate only starts the pick, also with a cell unde
 	await tracker.addEntry({ target: "chest", level: "Medium" });
 	await tracker.selectToday("chest");
 	await page.waitForTimeout(700); // the bar takes presses by then
+	await tracker.pressQuick(tracker.quickButton("More"));
+	await page.waitForTimeout(450);
 	await tracker.quickButton("Duplicate").dblclick({ delay: 30 });
 	await expect(tracker.pickBanner).toBeVisible();
 	await page.waitForTimeout(500);
 	await expect(tracker.pickBanner).toBeVisible();
+	await expect(tracker.syncPanel).toBeHidden(); // its button comes down into the bar's place
 	await expect(tracker.activityCount()).toHaveCount(1);
 });
 
@@ -218,26 +223,86 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	await expect(tracker.todayCell("chest")).toBeFocused();
 });
 
-for (const [width, fits] of [
-	[320, false],
-	[360, true],
-	[1280, true],
+for (const [width, count, fits] of [
+	[320, 7, false],
+	[360, 7, true],
+	[700, 9, true],
+	[1280, 9, true],
 ]) {
-	test(`Q-6: the seven actions ${fits ? "fit in" : "scroll sideways in"} one row, ${width} px wide`, async ({
+	test(`Q-6: the ${count} actions ${fits ? "fit in" : "scroll sideways in"} one row, ${width} px wide`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 640 });
 		await openAsGuest(page);
 		await tracker.selectToday("chest");
-		await expect(tracker.quickActions).toHaveCount(7);
+		await expect(tracker.quickActions).toHaveCount(count);
 		expect(await tracker.quickRow()).toEqual({ isOneRow: true, fits, cut: [] });
 		if (fits) return;
-		await tracker.tabTo(tracker.quickButton("Log/Plan"));
+		// Close is in sight from the start, and an action that gets the focus isn't under it (Q-14)
+		const close = tracker.quickButton("Close");
+		await expect(close).toBeInViewport({ ratio: 0.98 });
+		const input = tracker.quickButton("Log/Plan");
+		await tracker.tabTo(input);
 		// Not 1: the browser scrolls by whole pixels, and the widths are fractions
-		await expect(tracker.quickButton("Log/Plan")).toBeInViewport({ ratio: 0.98 });
+		await expect(input).toBeInViewport({ ratio: 0.98 });
+		const [inputBox, closeBox] = [await input.boundingBox(), await close.boundingBox()];
+		expect(inputBox.x + inputBox.width).toBeLessThanOrEqual(closeBox.x + 1);
 	});
 }
+
+for (const [width, name, fromRight] of [
+	[390, "the sync status", 42],
+	[1280, "a cell", 0],
+])
+	test(`#390: the second tap of a double tap on Close doesn't press ${name} under it, ${width} px wide`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height: 600 });
+		await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
+		await openAsGuest(page);
+		await tracker.selectToday("chest");
+		await page.waitForTimeout(700); // the bar takes presses by then
+		const close = await tracker.quickButton("Close").boundingBox();
+		const x = fromRight ? width - fromRight : close.x + close.width / 2;
+		expect(x).toBeGreaterThan(close.x);
+		const y = close.y + close.height / 2;
+		await page.mouse.dblclick(x, y);
+		await page.waitForTimeout(500);
+		await expect(tracker.quickBar).toHaveCount(0);
+		await tracker.expectNoneSelected();
+		await expect(tracker.syncPanel).toBeHidden();
+		await expect(tracker.todayCell("chest")).toBeFocused();
+		// It is only for a moment
+		await page.mouse.click(x, y);
+		await expect(fromRight ? tracker.syncPanel : tracker.quickBar).toBeVisible();
+	});
+
+test("Q-14: on a phone, Close is where the finger is after a quick action", async ({ page }) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await tracker.selectToday("chest");
+	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
+	const ok = await tracker.quickButton("OK").boundingBox();
+	const point = [ok.x + ok.width / 2, ok.y + ok.height / 2];
+	await page.waitForTimeout(450);
+	// A double tap on OK, and then a tap at the same place
+	await page.mouse.dblclick(...point);
+	await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
+	await tracker.expectSelected("chest");
+	await page.waitForTimeout(450);
+	await page.mouse.click(...point);
+	await tracker.expectNoneSelected();
+	await expect(tracker.quickBar).toHaveCount(0);
+
+	await tracker.selectToday("chest");
+	await tracker.pressMore("Clear");
+	await days.expectEmpty("chest", 0);
+	await expect(tracker.quickButton("Close")).toBeVisible();
+});
 
 test("Q-13, T-22: a long press set to Note opens the note over the page's end, by keyboard too", async ({
 	page,

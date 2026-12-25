@@ -143,7 +143,7 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	]);
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Edit entry");
-	await expect(modal.clearLevelButton).toHaveCount(0);
+	await expect(modal.clearLevelButton).toBeDisabled();
 	await modal.close();
 });
 
