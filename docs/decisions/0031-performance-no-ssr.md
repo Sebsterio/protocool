@@ -50,3 +50,5 @@ The user wants common web optimisations, such as code splitting and SSR, on the 
 - **`GET /api/library`** may be kept for a minute (`max-age=60`), so the public list can be that much out of date (user,
   2026-12-25). After that, the `ETag` that Express makes saves sending an unchanged list again. A tab that has published
   something asks the server each time, until it is loaded again, so that the user finds their protocol there.
+- **The bundle-size check fails the build** above 217 kB of initial JavaScript, gzipped: about 4% more than the 208.8 kB
+  measured with these changes and the Tracker changes of #390 (`scripts/bundle-size.mjs`).

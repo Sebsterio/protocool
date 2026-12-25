@@ -100,7 +100,7 @@ jobs:
         run: npm ci
       - name: Build client
         run: npm run client-build
-      # Warn-only (ADR 0031): a failure here never fails the job. The base is built with its own dependencies.
+      # Only for the comparison below: a failure here never fails the job. The base is built with its own dependencies.
       - name: Build the base branch's client
         id: base
         timeout-minutes: 2
@@ -112,8 +112,8 @@ jobs:
           npm ci
           npm run client-build
           echo "dist=$PWD/client/dist" >> "$GITHUB_OUTPUT"
-      - name: Report the bundle size
-        continue-on-error: true
+      # Fails above the budget in the script (ADR 0031)
+      - name: Check the bundle size
         env:
           BASE_DIST: ${{ steps.base.outputs.dist }}
         run: node scripts/bundle-size.mjs client/dist ${BASE_DIST:+"$BASE_DIST"}
