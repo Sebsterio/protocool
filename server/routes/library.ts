@@ -2,6 +2,7 @@ import {
 	type PublicProtocol as PublicProtocolBody,
 	endpoints,
 	isFullLibraryPage,
+	isReadableName,
 } from "@app/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
@@ -103,6 +104,12 @@ export function register(route: Route): void {
 	route(endpoints.publishToLibrary, async ({ user, body }) => {
 		const id = randomUUID();
 		const { protocol, allowRepublish } = body;
+		if (!isReadableName(protocol.name))
+			throw new HttpError(
+				400,
+				"bad_request",
+				"The protocol's name must have visible characters, and none that turn the text around"
+			);
 		// Hidden targets aren't published (P-31), and the copy has no `hidden` key.
 		const targets = protocol.targets
 			.filter((target) => !target.hidden)

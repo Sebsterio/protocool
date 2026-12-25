@@ -79,6 +79,16 @@ export function isCleanString(
 	return !hasControlCharacter(value, multiline) && !LONE_SURROGATE.test(value);
 }
 
+const BIDI_CONTROL = /[\u202A-\u202E\u2066-\u2069]/u; // they turn the text around them
+const UNSEEN = /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Control}\u2800]/gu; // U+2800 is the blank Braille pattern
+
+/**
+ * Whether other people can read a name: it has something to see, and nothing that turns the text next to it around. Only
+ * for what is published or new: records that exist already may break this rule, and they must go on syncing.
+ */
+export const isReadableName = (name: string): boolean =>
+	!BIDI_CONTROL.test(name) && name.replace(UNSEEN, "") !== "";
+
 /** The string rule as a Zod string schema, for the single-line strings (names, labels, the account's name). */
 export const cleanString = () =>
 	z.string().refine((value) => isCleanString(value), "Invalid characters");

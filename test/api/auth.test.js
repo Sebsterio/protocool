@@ -1,7 +1,7 @@
 // Better Auth (M4 step 8, ADR 0024): sign-up, sign-in, the session, sign-out, the cookie, #33, #36 (sessions) and #37.
 // It replaces the M2 tests of the JWT endpoints (GET /api/auth, POST /api/auth/register|login|delete), which are gone.
 // Rate limits are in auth-rate-limit.test.js and account deletion (#39) in auth-delete.test.js.
-import { ACCOUNT_HEADER } from "@app/shared";
+import { ACCOUNT_HEADER, isReadableName } from "@app/shared";
 import { fromNodeHeaders } from "better-auth/node";
 import pino from "pino";
 import request from "supertest";
@@ -188,6 +188,10 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		["a unit separator (U+001F)", "Ann\u001fSmith"],
 		["a lone high surrogate", "Ann\ud800"],
 		["a lone low surrogate", "\udc00Ann"],
+		["only a zero-width space (#423)", "\u200b"],
+		["only a blank Braille pattern (#423)", "\u2800"],
+		["only a Hangul filler (#423)", "\u3164"],
+		["a right-to-left override (#423)", "Ann\u202eSmith"],
 	])("ADR 0032: 400 for a name with %s; nothing is created", async (_label, name) => {
 		const res = await signUp(body(name));
 		expect(res.status).toBe(400);
@@ -195,6 +199,11 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		expect(res.headers["set-cookie"]).toBeUndefined();
 		expect(await collection("user").countDocuments()).toBe(0);
 	});
+
+	it.each(["דנה", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "می\u200cخواهم", "5"])(
+		"#423: %s is a readable name",
+		(name) => expect(isReadableName(name)).toBe(true)
+	);
 
 	it("ADR 0032: a name with non-ASCII letters, an emoji and inner spaces is fine", async () => {
 		const name = "Zoë あ \u{1F4AA} Smith";

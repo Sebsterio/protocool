@@ -30,11 +30,16 @@ const missingIn = async (collection: string): Promise<string[]> => {
 
 /** Better Auth logs an index that it can't create, but doesn't say when it is done. So this looks for them. An index that
  * is still being built counts as there: that takes long only in a collection full of data, not in a new database. */
-async function authIndexes(getAuth: () => Auth, signal: AbortSignal): Promise<void> {
+async function authIndexes(
+	getAuth: () => Auth,
+	signal: AbortSignal,
+	setMissing: (names: string[]) => void
+): Promise<void> {
 	await getAuth().$context; // building it starts them
 	while (!signal.aborted) {
-		const missing = await Promise.all(Object.keys(AUTH_INDEXES).map(missingIn));
-		if (missing.flat().length === 0) return;
+		const missing = (await Promise.all(Object.keys(AUTH_INDEXES).map(missingIn))).flat();
+		setMissing(missing);
+		if (missing.length === 0) return;
 		await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS));
 	}
 }
@@ -51,10 +56,11 @@ export function createIndexCheck(
 	let done: Promise<void> | undefined;
 	const wait = async () => {
 		const giveUp = new AbortController();
+		let missing: string[] | undefined; // Better Auth's own message about one doesn't go through our log
 		let timer: NodeJS.Timeout | undefined;
 		const tooLate = new Promise<void>((resolve) => {
 			timer = setTimeout(() => {
-				logger.error("The database's indexes aren't there yet; starting without them");
+				logger.error({ missing }, "The database's indexes aren't there yet; starting without them");
 				giveUp.abort();
 				resolve();
 			}, giveUpMs);
@@ -64,7 +70,7 @@ export function createIndexCheck(
 		const all = Promise.all([
 			// The same promise that Mongoose started when it connected
 			...Object.values(mongoose.models).map((model) => model.init().catch(failed)),
-			authIndexes(getAuth, giveUp.signal).catch(failed),
+			authIndexes(getAuth, giveUp.signal, (names) => (missing = names)).catch(failed),
 		]);
 		await Promise.race([all, tooLate]);
 		clearTimeout(timer);

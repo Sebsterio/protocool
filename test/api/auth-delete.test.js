@@ -345,6 +345,24 @@ describe("POST /api/auth/delete-user", () => {
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
 	});
 
+	it("#423: logs which account was deleted, by its id only, so that it can be deleted again after a restore", async () => {
+		const user = await registerUser();
+		const cap = capturedLogger();
+		const res = await request(createApp({ logger: cap.logger }))
+			.post(DELETE)
+			.set("Origin", ORIGIN)
+			.set("Cookie", user.token)
+			.set(ACCOUNT_HEADER, user.id)
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ password: user.password });
+		expect(res.status).toBe(200);
+		const lines = cap.lines();
+		expect(lines.filter((l) => l.message === "Account deleted").map((l) => l.userId)).toEqual([
+			user.id,
+		]);
+		expect(JSON.stringify(lines)).not.toContain(user.email);
+	});
+
 	it("is one transaction: when a collection fails partway, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {
 		const user = await registerUser();
 		await seed(user);

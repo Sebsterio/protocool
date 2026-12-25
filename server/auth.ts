@@ -4,7 +4,7 @@
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
-import { ACCOUNT_HEADER, cleanString } from "@app/shared";
+import { ACCOUNT_HEADER, cleanString, isReadableName } from "@app/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
@@ -58,13 +58,11 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 
 /**
  * A display name: shown to everyone as a published protocol's author, and copied into the sources of protocols that
- * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, with
- * something besides whitespace, and the shared string rule (ADR 0032): well formed, no control characters.
+ * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, readable
+ * for others, and the shared string rule (ADR 0032): well formed, no control characters.
  */
 const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
-const DisplayName = cleanString()
-	.max(100)
-	.refine((name) => name.trim().length > 0);
+const DisplayName = cleanString().max(100).refine(isReadableName);
 
 /** What our own rules refuse in a sign-up, beyond Better Auth's. */
 function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
@@ -161,6 +159,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				// is already gone, except for a session that a concurrent sign-in created meanwhile.
 				beforeDelete: async (user) => {
 					await deleteAccount(user.id);
+					// After a restore, the owner has to delete these accounts again (scripts/restore-test.sh)
+					logger.info({ userId: user.id }, "Account deleted");
 					forgetFirstPages();
 					const { id, email } = user;
 					const gone = [keys.address(email), keys.knownBrowser(id), keys.deletion(id)];
@@ -294,7 +294,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			level: "warn",
 			log: (level, message, ...args: unknown[]) => {
 				const isHarmless = REFUSAL.test(message) || isDuplicateSignUp(message, args[0]);
-				logger[isHarmless ? "warn" : level]({ component: "better-auth" }, message);
+				// A refusal ends with the address that was sent, of any length and with its query
+				const text = REFUSAL.test(message) ? message.split(":")[0] : message;
+				logger[isHarmless ? "warn" : level]({ component: "better-auth" }, text);
 			},
 		},
 	});
