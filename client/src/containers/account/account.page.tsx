@@ -69,8 +69,8 @@ const AccountPage = ({
 		setOpened(null);
 	};
 
-	// A sign-in has ended, maybe without a user (#348). The user can have opened a form of their account since, and that one
-	// stays (#321)
+	// A sign-in has ended, maybe without a user (#348). The user can have opened a form of their account since, and
+	// that one stays (#321)
 	const closeSignedOutForm = () => setOpened((now) => (now?.userId ? now : null));
 
 	const installButton = canInstall && <Button text="Install" handler={install} />;
