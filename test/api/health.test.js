@@ -1,5 +1,10 @@
 // GET /api/health with a database connection. The disconnected case is in health-down.test.js.
-import { describe, expect, it, vi } from "vitest";
+import pino from "pino";
+import request from "supertest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { createApp } from "../../server/app.ts";
+import SyncCounter from "../../server/models/sync-counter.ts";
 
 import { api, mongoose, useDatabase } from "./helpers.js";
 
@@ -10,6 +15,54 @@ describe("GET /api/health", () => {
 		const res = await api().get("/api/health");
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ status: "ok" });
+	});
+
+	describe("#356: the indexes", () => {
+		const indexNames = async () => {
+			const { db } = mongoose.connection;
+			const names = (await db.listCollections().toArray()).map(({ name }) => name);
+			const lists = names.map(async (name) => [
+				name,
+				(await db.collection(name).indexes()).map((index) => index.name),
+			]);
+			return Object.fromEntries(await Promise.all(lists));
+		};
+
+		it("exist by the first 200 on a new database, Better Auth's too", async () => {
+			await mongoose.connection.dropDatabase();
+			// Only what this app builds: Mongoose creates its own once per model
+			await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()));
+			const app = createApp({ logger: pino({ level: "silent" }) });
+			expect((await request(app).get("/api/health")).status).toBe(200);
+			expect(await indexNames()).toMatchObject({
+				user: ["_id_", "user_email_uidx"],
+				session: expect.arrayContaining(["session_token_uidx"]),
+				account: expect.arrayContaining(["account_userId_idx"]),
+				rateLimit: ["_id_", "rateLimit_key_uidx"],
+			});
+		});
+
+		it("answers 503 while one is being created", async () => {
+			const created = Promise.withResolvers();
+			const init = vi.spyOn(SyncCounter, "init").mockReturnValue(created.promise);
+			onTestFinished(() => init.mockRestore());
+			const app = createApp({ logger: pino({ level: "silent" }) });
+			expect((await request(app).get("/api/health")).status).toBe(503);
+			created.resolve();
+			expect((await request(app).get("/api/health")).status).toBe(200);
+		});
+
+		it("one that can't be created is logged as an error, once, and the server starts all the same", async () => {
+			const init = vi.spyOn(SyncCounter, "init").mockRejectedValue(new Error("no rights"));
+			onTestFinished(() => init.mockRestore());
+			const logger = pino({ level: "silent" });
+			const error = vi.spyOn(logger, "error");
+			const app = createApp({ logger });
+			for (let i = 0; i < 2; i++) expect((await request(app).get("/api/health")).status).toBe(200);
+			expect(error.mock.calls).toEqual([
+				[{ err: new Error("no rights") }, "Creating the database's indexes failed"],
+			]);
+		});
 	});
 
 	it("503 when connected but the ping fails", async () => {

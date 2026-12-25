@@ -6,8 +6,8 @@ import type { Route } from "../route.ts";
 
 const PING_TIMEOUT_MS = 2000;
 
-/** True when the connection is up and the database answers a ping. */
-async function databaseIsUp(): Promise<boolean> {
+/** True when the connection is up, the database answers a ping and its indexes exist (#356). */
+async function databaseIsReady(indexesExist: () => Promise<void>): Promise<boolean> {
 	const db = mongoose.connection.db;
 	if (mongoose.connection.readyState !== 1 || !db) return false;
 	let timer: NodeJS.Timeout | undefined;
@@ -15,7 +15,7 @@ async function databaseIsUp(): Promise<boolean> {
 		const timeout = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => reject(new Error("ping timed out")), PING_TIMEOUT_MS);
 		});
-		await Promise.race([db.admin().ping(), timeout]);
+		await Promise.race([Promise.all([db.admin().ping(), indexesExist()]), timeout]);
 		return true;
 	} catch {
 		return false;
@@ -24,9 +24,10 @@ async function databaseIsUp(): Promise<boolean> {
 	}
 }
 
-export function register(route: Route): void {
+export function register(route: Route, indexesExist: () => Promise<void>): void {
 	route(endpoints.health, async () => {
-		if (!(await databaseIsUp())) throw new HttpError(503, "unavailable", "Database unavailable");
+		if (!(await databaseIsReady(indexesExist)))
+			throw new HttpError(503, "unavailable", "Database unavailable");
 		return { status: "ok" as const };
 	});
 }
