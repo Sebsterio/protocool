@@ -220,18 +220,18 @@ Details:
 - **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. A second tap
   on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it. The number
   boxes of a new line in the quick bar (Q-9) work in the same way. (user, 2026-12-24) The Custom level's inputs have
-  arrows beside them instead (M-15). While the on-screen keyboard is open, a tap on another text or number field keeps it open
-  (user, 2026-12-25). *(everything below is derived)* On another number box, that one tap shows the box's row and types
-  in it. A tap on a checkbox still closes the keyboard.
-  One row serves all boxes and is for the one tapped last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above
-  the inputs, and the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row.
-  The buttons stop at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box (M-30).
-  A physical keyboard types in the box at once, and with a mouse one click is enough to type. Each button's name says
-  the number that it changes, for assistive technology. The protocol editor's number boxes stay as they are. When the
-  row comes, the box stays where it is on the screen, so that the second tap finds it, and a double tap on the box
-  presses no button. The box can still move when the row above it goes and the lines have no room to scroll, or when its
-  line is at the bottom edge and the row has to scroll into view. A click by assistive technology, without a finger or a
-  mouse, opens the on-screen keyboard at once.
+  arrows beside them instead (M-15). While the on-screen keyboard is open, a tap on another text or number field keeps
+  it open (user, 2026-12-25). *(everything below is derived)* On another number box, that one tap shows the box's row
+  and types in it. A tap on a checkbox still closes the keyboard. One row serves all boxes and is for the one tapped
+  last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above the inputs, and
+  the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop
+  at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical
+  keyboard types in the box at once, and with a mouse one click is enough to type. Each button's name says the number
+  that it changes, for assistive technology. The protocol editor's number boxes stay as they are. When the row comes,
+  the box stays where it is on the screen, so that the second tap finds it, and a double tap on the box presses no
+  button. The box can still move when the row above it goes and the lines have no room to scroll, or when its line is at
+  the bottom edge and the row has to scroll into view. A click by assistive technology, without a finger or a mouse,
+  opens the on-screen keyboard at once.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
   (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
