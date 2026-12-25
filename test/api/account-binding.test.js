@@ -31,7 +31,11 @@ const requests = [
 	[
 		"a new password",
 		"/api/auth/change-password",
-		() => ({ currentPassword: bob.password, newPassword: "another-pw-2" }),
+		() => ({
+			currentPassword: bob.password,
+			newPassword: "another-pw-2",
+			revokeOtherSessions: true,
+		}),
 	],
 	["logging out elsewhere", "/api/auth/revoke-other-sessions", () => ({})],
 	["deleting the account", DELETE, () => ({ password: bob.password })],
