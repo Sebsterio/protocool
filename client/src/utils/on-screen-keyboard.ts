@@ -1,5 +1,5 @@
-/** A keyboard covers more than this, in px. The browser's own bars, which come and go too, are lower. */
-const MIN_HEIGHT = 100;
+/** A keyboard covers more than this part of the page's height. The browser's own bars, which come and go too, cover less. */
+const MIN_PART = 0.2;
 
 const NO_TEXT = ["button", "checkbox", "color", "file", "radio", "range", "reset", "submit"];
 
@@ -14,5 +14,5 @@ const takesText = (element: Element | null) =>
 export const isKeyboardOpen = () => {
 	const view = window.visualViewport;
 	if (!view || !takesText(document.activeElement)) return false;
-	return document.documentElement.clientHeight - view.height * view.scale > MIN_HEIGHT;
+	return view.height * view.scale < document.documentElement.clientHeight * (1 - MIN_PART);
 };

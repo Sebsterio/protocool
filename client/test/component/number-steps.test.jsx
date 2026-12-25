@@ -175,6 +175,8 @@ describe("The step buttons for numbers", () => {
 			expect(notes).toHaveFocus();
 			await tap(user, label);
 			expect(box(0, "sets")).toHaveFocus();
+			fireEvent.pointerDown(label, { pointerType: "touch" });
+			expect(fireEvent.mouseDown(label)).toBe(false); // nor from its own box
 		});
 
 		it.each([

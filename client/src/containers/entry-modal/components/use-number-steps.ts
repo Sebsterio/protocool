@@ -119,13 +119,12 @@ export function useNumberSteps() {
 				if (!box || !press.current?.isTouch) return;
 				// Not at the pointerdown: for a finger beside the box, the browser can still send the mouse's events to it
 				press.current.isFirst = boxOf(document.activeElement) !== box;
+				const isOpen = isKeyboardOpen();
+				// A label takes the focus from the last field at once, but gives it to its box only at the click
+				if (isOpen && !isBox(e.target)) e.preventDefault();
+				// The browser moves the focus, and the keyboard stays
+				if (isOpen) press.current.isFirst = false;
 				if (!press.current.isFirst) return;
-				if (isKeyboardOpen()) {
-					press.current.isFirst = false;
-					// A label takes the focus from the last field at once, but gives it to its box only at the click
-					if (!isBox(e.target)) e.preventDefault();
-					return; // the browser moves the focus, and the keyboard stays
-				}
 				e.preventDefault(); // the browser would focus the box, and open the keyboard
 				hold(box);
 			},
