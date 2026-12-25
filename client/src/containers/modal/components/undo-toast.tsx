@@ -59,7 +59,8 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 	useEffect(() => {
 		if (!canUndo || isPending) return;
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (!isUndoPress(e)) return;
+			// In a dialog the browser's own Ctrl+Z takes back the typing, also after the focus has left the field
+			if (!isUndoPress(e) || document.querySelector(".modal")) return;
 			e.preventDefault();
 			onUndo();
 		};

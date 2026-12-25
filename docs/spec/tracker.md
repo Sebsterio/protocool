@@ -286,8 +286,8 @@ Buttons:
   two buttons: **Undo**, which restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is
   derived: 10 seconds, or until dismissed; it stays while the mouse is over it or the keyboard focus is in it, and then
   for another 10 seconds)* While the toast offers Undo, Ctrl+Z, or Cmd+Z on a Mac, does the same as its button (user,
-  2026-12-25). *(derived: in a text field those keys take back the typing instead, and the toast names the shortcut,
-  except on a touch device)* If something newer has replaced the deletion by then, such as an entry saved
+  2026-12-25). *(derived: in a text field, and while a dialog is open, those keys take back the typing instead; the
+  toast names the shortcut where it works, except on a touch device)* If something newer has replaced the deletion by then, such as an entry saved
   in that cell on another device, Undo writes nothing and the toast says so (user, 2026-12-12). A deletion removes the
   entry as it is at that moment, and the toast and Undo use that version. If the entry was already deleted elsewhere, it
   writes nothing and there is no toast. *(the last two sentences are derived)*

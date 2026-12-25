@@ -456,6 +456,9 @@ describe("A deletion and its Undo (M-17)", () => {
 		await user.click(button(toast(), "Undo"));
 		await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
 		await expectStored({ ...SEED, notes: "theirs" });
+		expect(toast()).not.toHaveTextContent("Ctrl+Z"); // nothing is left to undo (#416)
+		await user.keyboard("{Control>}z{/Control}");
+		await expectStored({ ...SEED, notes: "theirs" });
 		await user.hover(cellButton(container, NOW, ROW.squats));
 		act(() => cellButton(container, NOW, ROW.squats).focus()); // jsdom takes a click for the keyboard
 		await wait(8000);

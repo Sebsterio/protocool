@@ -117,12 +117,14 @@
 		flex: 1 1 14rem;
 	}
 
-	// Only with a mouse or a touchpad, which is where a keyboard is
+	// The shortcut doesn't work while a dialog is open
 	&__key {
-		display: none;
+		body:has(.modal) & {
+			display: none;
+		}
 
-		@media (hover: hover) and (pointer: fine) {
-			display: inline;
+		@media (pointer: coarse) {
+			display: none;
 		}
 	}
 

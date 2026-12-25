@@ -8,6 +8,10 @@ const isTextField = (element: EventTarget | null | undefined) =>
 		: element instanceof HTMLTextAreaElement ||
 			(element instanceof HTMLElement && element.isContentEditable);
 
+// By its letter, wherever the layout has it. A layout without Latin letters has another one there, so then by its place
+const isZ = ({ key, code }: KeyboardEvent) =>
+	key.toLowerCase() === "z" || (code === "KeyZ" && key.charCodeAt(0) > 127);
+
 /** A press of Ctrl+Z, or Cmd+Z, outside a text field. Not the repeats of a held key. */
 export const isUndoPress = (e: KeyboardEvent) =>
 	(e.ctrlKey || e.metaKey) &&
@@ -15,7 +19,7 @@ export const isUndoPress = (e: KeyboardEvent) =>
 	!e.altKey &&
 	!e.repeat &&
 	!e.isComposing &&
-	e.key.toLowerCase() === "z" &&
+	isZ(e) &&
 	!isTextField(e.composedPath()[0]);
 
 /** The shortcut as the device's keyboard shows it. */
