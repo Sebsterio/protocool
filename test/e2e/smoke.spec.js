@@ -36,9 +36,7 @@ test("ADR 0031: the start does nothing that the Content Security Policy blocks",
 	expect(await page.evaluate(() => globalThis.blocked)).toEqual([]);
 });
 
-test("#153: the header doesn't push the page down when the app starts with data on the device", async ({
-	page,
-}) => {
+test("#153: nothing jumps when the app starts with data on the device", async ({ page }) => {
 	const account = new AccountPage(page);
 	await account.goto();
 	await account.continueAsGuest();
@@ -56,5 +54,5 @@ test("#153: the header doesn't push the page down when the app starts with data 
 	await devTools.send("Emulation.setCPUThrottlingRate", { rate: 6 });
 	await page.reload();
 	await tracker.expectVisible();
-	expect(await page.evaluate(() => globalThis.shifted)).not.toContain("MAIN");
+	expect(await page.evaluate(() => globalThis.shifted)).toEqual([]);
 });

@@ -51,6 +51,10 @@ export class ProtocolsPage {
 		await this.row(name).getByRole("button", { name: "Edit" }).click();
 	}
 
+	async editByKeyboard(name) {
+		await this.row(name).getByRole("button", { name: "Edit" }).press("Enter");
+	}
+
 	// Opens the confirmation and checks that its buttons can be clicked; `trial` doesn't press them
 	async expectDeleteChoicesReachable(name) {
 		await this.row(name).getByRole("button", { name: "Delete" }).click();

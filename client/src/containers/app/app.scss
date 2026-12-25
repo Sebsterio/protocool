@@ -19,14 +19,15 @@
 		&:focus {
 			outline: none;
 		}
+	}
+}
 
-		// While a page loads there is only the spinner. Without a box, `main` doesn't jump down when the header appears
-		&:has(> [role="status"]:only-child) {
-			display: contents;
+// Until the header appears there is only the spinner. Without a box, `main` doesn't jump down then. Later it needs the
+// box, to be able to take the focus.
+.app > [data-page]:empty ~ main:has(> [role="status"]:only-child) {
+	display: contents;
 
-			[role="status"] {
-				pointer-events: none; // it reaches over the header
-			}
-		}
+	[role="status"] {
+		pointer-events: none; // the update bar can be under it
 	}
 }

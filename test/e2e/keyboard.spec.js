@@ -1,6 +1,9 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
+import { App } from "./pages/app.js";
 import { EntryModal } from "./pages/entry-modal.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
+import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
@@ -247,4 +250,17 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await modal.expectOpen("Edit entry");
 	await activate(modal.doneButton);
 	await expect(today).toBeFocused();
+});
+
+test("#428: a page opened by keyboard has the focus once it has loaded", async ({ page }) => {
+	const account = new AccountPage(page);
+	const app = new App(page);
+	const protocols = new ProtocolsPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await app.goTo("Protocols");
+	await protocols.duplicate("Standard protocol");
+	await protocols.editByKeyboard("Standard protocol (copy)");
+	await new ProtocolEditor(page).expectOpen();
+	await app.expectPageFocused();
 });
