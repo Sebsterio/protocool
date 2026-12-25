@@ -1,7 +1,9 @@
 import { startAppearance } from "@/data/appearance";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+
+import Header from "@/components/header";
 
 import { getPath, renderApp } from "./render.jsx";
 import { startGuest } from "./seed.js";
@@ -175,4 +177,14 @@ it("A-21, T-19: what three presses do can be chosen, each from its own list, and
 		expect(JSON.parse(localStorage.getItem("appearance"))[key]).toBe(saved);
 		expect(select).toHaveDisplayValue(choice);
 	}
+});
+
+it("A-31: shows the version in Settings", async () => {
+	await renderApp("/settings");
+	expect(await screen.findByText("Version dev")).toBeVisible();
+});
+
+it("A-31: shows the version beneath the logo", () => {
+	render(<Header routes={[]} />);
+	expect(within(screen.getByText("Protocool")).getByText("dev")).toBeVisible();
 });

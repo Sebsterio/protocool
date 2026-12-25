@@ -96,6 +96,12 @@ Every pull request with code changes, except from a fork, gets its own copy of t
 database. A comment on the pull request gives its URL. Both are removed when it closes (`.github/workflows/preview.yml`).
 
 ### Releases
+Each commit of `main` has a version, such as 0.9.14, which the app shows beneath its logo and in Settings. The first two
+numbers are the ones in the root `package.json`. To start a new series, set the version there to one that ends in `.0`, such
+as 1.0.0: the commit that merges this has exactly that version. The last number then rises by one with each merge
+(`scripts/version.sh`). A release shows its version before the approval, in the name of its `release` job and in the
+summary, and then puts a tag on its commit, such as `v0.9.14`. Local builds and previews show "dev".
+
 A merge to `main` doesn't change production. CI stores the image of every commit of `main` that passes. To release one,
 the owner runs the `Release` workflow on GitHub (Actions, Release, Run workflow) and approves it; an empty commit field
 means the newest. Right after a merge, the workflow first waits for CI, 10 to 15 minutes. The new version gets the

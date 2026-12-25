@@ -16,7 +16,9 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY shared shared
 COPY client client
-RUN npm run client-build
+# What the app shows as its version. CI passes scripts/version.sh's.
+ARG APP_VERSION
+RUN VITE_APP_VERSION="$APP_VERSION" npm run client-build
 
 FROM base AS dependencies
 # Without "optional" too: Vitest, with Vite and TypeScript, is an optional peer dependency of better-auth

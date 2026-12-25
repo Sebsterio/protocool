@@ -226,6 +226,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to count the version
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -250,9 +252,12 @@ jobs:
       - name: Add decoys
         run: touch server/.env server/prod.env server/debug.log server/notes.local.md
       - name: Build the image
-        run: docker build -t protocool .
+        run: |
+          version=$(bash scripts/version.sh)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          docker build --build-arg APP_VERSION="$version" -t protocool .
       - name: Test the image
-        run: node scripts/image-smoke.mjs protocool
+        run: node scripts/image-smoke.mjs protocool "$VERSION"
       - name: Build the backup image
         run: docker build -t protocool-backup backup
       - name: Test the backup image

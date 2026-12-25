@@ -1,7 +1,7 @@
 {
 	"name": "protocool",
 	"description": "Exercise Tracker App",
-	"version": "1.0.0",
+	"version": "0.9.0",
 	"author": "Sebastian Rosloniec",
 	"license": "MIT",
 	"private": true,
