@@ -89,6 +89,8 @@ export interface Toast extends CellRef {
 	 * nothing was written.
 	 */
 	undo?: CellUndo[];
+	/** Called once Undo has put everything back. */
+	onUndone?: () => void;
 	/** Undo found something newer than that write and wrote nothing: the toast says so. */
 	isOvertaken?: boolean;
 }
@@ -229,7 +231,11 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			void commitUndo(async () => {
 				if (!toast.undo) return;
 				const result = await restoreEntries(toast.undo);
-				if (result.status === "written") return dismissToast(toast);
+				if (result.status === "written") {
+					dismissToast(toast);
+					toast.onUndone?.();
+					return;
+				}
 				setState((s) => (s.toast === toast ? { ...s, toast: { ...toast, isOvertaken: true } } : s));
 			}),
 		[commitUndo, dismissToast]

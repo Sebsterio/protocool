@@ -78,8 +78,8 @@ $gap: 4px; // $spacing-xxs;
 
 	&--selected &__head {
 		z-index: 102; // above the other dates
-		width: calc(var(--selected-growth) * var(--cell-width));
-		margin-inline: calc((1 - var(--selected-growth)) / 2 * var(--cell-width));
+		width: calc(var(--selected-width) * var(--cell-width));
+		margin-inline: calc((1 - var(--selected-width)) / 2 * var(--cell-width));
 		color: var(--color-text-strong);
 		background: var(--color-accent-soft);
 		border-radius: $radius-1;

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { trackerSizes } from "@/containers/tracker/tracker.sizes.ts";
+import { selectedLines, trackerSizes } from "@/containers/tracker/tracker.sizes.ts";
 
 it("A-19: 100% is a 90 px column, and every size follows the scale", () => {
 	expect(trackerSizes(100, 1)).toMatchObject({ cellWidth: 90, cellHeight: 36, lineHeight: 18 });
@@ -18,4 +18,11 @@ it("T-23: Vivid's columns are 102 px, and 146 px on a wide screen, and Classic's
 	expect(trackerSizes(100, 1, "vivid", true)).toMatchObject({ cellWidth: 146, cellHeight: 60 });
 	expect(trackerSizes(50, 1, "vivid", true).cellWidth).toBe(73);
 	expect(trackerSizes(100, 1, "classic", true).cellWidth).toBe(90);
+});
+
+it("T-16: at height 1 the selected cell has room for three lines in Vivid and one in Classic, at any scale", () => {
+	for (let percent = 70; percent <= 150; percent += 10) {
+		expect(selectedLines(trackerSizes(percent, 1, "vivid"), 0)).toBe(3);
+		expect(selectedLines(trackerSizes(percent, 1), 0)).toBe(1);
+	}
 });

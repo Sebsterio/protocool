@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { copyForDay, dayOf, skippedValues } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
-import { findTrackerCell } from "@/utils/tracker-cell";
+import { findTrackerCell, isTrackerCellDrawn } from "@/utils/tracker-cell";
 
 import { isSameCell } from "./tracker.utils";
 
@@ -46,10 +46,11 @@ interface TransferOptions {
 	/** The Tracker's writes: while one runs, nothing else is picked. */
 	write: Commit;
 	select: (cell: CellRef | null) => void;
+	isSelected: (cell: CellRef) => boolean;
 }
 
 /** The pick mode of Duplicate and Move (D-1), and their write. It ends when the Tracker leaves. */
-export function useTransfer({ write, select }: TransferOptions) {
+export function useTransfer({ write, select, isSelected }: TransferOptions) {
 	const { openCell, setStartPicking, showToast, isUndoing } = useModal();
 	const [transfer, setTransfer] = useState<Transfer | null>(null);
 	// The same state, already before it renders: a second click must not act on the old one
@@ -124,9 +125,14 @@ export function useTransfer({ write, select }: TransferOptions) {
 					...to,
 					text: summary(current, to, result),
 					undo: result.status === "written" ? result.undo : undefined,
+					// Back to the source, unless the user has gone on to another cell (D-7)
+					onUndone: () => {
+						if (isSelected(to))
+							select(isTrackerCellDrawn(source.date, source.targetId) ? source : null);
+					},
 				});
 			}),
-		[commit, change, end, showToast]
+		[commit, change, end, showToast, isSelected, select]
 	);
 
 	/** Takes a press on a cell while the user picks; false otherwise. */

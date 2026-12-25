@@ -14,28 +14,57 @@ const openAsGuest = async (page) => {
 	await new TrackerPage(page).expectVisible();
 };
 
-for (const cellHeight of [1, 3]) {
-	test(`T-16, T-17: the selected pill, its row's header and its date grow by half, at cell height ${cellHeight}`, async ({
+for (const [trackerSkin, cellHeight] of [
+	["classic", 1],
+	["classic", 3],
+	["vivid", 1],
+	["vivid", 3],
+]) {
+	test(`T-16, T-17: the selected pill, its row's header and its date grow, in ${trackerSkin} at cell height ${cellHeight}`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
-		await new Appearance(page).saveBeforeLoad({ cellHeight, trackerScale: 120 });
+		await page.setViewportSize({ width: 690, height: 800 });
+		await new Appearance(page).saveBeforeLoad({ trackerSkin, cellHeight, trackerScale: 150 });
 		await openAsGuest(page);
-		const height = (cellHeight * 18 + 18) * 1.2;
-		const width = 108;
+		const isVivid = trackerSkin === "vivid";
+		const height = (cellHeight * 18 + (isVivid ? 36 : 18)) * 1.5;
+		const width = isVivid ? 153 : 135;
 		for (const target of ["cardio", "chest", "calves"]) {
 			await tracker.selectToday(target);
-			const { pill, header, date } = await tracker.selectedSizes();
-			expect(pill.width).toBeCloseTo(width * 1.5, 0);
-			expect(pill.height).toBeCloseTo(height * 1.5, 0);
-			expect(header.height).toBeCloseTo(height * 1.5, 0);
-			expect(date.width).toBeCloseTo(width * 1.5, 0);
+			const { pill, header, date, icon } = await tracker.selectedSizes();
+			expect(pill.width).toBeCloseTo(width * 1.25, 0);
+			expect(Math.abs(pill.height - (height * 4) / 3)).toBeLessThan(1);
+			// Vivid's rows have a line under them
+			expect(Math.abs(header.height - (height * 4) / 3)).toBeLessThan(2);
+			expect(date.width).toBeCloseTo(width * 1.25, 0);
+			expect(icon.width).toBeGreaterThan(await tracker.iconWidth("back"));
+			await tracker.expectHeaderFits();
 			await tracker.expectSelectedInView();
 		}
 		// The days haven't moved, nor the columns' widths
 		await tracker.expectCenteredToday(width);
 	});
 }
+
+test("T-16: in Vivid at cell height 1, three lines fit in the selected pill without it growing", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid", cellHeight: 1 });
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await days.open("chest", 0);
+	for (let i = 0; i < 3; i++) await modal.addPlan();
+	await modal.close();
+	await modal.expectClosed();
+	await tracker.selectToday("chest");
+	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(3);
+	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(72, 0);
+	await days.expectTextFits("chest", 0);
+});
 
 test("T-16: on a phone the pill grows for its lines and scrolls into view, clear of the sidebar", async ({
 	page,
@@ -193,3 +222,32 @@ for (const trackerSkin of ["classic", "vivid"]) {
 		await context.close();
 	});
 }
+
+test("T-23, D-1, D-8: in Vivid every empty cell that can be picked shows a tile, with its tail on it", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid" });
+	await openAsGuest(page);
+	await tracker.addEntry({ target: "chest", level: "Hard" });
+	const background = async (target, offset) => (await days.look(target, offset)).background;
+	const none = await background("back", -1);
+	expect(await background("chest", -1)).toBe(none);
+
+	await tracker.selectToday("chest");
+	await tracker.pressQuick(tracker.quickButton("Duplicate"));
+	await page.mouse.move(0, 0);
+	const tile = await background("back", -1);
+	expect(tile).not.toBe(none);
+	expect(await background("chest", -1)).toBe(tile);
+	// The tail's two days
+	await days.expectTail("chest", 1, "done");
+	expect(await background("chest", 1)).toContain("gradient");
+	await page.keyboard.press("Escape");
+
+	await tracker.pressQuick(tracker.quickButton("Move"));
+	await page.mouse.move(0, 0);
+	expect(await background("chest", -1)).toBe(tile);
+	expect(await background("back", -1)).toBe(none);
+});

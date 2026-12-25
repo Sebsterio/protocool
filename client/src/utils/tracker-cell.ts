@@ -4,6 +4,11 @@ export const trackerCellId = (date: string, targetId: string) => `tracker-cell-$
 export const trackerGridCellId = (date: string, targetId: string) =>
 	`${trackerCellId(date, targetId)}-cell`;
 
+/** Only the days near the view are drawn. */
+export const isTrackerCellDrawn = (date: string, targetId: string) =>
+	!!document.getElementById(trackerCellId(date, targetId));
+
+/** The cell's button, or the table when the cell isn't drawn. */
 export const findTrackerCell = (date: string, targetId: string) =>
 	document.getElementById(trackerCellId(date, targetId)) ??
 	document.querySelector(".tracker-table");
