@@ -10,6 +10,7 @@
 // day, for that address only. So is a network, or a browser, that creates many accounts (#481).
 import mongoose from "mongoose";
 import { createHmac } from "node:crypto";
+import { z } from "zod";
 
 import type { Waits } from "./limits.ts";
 import NetworkAttempt from "./models/network-attempt.ts";
@@ -40,7 +41,7 @@ export const isAcceptable = (password: unknown): password is string =>
 export const isAttempt = (email: unknown, password: unknown): email is string =>
 	typeof email === "string" &&
 	email.length <= MAX_EMAIL_LENGTH &&
-	/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+	z.email().safeParse(email).success && // Better Auth's own check
 	isCheckable(password);
 
 /** The prefix keeps these apart from the signatures of cookies, which use the same secret. */
@@ -87,13 +88,15 @@ export async function countAttempt(counter: Counter, _id: string, waits: Waits):
 	const isOver = { $lte: ["$lastAt", new Date(now.getTime() - DAY_MS)] };
 	const count = { $cond: [isOver, 1, { $add: [{ $ifNull: ["$count", 0] }, 1] }] };
 	const wait = { $arrayElemAt: [waits, { $subtract: [{ $min: ["$count", waits.length] }, 1] }] };
+	// In the past when there is no wait: attempts at the same moment can arrive in another order, from another clock too
+	const nextAt = { $cond: [{ $gt: [wait, 0] }, { $add: [now, wait] }, new Date(0)] };
 	const attempt = () =>
 		// The driver's own method: Mongoose doesn't cast pipelines. It is one step, also for several server instances
 		mongoose.connection
 			.collection<{ _id: string }>(counter.collection.name)
 			.updateOne(
 				{ _id, nextAt: { $lte: now } },
-				[{ $set: { lastAt: now, count } }, { $set: { nextAt: { $add: [now, wait] } } }],
+				[{ $set: { lastAt: now, count } }, { $set: { nextAt } }],
 				{ upsert: true }
 			);
 	// The address has a record that doesn't match, because it is too early, or because another first attempt has just made it

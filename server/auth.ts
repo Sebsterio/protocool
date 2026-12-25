@@ -401,7 +401,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					const counted = sent === known ? keys.knownBrowser(user.id) : keys.address(user.email);
 					await forgetAttempts(counted).catch(logForgetting);
 					const ip = ipOf(ctx.headers);
-					if (ctx.path === "/sign-in/email" && sent !== known)
+					if (sent !== known)
 						await forgetNetworkAttempts(keys.network(user.email, networkOf(ip))).catch(
 							logForgetting
 						);

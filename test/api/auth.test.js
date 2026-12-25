@@ -5,7 +5,7 @@ import { ACCOUNT_HEADER } from "@app/shared";
 import { fromNodeHeaders } from "better-auth/node";
 import pino from "pino";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { createAuthProvider } from "../../server/auth.ts";
@@ -644,7 +644,7 @@ describe("#481: wrong passwords from one network", () => {
 		for (let i = 0; i < 10; i++) {
 			await fail(user, ip, 1);
 			const { lastAt, nextAt } = await attempts().findOne();
-			waits.push((nextAt - lastAt) / MINUTE);
+			waits.push(Math.max(0, nextAt - lastAt) / MINUTE);
 		}
 		expect(waits).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1, 24 * 60]);
 
@@ -671,16 +671,35 @@ describe("#481: wrong passwords from one network", () => {
 
 	it("starts over after a right password, and a day after the last attempt", async () => {
 		const user = await registerUser();
+		await attempts().deleteMany({});
 		const ip = uniqueIp();
 		await fail(user, ip, 5);
 		await waitOver();
 		expect((await signIn(user, ip)).status).toBe(200);
+		expect(await attempts().countDocuments()).toBe(0);
+
 		await fail(user, ip, 10);
 		const dayAgo = new Date(Date.now() - DAY);
 		await attempts().updateMany({}, { $set: { lastAt: dayAgo, nextAt: new Date() } });
-		await collection("signInFailures").deleteMany({});
-		expect((await signIn({ ...user, password: "wrong-password" }, ip)).status).toBe(401);
-		expect((await attempts().find().toArray()).map(({ count }) => count)).toContain(1);
+		await fail(user, ip, 1);
+		expect(await attempts().find().toArray()).toMatchObject([{ count: 1 }]);
+	});
+
+	it("counts an IPv6 network, not each of its addresses", async () => {
+		const user = await registerUser();
+		await attempts().deleteMany({});
+		await fail(user, "2001:db8:5:6::1", 1);
+		await fail(user, "2001:db8:5:6:ffff::2", 1);
+		await fail(user, "2001:db8:5:7::1", 1);
+		const counts = (await attempts().find().toArray()).map(({ count }) => count);
+		expect(counts.sort()).toEqual([1, 2]);
+	});
+
+	it("wrong passwords for an address without an account don't count against the account it gets", async () => {
+		const [user, ip] = [{ email: "late@example.test", password: "secret-pw-1" }, uniqueIp()];
+		await fail(user, ip, 5);
+		expect((await signUp({ name: "A", ...user }, ip)).status).toBe(200);
+		expect((await signIn(user, ip)).status).toBe(200);
 	});
 
 	it("stores neither the address nor the network, and forgets them after a day", async () => {
@@ -718,7 +737,7 @@ describe("#481: new accounts from one network or browser", () => {
 			expect((await create(ip)).status).toBe(200);
 			// The browsers have records of their own: each of these is a new one, so they count 1
 			const { lastAt, nextAt } = await attempts().findOne({}, { sort: { count: -1 } });
-			waits.push((nextAt - lastAt) / 60_000);
+			waits.push(Math.max(0, nextAt - lastAt) / 60_000);
 		}
 		expect(waits).toEqual([0, 0, 1, 10, 60, 24 * 60, 24 * 60]);
 		await collection("rateLimit").deleteMany({});
@@ -734,6 +753,7 @@ describe("#481: new accounts from one network or browser", () => {
 		const ip = uniqueIp();
 		await create(ip, { password: "short" });
 		await create(ip, { password: "password" });
+		await create(ip, { email: "ann@example.test," });
 		expect(await attempts().countDocuments()).toBe(0);
 		await collection("rateLimit").deleteMany({});
 		const { email } = await registerUser();
@@ -769,6 +789,31 @@ describe("#481: new accounts from one network or browser", () => {
 			await collection("rateLimit").deleteMany({});
 			expect((await create("127.0.0.1")).status).toBe(200);
 		}
+	});
+
+	it("free ones at the same moment are all accepted", async () => {
+		for (let round = 0; round < 15; round++) {
+			const ip = uniqueIp();
+			const answers = await Promise.all([1, 2, 3].map(() => create(ip)));
+			expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+		}
+	});
+
+	it("an account that is created stays, also when counting it for the browser fails", async () => {
+		const real = mongoose.mongo.Collection.prototype.updateOne;
+		let calls = 0;
+		const spy = vi
+			.spyOn(mongoose.mongo.Collection.prototype, "updateOne")
+			.mockImplementation(function (...args) {
+				if (this.collectionName === "networkAttempts" && ++calls === 2)
+					return Promise.reject(new Error("boom"));
+				return real.apply(this, args);
+			});
+		const res = await create();
+		spy.mockRestore();
+		expect(calls).toBe(2);
+		expect(res.status).toBe(200);
+		expect(cookieHeader(res)).toContain(SESSION_COOKIE);
 	});
 
 	it("requests at the same moment can't get past the limit", async () => {

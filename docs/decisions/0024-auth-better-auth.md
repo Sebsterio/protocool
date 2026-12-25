@@ -217,11 +217,13 @@ a /64 for IPv6.
   out for good.
 - **Creating accounts** (the numbers are Claude's proposal): 3 are free, then the wait is 1 minute, 10 minutes, 1 hour and
   24 hours. It counts per network, and per browser on any network. A day without a new account starts it over.
-- **An address that is taken counts as a new account,** so this also limits asking which addresses have one. A form that is
+- **An address that is taken counts as a new account of the network,** not of the browser, so this also limits asking which addresses have one. A form that is
   refused for another reason doesn't count.
 - **The cookie `protocool.sign-ups`** names the browser with a random id, for a day. Clearing the cookies resets that count, but
   not the network's. M7's privacy policy must name it.
 - **What is stored** (`networkAttempts`): hashes, not IP or email addresses, for a day after the last attempt.
 - **Accepted:** people behind one address (a gym, a mobile provider) share the limit, so a fourth person who signs up there
-  within a day can have to wait. Better Auth's own limit of 3 in 10 seconds stays.
+  within a day can have to wait. A stranger there who types 10 wrong passwords for an account also blocks its owner on that
+  network, except in a known browser. Someone who holds a large IPv6 block has many /64 networks, so many free accounts:
+  confirming the email address (#468) is what stops that. Better Auth's own limit of 3 in 10 seconds stays.
 - **The machine the server runs on** isn't counted for new accounts, so that development goes on.
