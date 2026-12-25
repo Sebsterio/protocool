@@ -71,6 +71,6 @@ export function removeLegacyStorage(): void {
 		localStorage.removeItem("persist:root");
 		localStorage.removeItem("persist:programs");
 	} catch {
-		// The browser stores nothing for this site, so there is nothing to remove. The start says so (`isStorageBlocked`)
+		// The browser stores nothing for this site, so there is nothing to remove.
 	}
 }

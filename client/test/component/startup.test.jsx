@@ -31,7 +31,7 @@ describe("App startup", () => {
 		expect(
 			await screen.findByRole("heading", { name: "Protocool can't open its data" })
 		).toBeVisible();
-		expect(screen.getByText(/^The browser says: .*storage is broken/)).toBeVisible();
+		expect(screen.getByText(/^The reason: .*storage is broken/)).toBeVisible();
 		expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
 	});
 });
