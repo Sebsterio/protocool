@@ -69,8 +69,7 @@
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
   cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour
-  and by a dashed line through its days, at the bottom of a cell with lines and not in the selected one (user,
-  2026-12-25; *where it runs is derived*).
+  only (user, 2026-12-26: the skin will be retired, so it may miss A-14 here).
   In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24), and a tail
   starts at the entry's pill, without a gap (user, 2026-12-24). In Vivid, a done level's tail that a pill with its own
   level cuts off also fills the gap before that pill; a planned level's line stops at the edge of its last cell.
@@ -102,8 +101,8 @@
   selected cell deselects it, unless Settings gives that press another function (T-19). At most one cell is selected.
   (user, 2026-12-24) *(everything below is derived)* While the quick bar shows another view than the quick actions
   (Q-6), a press on the selected cell first brings the quick actions back, as Escape does (Q-10). The second press can
-  come at any time, so selecting never waits for a double press. A press is long after half a second, and moving the
-  finger to scroll cancels it. A long press doesn't also count as a press. After a cell is deselected by touch, it looks
+  come at any time, so selecting never waits for a double press. A press is long after 0.375 seconds (user, 2026-12-26), and
+  moving the finger to scroll cancels it. A long press doesn't also count as a press. After a cell is deselected by touch, it looks
   like any other cell again (user, 2026-12-24): what hovering shows appears only where the device can hover.
 - **T-15** The selection ends with Escape, **Close** in the quick bar (Q-14), a press outside the grid, a press on the
   selected cell (T-14), and when the Entry modal closes. While a cell is selected, the arrow keys select the cell they
@@ -152,8 +151,7 @@ What the presses that the user can set do (T-19). Each function works on the pre
   *(everything after the table is derived)*
 - **T-20** The functions are (user, 2026-12-24):
   - **Cycle level:** T-21.
-  - **Done all:** the same as the quick bar's Done (Q-7), so it also sets a planned level to done. *(the level is
-    derived)*
+  - **Done all:** the same as the quick bar's Done (Q-7), its level included. *(the level is derived)*
   - **Done next:** ticks the entry's first line that isn't done. It doesn't change the level. *(the second sentence is
     derived)*
   - **Duplicate** and **Move:** D-7 and D-8.
@@ -186,11 +184,12 @@ Saving:
   one level. Storing never blocks the modal. A modal in which nothing was edited writes nothing. When a write fails, the
   app says so and the edits stay in the modal; the next edit, or closing, tries again. When closing fails to store them,
   the app asks, with three buttons: **Try again**, **Close without saving**, and **Cancel**, which returns to the modal.
-- **M-28** After the modal closes, a toast with **Undo** and **Dismiss** says that the entry was saved. Undo restores
-  the entry as it was when the modal opened. (user, 2026-12-24) *(everything below is derived)* It never takes back a
-  change from elsewhere: once the modal shows one in a part, or one was overwritten (M-24), Undo goes back to that
-  version of the part. Parts that weren't edited stay as they are, and M-17's rules for Undo apply. There is no toast
-  when there is nothing to take back. When the edits emptied the entry, the toast says what was deleted, as in M-17.
+- **M-28** After the modal closes, no toast says that the entry was saved (user, 2026-12-26), so its edits have no Undo.
+  *(everything below is derived)* Only when the edits emptied the entry does a toast say what was deleted, with **Undo**
+  and **Dismiss**, as in M-17. Undo restores the entry as it was when the modal opened. It never takes back a change from
+  elsewhere: once the modal shows one in a part, or one was overwritten (M-24), Undo goes back to that version of the
+  part. M-17's rules for Undo apply. When the modal has changed an entry, an earlier toast about the same cell goes,
+  because its Undo is no longer possible.
 - **M-29** While the modal is open, sync doesn't send its entry. Every other change is sent, and changes from elsewhere
   still arrive. The hold ends when the modal closes, when the app goes to the background and after 30 seconds without
   input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
@@ -304,7 +303,7 @@ Buttons:
   writes nothing and there is no toast. *(the last two sentences are derived)*
 - **M-18** **Duplicate** and **Move** copy or move the entry to another cell (see Duplicate and Move). They are disabled
   while the modal holds nothing. (user, 2026-12-24; *the last part is derived*)
-- **M-19** *(retired: with M-30 there is nothing to cancel; M-28's Undo takes its place)* Cancel (user, 2026-12-24).
+- **M-19** *(retired: with M-30 there is nothing to cancel)* Cancel (user, 2026-12-24).
 - **M-20** **Done** closes the modal, and so do Escape, a press outside and Back (A-22). At the other end of its row, on
   the left (user, 2026-12-25), a small "Saved" shows once an edit is stored. (user, 2026-12-24) *(everything below is
   derived)* Closing first stores what isn't stored yet (M-30). "Saved" goes away while an edit waits to be stored, and
@@ -342,8 +341,8 @@ Buttons:
   Escape also cancels. From the modal, this closes the modal, and cancelling brings it back. Leaving the Tracker also
   cancels pick mode. (user, 2026-12-12, for Duplicate; 2026-12-24, for Move) *(everything below is derived)* Then the
   modal doesn't return. Row headers do nothing in pick mode (T-5). The modal first stores its edits (M-30), and pick
-  mode starts only once that is done. It shows no toast for them (M-28); when the modal returns, its Undo still goes
-  back to when it first opened.
+  mode starts only once that is done. It shows no toast for them; when the modal returns, the Undo of M-28 still
+  goes back to when it first opened.
 - **D-2** A copy takes the source's lines, level (with its state) and notes. In another target's row, each value goes to
   the destination's metric with the same label (case-insensitive) and type, and values with no such metric are skipped
   (user, 2026-12-12). The level is copied as recorded (M-21), so the modal may show it as Custom there. *(derived:
@@ -373,15 +372,19 @@ Buttons:
 A bar with quick actions for the selected cell.
 - **Q-6** Selecting a cell slides the quick bar in from the bottom of the screen, and it leaves when the selection ends.
   On a wide screen it has a maximum width and is centred. It holds nine actions, each an icon with its name, from left
-  to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Done**, **Note** (Q-13), **Level**, **Log/Plan** (Q-9) and
-  **Close** (Q-14). On a phone, Clear, Move and Duplicate are in a second view of the bar, which a **More** button at
+  to right: **Clear**, **Move**, **Duplicate**, **Edit**, **Note** (Q-13), **Level**, **Log/Plan** (Q-9), **Done** and
+  **Close** (Q-14) (user, 2026-12-26, for Done's place). On a phone, Clear, Move and Duplicate are in a second view of the bar, which a **More** button at
   the left end opens. (user, 2026-12-24; *the name More is derived*) *(everything below is derived)* On a wide screen
   all nine are in one row, without More. The second view has a back button on the left, as Level has (Q-8), and Clear
   brings the quick actions back. More is disabled on an empty cell, where none of the three can be used (Q-12). A row
   that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave the cell selected.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
-  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) It is also
-  disabled when there is nothing left to set. *(derived)*
+  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) An entry without a
+  level gets a done one with intensity 0 and no recovery, mainly for the done colour: it means that the effort wasn't
+  rated, unlike no level at all (user, 2026-12-26). *(everything below is derived)* So Done also works on an entry whose
+  lines are all done, or that has only a note, as long as it has no level. It is disabled when there is nothing left to
+  set. The level row marks such a level on the Custom button, as any level without a button of its own (M-11), but opens
+  on the level buttons and not on Custom's inputs, so that a real level is one tap away.
 - **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15, M-23), without the
   Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
   saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)

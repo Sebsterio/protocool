@@ -13,7 +13,6 @@ import {
 	SQUATS,
 	SQUATS_LINE,
 	TODAY,
-	entryOf,
 	fixToday,
 	levelButton,
 	line,
@@ -180,51 +179,48 @@ describe("Done and Saved (M-20)", () => {
 	});
 });
 
-describe("Undo after closing (M-28)", () => {
-	it("M-28: the toast says that the entry was saved; Undo takes back every edit", async () => {
-		const { dialog, user, seeded } = await open();
+describe("After closing (M-28)", () => {
+	it("M-28: no toast says that the entry was saved", async () => {
+		const { dialog, user } = await open();
 		await user.type(notesOf(dialog), "!");
 		await user.click(button(dialog, "Add log"));
 		await user.click(levelButton(dialog, "Light"));
-		await waitFor(() => expect(toast()).toHaveTextContent("Saved squats, Thu Dec 10 2026."));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await settleIo();
+		expect(toast()).toBeNull();
 		expect(await now()).toMatchObject({ notes: "before!", level: { levelId: "l-light" } });
-		await undo(user);
-		expect(await now()).toEqual(seeded[0]);
 	});
 
-	it("M-28: Undo of a new entry empties the cell, and of an emptied one brings it back", async () => {
-		const { container, dialog, user } = await open(null);
-		await user.type(notesOf(dialog), "new");
-		await pressDone(user, dialog);
-		await undo(user);
-		expect(await now()).toBeFalsy();
-
-		const again = await openCell(user, container, NOW, ROW.squats);
-		await user.type(notesOf(again), "kept");
-		await pressDone(user, again);
-		const third = await openCell(user, container, NOW, ROW.squats);
-		await user.clear(notesOf(third));
-		await pressDone(user, third);
-		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026: notes.");
-		await undo(user);
-		expect(await now()).toEqual(entryOf(NOW, SQUATS.id, { notes: "kept" }));
-	});
-
-	it("M-28, M-21: Undo brings back the values of a removed metric", async () => {
-		const old = { details: [line({ "m-sets": 3, "m-old": 7 })] };
+	it("M-28, M-21: a toast says that the entry was emptied, and Undo brings it back as it was", async () => {
+		const old = { details: [line({ "m-sets": 3, "m-old": 7 })], notes: "kept" };
 		const { dialog, user, seeded } = await open(old);
-		await user.click(within(lineItems(dialog)[0]).getByRole("checkbox", { name: "Done" }));
+		// Two edits, each stored by itself: Undo takes both back
+		await user.click(button(dialog, "Remove line 1"));
+		await waitFor(async () => expect((await now()).details).toEqual([]));
+		await user.clear(notesOf(dialog));
 		await pressDone(user, dialog);
-		expect((await now()).details[0].values).toEqual({ "m-sets": 3 });
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026: 1 line and notes.");
 		await undo(user);
 		expect(await now()).toEqual(seeded[0]);
 	});
 
-	it("M-28: closing without an edit shows no toast, and leaves another cell's", async () => {
-		const { container, dialog, user } = await open();
-		await user.type(notesOf(dialog), "!");
+	it("M-28: an entry that was new and is empty again shows no toast", async () => {
+		const { dialog, user } = await open(null);
+		await user.click(button(dialog, "Add log"));
+		await waitFor(async () => expect((await now()).details).toHaveLength(1));
+		await user.click(button(dialog, "Remove line 1"));
 		await pressDone(user, dialog);
-		await pressDone(user, await openCell(user, container, FUTURE, ROW.squats));
-		expect(toast()).toHaveTextContent("Saved squats, Thu Dec 10 2026.");
+		expect(await now()).toBeFalsy();
+		expect(toast()).toBeNull();
+	});
+
+	it("M-28: another cell's toast stays", async () => {
+		const { container, dialog, user } = await open({ notes: "before" });
+		await user.clear(notesOf(dialog));
+		await pressDone(user, dialog);
+		const other = await openCell(user, container, FUTURE, ROW.squats);
+		await user.type(notesOf(other), "new");
+		await pressDone(user, other);
+		expect(toast()).toHaveTextContent("Deleted squats, Thu Dec 10 2026: notes.");
 	});
 });

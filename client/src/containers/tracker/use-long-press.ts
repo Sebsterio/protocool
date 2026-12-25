@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 
 /** A press is long after this time (T-14). */
-export const LONG_PRESS_MS = 500;
+export const LONG_PRESS_MS = 375;
 /** Moving further than this, in px, scrolls instead. */
 const MOVE_TOLERANCE = 10;
 /** The click of a release comes within this time, in ms. */

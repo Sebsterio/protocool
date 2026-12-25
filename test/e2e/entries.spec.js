@@ -302,7 +302,7 @@ test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and it
 	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
-test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after closing goes back to how it opened", async ({
+test("M-20, M-28, M-30: the modal stores each edit by itself, and no toast follows, except when it emptied the entry", async ({
 	page,
 }) => {
 	const days = new TrackerDays(page);
@@ -312,7 +312,7 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after clo
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
 	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
-	await modal.dismiss();
+	await expect(modal.toast).toHaveCount(0);
 
 	// Stored while the modal is open, after a pause in typing or on leaving the field: the cell behind it shows it
 	await days.open(TARGET, -1);
@@ -327,24 +327,26 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after clo
 	await new TrackerPage(page).expectVisible();
 	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 
-	// Escape closes it like Done does; Undo takes back all edits of this opening
+	// Escape closes it like Done does
 	await days.open(TARGET, -1);
 	await modal.fillMetric(0, "sets", 6);
 	await modal.expectSaved();
-	await modal.notes.fill("Undone");
+	await modal.notes.fill("Kept");
 	await page.keyboard.press("Escape");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
-	await expect(modal.toast).toContainText("Saved arms");
-	await modal.undo();
-	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
+	await expect(modal.toast).toHaveCount(0);
 
-	// Opened and closed without a change: nothing to undo
+	// Undo takes back all edits of the opening that emptied the entry
 	await days.open(TARGET, -1);
-	await expect(modal.notes).toHaveValue("");
+	await expect(modal.notes).toHaveValue("Kept");
+	await modal.notes.fill("");
+	await modal.removeLine(0);
 	await modal.close();
 	await modal.expectClosed();
-	await expect(modal.toast).toHaveCount(0);
+	await expect(modal.toast).toContainText("Deleted arms");
+	await modal.undo();
+	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
 });
 
 test("M-17: Clear in the quick bar removes the entry at once, and Undo restores it", async ({

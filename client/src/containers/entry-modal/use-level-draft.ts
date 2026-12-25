@@ -4,6 +4,7 @@ import type { EntryLevel } from "@app/shared";
 import { useState } from "react";
 
 import type { CustomInputs } from "./components";
+import { isUnrated } from "./entry-modal.utils";
 
 /**
  * The level row's draft (M-15, M-21), for the Entry modal and the quick bar. `level` is the entry's, and `done` the state
@@ -51,7 +52,8 @@ const isLevelOf = (target: Target, level: EntryLevel | null) =>
 	!!level?.levelId && target.levels.some((l) => l.id === level.levelId);
 
 const customInputs = (target: Target, level: EntryLevel | null): CustomInputs => ({
-	open: !!level && !isLevelOf(target, level),
+	// Done's own level opens on the buttons, so that a real one is a tap away (Q-7)
+	open: !!level && !isLevelOf(target, level) && !isUnrated(level),
 	intensity: level?.intensity,
 	recovery: level?.recovery,
 });

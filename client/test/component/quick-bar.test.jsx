@@ -69,7 +69,7 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent)
-		).toEqual(["Clear", "Move", "Duplicate", "Edit", "Done", "Note", "Level", "Log/Plan", "Close"]);
+		).toEqual(["Clear", "Move", "Duplicate", "Edit", "Note", "Level", "Log/Plan", "Done", "Close"]);
 		await select(user, container, FUTURE, ROW.yoga);
 		expect(bar()).toHaveAccessibleName("Quick actions: yoga, Fri Dec 11 2026");
 		await user.keyboard("{Escape}");
@@ -194,8 +194,29 @@ describe("The quick bar", () => {
 	});
 
 	it.each([
+		["lines that are all done", { details: [LOG] }],
+		["a plan", { details: [PLAN] }],
+		["only notes", { notes: "x" }],
+	])("Q-7: Done gives an entry with %s a done level with intensity 0", async (_, data) => {
+		const { user, seeded } = await setup([[NOW, SQUATS.id, data]]);
+		await pressDone(user);
+		await waitFor(async () =>
+			expect(await stored(NOW, SQUATS.id)).toEqual({
+				...seeded[0],
+				details: data.details ? [LOG] : [],
+				level: { intensity: 0, recovery: 0, done: true },
+			})
+		);
+		await waitFor(() => expect(isDisabled("Done")).toBe(true));
+		// The level buttons show, not Custom's inputs
+		await user.click(button("Level"));
+		expect(button("Custom (done)")).toHaveAttribute("aria-expanded", "false");
+		await user.click(button(/^Medium /));
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toEqual(MEDIUM_LEVEL));
+	});
+
+	it.each([
 		["an empty cell", [], NOW],
-		["an entry with only notes", [[NOW, SQUATS.id, { notes: "x" }]], NOW],
 		["an entry that is done", [[NOW, SQUATS.id, { details: [LOG], level: MEDIUM_LEVEL }]], NOW],
 		["a future day", [[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE],
 	])("Q-7: Done is disabled for %s", async (_, entries, offset) => {
@@ -386,7 +407,7 @@ describe("The quick bar", () => {
 			within(bar())
 				.getAllByRole("button")
 				.map((b) => b.textContent || b.getAttribute("aria-label"));
-		const MAIN = ["More", "Edit", "Done", "Note", "Level", "Log/Plan", "Close"];
+		const MAIN = ["More", "Edit", "Note", "Level", "Log/Plan", "Done", "Close"];
 
 		it("Q-6: Clear, Move and Duplicate are behind More; Back and Escape return", async () => {
 			const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
@@ -430,7 +451,7 @@ describe("The quick bar", () => {
 			expect(await screen.findByText("Pick a day to copy to")).toBeVisible();
 			await user.click(cellButton(container, PAST, ROW.squats));
 			await waitFor(() => expect(bar()).not.toBeNull());
-			expect(names()).toEqual(MAIN.with(5, "Log")); // a past day
+			expect(names()).toEqual(MAIN.with(4, "Log")); // a past day
 		});
 	});
 

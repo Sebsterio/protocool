@@ -91,7 +91,6 @@ async function addEntries(page, overflow = false) {
 	}
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await modal.dismiss(); // the toast with Undo (M-28)
 	await days.expectLevel("chest", 0, "done");
 	if (overflow) await days.expectHidden("chest", 0, 1);
 }
@@ -224,7 +223,6 @@ test.describe("Guest", () => {
 			await modal.addPlan();
 			await modal.close();
 			await modal.expectClosed();
-			await modal.dismiss();
 			await days.expectLines(target, 0, [
 				["log", "3·10·20"],
 				["plan", "1·10·20"],
@@ -248,7 +246,6 @@ test.describe("Guest", () => {
 		await modal.fillIntensity(0);
 		await modal.close();
 		await modal.expectClosed();
-		await modal.dismiss();
 		await days.expectLevel("chest", 0, "done");
 		await new App(page).capture("tracker-hover", { hover: tracker.todayCell("core") });
 	});

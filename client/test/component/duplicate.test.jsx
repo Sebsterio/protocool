@@ -53,6 +53,13 @@ const pick = async (user, container, offset) => {
 };
 const notesOf = (dialog) => within(dialog).getByRole("textbox", { name: "Notes" });
 const toast = () => screen.queryByRole("status");
+/** Empties the entry in the modal and closes it, which brings the toast with Undo (M-28). */
+const emptyModal = async (user, dialog) => {
+	for (const _ of lineItems(dialog)) await user.click(button(dialog, "Remove line 1"));
+	await user.clear(notesOf(dialog));
+	await user.click(button(dialog, "None"));
+	await closed();
+};
 const undo = async (user) => {
 	await user.click(await screen.findByRole("button", { name: "Undo" }));
 	await waitFor(() => expect(toast()).toBeNull());
@@ -211,8 +218,7 @@ describe("Duplicate and Move from the modal", () => {
 		await user.click(button(await screen.findByRole("status"), "Cancel"));
 		const again = await screen.findByRole("dialog");
 		expect(notesOf(again)).toHaveValue("Heavy day, edited");
-		await user.click(within(lineItems(again)[1]).getByRole("checkbox", { name: "Done" }));
-		await pressDone(user, again);
+		await emptyModal(user, again);
 		await undo(user);
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
@@ -229,7 +235,7 @@ describe("Duplicate and Move from the modal", () => {
 		await user.keyboard("{Escape}");
 		const again = await screen.findByRole("dialog");
 		expect(notesOf(again)).toHaveValue("theirs");
-		await pressDone(user, again);
+		await emptyModal(user, again);
 		await undo(user);
 		expect(await stored(NOW, SQUATS.id)).toEqual(
 			entryOf(NOW, SQUATS.id, { ...DATA, notes: "theirs" })
