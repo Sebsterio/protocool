@@ -2,7 +2,7 @@
 
 .app {
 	width: 100vw;
-	height: 100vh;
+	height: 100dvh; // not 100vh, which on a phone includes the space under the browser's own bar (T-24)
 	margin: 0;
 	padding: 0;
 	overflow: hidden;
