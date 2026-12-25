@@ -154,6 +154,48 @@ describe("one refused record doesn't stop the sync", () => {
 		expect(await countPending()).toBe(0);
 	});
 
+	it("#423: an edit made while the refused push is open isn't marked, and is sent", async () => {
+		await saveRefusedEntry();
+		const edit = entryData(DATE, TARGET_X, { notes: "Shorter" });
+		fake.push(0, async () => {
+			await saveEntry(DATE, TARGET_X, edit);
+			return refused(0);
+		});
+		fake.pull(0, page([], 0));
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		harness.start();
+		await syncNow();
+		await syncNow();
+		expect(fake.pushes()[1]!.changes).toEqual([
+			expect.objectContaining({ id: ENTRY, deleted: false, data: edit }),
+		]);
+		expect(await countPending()).toBe(0);
+	});
+
+	it("#423: a 400 that names a change beyond the batch counts as a failed run, and isn't resent", async () => {
+		await saveRefusedEntry();
+		fake.push(0, refused(1));
+		fake.push(0, refused(1));
+		harness.start();
+		await syncNow();
+		expect(getSyncStatus()).toBe("error");
+		expect(pushedIds()).toEqual([[ENTRY], [ENTRY]]); // one push in each of the two runs
+		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBeUndefined();
+	});
+
+	it("#423: an outbox row without its record doesn't hide the pulled record", async () => {
+		harness.start();
+		fake.pull(0, async () => {
+			const type = "protocol";
+			await db.outbox.put({ key: `${type}:${ID_B}`, type, id: ID_B, hlc: remoteStamp(9, 1) });
+			return page([live(1, ID_B, "Remote", remoteStamp(0, 1))], 1);
+		});
+		fake.nothingNewAfter(1);
+		await syncNow();
+		expect((await getProtocol(ID_B))?.name).toBe("Remote");
+	});
+
 	it("a later valid edit of the marked record replaces the row with a normal one and is sent", async () => {
 		await saveRefusedEntry();
 		fake.push(0, refused(0));

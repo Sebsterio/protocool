@@ -7,6 +7,7 @@ import { readDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
 import { joinDevice } from "@/data/local-data.ts";
 import { countPending, getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
+import { lockEntry } from "@/sync/entry-locks.ts";
 import { pauseSync, resumeSync, startSync, syncNow } from "@/sync/sync-service.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -18,7 +19,9 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import Account from "@/containers/account";
 
 import { flushIo } from "../unit/support/async.ts";
+import { entryData } from "../unit/support/builders.ts";
 import { clearDevice } from "../unit/support/clear-device.ts";
+import { saveEntry } from "../unit/support/entries.ts";
 import { page, scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 import { saveProtocol } from "../unit/support/save-protocol.ts";
 
@@ -209,6 +212,30 @@ describe("Log out", () => {
 
 		await waitFor(async () => expect(await db.protocols.get(P1)).toBeUndefined());
 		expect(screen.queryByText(SIGN_OUT_FAILED)).toBeNull();
+	});
+});
+
+describe("Log out, an entry that is being edited", () => {
+	it("M-29, #423: sends it too, and doesn't ask about losing it", async () => {
+		await signedInAccountPage();
+		await userData();
+		takesFirstPush();
+		withSync();
+		await waitFor(async () => expect(await db.outbox.count()).toBe(0));
+		const DATE = "2026-01-01";
+		const release = lockEntry(`${DATE}:standard-arms`);
+		onTestFinished(release);
+		await saveEntry(DATE, "standard-arms", entryData(DATE, "standard-arms"));
+		fake.push(3, storedFrom(4));
+		fake.nothingNewAfter(4);
+		server.use(http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true })));
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+
+		await logOut();
+
+		await waitFor(async () => expect(await getMode()).toBeUndefined());
+		expect(confirm).not.toHaveBeenCalled();
+		expect(sentIds()).toContain(`${DATE}:standard-arms`);
 	});
 });
 
@@ -1139,6 +1166,23 @@ describe("a start while the server can't be reached", () => {
 			expect(await account.promise).toBe("u1");
 			await startPage();
 			expect(await getMode()).toBeUndefined();
+		});
+
+		it("A-9, #423: leaves the session of a user who logs in in another tab meanwhile", async () => {
+			await startGuest();
+			await renderAt(Account, { url: "/account", user });
+			await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
+			const seen = record();
+			server.use(
+				http.get("*/api/auth/get-session", async () => {
+					await setMode("account");
+					return HttpResponse.json({ user, session: { id: "s2" } });
+				})
+			);
+			await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
+			await waitFor(async () => expect(await getMode()).toBe("account"));
+			await flushIo();
+			expect(seen).not.toContain("POST /api/auth/sign-out");
 		});
 
 		it("A-9: deletes nothing when the session can't be ended", async () => {

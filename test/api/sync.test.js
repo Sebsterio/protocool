@@ -1087,6 +1087,52 @@ describe("POST /api/sync: the cursor when a request also pushes", () => {
 // ------------------------------------------------------------------------------------------------------------------
 // Paging
 
+describe("POST /api/sync: names that new accounts and publishing refuse", () => {
+	it("#423: a protocol that already has one goes on syncing", async () => {
+		const user = await registerUser();
+		const [writer, reader] = [createDevice(user), createDevice(user)];
+		const changes = ["\u200b", "Strength\u202e"].map((name) =>
+			protocolChange(randomUUID(), writer.stamp(), protocolData({ name }))
+		);
+		expect((await writer.push(changes)).accepted).toEqual(changes.map(refOf));
+		await reader.pull();
+		expect(reader.live("protocol").map((c) => c.data.name)).toEqual(["\u200b", "Strength\u202e"]);
+	});
+});
+
+describe("POST /api/sync: a pull reads one snapshot", () => {
+	it("#423: a push that lands between two reads of a pull is delivered whole by the next one", async () => {
+		const user = await registerUser();
+		const [writer, reader] = [createDevice(user), createDevice(user)];
+		const protocol = protocolChange(randomUUID(), writer.stamp());
+		const entry = entryChange(day(0), TARGET, writer.stamp());
+
+		// The entries are read after the protocols: the push comes in between
+		const { collection } = EntryRecord;
+		const find = collection.find.bind(collection);
+		let isPushed = false;
+		const spy = vi.spyOn(collection, "find").mockImplementationOnce((...args) => {
+			const cursor = find(...args);
+			const toArray = cursor.toArray.bind(cursor);
+			cursor.toArray = async () => {
+				await writer.push([protocol, entry]);
+				isPushed = true;
+				return toArray();
+			};
+			return cursor;
+		});
+		try {
+			await reader.pull();
+		} finally {
+			spy.mockRestore();
+		}
+		expect(isPushed).toBe(true);
+		await reader.pull();
+		expect(view(reader)).toEqual(view(writer));
+		expect(reader.records.size).toBe(2);
+	});
+});
+
 describe("POST /api/sync: pull paging", () => {
 	/**
 	 * Stores changes as pushing them would have, without the pushes: the next revisions of the user's counter, one insert
@@ -1574,6 +1620,35 @@ describe("a push is one transaction", () => {
 		expect(retry.status).toBe(200);
 		expect(retry.body.accepted).toEqual(changes.map(refOf));
 		expect(retry.body.changes.map((c) => c.rev)).toEqual([2, 3, 4]);
+	});
+
+	it("#423: a transaction that runs again answers for its last run only", async () => {
+		const user = await registerUser();
+		const d = createDevice(user, { now: at(0) });
+		const stale = settingsChange(d.stamp());
+		await pushOnly(user, [settingsChange(d.stamp())]);
+		const changes = [stale, entryChange(day(0), TARGET, d.stamp())];
+
+		// The first commit loses against another write, so the driver starts the transaction over
+		const { ClientSession } = mongoose.mongo;
+		const conflict = new mongoose.mongo.MongoServerError({ message: "forced conflict", code: 112 });
+		conflict.addErrorLabel("TransientTransactionError");
+		const commit = vi
+			.spyOn(ClientSession.prototype, "commitTransaction")
+			.mockImplementationOnce(async function () {
+				await this.abortTransaction();
+				throw conflict;
+			});
+		let res;
+		try {
+			res = await post(user, { cursor: 0, changes });
+			expect(commit.mock.calls.length).toBeGreaterThanOrEqual(2);
+		} finally {
+			commit.mockRestore();
+		}
+		expect(res.status).toBe(200);
+		expect(res.body.accepted).toEqual([refOf(changes[1])]);
+		expect(res.body.ignored).toEqual([refOf(stale)]);
 	});
 
 	it("a failure on a new user's first push leaves no counter behind", async () => {

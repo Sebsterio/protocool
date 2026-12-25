@@ -17,7 +17,7 @@ const protocol = {
 	name: "Strength 5x5",
 	author: "Bob",
 	description: "Five sets of five",
-	publishedAt: "2024-05-01T00:00:00.000Z",
+	publishedAt: "2024-05-01T12:00:00.000Z", // noon: the page shows the local date
 	allowRepublish: true,
 	sources: [
 		{

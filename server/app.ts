@@ -32,7 +32,7 @@ import {
 } from "./logger.ts";
 import { HttpError, errorHandler, limitTime, notFound } from "./middleware/errors.ts";
 import { createRateLimiter } from "./rate-limit.ts";
-import { createRoute } from "./route.ts";
+import { createRoute, hasOtherBody } from "./route.ts";
 import * as health from "./routes/health.ts";
 import * as library from "./routes/library.ts";
 import * as syncRoute from "./routes/sync.ts";
@@ -166,12 +166,8 @@ export function createApp({
 			Object.entries(AUTH_METHODS).find(([p]) => p === req.path.slice("/api/auth".length))?.[1]
 		)
 			return next();
-		const hasBody =
-			Number(req.headers["content-length"] ?? 0) > 0 ||
-			req.headers["transfer-encoding"] !== undefined;
-		if (hasBody && !req.is("application/json")) {
-			return next(Object.assign(new Error("Unsupported media type"), { status: 415 }));
-		}
+		if (hasOtherBody(req))
+			return next(new HttpError(415, "unsupported_media_type", "Unsupported media type"));
 		if (!hasUsableUrl(req)) return next(new HttpError(400, "bad_request", "Bad request"));
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);

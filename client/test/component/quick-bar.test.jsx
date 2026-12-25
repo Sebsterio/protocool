@@ -176,7 +176,7 @@ describe("The quick bar", () => {
 				{ details: [PLAN, LOG, PLAN], level: { ...MEDIUM_LEVEL, done: false }, notes: "kept" },
 			],
 		]);
-		await user.click(button("Done"));
+		await pressDone(user);
 		await waitFor(async () =>
 			expect(await stored(NOW, SQUATS.id)).toEqual({
 				...seeded[0],
@@ -478,7 +478,7 @@ describe("The quick bar", () => {
 
 	it("Q-11, M-17: a later quick action ends Done's toast, whose Undo is no longer possible", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
-		await user.click(button("Done"));
+		await pressDone(user);
 		await screen.findByRole("button", { name: "Undo" });
 		await user.click(button(INPUT));
 		await user.click(button("OK"));
@@ -574,7 +574,7 @@ describe("The quick bar", () => {
 	it("Q-11, M-21: a quick action keeps the values of a metric that the target no longer has", async () => {
 		const old = line({ "m-mins": 5, "m-gone": 7 }, false);
 		const { user } = await setup([[NOW, STRETCH.id, { details: [old] }]], NOW, ROW.stretch);
-		await user.click(button("Done"));
+		await pressDone(user);
 		await waitFor(async () =>
 			expect((await stored(NOW, STRETCH.id)).details).toEqual([{ ...old, done: true }])
 		);
@@ -591,7 +591,7 @@ describe("The quick bar", () => {
 	it("Q-7: a level alone can be set to done", async () => {
 		const level = entryLevel({ levelId: "l-calm", intensity: 1, recovery: 0, done: false });
 		const { user } = await setup([[NOW, YOGA.id, { level }]], NOW, ROW.yoga);
-		await user.click(button("Done"));
+		await pressDone(user);
 		await waitFor(async () => expect((await stored(NOW, YOGA.id)).level.done).toBe(true));
 	});
 });

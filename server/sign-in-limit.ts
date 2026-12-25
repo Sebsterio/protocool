@@ -1,5 +1,6 @@
-// The limit on attempts with a password per email address (ADR 0024 has the ones per IP address). After some wrong passwords
-// in a row, each further attempt has to wait, longer each time, up to a minute.
+// The limit on attempts with a password: per email address at sign-in, and per account for its known browsers and for its
+// deletion (ADR 0024 has the limits per IP address). After some wrong passwords in a row, each further attempt has to
+// wait, longer each time, up to a minute.
 //
 // The delay alone would let a stranger keep the owner waiting. So a browser that has signed in to the account gets a cookie,
 // and the attempts of such browsers are counted apart from everyone else's. Only on a new device can the owner have to wait
@@ -13,7 +14,7 @@ import SignInFailure from "./models/sign-in-failure.ts";
 const DUPLICATE_KEY = 11000;
 
 export const MAX_EMAIL_LENGTH = 254; // the longest that mail can be sent to (RFC 5321)
-const MAX_PASSWORD_LENGTH = 128; // Better Auth's
+export const MAX_PASSWORD_LENGTH = 128; // Better Auth's
 
 /** The cookie of a browser that has signed in: the account's id, signed. Signing out leaves it. */
 export const KNOWN_BROWSER_COOKIE = "protocool.known-browser";

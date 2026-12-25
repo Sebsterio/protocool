@@ -72,7 +72,7 @@ const isInSight = (element: Element, table: Element) => {
 	);
 };
 
-/** As in _base.scss, where the bar's other views are higher than its actions. */
+/** As in tracker-table.scss: on others, the room for the sync status is more than the bar grows by. */
 const LOW_SCREEN = "(max-height: 30rem)";
 
 /** On a low screen, scrolls the selected pill clear of the quick bar again as the bar gets higher (T-16). */
