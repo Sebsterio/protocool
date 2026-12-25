@@ -93,14 +93,17 @@ jobs:
       - name: Start the emulator
         env:
           IMAGE: system-images;android-36;google_apis;x86_64
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
           # Lets this user use the processor's virtualization
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$sdk/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null || true
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
-          find ~/.android ~/.config -name config.ini -path '*phone.avd*' -exec sh -c 'echo "hw.keyboard=no" >> "$1"' _ {} \;
+          # With a hardware keyboard, the emulator can hide its own
+          echo "hw.keyboard=no" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }

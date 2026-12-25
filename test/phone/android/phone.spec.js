@@ -1,6 +1,6 @@
 // Chrome on an Android emulator: its on-screen keyboard, and a background tab that is suspended. Desktop browsers have
 // neither.
-import { _android as android, expect, test as base } from "@playwright/test";
+import { _android as android, test as base, expect } from "@playwright/test";
 
 import { AccountPage } from "../../e2e/pages/account.js";
 import { TrackerDays } from "../../e2e/pages/tracker-days.js";
@@ -60,16 +60,18 @@ test("#466: a suspended tab in the background lets a new version upgrade the dat
 	await openAsGuest(old);
 	const next = await phone.context.newPage();
 	await next.goto("/robots.txt");
-	await expect.poll(() => old.evaluate(() => document.visibilityState)).toBe("hidden");
+	await expect.poll(() => old.evaluate(() => globalThis.document.visibilityState)).toBe("hidden");
 	await old.waitForTimeout(5000);
 	const session = await phone.context.newCDPSession(old);
 	await session.send("Page.setWebLifecycleState", { state: "frozen" });
 
 	// What a new version of the app does at its start
 	const upgrade = await next.evaluate(async () => {
-		const { version } = (await indexedDB.databases()).find(({ name }) => name === "protocool");
+		const { version } = (await globalThis.indexedDB.databases()).find(
+			({ name }) => name === "protocool"
+		);
 		return new Promise((resolve) => {
-			const request = indexedDB.open("protocool", version + 10);
+			const request = globalThis.indexedDB.open("protocool", version + 10);
 			request.onsuccess = () => resolve("done");
 			request.onerror = () => resolve(String(request.error));
 			setTimeout(() => resolve("blocked"), 10_000);

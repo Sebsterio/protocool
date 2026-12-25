@@ -36,11 +36,11 @@ final class KeyboardTests: XCTestCase {
 	/// M-31: the first tap on a number box shows the step buttons, and the second one opens the keyboard.
 	func test2_M31_SecondTapOnANumberBoxOpensTheKeyboard() {
 		tap(safari.webViews.buttons["Continue as guest"].firstMatch)
-		let today = Date().formatted(.dateTime.day())
-		let cells = safari.webViews.buttons.matching(
-			NSPredicate(format: "label BEGINSWITH 'chest, ' AND label CONTAINS %@", today))
-		XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 30))
-		tap(cells.allElementsBoundByIndex.first { $0.isHittable } ?? cells.firstMatch)
+		let day = DateFormatter()
+		day.locale = Locale(identifier: "en_US_POSIX")
+		day.dateFormat = "EEE MMM dd yyyy" // as in JavaScript's toDateString
+		let name = "chest, \(day.string(from: Date()))"
+		tap(safari.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch)
 		tap(safari.webViews.buttons["Log/Plan"].firstMatch)
 
 		let reps = element("reps")
