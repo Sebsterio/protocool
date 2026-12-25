@@ -1,9 +1,5 @@
 @use "@/style/library" as *;
 
-.no-layout {
-	display: contents;
-}
-
 .sr-only {
 	@include visually-hidden;
 }

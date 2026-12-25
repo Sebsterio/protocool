@@ -129,12 +129,15 @@ export async function signIn({
 	);
 }
 
-/** The account a request is meant for: the server refuses it (409) when the session is another one's by now (#222). */
-const meantFor = (userId: string) => ({ headers: { [ACCOUNT_HEADER]: userId } });
+/** The account a request is meant for, and how long it may take: the server refuses it (409) when the session is another one's by now (#222). */
+const meantFor = (userId: string, signal = AbortSignal.timeout(SESSION_TIMEOUT_MS)) => ({
+	headers: { [ACCOUNT_HEADER]: userId },
+	signal,
+});
 
 /** Ends the session, if it is still this user's. */
 export async function signOut(userId: string, signal?: AbortSignal): Promise<void> {
-	unwrap(await authClient.signOut({ fetchOptions: { ...meantFor(userId), signal } }));
+	unwrap(await authClient.signOut({ fetchOptions: meantFor(userId, signal) }));
 }
 
 /** The signed-in user, or null when there is no session. During a sign-in or a sign-up, the answer comes after it. */
@@ -191,7 +194,7 @@ export async function changePassword(
 				currentPassword: password,
 				newPassword,
 				revokeOtherSessions: true,
-				fetchOptions: { ...meantFor(userId), signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) },
+				fetchOptions: meantFor(userId),
 			})
 		)
 	);

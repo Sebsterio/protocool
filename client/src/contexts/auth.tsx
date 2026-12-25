@@ -3,7 +3,7 @@
 // pushes what is on the device and pulls the account's data, and signing out or deleting the account clears the device.
 import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
-import { isApiError } from "@/api/call.ts";
+import { NO_ANSWER, isApiError } from "@/api/call.ts";
 import { errorMessage, useAlert } from "@/contexts/alert.tsx";
 import { readDevice, readShownDevice, watchDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
@@ -644,7 +644,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				try {
 					await authApi.signOutElsewhere(id);
 				} catch (error) {
-					if (!isApiError(error) || error.status !== 401) throw error;
+					if (!isApiError(error)) throw new Error(NO_ANSWER, { cause: error });
+					if (error.status !== 401) throw error;
 					dropUser(id); // the session has ended meanwhile, on another device for example
 					throw new Error(SIGNED_OUT, { cause: error });
 				}

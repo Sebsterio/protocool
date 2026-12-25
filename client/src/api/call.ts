@@ -17,7 +17,10 @@ export class ApiError extends Error {
 }
 
 /** No answer: offline, or the server can't be reached. The browser's own text ("Failed to fetch") says little. */
-const NO_ANSWER = "Can't reach the server. Check your connection and try again.";
+export const NO_ANSWER = "Can't reach the server. Check your connection and try again.";
+
+const isUnanswered = (error: unknown) =>
+	error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError");
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
@@ -76,9 +79,10 @@ export async function call<E extends Endpoint>(
 		});
 		return { res, text: await res.text() };
 	};
-	// fetch rejects with a TypeError without an answer; an aborted request keeps its own error
+	// fetch rejects with a TypeError without an answer, and with a TimeoutError when `AbortSignal.timeout` ends it. Another
+	// abort keeps its own error
 	const { res, text } = await answer().catch((error: unknown) => {
-		throw error instanceof TypeError ? new Error(NO_ANSWER, { cause: error }) : error;
+		throw isUnanswered(error) ? new Error(NO_ANSWER, { cause: error }) : error;
 	});
 
 	if (!res.ok) {

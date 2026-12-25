@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Cards, Spinner, Stack } from "@/components";
 
-import { ProtocolCard } from "../index";
+import { ProtocolCard } from "../protocol-card";
 
 interface ProtocolsListFetchedProps {
 	protocols: PublicProtocol[];

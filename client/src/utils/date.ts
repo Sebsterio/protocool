@@ -1,12 +1,11 @@
 const getDateInfo = (sourceDate: string | number | Date, offset: number) => {
 	const date = new Date(sourceDate);
 	date.setDate(date.getDate() + offset);
-	const dateStr = date.toDateString();
-	const dateArr = dateStr.split(" ");
+	const dateArr = date.toDateString().split(" ");
 	const weekDay = dateArr[0];
 	const monthDay = dateArr[2];
 
-	return { dateStr, weekDay, monthDay, date: toLocalDate(date) };
+	return { weekDay, monthDay, date: toLocalDate(date) };
 };
 
 export default getDateInfo;

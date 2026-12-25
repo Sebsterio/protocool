@@ -6,7 +6,9 @@ import { arrowStep } from "@/utils/arrow-keys";
 import { focusTrackerCell } from "@/utils/tracker-cell";
 
 import { visibleTargets } from "../../tracker.utils";
-import { Column, SideToggle, TrackerTarget } from "../index";
+import { Column } from "../column";
+import { SideToggle } from "../side-toggle";
+import { TrackerTarget } from "../tracker-target";
 
 interface SideProps {
 	protocol: SavedProtocol | null | undefined;

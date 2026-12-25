@@ -10,11 +10,15 @@ let hasPublished = false;
 export const listLibrary = (query: QueryOf<typeof endpoints.listLibrary>) =>
 	call(endpoints.listLibrary, { query, cache: hasPublished ? "no-cache" : undefined });
 
+/** A request that hangs would hold up a new password too, which waits for the account's other requests. */
+const PUBLISH_TIMEOUT_MS = 30_000;
+
 export async function publishToLibrary(
 	account: string,
 	body: BodyOf<typeof endpoints.publishToLibrary>
 ) {
-	const published = await call(endpoints.publishToLibrary, { account, body });
+	const signal = AbortSignal.timeout(PUBLISH_TIMEOUT_MS);
+	const published = await call(endpoints.publishToLibrary, { account, body, signal });
 	hasPublished = true;
 	return published;
 }

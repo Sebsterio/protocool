@@ -85,7 +85,6 @@ const ProtocolTargetMenu = ({
 	const [tab, setTab] = useState(tabsList[0]);
 
 	const switchTabs = (_e: MouseEvent, tab: Tab) => {
-		// e.preventDefault();
 		setTab(tab);
 	};
 
