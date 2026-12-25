@@ -40,7 +40,12 @@ export class TrackerDays {
 		const cell = this.cell(target, offset);
 		if (!(await cell.evaluate((button) => button.matches(".pill--selected"))))
 			await this.press(target, offset);
-		await new TrackerPage(this.page).quickButton(name).click();
+		const tracker = new TrackerPage(this.page);
+		await expect(tracker.quickButton("Edit")).toBeVisible();
+		// A phone has some behind More (Q-6)
+		if (!(await tracker.quickButton(name).count()))
+			await tracker.pressQuick(tracker.quickButton("More"));
+		await tracker.quickButton(name).click();
 	}
 
 	/** Opens the Entry modal (Q-12). */
