@@ -50,7 +50,8 @@ const pwa = VitePWA({
 // The libraries that every page needs, in files of their own (ADR 0031): they change less often than the app, so a browser
 // that has the last version downloads only the app's own code again. A library that isn't named here goes where the
 // bundler puts it, and one that only a lazy page uses stays with that page. `shared` is the app's own code that more than one
-// page uses: once there are groups, the bundler would make a file of its own for each combination of pages.
+// page uses: once there are groups, the bundler would make a file of its own for each combination of pages. `$initial`
+// keeps to what the start needs, so that code of lazy pages alone isn't loaded with it.
 const GROUPS = [
 	{ name: "react", test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler|react-router)[\\/]/ },
 	{
@@ -58,9 +59,14 @@ const GROUPS = [
 		test: /[\\/]node_modules[\\/](?:better-auth|@better-auth|@better-fetch|nanostores)[\\/]/,
 	},
 	{ name: "dexie", test: /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/ },
-	{ name: "query", test: /[\\/]node_modules[\\/]@tanstack[\\/]/ },
+	{ name: "query", test: /[\\/]node_modules[\\/]@tanstack[\\/]/, tags: ["$initial"] },
 	{ name: "zod", test: /[\\/]node_modules[\\/]zod[\\/]/ },
-	{ name: "shared", test: /[\\/](?:client|shared)[\\/]src[\\/]/, minShareCount: 2 },
+	{
+		name: "shared",
+		test: /[\\/](?:client|shared)[\\/]src[\\/]/,
+		minShareCount: 2,
+		tags: ["$initial"],
+	},
 ];
 
 export default defineConfig({

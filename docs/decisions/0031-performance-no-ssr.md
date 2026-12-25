@@ -1,7 +1,7 @@
 # 0031. Performance: no SSR, and the tuning pass just before v1
 
 - Date: 2026-12-05
-- Status: Accepted
+- Status: Accepted, amended 2026-12-25 (see the amendment)
 
 ## Context
 The user wants common web optimisations, such as code splitting and SSR, on the roadmap. The state on 2026-12-05:
@@ -36,9 +36,9 @@ The user wants common web optimisations, such as code splitting and SSR, on the 
 ## Amendment (2026-12-25): M6b's loading changes
 - **Library files.** React with the router, Better Auth, Dexie, TanStack Query and Zod are files of their own
   (`client/vite.config.js`). They change less often than the app, so after a release a browser downloads about 50 kB of
-  JavaScript for the start instead of about 204 kB. The first visit pays for it with 7 kB more (211 kB; all gzipped), because
+  JavaScript for the start instead of about 204 kB. The first visit pays for it with 4 kB more (208 kB; all gzipped), because
   smaller files compress less well.
 - **Brotli:** the installed `compression` uses it already for browsers that take it. A test makes sure.
 - **`GET /api/library`** may be kept for a minute (`max-age=60`), so the public list can be that much out of date (user,
   2026-12-25). After that, the `ETag` that Express makes saves sending an unchanged list again. A tab that has published
-  something asks the server each time, so that the user finds their protocol there.
+  something asks the server each time, until it is loaded again, so that the user finds their protocol there.
