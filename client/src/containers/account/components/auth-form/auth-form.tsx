@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, SubmitEvent } from "react";
 
 import { Button, Fieldset, Heading, Input, Stack, Text } from "@/components";
 
@@ -40,6 +40,13 @@ const AuthForm = ({
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");
+
+	const data = { name, email, password, newPassword };
+	const submit = { login, register, update, connect, remove: undefined }[mode];
+	const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+		e.preventDefault();
+		submit?.(data);
+	};
 
 	// ---------------------- Render ----------------------
 
@@ -87,12 +94,8 @@ const AuthForm = ({
 		/>
 	);
 
-	const submitButton = (label: string, handler: Submit) => (
-		<Button
-			primary={mode === "login" || mode === "register"}
-			text={label}
-			handler={() => handler({ name, email, password, newPassword })}
-		/>
+	const submitButton = (label: string) => (
+		<Button primary={mode === "login" || mode === "register"} text={label} />
 	);
 
 	const formFields: Record<AuthFormMode, ReactNode> = {
@@ -100,7 +103,7 @@ const AuthForm = ({
 			<>
 				{emailInput("Email")}
 				{passwordInput("Password")}
-				{submitButton("Login", login)}
+				{submitButton("Login")}
 			</>
 		),
 		register: (
@@ -108,7 +111,7 @@ const AuthForm = ({
 				{nameInput("Name")}
 				{emailInput("Email")}
 				{passwordInput("Password")}
-				{submitButton("Register", register)}
+				{submitButton("Register")}
 			</>
 		),
 		update: (
@@ -118,7 +121,7 @@ const AuthForm = ({
 				{nameInput("New name")}
 				{emailInput("New email")}
 				{newPasswordInput}
-				{submitButton("Done", update)}
+				{submitButton("Done")}
 			</>
 		),
 		connect: (
@@ -131,7 +134,7 @@ const AuthForm = ({
 				</Text>
 				{emailInput("PT email", "off") /* somebody else's */}
 				{passwordInput("Your password")}
-				{submitButton("Connect", connect)}
+				{submitButton("Connect")}
 			</>
 		),
 		remove: (
@@ -146,14 +149,20 @@ const AuthForm = ({
 					that other people imported from you keep your name.
 				</Text>
 				{passwordInput("Password")}
-				{submitButton("CLOSE ACCOUNT", remove)}
+				{/* Enter doesn't close the account: it can't be undone */}
+				<Button type="button" text="CLOSE ACCOUNT" handler={() => remove(data)} />
 			</>
 		),
 	};
 
 	return (
 		<Stack compact>
-			<Fieldset disabled={isPending}>{formFields[mode]}</Fieldset>
+			{/* The server checks the fields, and the alert says what is wrong */}
+			<form noValidate onSubmit={handleSubmit}>
+				<Stack compact>
+					<Fieldset disabled={isPending}>{formFields[mode]}</Fieldset>
+				</Stack>
+			</form>
 			<Button text="Back" handler={goBack} />
 		</Stack>
 	);

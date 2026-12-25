@@ -7,6 +7,8 @@ import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/componen
 import "./button.scss";
 
 interface ButtonProps {
+	/** In a form, a button without a type sends it, and so does Enter in one of its boxes. */
+	type?: "button";
 	text?: string;
 	/** What the button acts on: the accessible name is the text, then this ("Show Squats" for "Show" and "Squats"). */
 	subject?: string;
@@ -45,7 +47,7 @@ export const Button = (props: ButtonProps) => {
 			{ ...props, active: props.active || props.pressed },
 			["active", "primary", "compact", "filled", "outlined", "plain", "iconOnly"]
 		),
-		...getAttributesFromProps(props, ["disabled", "aria-label", "ref"]),
+		...getAttributesFromProps(props, ["type", "disabled", "aria-label", "ref"]),
 	};
 
 	if (text && props.subject) attributes["aria-label"] = `${text} ${props.subject}`;

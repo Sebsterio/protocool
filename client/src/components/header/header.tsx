@@ -14,7 +14,7 @@ const Header = ({ routes }: { routes: NavRoute[] }) => {
 	return (
 		<header className="header">
 			<div className="header__wrap">
-				<div className="header__logo">flX</div>
+				<div className="header__logo">Protocool</div>
 				<nav className="header__nav">
 					{routes
 						.filter((route) => route.inNavBar)
@@ -23,9 +23,7 @@ const Header = ({ routes }: { routes: NavRoute[] }) => {
 								<img className="nav-link__icon" src={icon} alt="" />
 								<span className="nav-link__text">{name}</span>
 							</NavLink>
-							// add label; hidden except when navLink active
 						))}
-					{/* desktop only */}
 				</nav>
 			</div>
 		</header>

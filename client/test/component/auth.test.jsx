@@ -310,6 +310,15 @@ describe("Delete account", () => {
 		);
 	});
 
+	it("#423: Enter in the password box doesn't delete the account", async () => {
+		await signedInAccountPage();
+		const seen = record();
+		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await userEvent.type(screen.getByLabelText("Password"), "pw{Enter}");
+		expect(seen.map(pathOf)).not.toContain("/api/auth/delete-user");
+		expect(screen.getByRole("button", { name: "CLOSE ACCOUNT" })).toBeEnabled();
+	});
+
 	it("#223: says what will be deleted and what stays, before the password is asked for", async () => {
 		await signedInAccountPage();
 		await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
