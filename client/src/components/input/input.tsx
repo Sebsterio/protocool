@@ -33,8 +33,6 @@ export interface InputProps {
 	max?: number | string;
 	/** For a number box whose empty text stands for 0. */
 	emptyIsZero?: boolean;
-	/** The element around the input can have the focus in its place, which opens no on-screen keyboard (M-31). */
-	isHolder?: boolean;
 	placeholder?: string;
 	/** What the browser can fill in: a token of the HTML autocomplete attribute. */
 	autoComplete?: string;
@@ -154,7 +152,7 @@ export const Input = (props: InputProps) => {
 
 	// Render
 	return (
-		<div className={classes} tabIndex={props.isHolder ? -1 : undefined}>
+		<div className={classes}>
 			{label && (
 				<label className="input__label" htmlFor={attributes.id}>
 					{label}

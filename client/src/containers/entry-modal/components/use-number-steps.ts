@@ -10,20 +10,27 @@ const mark = (id: string): [string, string] => [MARK, id];
 const isBox = (element: unknown): element is HTMLInputElement =>
 	element instanceof HTMLInputElement && element.dataset[MARK] !== undefined;
 
-/** The number box that an element is, or that it holds as its box's holder (`Input`). */
+/** The number box that an element is, or that it holds the focus for (`hold`). */
 const boxOf = (element: unknown): HTMLInputElement | null => {
 	if (isBox(element)) return element;
-	if (!(element instanceof HTMLElement) || !element.matches(".input[tabindex]")) return null;
-	const box = element.querySelector("input");
+	const box =
+		element instanceof Element && element.matches(".input") && element.querySelector("input");
 	return isBox(box) ? box : null;
 };
-/** The number box that a press on this element is for: also one on the box's label. */
-const pressedBox = (target: EventTarget) =>
-	target instanceof Element ? boxOf(target.closest(".input")) : null;
+/** The number box that a press here is for: on the box or on its label, but not beside them. */
+const pressedBox = (target: EventTarget): HTMLInputElement | null => {
+	if (isBox(target)) return target;
+	const label = target instanceof Element && target.closest("label");
+	return label && isBox(label.control) ? label.control : null;
+};
 
-/** The first tap's focus: the box's holder has it, and the row of buttons comes. */
-const hold = (box: HTMLInputElement) =>
-	box.closest<HTMLElement>(".input")?.focus({ preventScroll: true });
+/** Gives the focus to the element around the box, which can have it only until it loses it. */
+const hold = (box: HTMLInputElement) => {
+	const holder = box.closest<HTMLElement>(".input");
+	if (!holder) return;
+	holder.tabIndex = -1;
+	holder.focus({ preventScroll: true });
+};
 
 /**
  * Which of a group's number boxes the row of step buttons is for (M-31). `group` goes on the element that holds the boxes
@@ -98,7 +105,7 @@ export function useNumberSteps() {
 
 	return {
 		activeId,
-		box: (id: string) => ({ data: mark(id), isHolder: true }),
+		box: (id: string) => ({ data: mark(id) }),
 		group: {
 			onPointerDown: (e: PointerEvent) => {
 				press.current = {
@@ -130,6 +137,10 @@ export function useNumberSteps() {
 					return;
 				box.focus();
 				box.setSelectionRange(box.value.length, box.value.length);
+				if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+				// The browser gives the box the text of this key, but not the event that `Input` changes the number at
+				e.preventDefault();
+				box.dispatchEvent(new window.KeyboardEvent("keydown", { key: e.key, bubbles: true }));
 			},
 			onFocus: ({ target }: FocusEvent) => {
 				const box = boxOf(target);
@@ -138,7 +149,10 @@ export function useNumberSteps() {
 				restorePlace.current = holdPlace(box);
 				setActiveId(box.dataset[MARK] ?? null);
 			},
-			onBlur: ({ relatedTarget, currentTarget }: FocusEvent) => {
+			onBlur: ({ target, relatedTarget, currentTarget }: FocusEvent) => {
+				// Not when the window loses the focus, which comes back to the same element
+				if (!isBox(target) && boxOf(target) && document.activeElement !== target)
+					target.removeAttribute("tabindex");
 				const isKept =
 					relatedTarget instanceof Element &&
 					currentTarget.contains(relatedTarget) &&

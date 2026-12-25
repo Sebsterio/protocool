@@ -118,12 +118,27 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveFocus();
 	});
 
+	it("M-31: a tap beside a box is no first tap, and nothing but the box can have the focus afterwards", async () => {
+		const { user, box } = await openLines([LINE]);
+		const around = box(0, "reps").parentElement;
+		await tap(user, around);
+		expect(rows()).toHaveLength(0);
+		await tap(user, box(0, "reps"));
+		expect(around).toHaveFocus();
+		await tap(user, box(0, "reps"));
+		expect(box(0, "reps")).toHaveFocus();
+		expect(around).not.toHaveAttribute("tabindex");
+	});
+
 	it("M-31: after the first tap a physical keyboard types in the box, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await tap(user, box(0, "reps"));
 		await user.keyboard("2");
 		expect(box(0, "reps")).toHaveValue("102");
 		await tap(user, box(0, "sets"));
+		await user.keyboard("{ArrowUp}");
+		expect(box(0, "sets")).toHaveValue("4");
+		await tap(user, box(0, "kg"));
 		await tap(user, screen.getByRole("textbox", { name: "Notes" }));
 		await waitFor(() => expect(rows()).toHaveLength(0));
 	});

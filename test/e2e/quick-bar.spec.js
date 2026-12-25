@@ -411,6 +411,22 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	await tracker.quickButton("OK").tap();
 	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(1);
 	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
+
+	// After the first tap, Enter stores the line too, and Escape goes back
+	await page.waitForTimeout(450);
+	await tracker.quickButton("Log/Plan").tap();
+	await page.waitForTimeout(450);
+	await reps.tap();
+	await expect(plus).toBeVisible();
+	await page.keyboard.press("Enter");
+	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(2);
+	await page.waitForTimeout(450);
+	await tracker.quickButton("Log/Plan").tap();
+	await page.waitForTimeout(450);
+	await reps.tap();
+	await expect(plus).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(tracker.quickButton("Edit")).toBeVisible();
 	await context.close();
 });
 
