@@ -114,28 +114,32 @@ describe("#479: the switches", () => {
 		expect(look).toHaveBeenCalledTimes(2);
 	});
 
-	it("#423: nothing is published after the 503 for a request that took too long", async () => {
-		const user = await registerUser();
-		forgetSwitches();
-		let answered;
-		const done = new Promise((resolve) => (answered = resolve));
-		intercept(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 600));
-			setTimeout(answered, 300); // longer than publishing takes
-			return { _id: "current", publishing: true, signUp: true };
-		});
-		const app = request(
-			createApp({ logger: createLogger({ level: "silent" }), answerTimeoutMs: 300 })
-		);
-		const res = await app
-			.post(LIBRARY)
-			.set({ Origin: ORIGIN, Cookie: user.token, [ACCOUNT_HEADER]: user.id })
-			.send(publishBody());
-		expect(res.status).toBe(503);
-		expect(600).toBeLessThan(SWITCHES_TIMEOUT_MS);
-		await done;
-		expect(await mongoose.connection.db.collection("publicProtocols").countDocuments()).toBe(0);
-	});
+	it.each([
+		["publishing", LIBRARY, publishBody, "publicProtocols", 0],
+		["a sign-up", "/api/auth/sign-up/email", newUser, "user", 1],
+	])(
+		"#423: %s has no effect after its 503 for taking too long",
+		async (_what, path, body, name, count) => {
+			const user = await registerUser();
+			forgetSwitches();
+			let answered;
+			const done = new Promise((resolve) => (answered = resolve));
+			intercept(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 600)); // less than SWITCHES_TIMEOUT_MS
+				setTimeout(answered, 500); // longer than the work takes
+				return { _id: "current", publishing: true, signUp: true };
+			});
+			const app = createApp({ logger: createLogger({ level: "silent" }), answerTimeoutMs: 300 });
+			const res = await request(app)
+				.post(path)
+				.set({ Origin: ORIGIN, Cookie: user.token, [ACCOUNT_HEADER]: user.id })
+				.set("X-Forwarded-For", uniqueIp())
+				.send(body());
+			expect(res.status).toBe(503);
+			await done;
+			expect(await mongoose.connection.db.collection(name).countDocuments()).toBe(count);
+		}
+	);
 
 	it("log a change and an unknown field once, and a paused request raises no alert", async () => {
 		const lines = [];
