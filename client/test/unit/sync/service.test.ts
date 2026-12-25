@@ -14,6 +14,7 @@
 //     refused, set aside).
 // The server's answers are scripted (support/fake-sync-server.ts). The fake itself fails a test in which two requests
 // are open at once. `harness.start()` then `await syncNow()` is two runs: the one on start, and one queued behind it.
+import { KEEP_SESSION_MS } from "@/api/auth.ts";
 import { db } from "@/data/db.ts";
 import { enqueueAll } from "@/data/local-data.ts";
 import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
@@ -149,6 +150,30 @@ describe("when it runs", () => {
 		await vi.advanceTimersByTimeAsync(10_000); // far more than the intervals the old test waited for
 		await flushIo();
 		expect(fake.requests).toHaveLength(stopped);
+	});
+
+	it("#423: a sync that works keeps the session alive, once it hasn't been looked up for 12 hours", async () => {
+		let lookups = 0;
+		const send = globalThis.fetch;
+		vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) => {
+			const url = args[0] instanceof Request ? args[0].url : String(args[0]);
+			if (!url.includes("/get-session")) return send(...args);
+			lookups++;
+			return Promise.resolve(Response.json(null));
+		});
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + KEEP_SESSION_MS);
+		fake.pull(0, "network error");
+		fake.pull(0, "network error");
+		harness.start();
+		await syncNow();
+		expect(lookups).toBe(0);
+
+		fake.nothingNewAfter(0);
+		await syncNow();
+		await syncNow();
+		expect(lookups).toBe(1);
+		vi.unstubAllGlobals();
 	});
 
 	it("waits 2 s after a write and then runs every 60 s (the real timing, with fake timers)", async () => {

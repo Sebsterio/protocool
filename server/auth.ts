@@ -118,7 +118,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		// The same driver and connection as Mongoose; the client enables Better Auth's transactions.
 		database: mongodbAdapter(db, { client: mongoose.connection.getClient() }),
 		emailAndPassword: { enabled: true },
-		// Session durations: Better Auth's defaults (7 days, refreshed once a day while in use), recorded in ADR 0024.
+		// Session durations: Better Auth's defaults (7 days, renewed at most once a day), recorded in ADR 0024. Only
+		// /get-session renews one (sessionUser).
 		user: {
 			deleteUser: {
 				enabled: true,
@@ -239,9 +240,15 @@ export interface SessionUser {
 	name: string;
 }
 
-/** The signed-in user from the session cookie. Throws 401 without a valid session. */
+/**
+ * The signed-in user from the session cookie. Throws 401 without a valid session. It doesn't renew the session: Better
+ * Auth does that once a day, and here the browser wouldn't get the new cookie. The client asks for the session itself.
+ */
 export async function sessionUser(getAuth: () => Auth, req: Request): Promise<SessionUser> {
-	const session = await getAuth().api.getSession({ headers: fromNodeHeaders(req.headers) });
+	const session = await getAuth().api.getSession({
+		headers: fromNodeHeaders(req.headers),
+		query: { disableRefresh: true },
+	});
 	if (!session) throw new HttpError(401, "unauthorized", "Not signed in");
 	return { id: session.user.id, name: session.user.name };
 }

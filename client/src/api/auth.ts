@@ -24,6 +24,8 @@ interface AuthFailure {
 	statusText?: string;
 	code?: string;
 	message?: string;
+	/** Our own server's body, for what doesn't reach Better Auth. */
+	error?: { message?: string };
 }
 
 const codeForStatus = (status: number): ErrorCode => {
@@ -42,7 +44,10 @@ const toApiError = (failure: AuthFailure): ApiError =>
 		error: {
 			code: codeForStatus(failure.status),
 			message:
-				failure.message || failure.statusText || `Request failed with status ${failure.status}`,
+				failure.message ||
+				failure.error?.message ||
+				failure.statusText ||
+				`Request failed with status ${failure.status}`,
 		},
 	});
 
@@ -142,6 +147,7 @@ export async function getSession(): Promise<SessionUser | null> {
 	lookups.add(lookup);
 	try {
 		const data = unwrap(await authClient.getSession({ fetchOptions: { signal: lookup.signal } }));
+		lookedUpAt = Date.now();
 		return data?.user ? { id: data.user.id, name: data.user.name } : null;
 	} catch (error) {
 		if (lookup.signal.reason === OVERTAKEN) return getSession();
@@ -149,6 +155,21 @@ export async function getSession(): Promise<SessionUser | null> {
 	} finally {
 		lookups.delete(lookup);
 	}
+}
+
+/** When the server last answered a session lookup; the page's load makes one. */
+let lookedUpAt = Date.now();
+/** Longer than this after the last lookup, `keepSession` makes one. */
+export const KEEP_SESSION_MS = 12 * 60 * 60_000;
+
+/**
+ * Keeps the session of an app that stays open: it ends 7 days after the last renewal, and the server renews it, at most
+ * once a day, only when it is looked up (ADR 0024). The sync calls this while it works. Never rejects: when the session
+ * is gone, the next sync says so.
+ */
+export async function keepSession(): Promise<void> {
+	if (Math.abs(Date.now() - lookedUpAt) < KEEP_SESSION_MS) return;
+	await getSession().catch(() => undefined);
 }
 
 /** Deletes the account of the session, if it is still this user's. */

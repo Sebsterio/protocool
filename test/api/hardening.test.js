@@ -1,9 +1,10 @@
 // M4 step 6: the error handler, the unknown-route 404, helmet, trust proxy and log redaction. Most tests build their own
 // app with createApp() so they can add a test-only route or capture the log; none of them adds a production route.
 import { ACCOUNT_HEADER } from "@app/shared";
+import { Agent, request as httpRequest } from "node:http";
 import { Writable } from "node:stream";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { parseTrustProxyHops } from "../../server/config.ts";
@@ -20,6 +21,7 @@ import {
 	uniqueIp,
 	useDatabase,
 } from "./helpers.js";
+import { publishBody } from "./sync-helpers.js";
 
 useDatabase();
 
@@ -80,6 +82,86 @@ describe("error handler", () => {
 		expect(failed).toHaveLength(2);
 		expect(failed[0].level).toBe(50);
 		expect(failed[0].req.id).toEqual(expect.any(String));
+	});
+
+	it("#423: a request without an answer in time gets a 503, and its late end harms nothing", async () => {
+		const cap = capturedLogger();
+		let finish;
+		const app = createApp({
+			logger: cap.logger,
+			answerTimeoutMs: 50,
+			routes: (on) => {
+				on.get("/api/test/late", async (_req, res) => {
+					await new Promise((resolve) => (finish = resolve));
+					res.json({ late: true });
+				});
+				on.get("/api/test/quick", (_req, res) => res.json({ port: res.socket.remotePort }));
+			},
+		});
+		const server = app.listen(0);
+		// One connection, so the late answer meets the next request on it
+		const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+		onTestFinished(() => {
+			agent.destroy();
+			server.close();
+		});
+		const late = await request(server).get("/api/test/late").agent(agent);
+		expect(late.status).toBe(503);
+		expect(late.body.error.code).toBe("unavailable");
+		const before = await request(server).get("/api/test/quick").agent(agent);
+		finish();
+		await new Promise((resolve) => setImmediate(resolve));
+		const after = await request(server).get("/api/test/quick").agent(agent);
+		expect(after.status).toBe(200);
+		expect(after.body.port).toBe(before.body.port);
+		expect(cap.lines().filter((l) => l.level === 50)).toHaveLength(1);
+	});
+
+	it("#423: a request that has had its 503 doesn't start its work after all", async () => {
+		const user = await registerUser();
+		const app = createApp({ logger: createLogger({ level: "silent" }), answerTimeoutMs: 50 });
+		const sessions = mongoose.mongo.Collection.prototype;
+		const findOne = sessions.findOne;
+		vi.spyOn(sessions, "findOne").mockImplementation(async function (...args) {
+			await new Promise((resolve) => setTimeout(resolve, 150));
+			return findOne.apply(this, args);
+		});
+		const aggregate = sessions.aggregate;
+		vi.spyOn(sessions, "aggregate").mockImplementation(function (...args) {
+			const cursor = aggregate.apply(this, args);
+			const toArray = cursor.toArray.bind(cursor);
+			cursor.toArray = async () => {
+				await new Promise((resolve) => setTimeout(resolve, 150));
+				return toArray();
+			};
+			return cursor;
+		});
+		onTestFinished(() => vi.restoreAllMocks());
+		const res = await request(app)
+			.post("/api/library")
+			.set({ Origin: ORIGIN, Cookie: user.token, [ACCOUNT_HEADER]: user.id })
+			.send(publishBody());
+		expect(res.status).toBe(503);
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		expect(await mongoose.connection.collection("publicProtocols").countDocuments()).toBe(0);
+	});
+
+	it("#423: a body that arrives too slowly is no error of the server's", async () => {
+		const cap = capturedLogger();
+		const server = createApp({ logger: cap.logger, answerTimeoutMs: 50 }).listen(0);
+		onTestFinished(() => void server.close());
+		const status = await new Promise((resolve, reject) => {
+			const headers = { "Content-Type": "application/json", "Content-Length": 100, Origin: ORIGIN };
+			const { port } = server.address();
+			const slow = httpRequest({ port, path: "/api/sync", method: "POST", headers }, (res) => {
+				resolve(res.statusCode);
+				slow.destroy();
+			});
+			slow.on("error", reject);
+			slow.write("{");
+		});
+		expect(status).toBe(408);
+		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
 	it("client errors raised by Express keep their 4xx: a malformed %-escape is 400, an unknown charset 415", async () => {

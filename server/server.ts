@@ -18,7 +18,17 @@ const app = createApp({ logger });
 
 mongoose
 	// Previews share one address, and each has a database of its own (.github/workflows/preview.yml)
-	.connect(parseMongoUri(process.env.MONGO_URI), { dbName: process.env.MONGO_DB_NAME || undefined })
+	.connect(parseMongoUri(process.env.MONGO_URI), {
+		dbName: process.env.MONGO_DB_NAME || undefined,
+		// The driver would wait 30 s for a database that is down, and for ever for an answer or a free connection. The
+		// request has its answer by then (ANSWER_TIMEOUT_MS); this gives up dead connections, one for each try. Those that
+		// died while nobody used them are closed after a minute.
+		// A new index on a large collection has to be built within the socket's limit too
+		serverSelectionTimeoutMS: 15_000,
+		maxIdleTimeMS: 60_000,
+		waitQueueTimeoutMS: 15_000,
+		socketTimeoutMS: 45_000,
+	})
 	.then(() => logger.info("MongoDB connected"))
 	.catch((err: unknown) => {
 		// Mongoose retries a connection it has lost, but not the first one. So the process ends, and the platform (or the

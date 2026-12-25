@@ -1,4 +1,12 @@
-import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
+import {
+	KEEP_SESSION_MS,
+	deleteAccount,
+	getSession,
+	keepSession,
+	signIn,
+	signOut,
+	signUp,
+} from "@/api/auth";
 import { ApiError, isApiError } from "@/api/call";
 import { ACCOUNT_HEADER } from "@app/shared";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -63,6 +71,26 @@ describe("auth wrapper", () => {
 		const [req] = sent(fn);
 		expect(req.path).toBe("/api/auth/get-session");
 		expect(req.method).toBe("GET");
+	});
+
+	it("#423: keepSession looks the session up when the last answer is 12 hours old, and never rejects", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		onTestFinished(() => void vi.useRealTimers());
+		const fn = stub(Response.json(session));
+		await getSession();
+		vi.setSystemTime(Date.now() + KEEP_SESSION_MS - 1);
+		await keepSession();
+		expect(fn).toHaveBeenCalledTimes(1);
+
+		vi.setSystemTime(Date.now() + 1);
+		fn.mockRejectedValueOnce(new TypeError("offline"));
+		await keepSession();
+		expect(fn).toHaveBeenCalledTimes(2);
+		fn.mockResolvedValue(Response.json(session));
+		await keepSession(); // the last one had no answer
+		expect(fn).toHaveBeenCalledTimes(3);
+		await keepSession();
+		expect(fn).toHaveBeenCalledTimes(3);
 	});
 
 	it("getSession returns null when there is no session", async () => {
@@ -172,6 +200,12 @@ describe("auth wrapper", () => {
 		const [req] = sent(fn);
 		const headers = req.req ? req.req.headers : new Headers(req.init?.headers);
 		expect(headers.get("x-auth-token")).toBeNull();
+	});
+
+	it("#423: an error of our own server keeps its message", async () => {
+		const error = { code: "unavailable", message: "The server took too long to answer." };
+		stub(Response.json({ error }, { status: 503 }));
+		await expect(signIn({ email: "a@b.co", password: "password1" })).rejects.toThrow(error.message);
 	});
 
 	it("turns Better Auth's { code, message } error into an ApiError with the contract's body shape", async () => {

@@ -20,7 +20,8 @@
 		font-size: $sizing-l;
 		user-select: none;
 
-		@include min-width("s") {
+		// $screen-s in em, which grows with the browser's text size: enlarged, the links need the room
+		@media (min-width: 43.75em) {
 			@include flex-bar;
 			padding: 0 $spacing-m;
 		}

@@ -617,6 +617,24 @@ describe("the session cookie", () => {
 	});
 });
 
+describe("a session in use by the sync only (#423)", () => {
+	it("isn't renewed by a sync, which couldn't renew the cookie, but by the next lookup, cookie included", async () => {
+		const user = await registerUser();
+		const expiresAt = new Date(Date.now() + 5 * DAY);
+		await collection("session").updateMany({}, { $set: { expiresAt } });
+
+		const synced = await authed("post", "/api/sync", user.token).send({ cursor: 0, changes: [] });
+		expect(synced.status).toBe(200);
+		expect(synced.headers["set-cookie"]).toBeUndefined();
+		expect((await collection("session").findOne({})).expiresAt).toEqual(expiresAt);
+
+		const looked = await getSession(user.token);
+		expect(looked.headers["set-cookie"]?.join()).toMatch(/session_token=.+Max-Age=604800/);
+		const stored = await collection("session").findOne({});
+		expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY);
+	});
+});
+
 describe("the old token header", () => {
 	it("x-auth-token no longer authenticates: even a session token sent that way is 401", async () => {
 		const user = await registerUser();

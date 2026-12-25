@@ -7,6 +7,7 @@
 // runs in guest mode, and only for the account whose data the device holds (`meta.accountId` must equal the session's
 // user id: signed in is not enough, a different user's session must never push or pull into another account's data). It
 // never runs twice at once: a request made during a sync queues exactly one more run.
+import { keepSession } from "@/api/auth.ts";
 import { call, isApiError } from "@/api/call.ts";
 import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
@@ -288,6 +289,7 @@ async function runOnce() {
 	try {
 		await pushAndPull(run, withHeld);
 		setProgress({ status: "idle", hasFailed: false });
+		void keepSession();
 	} catch (error) {
 		if (error instanceof AccountChanged) {
 			setProgress({ status: "idle" });

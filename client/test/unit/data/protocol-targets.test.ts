@@ -130,7 +130,7 @@ describe("duplicateTarget", () => {
 		expect(result[0]!.name).toBe(`${"a".repeat(42)} (copy)`);
 	});
 
-	it("P-25: a copy whose name is taken gets a number, also when the name is cut", () => {
+	it("#423, P-25: a copy whose name is taken gets a number, also when the name is cut", () => {
 		let targets = [target("standard-a", "arms")];
 		for (let i = 0; i < 3; i++) targets = duplicateTarget(targets, "standard-a");
 		const names = targets.map((t) => t.name);

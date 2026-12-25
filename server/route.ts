@@ -92,11 +92,16 @@ export function createRoute(
 			else if (!isEmpty(req.body)) issues.push("body");
 			if (issues.length) throw badRequest(issues);
 
+			// It took too long, and the client has its answer (limitTime): what it may try again mustn't happen twice
+			if (res.headersSent) return;
+
 			// 6. The handler.
 			// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the parsed parts are `unknown` per endpoint; the schemas just validated them as this endpoint's input
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
 				typeof endpoint
 			>);
+
+			if (res.headersSent) return; // as above
 
 			if (response.body === null) {
 				if (checkResponses && result !== undefined) {
