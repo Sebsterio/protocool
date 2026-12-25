@@ -2,21 +2,21 @@
 // data through `data/` (ADR 0034).
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
-// debounce after a local write, the return to the page, and an interval. While the page is hidden, the
-// interval and the `online` event start one only with unsent changes, which are also sent at once when it is hidden
-// (#303). It never runs in guest mode, and only
-// for the account whose data the device holds (`meta.accountId` must equal the session's user id: signed in is not
-// enough, a different user's session must never push or pull into another account's data). It never runs twice at once: a
-// request made during a sync queues exactly one more run.
+// debounce after a local write, the return to the page, and an interval. While the page is hidden, the interval and the
+// `online` event start one only with unsent changes, which are also sent at once when it is hidden (#303). It never
+// runs in guest mode, and only for the account whose data the device holds (`meta.accountId` must equal the session's
+// user id: signed in is not enough, a different user's session must never push or pull into another account's data). It
+// never runs twice at once: a request made during a sync queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
 import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
 import type { ClearResult } from "@/data/empty-tables.ts";
-import { getCursor, getMode, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
+import { getMode, getPosition, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import {
 	AccountChanged,
+	ServerRestored,
 	applyResponse,
 	clearRejectedMarks,
 	markRejected,
@@ -286,8 +286,7 @@ async function runOnce() {
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
-		await push(run, withHeld ? new Set() : await heldEntries());
-		await pull(run);
+		await pushAndPull(run, withHeld);
 		setProgress({ status: "idle", hasFailed: false });
 	} catch (error) {
 		if (error instanceof AccountChanged) {
@@ -299,6 +298,19 @@ async function runOnce() {
 			// Network error or a 5xx: everything unsent stays in the outbox; the next trigger tries again.
 			setProgress({ status: "error", hasFailed: true });
 		}
+	}
+}
+
+/** How often one run starts over. Once is enough, unless the server is restored again meanwhile. */
+const MAX_RESTARTS = 2;
+
+async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<void> {
+	try {
+		await push(run, withHeld ? new Set() : await heldEntries());
+		await pull(run);
+	} catch (error) {
+		if (!(error instanceof ServerRestored) || restarts >= MAX_RESTARTS) throw error;
+		await pushAndPull(run, withHeld, restarts + 1);
 	}
 }
 
@@ -342,7 +354,7 @@ interface Run {
 
 async function push(run: Run, held: ReadonlySet<string>) {
 	const changes = await pendingChanges(run.device, held);
-	for (const changesOfRequest of batch(changes, await getCursor()))
+	for (const changesOfRequest of batch(changes, (await getPosition()).cursor))
 		await send(run, changesOfRequest);
 }
 
@@ -381,13 +393,15 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 	if (changes.length === 0) return;
 	await assertAccount(run);
 	try {
+		const position = await getPosition();
 		const response = await call(sync, {
 			account: run.accountId,
-			body: { cursor: await getCursor(), changes },
+			body: { cursor: position.cursor, changes },
 			signal: run.signal(),
 		});
 		// Accepted and ignored changes are both done. The response also carries the pull for this cursor.
-		await applyResponse(run.device, response, [...response.accepted, ...response.ignored]);
+		const answered = [...response.accepted, ...response.ignored];
+		await applyResponse(run.device, response, answered, position);
 	} catch (error) {
 		const named = namedChanges(error, changes.length);
 		if (named.size === 0) throw error;
@@ -404,12 +418,13 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 async function pull(run: Run) {
 	for (;;) {
 		await assertAccount(run);
+		const position = await getPosition();
 		const response = await call(sync, {
 			account: run.accountId,
-			body: { cursor: await getCursor(), changes: [] },
+			body: { cursor: position.cursor, changes: [] },
 			signal: run.signal(),
 		});
-		await applyResponse(run.device, response, []);
+		await applyResponse(run.device, response, [], position);
 		if (!response.more) return;
 	}
 }

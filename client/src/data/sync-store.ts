@@ -7,13 +7,18 @@ import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/sh
 import { db, outboxKey } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
+import { startOverIn } from "./local-data.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
+import type { Position } from "./meta.ts";
 
 // `write.ts` is private to `data/` (ADR 0034), so the sync service sets its callback from here.
 export { setAfterWrite } from "./write.ts";
 
 /** The account's data was cleared or replaced while a sync ran: nothing of that run may be sent or written. */
 export class AccountChanged extends Error {}
+
+/** The server was restored from a backup: everything is queued again, and the run has to start over (#338). */
+export class ServerRestored extends Error {}
 
 /**
  * The outbox as changes, built from the current records: the outbox holds only keys and stamps. An entry whose record
@@ -70,10 +75,31 @@ export async function clearRejectedMarks() {
  * stores the cursor. The transaction first checks that the device still holds the data the sync ran for (it may
  * have been cleared or replaced meanwhile, here or in another tab) and writes nothing if not. The same account's data
  * counts as other data once it was cleared: this answer's cursor would skip everything before it.
+ *
+ * `sentFrom`: the position the request was sent with. When the answer comes from a restored server, nothing of it is
+ * applied: everything is queued again, and this throws `ServerRestored`, also when another tab has done so meanwhile.
  */
-export async function applyResponse(device: Device, response: SyncResponse, pushed: ChangeRef[]) {
-	await db.transaction("rw", db.allTables, async () => {
+export async function applyResponse(
+	device: Device,
+	response: SyncResponse,
+	pushed: ChangeRef[],
+	sentFrom: Position
+) {
+	const isRestored = await db.transaction("rw", db.allTables, async () => {
 		if (!(await isStill(device, db))) throw new AccountChanged();
+
+		const { epoch } = response;
+		const known = await getMeta("epoch", db);
+		// Another tab has started over since the request. This answer's cursor would skip what has to be pulled again, and its
+		// epoch may be the old one.
+		if (known !== undefined && sentFrom.epoch !== known) return true;
+		if (epoch !== undefined && epoch !== known) {
+			if (known !== undefined) {
+				await startOverIn(epoch, db);
+				return true;
+			}
+			await setMeta("epoch", epoch, db);
+		}
 
 		// The changes that the server has now answered for, by outbox key
 		const answered = new Map<string, ChangeRef>();
@@ -103,7 +129,10 @@ export async function applyResponse(device: Device, response: SyncResponse, push
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
 		await setMeta("cursor", response.cursor, db);
+		return false;
 	});
+	// Outside the transaction, which an error would undo
+	if (isRestored) throw new ServerRestored();
 }
 
 /** Whether the server's stamp is this one with an earlier time: it cuts the time of a fast clock (`clampHlc`). */

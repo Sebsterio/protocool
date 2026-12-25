@@ -188,3 +188,23 @@ went on checking every minute: about 43,000 requests a month (calculated, not me
   the page before the debounce ends.
 - **When it is visible again,** a sync runs at once.
 - A visible page keeps its check every minute, however long it goes without input.
+
+## Amendment (2026-12-25): a restored server
+From [#338](https://github.com/Sebsterio/protocool/issues/338). A cursor beyond the counter shows a restore only until
+other pushes have raised the counter past it. And what a device had sent after the backup is lost on the server, while the
+device no longer has it in its outbox.
+- **The answer has a new field, `epoch`:** a random id for the server's data, the same for every account. It is one
+  document (`syncEpochs`), which the server makes when there is none. Whoever restores a backup deletes it
+  (`scripts/restore-test.sh`, step 5).
+- **A device that gets another epoch than it knows** applies nothing of that answer. It queues all its records again, as at
+  a sign-in, and starts again from cursor 0. Last write wins, so the newest version of each record ends up on the server.
+- **The server forgets the clamped stamps** (#223) of all records before it makes a new epoch: the restored ones are older
+  than what the devices send, and a newer version would be taken for a retry. This also happens once when this version is
+  first released. Each time, a fast clock's change that was sent before, but whose answer the device never got, can win
+  over a newer edit when that device syncs again.
+- **What doesn't come back:** accounts made since the backup, what isn't synced (published copies, passwords), and the changes
+  of a device that has never synced with this version.
+- **The catch** (user, 2026-12-25): a restore can't undo a change that a device still has, a deletion included.
+- **The request is unchanged,** and a client takes an answer without an epoch, so older and newer versions work together. A
+  device that knows no epoch yet takes the first one it gets, and sends nothing again.
+- Rejected: raising every counter in the restore script. It brings the missed changes, but not those the server lost.

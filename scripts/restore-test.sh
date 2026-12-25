@@ -17,9 +17,14 @@
 # 4. In Atlas, make a temporary user with `readWrite` on `protocool`. With this same image, run
 #    `mongorestore --archive=<file> --gzip --drop --stopOnError`, with that user's address in a --config file. Without
 #    --stopOnError it reports success even when documents fail.
-# 5. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
-# Everything written since the backup is lost on the server, and accounts deleted since then come back: delete them again.
-# Devices keep what they have, and may not send it again (A3-01 in docs/audits/2026-12-11/A3-backend.md).
+# 5. In Atlas, delete the collection `syncEpochs`, if there is one. That tells every device that the server was restored,
+#    so that it sends all its data again and fetches everything (#338). Without this step, devices miss changes, and what
+#    they sent after the backup stays lost.
+# 6. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
+# Synced records that were written since the backup come back from the devices that still hold them, at their next sync. So
+# a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies,
+# password changes, and the changes of a device that has never got an epoch. Accounts deleted since then come back: delete
+# them again.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then

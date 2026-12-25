@@ -90,7 +90,7 @@ describe("the data layer's callback", () => {
 			data: protocolData("Theirs"),
 			rev: 1,
 		};
-		await applyResponse(device, page([pulled], 1), [mine!]);
+		await applyResponse(device, page([pulled], 1), [mine!], { cursor: 0, epoch: undefined });
 		expect((await getProtocol(ID_B))?.name).toBe("Theirs");
 		expect(await countPending()).toBe(0);
 		await enqueueAll();

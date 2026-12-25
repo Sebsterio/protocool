@@ -364,6 +364,12 @@ export const SyncResponse = z.strictObject({
 	cursor: Cursor,
 	/** More changes wait after `cursor`: the client asks again with `changes: []` until this is false. */
 	more: z.boolean(),
+	/**
+	 * Names the server's data since it was last restored from a backup (#338). When it isn't the one the client knows, the
+	 * cursor and what the client believes is stored are worth nothing: it sends everything again and pulls from 0. Optional
+	 * only for the client: a server from before this field doesn't send it.
+	 */
+	epoch: Uuid.optional(),
 });
 export type SyncResponse = z.infer<typeof SyncResponse>;
 
