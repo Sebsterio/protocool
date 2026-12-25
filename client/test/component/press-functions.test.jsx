@@ -24,7 +24,7 @@ import {
 import { failWrites, holdWrites } from "./writes.js";
 
 fixToday();
-const DEFAULTS = { secondPress: "deselect", longPress: "edit", longPressSelected: "doneNext" };
+const DEFAULTS = { secondPress: "deselect", longPress: "edit", longPressSelected: "edit" };
 beforeEach(() => saveAppearance({ cellHeight: 3, ...DEFAULTS }));
 afterEach(() => vi.useRealTimers());
 
@@ -74,8 +74,18 @@ describe("Which press runs which function", () => {
 		expect(cell).toHaveFocus();
 	});
 
-	it("T-19: by default a long press on the selected cell ticks its next line", async () => {
-		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [LOG, PLAN, PLAN] }]]);
+	it("T-19: by default a long press on the selected cell opens it", async () => {
+		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
+		await user.click(cell);
+		hold(cell);
+		expect(await screen.findByRole("dialog")).toHaveTextContent("squats");
+		expect((await stored(NOW, SQUATS.id)).details).toEqual([PLAN]);
+	});
+
+	it("T-19, T-20: a long press on the selected cell set to Done next ticks its next line", async () => {
+		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [LOG, PLAN, PLAN] }]], {
+			longPressSelected: "doneNext",
+		});
 		await user.click(cell);
 		hold(cell);
 		expect(await screen.findByText(`Ticked a line, 2 of 3 done: ${NAME}.`)).toBeVisible();
@@ -95,7 +105,9 @@ describe("Which press runs which function", () => {
 	});
 
 	it("T-19: Shift+Enter is a long press, also when it is held", async () => {
-		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN, PLAN, PLAN] }]]);
+		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN, PLAN, PLAN] }]], {
+			longPressSelected: "doneNext",
+		});
 		await user.click(cell);
 		await user.keyboard("{Shift>}{Enter>3/}{/Shift}");
 		await undo();
@@ -267,7 +279,9 @@ describe("What the functions write", () => {
 	});
 
 	it("T-14, T-20: a long press that starts during a write counts once the write has ended", async () => {
-		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN, PLAN] }]]);
+		const { user, cell } = await setup([[NOW, SQUATS.id, { details: [PLAN, PLAN] }]], {
+			longPressSelected: "doneNext",
+		});
 		await user.click(cell);
 		const release = await holdWrites();
 		hold(cell);

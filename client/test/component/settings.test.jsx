@@ -9,7 +9,7 @@ import { startGuest } from "./seed.js";
 const PRESS_DEFAULTS = {
 	secondPress: "deselect",
 	longPress: "edit",
-	longPressSelected: "doneNext",
+	longPressSelected: "edit",
 };
 
 beforeEach(async () => {
@@ -24,6 +24,20 @@ it("A-15: redirects /options to Settings", async () => {
 	expect(getPath()).toBe("/settings");
 });
 
+it("A-15: has the sections Appearance and Tracker presses", async () => {
+	await renderApp("/settings");
+	const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
+	expect(
+		appearance
+			.getAllByRole("group")
+			.map((group) => within(group).getByText(/./, { selector: "legend" }).textContent)
+	).toEqual(["Theme", "Mode", "Tracker skin", "Target icons", "Cell height"]);
+	expect(appearance.getByRole("slider", { name: "Tracker scale" })).toBeVisible();
+	const presses = within(screen.getByRole("region", { name: "Tracker presses" }));
+	expect(presses.getAllByRole("combobox")).toHaveLength(3);
+	expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+});
+
 it("A-13: Theme and Mode show the current choices and apply and save each change", async () => {
 	await renderApp("/settings");
 	const theme = within(await screen.findByRole("group", { name: "Theme" }));
@@ -36,10 +50,10 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "system",
-		trackerSkin: "classic",
+		trackerSkin: "vivid",
 		targetIcons: "male",
 		trackerScale: 100,
-		cellHeight: 1,
+		cellHeight: 3,
 		targetsExpanded: false,
 		...PRESS_DEFAULTS,
 	});
@@ -48,10 +62,10 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 	expect(JSON.parse(localStorage.getItem("appearance"))).toEqual({
 		theme: "mint",
 		colorMode: "dark",
-		trackerSkin: "classic",
+		trackerSkin: "vivid",
 		targetIcons: "male",
 		trackerScale: 100,
-		cellHeight: 1,
+		cellHeight: 3,
 		targetsExpanded: false,
 		...PRESS_DEFAULTS,
 	});
@@ -86,16 +100,16 @@ it("A-19, A-13: Tracker scale shows its range and applies and saves changes imme
 	expect(screen.queryByRole("slider", { name: "Cell size" })).toBeNull();
 });
 
-it("A-24, A-13: Tracker skin is Classic or Vivid, Classic by default, and applies at once", async () => {
+it("A-24, A-13: Tracker skin is Vivid or Classic, Vivid by default, and applies at once", async () => {
 	await renderApp("/settings");
 	const skin = within(await screen.findByRole("group", { name: "Tracker skin" }));
 	expect(skin.getAllByRole("radio")).toHaveLength(2);
-	expect(skin.getByRole("radio", { name: "Classic" })).toBeChecked();
-	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("classic");
-	await userEvent.click(skin.getByRole("radio", { name: "Vivid" }));
 	expect(skin.getByRole("radio", { name: "Vivid" })).toBeChecked();
 	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("vivid");
-	expect(JSON.parse(localStorage.getItem("appearance")).trackerSkin).toBe("vivid");
+	await userEvent.click(skin.getByRole("radio", { name: "Classic" }));
+	expect(skin.getByRole("radio", { name: "Classic" })).toBeChecked();
+	expect(globalThis.document.documentElement.dataset.trackerSkin).toBe("classic");
+	expect(JSON.parse(localStorage.getItem("appearance")).trackerSkin).toBe("classic");
 });
 
 it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved immediately", async () => {
@@ -108,19 +122,19 @@ it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved im
 	expect(JSON.parse(localStorage.getItem("appearance")).targetIcons).toBe("female");
 });
 
-it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {
+it("A-20, A-13: Cell height is 1, 2 or 3 lines, 3 by default, and is saved immediately", async () => {
 	await renderApp("/settings");
 	const height = within(await screen.findByRole("group", { name: "Cell height" }));
 	expect(height.getAllByRole("radio")).toHaveLength(3);
-	expect(height.getByRole("radio", { name: "1 line" })).toBeChecked();
-	await userEvent.click(height.getByRole("radio", { name: "3 lines" }));
 	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
-	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(3);
+	await userEvent.click(height.getByRole("radio", { name: "1 line" }));
+	expect(height.getByRole("radio", { name: "1 line" })).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(1);
 });
 
 it("A-21, T-19: what three presses do can be chosen, each from its own list, and is saved at once", async () => {
 	await renderApp("/settings");
-	const presses = within(await screen.findByRole("group", { name: "Presses in the Tracker" }));
+	const presses = within(await screen.findByRole("region", { name: "Tracker presses" }));
 	const names = (select) =>
 		within(select)
 			.getAllByRole("option")
@@ -147,7 +161,7 @@ it("A-21, T-19: what three presses do can be chosen, each from its own list, and
 		["Long press on another cell", "Edit", FUNCTIONS, "longPress", "Cycle level", "cycleLevel"],
 		[
 			"Long press on the selected cell",
-			"Done next",
+			"Edit",
 			FUNCTIONS,
 			"longPressSelected",
 			"Nothing",

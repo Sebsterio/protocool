@@ -103,6 +103,7 @@ describe("Tracker rows", () => {
 	});
 
 	it("T-12: an arrow key goes from the table back to its cells after the focused one is gone", async () => {
+		saveAppearance({ trackerSkin: "classic" }); // scrollAhead counts its columns
 		const { container, user } = await setupTracker();
 		act(() => cellButton(container, NOW, ROW.stretch).focus());
 		scrollAhead(container, ROW.stretch);

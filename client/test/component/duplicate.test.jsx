@@ -1,5 +1,6 @@
 // Duplicate and Move from the Entry modal (spec: tracker.md, M-18, D-1): the pick mode starts once the modal has stored its
 // edits, and cancelling it brings the modal back. The write itself is the quick bar's: transfer.test.jsx.
+import { saveAppearance } from "@/data/appearance.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -104,6 +105,7 @@ describe("Duplicate and Move from the modal", () => {
 	it.each(["before", "after"])(
 		"T-10: focus returns to the table if the source leaves %s reopening",
 		async (when) => {
+			saveAppearance({ trackerSkin: "classic" }); // scrollAhead counts its columns
 			const { container, user } = await setupTracker([source]);
 			const table = screen.getByRole("region", { name: "Tracker table" });
 			await startPick(user, container);

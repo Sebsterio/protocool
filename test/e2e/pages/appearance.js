@@ -21,6 +21,14 @@ export class Appearance {
 		);
 	}
 
+	// For the first page load only: changes made after it survive a reload
+	async startWith(appearance) {
+		await this.page.addInitScript((value) => {
+			if (!globalThis.localStorage.getItem("appearance"))
+				globalThis.localStorage.setItem("appearance", value);
+		}, JSON.stringify(appearance));
+	}
+
 	// On the open page: what the app sees when another tab saves a change
 	async changeFromAnotherTab(appearance) {
 		await this.page.evaluate((newValue) => {
