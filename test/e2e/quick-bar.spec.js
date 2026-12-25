@@ -162,7 +162,7 @@ test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within it
 	await days.expectEmpty("chest", 1);
 });
 
-test("D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
+test("#390, D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
 	page,
 }) => {
 	const tracker = new TrackerPage(page);
@@ -291,7 +291,7 @@ test("Q-14: on a phone, Close is where the finger is after a quick action", asyn
 	await page.waitForTimeout(450);
 	// A double tap on OK, and then a tap at the same place
 	await page.mouse.dblclick(...point);
-	await days.expectLines("chest", 0, [["plan", "1-10-20"]]);
+	await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
 	await tracker.expectSelected("chest");
 	await page.waitForTimeout(450);
 	await page.mouse.click(...point);
