@@ -189,10 +189,22 @@ describe("POST /api/auth/delete-user", () => {
 		const res = await authed("post", DELETE, user.token).send({ password: "wrong-password" });
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ message: "Invalid password", code: "INVALID_PASSWORD" });
+		expect(res.headers["set-cookie"]).toBeUndefined(); // the browser stays a known one (#423)
 		expect(await holdings(user)).toEqual(before);
 		expect((await api().get("/api/auth/get-session").set("Cookie", user.token)).body.user.id).toBe(
 			user.id
 		);
+	});
+
+	it("#423: an attempt that is refused unchecked doesn't count: a password that is too long, or an expired session", async () => {
+		const user = await registerUser();
+		const attempt = (password) =>
+			authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({ password });
+		expect((await attempt("a".repeat(129))).status).toBe(400);
+		await collection("session").updateMany({}, { $set: { expiresAt: new Date(0) } });
+		expect((await attempt(user.password)).status).toBe(401);
+		expect(await collection("signInFailures").countDocuments()).toBe(0);
+		expect(await collection("user").countDocuments()).toBe(1);
 	});
 
 	it("200 { success: true }; the user, sessions, accounts, sync records, revision counter and published copies are gone", async () => {

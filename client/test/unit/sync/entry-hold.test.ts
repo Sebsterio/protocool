@@ -135,6 +135,15 @@ describe("across tabs", () => {
 		expect(await heldEntries()).toEqual(new Set([ENTRY]));
 	});
 
+	it("M-29: an entry held twice stays held until both holds end", async () => {
+		const first = lockEntry(ENTRY);
+		const second = lockEntry(ENTRY);
+		await first();
+		expect(await heldEntries()).toEqual(new Set([ENTRY]));
+		await second();
+		expect(await heldEntries()).toEqual(new Set());
+	});
+
 	it("M-29: without the API, or when it refuses, this tab still holds its own", async () => {
 		const refuse = () => Promise.reject(new Error("no locks here"));
 		vi.stubGlobal("navigator", { locks: { request: refuse, query: refuse } });

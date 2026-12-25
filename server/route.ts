@@ -4,8 +4,8 @@
 //   2. the session check for `auth: "required"` (401 `unauthorized`);
 //   3. for the same endpoints, the account the request is meant for (ACCOUNT_HEADER) against the session's user (400
 //      `bad_request` when it is missing, 409 `conflict` when it is another one);
-//   4. the rate limit (429 `too_many_requests`, #134): the account's, or without a session the address's, except for the
-//      health check, which the platform must always get;
+//   4. the rate limit (429 `too_many_requests`, #134): the account's, or for a public endpoint the address's (also of a
+//      reader who is signed in), except for the health check, which the platform must always get;
 //   5. Zod parsing of params, query and body (400 `bad_request` with `fields`);
 //   6. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.

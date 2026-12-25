@@ -491,6 +491,7 @@ describe("#423: what a sign-up may hold", () => {
 		const res = await signUp(changes);
 		expect(res.status).toBe(400);
 		expect(res.body.message).toContain(message);
+		expect(res.headers["set-cookie"]).toBeUndefined();
 		expect(await mongoose.connection.collection("user").countDocuments()).toBe(0);
 	});
 
@@ -512,6 +513,7 @@ describe("#423: wrong passwords in a row for one email address", () => {
 		const user = await registerUser();
 		for (let i = 0; i < 10; i++)
 			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		expect((await failures().find().toArray()).map(({ count }) => count)).toEqual([10]);
 		const refused = await signIn(user.email.toUpperCase(), user.password);
 		expect(refused.status).toBe(429);
 		expect(refused.body.message).toContain("Too many attempts");

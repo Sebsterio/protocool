@@ -1087,6 +1087,39 @@ describe("POST /api/sync: the cursor when a request also pushes", () => {
 // ------------------------------------------------------------------------------------------------------------------
 // Paging
 
+describe("POST /api/sync: a pull reads one snapshot", () => {
+	it("#423: a push that lands between two reads of a pull is delivered whole by the next one", async () => {
+		const user = await registerUser();
+		const [writer, reader] = [createDevice(user), createDevice(user)];
+		const protocol = protocolChange(randomUUID(), writer.stamp());
+		const entry = entryChange(day(0), TARGET, writer.stamp());
+
+		// The entries are read after the protocols: the push comes in between
+		const { collection } = EntryRecord;
+		const find = collection.find.bind(collection);
+		let isPushed = false;
+		const spy = vi.spyOn(collection, "find").mockImplementationOnce((...args) => {
+			const cursor = find(...args);
+			const toArray = cursor.toArray.bind(cursor);
+			cursor.toArray = async () => {
+				await writer.push([protocol, entry]);
+				isPushed = true;
+				return toArray();
+			};
+			return cursor;
+		});
+		try {
+			await reader.pull();
+		} finally {
+			spy.mockRestore();
+		}
+		expect(isPushed).toBe(true);
+		await reader.pull();
+		expect(view(reader)).toEqual(view(writer));
+		expect(reader.records.size).toBe(2);
+	});
+});
+
 describe("POST /api/sync: pull paging", () => {
 	/**
 	 * Stores changes as pushing them would have, without the pushes: the next revisions of the user's counter, one insert

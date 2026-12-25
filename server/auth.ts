@@ -7,7 +7,7 @@
 import { ACCOUNT_HEADER, cleanString } from "@app/shared";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
@@ -21,6 +21,7 @@ import {
 	KNOWN_BROWSER_COOKIE,
 	KNOWN_BROWSER_SECONDS,
 	MAX_EMAIL_LENGTH,
+	MAX_PASSWORD_LENGTH,
 	attemptKeys,
 	countAttempt,
 	forgetAttempts,
@@ -228,15 +229,13 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					const { authCookies, secret: signedWith, internalAdapter } = ctx.context;
 					const token = await ctx.getSignedCookie(authCookies.sessionToken.name, signedWith);
 					const found = token ? await internalAdapter.findSession(token) : null;
+					if (found && found.session.expiresAt > new Date()) sessionUserId = found.session.userId;
 					const problem =
-						found &&
-						found.session.expiresAt > new Date() &&
-						accountProblem(ctx.headers?.get(ACCOUNT_HEADER), found.session.userId);
+						sessionUserId && accountProblem(ctx.headers?.get(ACCOUNT_HEADER), sessionUserId);
 					if (problem)
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
 						});
-					sessionUserId = found?.session.userId;
 				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
@@ -245,7 +244,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Password is required to delete the account",
 						});
 					}
-					if (sessionUserId) await countOrRefuse(keys.deletion(sessionUserId));
+					// Better Auth refuses a longer one unchecked
+					if (sessionUserId && password.length <= MAX_PASSWORD_LENGTH)
+						await countOrRefuse(keys.deletion(sessionUserId));
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
 				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
@@ -269,7 +270,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
-				if (ctx.context.returned instanceof APIError) return;
+				if (isAPIError(ctx.context.returned)) return;
 				if (ctx.path === "/delete-user")
 					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
 				const user = ctx.context.newSession?.user;

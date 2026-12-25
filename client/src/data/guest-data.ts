@@ -104,8 +104,8 @@ async function moveEntries(database: AppDatabase, entries: EntryData[], targetId
 }
 
 /**
- * Makes the guest's data ready to merge with `account`, everything the account has, each record once. Inside a transaction over all
- * tables, before any of the account's data is stored, and with the clock past all of the account's stamps.
+ * Makes the guest's data ready to merge with `account`, everything the account has, each record once. Inside a transaction
+ * over all tables, before any of the account's data is stored, and with the clock past all of the account's stamps.
  */
 export async function settleGuestDataIn(database: AppDatabase, account: PulledChange[]) {
 	for (const type of ["protocol", "entry", "archivedTarget"] as const)

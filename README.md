@@ -11,7 +11,9 @@ The commands below are for PowerShell. Git Bash, macOS and Linux work the same w
 ### Prerequisites
 - **Node 26** and **npm 11 or later**. The version is pinned in `.nvmrc`; with nvm-windows, run `nvm install 26` and
   `nvm use 26`.
-- **A MongoDB database.** A free MongoDB Atlas cluster works. Your IP must be on the cluster's network access list.
+- **A MongoDB replica set** (the server uses transactions, which a standalone `mongod` refuses). A free MongoDB Atlas
+  cluster is one; your IP must be on its network access list. For a local `mongod`, start it with `--replSet rs0`, run
+  `rs.initiate()` once in `mongosh`, and add `?replicaSet=rs0` to the connection string.
 
 ### Configure
 Copy the example env file and fill in the values:
@@ -73,15 +75,16 @@ server that isn't on `http://localhost:5000`, and `$env:APP_URL` if the server's
 
 ```powershell
 npm run client-build
-$env:NODE_ENV='production'; npm start
+$env:APP_URL='http://localhost:5000'; $env:NODE_ENV='production'; npm start
 ```
 
-The API then serves the built client from `client/dist` at http://localhost:5000. This build has the service worker, so
+The API then serves the built client from `client/dist` at http://localhost:5000. `APP_URL` must be that address here:
+with the one for development, signing in and syncing are refused. This build has the service worker, so
 after a rebuild the browser keeps showing the old version until you press **Reload** in the bar that offers the new one,
 or close every tab of the app.
 `npm run dev` has no service worker. Run
-`Remove-Item Env:NODE_ENV` afterwards, so that later `npm run dev` runs in the same terminal aren't in production
-mode.
+`Remove-Item Env:NODE_ENV, Env:APP_URL` afterwards, so that later `npm run dev` runs in the same terminal aren't in
+production mode.
 
 ### Docker image
 `docker build -t protocool .` makes one image with the API and the client build. It needs `MONGO_URI`,
