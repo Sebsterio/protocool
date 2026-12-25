@@ -108,6 +108,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb reverse tcp:5055 tcp:5055
+          adb forward tcp:9333 localabstract:chrome_devtools_remote
           adb shell dumpsys package com.android.chrome | grep versionName
       - name: Test
         env:
