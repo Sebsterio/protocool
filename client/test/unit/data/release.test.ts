@@ -18,6 +18,9 @@ const show = (state: DocumentVisibilityState) => {
 	document.dispatchEvent(new Event("visibilitychange"));
 };
 
+/** For checks that something did not happen: the release waits for a real task. */
+const longEnough = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 let stop: () => void;
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -32,7 +35,6 @@ afterEach(() => {
 describe("releaseWhenHidden", () => {
 	it("#466: a hidden tab lets go of the database, and again after something has used it", async () => {
 		show("hidden");
-		vi.advanceTimersByTime(RELEASE_MS);
 		await until(() => !db.isOpen());
 
 		await setMeta("cursor", 7);
@@ -61,7 +63,7 @@ describe("releaseWhenHidden", () => {
 		await db.transaction("rw", db.meta, async () => {
 			await setMeta("cursor", 1);
 			vi.advanceTimersByTime(RELEASE_MS);
-			for (let i = 0; i < 20; i++) await getMeta("cursor");
+			for (let i = 0; i < 5000 && db.isOpen(); i++) await getMeta("cursor");
 			expect(db.isOpen()).toBe(false);
 			await setMeta("epoch", "e");
 		});
@@ -97,7 +99,7 @@ describe("releaseWhenHidden", () => {
 		show("hidden");
 		vi.advanceTimersByTime(RELEASE_MS);
 		show("visible");
-		await flushIo();
+		await longEnough();
 		expect(db.isOpen()).toBe(true);
 		expect(close).not.toHaveBeenCalled();
 	});
@@ -114,6 +116,20 @@ describe("releaseWhenHidden", () => {
 		await setMeta("cursor", 3);
 		expect(await getMeta("cursor")).toBe(3);
 		expect(db.hasFailed()).toBe(false);
+	});
+
+	it("#466: A-4: a hidden tab doesn't hide that the database couldn't be opened at the start", async () => {
+		stop();
+		db.close({ disableAutoOpen: false });
+		vi.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
+			throw new DOMException("Denied", "SecurityError");
+		});
+		setVisibility("hidden");
+		stop = releaseWhenHidden();
+		await expect(getMeta("cursor")).rejects.toThrow("Denied");
+		vi.advanceTimersByTime(3 * RELEASE_MS);
+		await longEnough();
+		expect(db.hasFailed()).toBe(true);
 	});
 
 	it("#222: a tab that has let go still learns of a change in another tab", async () => {
