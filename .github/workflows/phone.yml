@@ -28,11 +28,7 @@ env:
 
 jobs:
   iphone:
-    name: iphone ${{ matrix.app }}
-    strategy: # trial: today's app and earlier ones
-      fail-fast: false
-      matrix:
-        app: ["", 0a88887eecfb52c65d73220ae370534f3b83f557, 67134623b69be21c12286a8beea9648a06d26b9d]
+    name: iphone
     # The newest iOS. `macos-latest` still has iOS 26
     runs-on: xcode-27
     timeout-minutes: 45
@@ -41,7 +37,7 @@ jobs:
       # The app to test, on its own: it can be another version than the tests
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.app || github.sha }}
+          ref: ${{ inputs.app || github.sha }}
           path: app
       - uses: actions/setup-node@v7
         with:
@@ -82,16 +78,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: iphone-${{ matrix.app }}
+          name: iphone
           path: ${{ runner.temp }}/screens
           retention-days: 7
 
   android:
-    name: android ${{ matrix.app }}
-    strategy: # trial: today's app and earlier ones
-      fail-fast: false
-      matrix:
-        app: ["", 1a290091d748f0e8528aa18dac610b5b33c4ac81]
+    name: android
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -99,7 +91,7 @@ jobs:
       # The app to test, on its own: it can be another version than the tests
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.app || github.sha }}
+          ref: ${{ inputs.app || github.sha }}
           path: app
       - uses: actions/setup-node@v7
         with:
@@ -138,6 +130,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: android-${{ matrix.app }}
+          name: android
           path: test-results/
           retention-days: 7

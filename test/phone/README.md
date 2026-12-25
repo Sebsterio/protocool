@@ -4,10 +4,10 @@ Safari on an iPhone simulator and Chrome on an Android emulator, for what no des
 and a background tab that the phone suspends. They run on GitHub's machines (`.github/workflows/phone.yml`), not in `CI`,
 because they are slow.
 
-| Test | Phone | Fails without |
+| Test | Phone | Shown to fail without its fix |
 |---|---|---|
-| M-31: the second tap on a number box opens the keyboard, the first doesn't | iPhone, Android | #467 (iPhone) |
-| #466: a suspended background tab lets a new version upgrade the database | Android | #465 |
+| M-31: the second tap on a number box opens the keyboard, the first doesn't | iPhone, Android | No, see below |
+| #466: a suspended background tab lets a new version upgrade the database | Android | Yes, #465 |
 
 ## Running them
 - Before a release, and after a change to taps, focus, the keyboard or the local database: on GitHub, **Actions → Phone → Run
@@ -23,6 +23,9 @@ because they are slow.
   phone version can bring others.
 
 ## What they can't show
-A simulator isn't a phone. Try a change to taps or the keyboard on a real iPhone too. The Android test tells Chrome to
-suspend the tab, where a phone does that by itself. Its Chrome is the one in the emulator's image (133 on Android 16), not
-today's. Whether Safari suspends a tab in the simulator is untested.
+- **The iPhone's keyboard bug of December 2026.** On a real iPhone the second tap didn't open the keyboard before #467. The
+  simulator (iOS 27.2) opened it with those versions too, in the quick bar and in the Entry modal. So the iPhone test shows
+  that the keyboard opens at all, not that it opens on a real iPhone: try a change to taps, focus or the keyboard there.
+- **A tab that the phone suspends by itself.** The Android test tells Chrome to suspend it. Whether Safari suspends one
+  in the simulator is untested.
+- **Today's Chrome.** The emulator has the one in its image: 133, on Android 16.
