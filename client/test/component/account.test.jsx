@@ -1,17 +1,18 @@
 // The Account page (route "/", shown instead of every page until the user signs in or continues as a guest, and at
 // "/account"): its main container is the account page container, and the form is containers/account/components/auth-form.
 import { db } from "@/data/db.ts";
-import { getMode, setMeta, setMode } from "@/data/meta.ts";
+import { getMeta, getMode, setMeta, setMode } from "@/data/meta.ts";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Dexie } from "dexie";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Account from "@/containers/account";
 
 import { flushIo } from "../unit/support/async.ts";
 
-import { getPath, renderApp, renderAt } from "./render.jsx";
+import { getPath, renderApp, renderAt, renderShell } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
 import { failWrites } from "./writes.js";
@@ -233,6 +234,7 @@ describe("Account page", () => {
 });
 
 describe("Where a log in leads (A-30)", () => {
+	afterEach(() => vi.restoreAllMocks());
 	const takeSignIn = (answer) => {
 		const respond = async () => {
 			await answer;
@@ -303,5 +305,71 @@ describe("Where a log in leads (A-30)", () => {
 		answer.resolve();
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 		expect(getPath()).toBe("/account");
+	});
+
+	it.each([
+		["a visitor's log in", false],
+		["a log in after the session has expired", true],
+	])("A-30: %s on the Account page leads to the Tracker", async (_name, isExpired) => {
+		if (isExpired) await startAccount();
+		takeSignIn();
+		await renderApp("/account");
+		await logIn();
+		await expectTracker();
+	});
+
+	describe("on a device with another account's data", () => {
+		const logInAsAnn = async (isAccepted) => {
+			await startGuest();
+			await setMeta("accountId", "u2");
+			await renderApp("/account");
+			takeSignIn();
+			server.use(
+				http.get("*/api/auth/get-session", () =>
+					HttpResponse.json({ user, session: { id: "s2" } })
+				),
+				http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
+			);
+			vi.spyOn(globalThis, "confirm").mockReturnValue(isAccepted);
+			// As slow as in a browser: the UI has started over for the emptied device before the account is joined
+			const transaction = db.transaction.bind(db);
+			vi.spyOn(db, "transaction").mockImplementation(async (...args) => {
+				if (Dexie.currentTransaction) return transaction(...args);
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				return transaction(...args);
+			});
+			await logIn();
+			await waitFor(() => expect(globalThis.confirm).toHaveBeenCalled());
+		};
+
+		it("A-30, A-27: the log in leads to the Tracker once that data is cleared", async () => {
+			await logInAsAnn(true);
+			await expectTracker();
+			expect(await getMeta("accountId")).toBe(user.id);
+		});
+
+		it("A-30, A-27: a refused question leaves the user on the Account page", async () => {
+			await logInAsAnn(false);
+			await waitFor(() => expect(screen.getByRole("button", { name: "Log in" })).toBeVisible());
+			expect(getPath()).toBe("/account");
+		});
+	});
+
+	it("A-30: a user who has gone to another page before the server answers stays there", async () => {
+		await startAccount();
+		const lookup = Promise.withResolvers();
+		await renderShell("/account");
+		server.use(
+			http.get("*/api/auth/get-session", async () => {
+				await lookup.promise;
+				return HttpResponse.json(null);
+			})
+		);
+		await userEvent.click(await screen.findByRole("button", { name: "Continue as guest" }));
+		await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+		lookup.resolve();
+		await waitFor(async () => expect(await getMode()).toBe("guest"));
+		await act(flushIo);
+		expect(getPath()).toBe("/settings");
 	});
 });

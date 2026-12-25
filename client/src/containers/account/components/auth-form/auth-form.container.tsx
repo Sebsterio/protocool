@@ -1,8 +1,8 @@
 import { useAlert, useCommit } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
-import { useGoToTracker } from "../../use-go-to-tracker";
+import { useArrival } from "../../go-to-tracker";
 
 import Form from "./auth-form";
 import type { AuthFormData, AuthFormProps } from "./auth-form";
@@ -20,16 +20,12 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 	const { signIn, signUp, changePassword, deleteAccount } = useAuth();
 	const { clearAlert, showAlert } = useAlert();
 	const { isPending, commit } = useCommit();
-	const goToTracker = useGoToTracker();
-
-	// Not when the user has gone elsewhere while the server was slow
-	const isShown = useRef(false);
-	useEffect(() => {
-		isShown.current = true;
-		return () => void (isShown.current = false);
-	}, []);
-	const onUser = () => {
-		if (isShown.current) goToTracker();
+	const startArrival = useArrival();
+	// The user has closed the form while the server was slow, so they stay on the page
+	const isClosed = useRef(false);
+	const goBack = () => {
+		isClosed.current = true;
+		props.goBack();
 	};
 
 	const act = (action: (data: AuthFormData) => Promise<unknown>) => (data: AuthFormData) =>
@@ -39,12 +35,21 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 			onDone();
 		});
 
+	const join = (enter: (data: AuthFormData, onUser: () => void) => Promise<void>) =>
+		act((data) => {
+			const arrive = startArrival();
+			return enter(data, () => {
+				if (!isClosed.current) arrive();
+			});
+		});
+
 	return (
 		<Form
 			{...props}
+			goBack={goBack}
 			isPending={isPending}
-			login={act((data) => signIn(data, onUser))}
-			register={act((data) => signUp(data, onUser))}
+			login={join(signIn)}
+			register={join(signUp)}
 			password={act(async (data) => {
 				await changePassword(data);
 				showAlert("Your password is changed, and you're logged out on all other devices.");

@@ -1762,7 +1762,7 @@ describe("An expired session, and signing in as another user", () => {
 					</>
 				);
 			};
-			await renderAt(Pages, { url: "/account" });
+			await renderAt(Pages, { url: "/" });
 			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");

@@ -9,7 +9,7 @@ import { AskDialog } from "@/containers/modal/components";
 import { install, installStore } from "@/utils/install";
 
 import AccountPage from "./account.page";
-import { useGoToTracker } from "./use-go-to-tracker";
+import { useArrival, useGoToTracker } from "./go-to-tracker";
 
 const AccountPageContainer = () => {
 	const { user, signOut, signOutElsewhere, continueAsGuest, leaveGuest, clearDevice } = useAuth();
@@ -19,12 +19,14 @@ const AccountPageContainer = () => {
 	const report = useReport();
 	const canInstall = useSyncExternalStore(installStore.subscribe, installStore.getSnapshot);
 
-	const goToTracker = useGoToTracker();
+	useGoToTracker();
+	const startArrival = useArrival();
 	const skipAuth = () => {
 		clearAlert();
+		const arrive = startArrival();
 		report(async () => {
 			await continueAsGuest();
-			goToTracker();
+			arrive();
 		});
 	};
 
