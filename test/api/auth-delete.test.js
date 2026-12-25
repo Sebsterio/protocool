@@ -477,25 +477,24 @@ describe("#223: writes that race the deletion", () => {
 			// Held inside its transaction, after it has locked the account
 			const held = holdFirst(model, method);
 			try {
-				const order = [];
-				const writing = send(user).then((res) => {
-					order.push("write");
+				let answers = 0;
+				const count = (res) => {
+					answers++;
 					return res;
-				});
+				};
+				const writing = send(user).then(count);
 				await held.reached;
 				const deletion = vi.spyOn(mongoose.connection, "transaction");
-				const deleting = remove(user).then((res) => {
-					order.push("deletion");
-					return res;
-				});
+				const deleting = remove(user).then(count);
 				await vi.waitFor(() => expect(deletion).toHaveBeenCalled(), WAIT);
 				await new Promise((resolve) => setTimeout(resolve, 200));
-				expect(order).toEqual([]);
+				expect(answers).toBe(0);
 				held.release();
 				const [written, deleted] = await Promise.all([writing, deleting]);
+				// The write was first, or it would be refused. The answers can come in any order: a push still reads after it
+				// has committed
 				expect(written.status).toBe(status);
 				expect(deleted.status).toBe(200);
-				expect(order).toEqual(["write", "deletion"]);
 			} finally {
 				held.restore();
 				vi.restoreAllMocks();

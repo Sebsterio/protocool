@@ -6,9 +6,9 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-// About 4% above the 211.5 kB of 2026-12-25. Before you raise it, check whether the new code can load later, with the page
+// About 4% above the 208.8 kB of 2026-12-25. Before you raise it, check whether the new code can load later, with the page
 // that needs it; say in the pull request why it can't.
-const BUDGET = 220_000;
+const BUDGET = 217_000;
 const WARN_ABOVE = 5_000; // bytes of growth in one pull request
 
 /** The scripts that index.html names, and the chunks it preloads; not those that a page loads later. */
