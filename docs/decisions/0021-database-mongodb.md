@@ -100,7 +100,8 @@ Built in M4 step 9 (#95). Code: `server/models/*-record.ts`, `server/sync/sync.t
 - **The public library** lives at `GET /api/library` (the 20 newest, newest first) and `POST /api/library` (publish,
   with a session). It sits beside the old `/api/programs/public` until step 11. A published copy gets a new UUID and
   keeps its field ids. *(Since M6, `GET /api/library` returns one page: `limit`, and `before` with `beforeId` for the page
-  after a copy.)*
+  after a copy. Since #481 the app lists `GET /api/library/summaries` and loads one copy from `GET /api/library/:id`; the old
+  list stays for apps that haven't updated.)*
 - **Account deletion also deletes the user's published copies** (`publicPrograms` by `authorId`), so the #39 scan
   finds nothing. This was the privacy-safe choice; the user may switch it to anonymising (#122).
 - **Review of step 9:**

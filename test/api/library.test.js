@@ -219,6 +219,69 @@ describe("GET /api/library", () => {
 	});
 });
 
+describe("GET /api/library/summaries and /:id", () => {
+	const SUMMARIES = `${LIBRARY}/summaries`;
+
+	it("P-9: lists what a card shows, newest first, and nothing else", async () => {
+		const user = await registerUser({ name: "Ann" });
+		const targets = [targetData(randomUUID()), targetData(randomUUID(), { hidden: true })];
+		await publish(user, publishBody(protocolData({ name: "Old", targets })));
+		const { body: newest } = await publish(user, publishBody(protocolData({ name: "New" })));
+		const res = await api().get(SUMMARIES);
+		expect(res.status).toBe(200);
+		expect(res.headers["cache-control"]).toBe("public, max-age=60");
+		expect(res.body.map(({ name }) => name)).toEqual(["New", "Old"]);
+		expect(res.body[0].id).toBe(newest.id);
+		const { name, icon } = targets[0];
+		expect(res.body[1]).toEqual({
+			id: expect.any(String),
+			name: "Old",
+			author: "Ann",
+			publishedAt: expect.any(String),
+			targets: [{ name, icon }],
+		});
+	});
+
+	it("P-9: goes on after the last protocol, and refuses half a position", async () => {
+		const user = await registerUser();
+		for (const name of ["C", "B", "A"]) await publish(user, publishBody(protocolData({ name })));
+		const { body: first } = await api().get(SUMMARIES).query({ limit: 2 });
+		const { publishedAt: before, id: beforeId } = first.at(-1);
+		const { body: rest } = await api().get(SUMMARIES).query({ limit: 2, before, beforeId });
+		expect([...first, ...rest].map(({ name }) => name)).toEqual(["A", "B", "C"]);
+		expect((await api().get(SUMMARIES).query({ before })).status).toBe(400);
+	});
+
+	it("#481: the first page is read once for many readers, and again after a publication", async () => {
+		const user = await registerUser();
+		await publish(user, publishBody());
+		const find = vi.spyOn(PublicProtocol, "find");
+		await Promise.all(Array.from({ length: 5 }, () => api().get(SUMMARIES)));
+		expect(find).toHaveBeenCalledTimes(1);
+		find.mockRestore();
+		await publish(user, publishBody());
+		expect((await api().get(SUMMARIES)).body).toHaveLength(2);
+	});
+
+	it("P-12: answers one protocol whole, without its author's id, and it may be kept for an hour", async () => {
+		const user = await registerUser();
+		const { body } = await publish(user, publishBody());
+		const res = await api().get(`${LIBRARY}/${body.id}`);
+		expect(res.status).toBe(200);
+		expect(res.headers["cache-control"]).toBe("public, max-age=3600");
+		expect(res.body).toEqual((await api().get(LIBRARY)).body[0]);
+		expect(JSON.stringify(res.body)).not.toContain(user.id);
+	});
+
+	it("P-12: 404 for one that isn't there, which isn't kept, and 400 for what isn't an id", async () => {
+		const gone = await api().get(`${LIBRARY}/${randomUUID()}`);
+		expect(gone.status).toBe(404);
+		expect(gone.body.error.message).toMatch(/no longer in the library/);
+		expect(gone.headers["cache-control"]).toBe("no-store");
+		expect((await api().get(`${LIBRARY}/standard`)).status).toBe(400);
+	});
+});
+
 describe("POST /api/library", () => {
 	authGuardTests("post", LIBRARY);
 

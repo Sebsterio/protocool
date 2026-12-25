@@ -4,7 +4,7 @@
 import { readCell, restoreEntries } from "@/data/entries";
 import type { CellRead, CellUndo } from "@/data/entries";
 import type { EntryParts } from "@/data/entry-utils";
-import type { PublicProtocol } from "@app/shared";
+import type { ProtocolSummary } from "@app/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -53,8 +53,8 @@ interface TargetMenu {
 }
 interface PreviewMenu {
 	mode: "protocol";
-	/** A library protocol: it can't change, and may not be saved on the device. */
-	protocol: PublicProtocol;
+	/** A library protocol, as the list has it: the preview loads the rest. */
+	summary: ProtocolSummary;
 }
 /** What the dialog holds while it is open. */
 export type Menu = EntryMenu | TargetMenu | PreviewMenu;

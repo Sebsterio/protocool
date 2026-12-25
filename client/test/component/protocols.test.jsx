@@ -24,6 +24,14 @@ const libraryProtocol = (id, name, author) => ({
 	sources: [],
 	targets: [target(ARMS_ID, "arms")],
 });
+/** What the list holds of it. */
+const summaryOf = ({ id, name, author, publishedAt, targets }) => ({
+	id,
+	name,
+	author,
+	publishedAt,
+	targets: targets.map(({ name: targetName, icon }) => ({ name: targetName, icon })),
+});
 const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 const ARMS_ID = "7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6";
 const BACK_ID = "8e3f4a5b-6c7d-4e8f-9a91-a2b3c4d5e6f7";
@@ -146,9 +154,9 @@ describe("Protocols page, public list", () => {
 	it("P-9: downloads the public protocols and lists them with their authors", async () => {
 		let requests = 0;
 		server.use(
-			http.get("*/api/library", () => {
+			http.get("*/api/library/summaries", () => {
 				requests++;
-				return HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")]);
+				return HttpResponse.json([summaryOf(libraryProtocol(LIB_ID, "Strength 5x5", "Bob"))]);
 			})
 		);
 		await startGuest();
@@ -170,11 +178,11 @@ describe("Protocols page, public list", () => {
 	const serveLibrary = (all) => {
 		const queries = [];
 		server.use(
-			http.get("*/api/library", ({ request }) => {
+			http.get("*/api/library/summaries", ({ request }) => {
 				const query = Object.fromEntries(new URL(request.url).searchParams);
 				queries.push(query);
 				const start = all.findIndex(({ id }) => id === query.beforeId) + 1;
-				return HttpResponse.json(all.slice(start, start + Number(query.limit)));
+				return HttpResponse.json(all.slice(start, start + Number(query.limit)).map(summaryOf));
 			})
 		);
 		return queries;
@@ -202,7 +210,7 @@ describe("Protocols page, public list", () => {
 		await startGuest();
 		await renderApp("/protocols/public");
 		await more();
-		server.use(http.get("*/api/library", () => HttpResponse.error(), { once: true }));
+		server.use(http.get("*/api/library/summaries", () => HttpResponse.error(), { once: true }));
 		await userEvent.click(await more());
 		await waitFor(() => expect(globalThis.document.querySelector(".alert")).not.toBeNull());
 		expect(names()).toHaveLength(20);
@@ -240,7 +248,7 @@ describe("Protocols page, public list", () => {
 	it("P-11: shows an empty list without an error when there are no public protocols", async () => {
 		let requests = 0;
 		server.use(
-			http.get("*/api/library", () => {
+			http.get("*/api/library/summaries", () => {
 				requests++;
 				return HttpResponse.json([]);
 			})
@@ -258,7 +266,7 @@ describe("Protocols page, public list", () => {
 
 	it("P-11: shows the server's error as an alert when the library can't be loaded", async () => {
 		server.use(
-			http.get("*/api/library", () =>
+			http.get("*/api/library/summaries", () =>
 				HttpResponse.json(
 					{ error: { code: "internal", message: "Library is down" } },
 					{ status: 500 }
@@ -271,8 +279,8 @@ describe("Protocols page, public list", () => {
 		expect(screen.queryByRole("button", { name: "More" })).toBeNull();
 
 		server.use(
-			http.get("*/api/library", () =>
-				HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")])
+			http.get("*/api/library/summaries", () =>
+				HttpResponse.json([summaryOf(libraryProtocol(LIB_ID, "Strength 5x5", "Bob"))])
 			)
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -284,7 +292,7 @@ describe("Protocols page, public list", () => {
 		const online = () => onlineManager.setOnline(true);
 		onTestFinished(online);
 		const serveNothing = () =>
-			server.use(http.get("*/api/library", () => HttpResponse.error(), { once: true }));
+			server.use(http.get("*/api/library/summaries", () => HttpResponse.error(), { once: true }));
 		serveLibrary(many(21));
 		serveNothing();
 		onlineManager.setOnline(false);
@@ -316,9 +324,16 @@ describe("Protocols page, public list", () => {
 
 	it("P-10, P-12, P-13: opens the protocol preview in the modal when View is clicked, and Save keeps the protocol under its library id", async () => {
 		server.use(
-			http.get("*/api/library", () =>
-				HttpResponse.json([libraryProtocol(LIB_ID, "Strength 5x5", "Bob")])
+			http.get("*/api/library/summaries", () =>
+				HttpResponse.json([summaryOf(libraryProtocol(LIB_ID, "Strength 5x5", "Bob"))])
 			)
+		);
+		const release = Promise.withResolvers();
+		server.use(
+			http.get(`*/api/library/${LIB_ID}`, async () => {
+				await release.promise;
+				return HttpResponse.json(libraryProtocol(LIB_ID, "Strength 5x5", "Bob"));
+			})
 		);
 		await startGuest();
 		await renderApp("/protocols/public");
@@ -327,6 +342,13 @@ describe("Protocols page, public list", () => {
 		const modal = globalThis.document.querySelector(".modal");
 		expect(within(modal).getByRole("heading", { name: "Strength 5x5" })).toBeVisible();
 
+		// The rest is still loading
+		expect(within(modal).getByRole("status")).toHaveTextContent("Loading");
+		expect(within(modal).getByRole("button", { name: "Save" })).toBeDisabled();
+		expect(within(modal).getByRole("button", { name: "Activate" })).toBeDisabled();
+		release.resolve();
+		expect(await within(modal).findByText("Strength 5x5 description")).toBeVisible();
+
 		await userEvent.click(within(modal).getByRole("button", { name: "Save" }));
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect((await getProtocol(LIB_ID))?.name).toBe("Strength 5x5");
@@ -334,5 +356,32 @@ describe("Protocols page, public list", () => {
 		await waitFor(() =>
 			expect(screen.getByText("Strength 5x5").closest(".card")).toHaveClass("card--greyedOut")
 		);
+	});
+
+	it("P-11, P-12: when the rest of a protocol can't be loaded, the preview says why and tries again", async () => {
+		const protocol = libraryProtocol("5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c5", "Gone", "Bob");
+		server.use(
+			http.get("*/api/library/summaries", () => HttpResponse.json([summaryOf(protocol)])),
+			http.get(
+				`*/api/library/${protocol.id}`,
+				() =>
+					HttpResponse.json(
+						{ error: { code: "not_found", message: "It is no longer in the library." } },
+						{ status: 404 }
+					),
+				{ once: true }
+			),
+			http.get(`*/api/library/${protocol.id}`, () => HttpResponse.json(protocol))
+		);
+		await startGuest();
+		await renderApp("/protocols/public");
+		await userEvent.click(await screen.findByRole("button", { name: "View" }));
+		expect(await screen.findByText("It is no longer in the library.")).toBeVisible();
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByText("Gone description")).toBeVisible();
+		expect(screen.queryByText("It is no longer in the library.")).toBeNull();
+		expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 	});
 });

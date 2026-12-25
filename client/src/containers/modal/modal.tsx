@@ -32,7 +32,7 @@ const menuKey = (menu: Menu) => {
 		case "protocol-target":
 			return `target:${menu.protocolId}:${menu.targetId}`;
 		case "protocol":
-			return `protocol:${menu.protocol.id}`;
+			return `protocol:${menu.summary.id}`;
 	}
 };
 
@@ -113,7 +113,7 @@ const Modal = ({
 							/>
 						)}
 						{menu.mode === "protocol" && (
-							<ProtocolPreview protocol={menu.protocol} isPending={isPending} commit={commit} />
+							<ProtocolPreview summary={menu.summary} isPending={isPending} commit={commit} />
 						)}
 					</ErrorBoundary>
 				</Dialog>

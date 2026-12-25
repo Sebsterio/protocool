@@ -17,13 +17,15 @@ const COVERED = [
 	"ALL /api/auth/revoke-other-sessions",
 	"POST /api/sync", // sync.test.js
 	"GET /api/library", // library.test.js
+	"GET /api/library/summaries",
+	"GET /api/library/:id",
 	"POST /api/library",
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 4 contract endpoints (health, sync, library) and Better Auth's 7 paths", () => {
+	it("has exactly the 6 contract endpoints (health, sync, library) and Better Auth's 7 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(11);
+		expect(routes).toHaveLength(13);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

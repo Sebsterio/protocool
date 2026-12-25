@@ -133,7 +133,19 @@ const libraryItem = {
 };
 
 async function openLibrary(page, items = [libraryItem]) {
-	await page.route("**/api/library?*", (route) => route.fulfill({ json: items }));
+	const summaries = items.map(({ id, name, author, publishedAt, targets }) => ({
+		id,
+		name,
+		author,
+		publishedAt,
+		targets: targets.map((target) => ({ name: target.name, icon: target.icon })),
+	}));
+	await page.route("**/api/library/*", (route) => {
+		const last = new URL(route.request().url()).pathname.split("/").at(-1);
+		return route.fulfill({
+			json: last === "summaries" ? summaries : items.find(({ id }) => id === last),
+		});
+	});
 	await new App(page).goTo("Protocols");
 	const protocols = new ProtocolsPage(page);
 	await protocols.openPublic();
@@ -350,7 +362,7 @@ test.describe("Guest", () => {
 		const app = new App(page);
 		const protocols = new ProtocolsPage(page);
 		const loading = Promise.withResolvers();
-		await page.route("**/api/library?*", async (route) => {
+		await page.route("**/api/library/summaries?*", async (route) => {
 			await loading.promise;
 			await route.fulfill({ json: [] });
 		});
@@ -387,6 +399,7 @@ test.describe("Guest", () => {
 		const protocols = await openLibrary(page);
 		await protocols.view(libraryItem.name);
 		await expect(protocols.preview().title).toHaveText(libraryItem.name);
+		await expect(protocols.preview().saveButton).toBeEnabled();
 		await new App(page).capture("protocol-preview");
 	});
 

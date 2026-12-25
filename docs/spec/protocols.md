@@ -41,14 +41,15 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
-  View button. **More** loads the next 20, and hides when none are left. A page of very large protocols can hold fewer than
-  20. *(derived)*
+  View button. **More** loads the next 20, and hides when none are left. *(derived)*
 - **P-10** Protocols the user has already saved are greyed out. *(today)*
 - **P-11** Browsing and saving need the network, not an account. An empty library shows an empty list; a failed load
   shows an error. *(today)* When nothing could be loaded, **Try again** loads the list again. *(derived)*
 - **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and the
   targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
-  protocol current and goes to the Private list. *(today; showing the sources is P-14's)*
+  protocol current and goes to the Private list. The name, the author and the date show at once, and the rest once it has
+  loaded; Save and Activate wait for it. When it can't be loaded, an alert says why, and **Try again** loads it again.
+  *(the loading is derived)* *(today; showing the sources is P-14's)*
 - **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
   published copy's id, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy on the first edit,
   only to avoid changing another user's protocol, which the immutable library copies now prevent)* Every target gets a

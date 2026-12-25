@@ -1,26 +1,44 @@
-import type { PublicProtocol } from "@app/shared";
+import type { ProtocolSummary, PublicProtocol } from "@app/shared";
+import { useState } from "react";
 
-import { Button, Fieldset, Heading, Menu, Row, Separator, Stack, Text } from "@/components";
+import {
+	Button,
+	Fieldset,
+	Heading,
+	Menu,
+	Row,
+	Separator,
+	Spinner,
+	Stack,
+	Text,
+} from "@/components";
 import { ProtocolSources } from "@/containers/protocol-sources";
 
 import { TargetPreview } from "./components";
 
 interface ProtocolPreviewProps {
-	protocol: PublicProtocol;
+	summary: ProtocolSummary;
+	/** Missing until it has loaded. */
+	protocol: PublicProtocol | undefined;
+	isLoading: boolean;
+	tryAgain: () => void;
 	isSaved: boolean;
 	isActivated: boolean;
 	/** A write is under way: the preview is blocked until it has committed or failed. */
 	isPending: boolean;
 	/** Saves the protocol, then closes the preview. */
-	save: () => void;
+	save: (protocol: PublicProtocol) => void;
 	/** Saves the protocol if needed and makes it current, then goes to the Private list. */
-	activate: () => void;
+	activate: (protocol: PublicProtocol) => void;
 	closeModal: () => void;
 }
 
 const ProtocolPreview = ({
 	// parent
+	summary,
 	protocol,
+	isLoading,
+	tryAgain,
 	// state
 	isSaved,
 	isActivated,
@@ -29,7 +47,9 @@ const ProtocolPreview = ({
 	activate,
 	closeModal,
 }: ProtocolPreviewProps) => {
-	const { name, description, targets, sources, author, publishedAt } = protocol;
+	const { name, author, publishedAt } = summary;
+	const [hasFailed, setFailed] = useState(false);
+	if (!protocol && !isLoading && !hasFailed) setFailed(true);
 
 	const menuHeader = <Heading small text={name}></Heading>;
 
@@ -39,13 +59,13 @@ const ProtocolPreview = ({
 			<Button
 				primary
 				text={isSaved ? "Saved" : "Save"}
-				handler={save}
-				disabled={isSaved || isActivated}
+				handler={() => protocol && save(protocol)}
+				disabled={!protocol || isSaved || isActivated}
 			/>
 			<Button
 				text={isActivated ? "Activated" : "Activate"}
-				handler={activate}
-				disabled={isActivated}
+				handler={() => protocol && activate(protocol)}
+				disabled={!protocol || isActivated}
 			/>
 		</Row>
 	);
@@ -57,14 +77,26 @@ const ProtocolPreview = ({
 					<Text size="small" secondary>
 						By {author}, published {new Date(publishedAt).toDateString()}
 					</Text>
-					<Text>{description}</Text>
-					<ProtocolSources sources={sources} />
+					{protocol ? (
+						<>
+							<Text>{protocol.description}</Text>
+							<ProtocolSources sources={protocol.sources} />
 
-					<Separator text="Targets" />
+							<Separator text="Targets" />
 
-					{targets.map((target) => (
-						<TargetPreview target={target} key={target.id} />
-					))}
+							{protocol.targets.map((target) => (
+								<TargetPreview target={target} key={target.id} />
+							))}
+						</>
+					) : (
+						<>
+							{isLoading && <Spinner />}
+							{/* It stays while it tries, and so does the focus on it */}
+							{hasFailed && (
+								<Button outlined text="Try again" busy={isLoading} handler={tryAgain} />
+							)}
+						</>
+					)}
 				</Stack>
 			</Menu>
 		</Fieldset>
