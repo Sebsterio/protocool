@@ -252,6 +252,22 @@ describe("The quick bar", () => {
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
 	});
 
+	it("T-10: a screen reader hears what the cell holds after an action", async () => {
+		const { container, user } = await setup([]);
+		const said = () => bar().querySelector("[aria-live]");
+		await waitFor(() => expect(said()).toHaveTextContent("empty"));
+		const region = said();
+		await user.click(button("Level"));
+		await user.click(within(bar()).getByRole("button", { name: /^Medium/ }));
+		await waitFor(() => expect(region).toHaveTextContent(/^done level, intensity \d$/));
+		expect(said()).toBe(region); // the same one, or the change wouldn't be announced
+
+		// Another cell is read by itself, so its content doesn't count as a change
+		await user.click(cellButton(container, PAST, ROW.squats));
+		await waitFor(() => expect(said()).toHaveTextContent("empty"));
+		expect(said()).not.toBe(region);
+	});
+
 	it("Q-8, M-15: Custom's inputs stay as they are when another entry of the day changes", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
 		await user.click(button("Level"));

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { createLogger } from "../../server/logger.ts";
@@ -67,5 +67,30 @@ describe("cache headers of the client build (ADR 0031)", () => {
 		const res = await request(app).get("/protocols/some-id").set("Range", "bytes=99999-");
 		expect(res.status).toBe(200);
 		expect(res.text).toBe(PAGE);
+	});
+});
+
+describe("compression in production (ADR 0031)", () => {
+	const SCRIPT = `// ${"a script that is long enough to be compressed ".repeat(50)}`;
+
+	it.each([
+		["Brotli, for a browser that takes it", "gzip, deflate, br, zstd", "br"],
+		["gzip, for one that doesn't", "gzip, deflate", "gzip"],
+	])("ADR 0031: %s", async (_, accepted, encoding) => {
+		vi.stubEnv("NODE_ENV", "production");
+		onTestFinished(() => vi.unstubAllEnvs());
+		writeFileSync(path.join(dist, "assets", "long-abc123.js"), SCRIPT);
+		const production = createApp({
+			logger: createLogger({ level: "silent" }),
+			clientDist: dist,
+		});
+		const res = await request(production)
+			.get("/assets/long-abc123.js")
+			.set("Accept-Encoding", accepted)
+			.buffer(true);
+		expect(res.headers["content-encoding"]).toBe(encoding);
+		expect(res.headers.vary).toContain("Accept-Encoding");
+		// The test client undoes both
+		expect(res.text ?? res.body.toString()).toBe(SCRIPT);
 	});
 });

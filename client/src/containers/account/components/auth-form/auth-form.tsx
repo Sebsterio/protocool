@@ -44,21 +44,43 @@ const AuthForm = ({
 	// ---------------------- Render ----------------------
 
 	const nameInput = (label: string) => (
-		<Input type="text" name="name" label={label} value={name} handler={setName} />
+		<Input
+			type="text"
+			name="name"
+			autoComplete="name"
+			label={label}
+			value={name}
+			handler={setName}
+		/>
 	);
 
-	const emailInput = (label: string) => (
-		<Input type="email" name="email" label={label} value={email} handler={setEmail} />
+	const emailInput = (label: string, autoComplete = "email") => (
+		<Input
+			type="email"
+			name="email"
+			autoComplete={autoComplete}
+			label={label}
+			value={email}
+			handler={setEmail}
+		/>
 	);
 
 	const passwordInput = (label: string) => (
-		<Input type="password" name="password" label={label} value={password} handler={setPassword} />
+		<Input
+			type="password"
+			name="password"
+			autoComplete={mode === "register" ? "new-password" : "current-password"}
+			label={label}
+			value={password}
+			handler={setPassword}
+		/>
 	);
 
 	const newPasswordInput = (
 		<Input
 			type="password"
 			name="new-password"
+			autoComplete="new-password"
 			label="New password"
 			value={newPassword}
 			handler={setNewPassword}
@@ -107,7 +129,7 @@ const AuthForm = ({
 					By connecting with a PT, you authrize him/her to view and modify your protocol and
 					exercise log.
 				</Text>
-				{emailInput("PT email")}
+				{emailInput("PT email", "off") /* somebody else's */}
 				{passwordInput("Your password")}
 				{submitButton("Connect", connect)}
 			</>

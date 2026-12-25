@@ -37,17 +37,17 @@ function applied(run: () => void) {
 	};
 }
 
-const DEFAULTS = { theme: "sky", colorMode: "system", trackerSkin: "classic" };
+const DEFAULTS = { theme: "sky", colorMode: "system", trackerSkin: "vivid" };
 const PRESS_DEFAULTS = {
 	secondPress: "deselect",
 	longPress: "edit",
-	longPressSelected: "doneNext",
+	longPressSelected: "edit",
 };
 /** The settings that the first-paint script doesn't know. */
 const APP_DEFAULTS = {
 	targetIcons: "male",
 	trackerScale: 100,
-	cellHeight: 1,
+	cellHeight: 3,
 	targetsExpanded: false,
 	...PRESS_DEFAULTS,
 };
@@ -67,9 +67,9 @@ const CASES: [string, string | null, typeof DEFAULTS][] = [
 	["only a mode", '{"colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
 	["an unknown theme", '{"theme":"neon","colorMode":"dark"}', { ...DEFAULTS, colorMode: "dark" }],
 	["an unknown mode", '{"theme":"ember","colorMode":"dim"}', { ...DEFAULTS, theme: "ember" }],
-	["a tracker skin", '{"trackerSkin":"vivid"}', { ...DEFAULTS, trackerSkin: "vivid" }],
+	["a tracker skin", '{"trackerSkin":"classic"}', { ...DEFAULTS, trackerSkin: "classic" }],
 	["an unknown tracker skin", '{"trackerSkin":"neon"}', DEFAULTS],
-	["values of other types", '{"theme":["mint"],"colorMode":1,"trackerSkin":["vivid"]}', DEFAULTS],
+	["values of other types", '{"theme":["mint"],"colorMode":1,"trackerSkin":["classic"]}', DEFAULTS],
 	["not JSON", "{theme", DEFAULTS],
 	["null", "null", DEFAULTS],
 	["a string", '"mint"', DEFAULTS],
@@ -99,7 +99,7 @@ describe("A-13: the saved appearance", () => {
 
 	it.each([
 		...[1, 2, 3].map((lines) => [lines, lines]),
-		...[0, 4, 1.5, "2", null].map((lines) => [lines, 1]),
+		...[0, 4, 1.5, "2", null].map((lines) => [lines, 3]),
 	])("A-20: a saved cell height of %j loads as %j", (cellHeight, expected) => {
 		localStorage.setItem("appearance", JSON.stringify({ cellHeight }));
 		startAppearance();
@@ -205,12 +205,12 @@ describe("A-13: the saved appearance", () => {
 
 	it("A-13: follows a change made in another tab, and no other key", () => {
 		startAppearance();
-		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellHeight":3}');
+		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellHeight":2}');
 		window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
 		expect(root.dataset.theme).toBe("sky");
-		expect(readAppearance().cellHeight).toBe(1);
+		expect(readAppearance().cellHeight).toBe(3);
 		window.dispatchEvent(new StorageEvent("storage", { key: "appearance" }));
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "dark" });
-		expect(readAppearance().cellHeight).toBe(3);
+		expect(readAppearance().cellHeight).toBe(2);
 	});
 });

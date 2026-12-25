@@ -495,6 +495,10 @@ test("M-17: #219: Undo leaves an entry that was saved in another tab since, and 
 	await expect(modal.overtakenToast).toBeVisible();
 	await expect(modal.overtakenDismissButton).toBeFocused();
 	await days.expectLines(TARGET, -1, [["log", "9·10·20"]]);
+
+	// It closes by itself once the mouse has left it: a click doesn't hold it open as the keyboard does (M-17)
+	await page.mouse.move(0, 0);
+	await expect(modal.overtakenToast).toHaveCount(0, { timeout: 15000 });
 });
 
 test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across two browsers", async ({

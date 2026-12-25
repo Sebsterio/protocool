@@ -1,0 +1,26 @@
+@use "@/style/library" as *;
+
+.number-steps {
+	align-self: stretch;
+	display: flex;
+	gap: $spacing-xs;
+	padding-block: $spacing-xxs;
+
+	&__button {
+		flex: 1 1 0;
+		min-width: 0;
+		min-height: 2.75rem;
+		padding: 0;
+		font-variant-numeric: tabular-nums;
+		touch-action: manipulation; // quick taps don't zoom
+	}
+}
+
+// Its boxes: the browser's arrows take the room of a digit, and a line is too low for them (M-31)
+input[data-number] {
+	appearance: textfield;
+
+	&::-webkit-inner-spin-button {
+		appearance: none;
+	}
+}

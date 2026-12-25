@@ -1,6 +1,6 @@
 // The Entry modal (spec: tracker.md, M-1 to M-23). Written before the code (#160), to the accessible names of #160's
 // brief; #162 built the modal.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -868,6 +868,30 @@ describe("Entry modal: buttons", () => {
 		await vi.advanceTimersByTimeAsync(3000);
 		await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
+	it("M-17: the toast stays while the mouse is over it or the keyboard is in it", async () => {
+		const { container, user } = await setupTracker([withLine(NOW)]);
+		vi.useRealTimers();
+		vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
+		vi.setSystemTime(TODAY);
+		await clearCell(user, container, NOW, ROW.squats);
+		const toast = await screen.findByRole("status");
+
+		await user.hover(toast);
+		await act(() => vi.advanceTimersByTimeAsync(15_000));
+		expect(toast).toBeVisible();
+		await user.unhover(toast);
+
+		const undo = within(toast).getByRole("button", { name: "Undo" });
+		for (let i = 0; i < 20 && globalThis.document.activeElement !== undo; i++) await user.tab();
+		expect(undo).toHaveFocus();
+		await act(() => vi.advanceTimersByTimeAsync(15_000));
+		expect(toast).toBeVisible();
+
+		await user.tab({ shift: true });
+		await act(() => vi.advanceTimersByTimeAsync(11_000));
+		await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
 	});
 
 	it("M-18, M-17, M-19: Duplicate and Move, disabled while the modal holds nothing; no Delete, Save or Cancel", async () => {

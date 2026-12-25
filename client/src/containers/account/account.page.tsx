@@ -1,7 +1,7 @@
 import type { SessionUser } from "@/api/auth";
 import { useState } from "react";
 
-import { Button, Heading, Page, Stack, Text } from "@/components";
+import { Button, Heading, Page, PageTitle, Stack, Text } from "@/components";
 
 import AuthForm from "./components/auth-form";
 import type { AuthFormMode } from "./components/auth-form/auth-form";
@@ -22,6 +22,14 @@ interface AccountPageProps {
 	install: () => void;
 	clearError: () => void;
 }
+
+const FORM_TITLES: Record<AuthFormMode, string> = {
+	login: "Log in",
+	register: "Create account",
+	connect: "Connect with PT",
+	update: "Manage account",
+	remove: "Delete account",
+};
 
 // Where a guest's data is, and how to keep it (A-18). A new account would replace an account's data that is on the device
 const GuestNotice = ({ hasOwner }: { hasOwner: boolean }) => (
@@ -77,6 +85,7 @@ const AccountPage = ({
 
 	return (
 		<Page>
+			<PageTitle text={form ? FORM_TITLES[form] : "Account"} />
 			{form ? (
 				<AuthForm mode={form} goBack={closeForm} onDone={closeSignedOutForm} />
 			) : user ? (

@@ -358,3 +358,125 @@ test("Q-13, T-14: the note keeps the focus as the finger or the mouse button tha
 		await context.close();
 	}
 });
+
+test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and nothing moves under the finger", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	const context = await browser.newContext({
+		baseURL,
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 360, height: 640 },
+	});
+	const page = await context.newPage();
+	watch(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await openAsGuest(page);
+	await days.cell("chest", 0).tap();
+	await page.waitForTimeout(700); // the bar takes presses by then
+	await tracker.quickButton("Log/Plan").tap();
+	await page.waitForTimeout(450);
+
+	const reps = tracker.quickInput("reps");
+	const before = await reps.boundingBox();
+	await reps.tap();
+	const plus = tracker.quickButton("+5 reps");
+	await expect(plus).toBeVisible();
+	await expect(reps).toHaveAttribute("inputmode", "none");
+	expect(await reps.boundingBox()).toEqual(before);
+	const { bar, sync } = await tracker.bottomBoxes();
+	const button = await plus.boundingBox();
+	expect(button.y).toBeGreaterThanOrEqual(bar.top);
+	expect(button.y + button.height).toBeLessThanOrEqual(before.y);
+	expect(sync.bottom).toBeLessThan(bar.top);
+
+	await page.waitForTimeout(550);
+	await plus.tap();
+	await expect(reps).toHaveValue("15");
+	await expect(reps).toBeFocused();
+	await reps.tap();
+	await expect(reps).toHaveAttribute("inputmode", "numeric");
+	await expect(reps).toBeFocused();
+
+	// OK takes the first tap, although the row goes
+	await tracker.quickButton("OK").tap();
+	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(1);
+	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
+	await context.close();
+});
+
+for (const lines of [1, 2])
+	test(`M-31: on a phone, a box in the entry stays under the finger as its step buttons come, with ${lines} lines`, async ({
+		browser,
+		baseURL,
+		watch,
+	}) => {
+		const context = await browser.newContext({
+			baseURL,
+			hasTouch: true,
+			isMobile: true,
+			viewport: { width: 390, height: 760 },
+		});
+		const page = await context.newPage();
+		watch(page);
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await new TrackerDays(page).open("chest", 0);
+		for (let i = 0; i < lines; i++) await modal.addPlan();
+		const box = modal.metric(lines - 1, "reps");
+		const { x, y, width, height } = await box.boundingBox();
+		const point = [x + width / 2, y + height * 0.7];
+		await page.touchscreen.tap(...point);
+		await expect(modal.stepButton("+1 reps")).toBeVisible();
+		await page.waitForTimeout(700); // the row has scrolled into view, and takes presses
+		expect((await box.boundingBox()).y).toBeCloseTo(y, 0);
+		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+		await page.touchscreen.tap(...point);
+		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await expect(box).toHaveValue("10");
+
+		await page.setViewportSize({ width: 660, height: 360 }); // the phone is turned
+		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+		await context.close();
+	});
+
+test("M-31: the entry's dialog and lines stay in place as the step buttons come and go", async ({
+	page,
+}) => {
+	const modal = new EntryModal(page);
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await new TrackerDays(page).open("chest", 0);
+	await modal.addPlan();
+	const plus = modal.stepButton("+1 reps");
+	const { y } = await modal.dialog.boundingBox();
+	for (let i = 0; i < 3; i++) {
+		await modal.metric(0, "reps").click();
+		await expect(plus).toBeVisible();
+		await modal.notes.click();
+		await expect(plus).toHaveCount(0);
+	}
+	expect((await modal.dialog.boundingBox()).y).toBeCloseTo(y, 0);
+	// Also when the line goes with its row
+	await modal.addPlan();
+	await modal.metric(1, "reps").click();
+	await expect(plus).toBeVisible();
+	await modal.removeButton(1).click();
+	await expect(plus).toHaveCount(0);
+	expect((await modal.dialog.boundingBox()).y).toBeCloseTo(y, 0);
+
+	// From a line to a lower one, which the row above it leaves in place while the lines have room to scroll
+	for (let i = 0; i < 12; i++) await modal.addPlan();
+	await modal.metric(9, "reps").scrollIntoViewIfNeeded();
+	await modal.metric(6, "reps").click();
+	await expect(plus).toBeVisible();
+	const next = modal.metric(7, "reps");
+	const before = await next.boundingBox();
+	await next.click();
+	await page.waitForTimeout(100); // the row of the line above has gone
+	await expect(plus).toHaveCount(1);
+	expect((await next.boundingBox()).y).toBeCloseTo(before.y, 0);
+});

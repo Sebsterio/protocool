@@ -19,6 +19,8 @@ interface ButtonProps {
 	/** A data attribute: [name, value] renders `data-name="value"`. */
 	data?: [string, string | number];
 	active?: boolean;
+	/** For the buttons of a set: whether this one is chosen. It looks active, and screen readers say it. */
+	pressed?: boolean;
 	primary?: boolean;
 	compact?: boolean;
 	/** The looks of the buttons on a card. */
@@ -37,15 +39,12 @@ export const Button = (props: ButtonProps) => {
 	const attributes: Record<string, unknown> = {
 		onClick: props.busy ? (e: MouseEvent) => e.preventDefault() : handler,
 		"aria-disabled": props.busy || undefined,
-		className: getClassNamesFromProps("button", props, [
-			"active",
-			"primary",
-			"compact",
-			"filled",
-			"outlined",
-			"plain",
-			"iconOnly",
-		]),
+		"aria-pressed": props.pressed,
+		className: getClassNamesFromProps(
+			"button",
+			{ ...props, active: props.active || props.pressed },
+			["active", "primary", "compact", "filled", "outlined", "plain", "iconOnly"]
+		),
 		...getAttributesFromProps(props, ["disabled", "aria-label", "ref"]),
 	};
 

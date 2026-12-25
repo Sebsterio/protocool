@@ -202,3 +202,5 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   says that it isn't used on this device. The same question comes at the start, when the server answers in time and the
   browser's session is another account's, except in guest mode (A-6). A guest's own data joins the account without a
   question. *(derived)*
+- **A-28** Every page has its own title, which the browser shows on the tab and in the history, and which a screen reader
+  says: "Statistics · Protocool". An editor's says what it edits. *(derived from the WCAG 2.2 AA target)*

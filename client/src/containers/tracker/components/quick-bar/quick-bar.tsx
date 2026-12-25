@@ -5,7 +5,12 @@ import type { CSSProperties, FocusEvent, MouseEvent, ReactNode } from "react";
 
 import { Button, Fieldset, Glyph } from "@/components";
 import type { GlyphName } from "@/components";
-import { LevelsSection, LineInputs } from "@/containers/entry-modal/components";
+import {
+	LevelsSection,
+	LineInputs,
+	LineSteps,
+	useNumberSteps,
+} from "@/containers/entry-modal/components";
 import { MAX_LINES, doneOn, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
@@ -14,6 +19,7 @@ import { scrollDistance } from "@/utils/tracker-cell";
 import { hasPlans } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
+import { cellContent } from "../pill/pill.utils";
 
 import { useKeyboardOffset } from "./use-keyboard-offset";
 
@@ -125,9 +131,11 @@ interface InputViewProps {
 // One new line, as in the modal's Details (Q-9). Today it starts as a plan
 const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 	const [row, setRow] = useState(() => newRow(target, day === "past"));
+	const steps = useNumberSteps();
 	return (
 		<form
 			className="quick-bar__form"
+			{...steps.group}
 			noValidate // the inputs are cut to their limits (M-4)
 			onSubmit={(e) => {
 				e.preventDefault();
@@ -143,8 +151,9 @@ const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 				×
 			</button>
 			<div className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}>
-				<LineInputs target={target} day={day} row={row} onChange={setRow} />
+				<LineInputs {...{ target, day, row, steps }} onChange={setRow} />
 			</div>
+			<LineSteps {...{ target, row, steps }} onChange={setRow} />
 			<button type="submit" className="button button--primary quick-bar__ok">
 				OK
 			</button>
@@ -289,6 +298,13 @@ const QuickBar = ({
 			aria-label={`Quick actions: ${cellName}`}
 			tabIndex={-1} // a click between the buttons keeps the focus here
 		>
+			{/* What the cell holds now, after an action whose button keeps the focus (T-10). New for each cell, so that it says
+			    only changes: the cell itself is read when it is selected */}
+			{!isLoading && (
+				<p key={cellName} className="sr-only" aria-live="polite">
+					{cellContent(target, entry)}
+				</p>
+			)}
 			<Fieldset disabled={isPending}>
 				<div
 					className={`quick-bar__content ${view === "actions" || view === "more" ? "quick-bar__content--actions" : ""}`}

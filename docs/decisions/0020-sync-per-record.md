@@ -79,7 +79,8 @@ about 8 s. Two devices, sharing one account:
   - on app start;
   - when the device comes back online;
   - a moment after each local write (debounced);
-  - on an interval.
+  - on an interval;
+  - in a hidden page only with unsent changes, and at once on the return to it (amendment of 2026-12-25).
 - Sync is a module outside React behind one interface: the sync service boundary PRODUCT.md asks for, where gating
   or metering can go later.
 - **Local mode** uses the same store and outbox, and never syncs.
@@ -178,6 +179,16 @@ Note, 2026-12-24: while the Entry modal is open, sync doesn't send its entry (M-
 [tracker.md](../spec/tracker.md)); everything else, and all receiving, goes on. The change stays in the outbox, so it is
 sent after the hold, or at the next start.
 
+## Amendment (2026-12-25): a hidden page
+From [#303](https://github.com/Sebsterio/protocool/issues/303) (user). A tab that nobody looks at
+went on checking every minute: about 43,000 requests a month (calculated, not measured).
+- **While the page is hidden,** the interval and the `online` event start a sync only when there are unsent changes. So
+  these are still tried again every minute. (The rule for `online` is Claude's provisional choice.)
+- **When it is hidden,** unsent changes are sent at once, and so is what is saved after that, because the browser may stop
+  the page before the debounce ends.
+- **When it is visible again,** a sync runs at once.
+- A visible page keeps its check every minute, however long it goes without input.
+
 ## Amendment (2026-12-25): a restored server
 From [#338](https://github.com/Sebsterio/protocool/issues/338). A cursor beyond the counter shows a restore only until
 other pushes have raised the counter past it. And what a device had sent after the backup is lost on the server, while the
@@ -189,7 +200,8 @@ device no longer has it in its outbox.
   a sign-in, and starts again from cursor 0. Last write wins, so the newest version of each record ends up on the server.
 - **The server forgets the clamped stamps** (#223) of all records before it makes a new epoch: the restored ones are older
   than what the devices send, and a newer version would be taken for a retry. This also happens once when this version is
-  first released; a retry that is under way at that moment could then win over a newer edit.
+  first released. Each time, a fast clock's change that was sent before, but whose answer the device never got, can win
+  over a newer edit when that device syncs again.
 - **What doesn't come back:** accounts made since the backup, what isn't synced (published copies, passwords), and the changes
   of a device that has never synced with this version.
 - **The catch** (user, 2026-12-25): a restore can't undo a change that a device still has, a deletion included.

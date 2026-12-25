@@ -2,16 +2,17 @@
 // data through `data/` (ADR 0034).
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
-// debounce after a local write, and an interval. It never runs in guest mode, and only for the account whose data the
-// device holds (`meta.accountId` must equal the session's user id: signed in is not enough, a different user's session
-// must never push or pull into another account's data). It never runs twice at once: a request made during a sync
-// queues exactly one more run.
+// debounce after a local write, the return to the page, and an interval. While the page is hidden, the interval and the
+// `online` event start one only with unsent changes, which are also sent at once when it is hidden (#303). It never
+// runs in guest mode, and only for the account whose data the device holds (`meta.accountId` must equal the session's
+// user id: signed in is not enough, a different user's session must never push or pull into another account's data). It
+// never runs twice at once: a request made during a sync queues exactly one more run.
 import { call, isApiError } from "@/api/call.ts";
 import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
 import type { ClearResult } from "@/data/empty-tables.ts";
-import { getMode, getPosition, usePendingCount, useRejectedCount } from "@/data/meta.ts";
+import { getMode, getPosition, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import {
 	AccountChanged,
@@ -119,25 +120,48 @@ export function startSync(options: SyncOptions): () => void {
 	const automatic = () => {
 		if (config === started && !progress.isStopped) void request();
 	};
-	window.addEventListener("online", automatic);
-	const interval = setInterval(automatic, started.intervalMs);
+	// Nobody looks at a hidden page, so what other devices did can wait until the user comes back
+	const automaticUnlessIdle = () => {
+		if (!isHidden()) return automatic();
+		// A database that can't be read has nothing to send
+		void hasUnsent().then(
+			(unsent) => {
+				if (!unsent) return;
+				clearTimeout(debounceTimer); // this run sends what that one would
+				automatic();
+			},
+			() => undefined
+		);
+	};
+	window.addEventListener("online", automaticUnlessIdle);
+	document.addEventListener("visibilitychange", automaticUnlessIdle);
+	const interval = setInterval(automaticUnlessIdle, started.intervalMs);
 	automatic();
 	return () => {
-		window.removeEventListener("online", automatic);
+		window.removeEventListener("online", automaticUnlessIdle);
+		document.removeEventListener("visibilitychange", automaticUnlessIdle);
 		clearInterval(interval);
 		clearTimeout(debounceTimer);
 		if (config === started) config = null;
 	};
 }
 
-/** The data layer calls this after every local write; the sync starts `debounceMs` after the last call. */
+const isHidden = () => document.visibilityState === "hidden";
+
+/**
+ * The data layer calls this after every local write; the sync starts `debounceMs` after the last call. On a hidden page
+ * it starts at once, because the browser may stop the page before that (a draft is saved when the page is hidden).
+ */
 function scheduleSync() {
 	const scheduled = config;
 	if (!scheduled) return;
 	clearTimeout(debounceTimer);
-	debounceTimer = setTimeout(() => {
-		if (config === scheduled && !progress.isStopped) void request();
-	}, scheduled.debounceMs);
+	debounceTimer = setTimeout(
+		() => {
+			if (config === scheduled && !progress.isStopped) void request();
+		},
+		isHidden() ? 0 : scheduled.debounceMs
+	);
 }
 
 /** Set for the next run: it also sends the entries that are held back. */

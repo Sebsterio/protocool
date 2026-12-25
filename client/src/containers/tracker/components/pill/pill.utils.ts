@@ -19,7 +19,8 @@ export function shownLines(target: Target, entry: EntryData | undefined, max: nu
 	return { shown, more: lines.length - shown.length };
 }
 
-export function cellName(target: Target, date: string, entry?: EntryData) {
+/** What a cell holds, in words. */
+export function cellContent(target: Target, entry?: EntryData) {
 	const { shown, more } = shownLines(target, entry, MAX_NAMED_LINES);
 	const parts: string[] = [];
 	if (entry?.level)
@@ -31,8 +32,11 @@ export function cellName(target: Target, date: string, entry?: EntryData) {
 	if (stored && !shown.length) parts.push(`${stored} line${stored === 1 ? "" : "s"}`);
 	if (entry?.notes) parts.push("note");
 	if (!parts.length) parts.push("empty");
-	return [target.name, fromLocalDate(date).toDateString(), ...parts].join(", ");
+	return parts.join(", ");
 }
+
+export const cellName = (target: Target, date: string, entry?: EntryData) =>
+	[target.name, fromLocalDate(date).toDateString(), cellContent(target, entry)].join(", ");
 
 /** Whether every line of an entry is done, those there is no room for included. */
 export const linesStateOf = (entry: EntryData) =>

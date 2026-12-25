@@ -45,6 +45,8 @@ export interface Endpoint {
 	response: {
 		status: 200 | 201 | 204;
 		body: Schema | null;
+		/** Anyone may keep the answer for this long without asking again. Only for an answer that is the same for everyone. */
+		maxAgeSeconds?: number;
 	};
 }
 

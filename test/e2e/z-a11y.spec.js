@@ -49,7 +49,7 @@ const isCoveredElsewhere = (node, selectedCell) =>
 
 // Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
 // entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
-async function violatedRules(page, label, selectedCell, trackerSkin = "classic") {
+async function violatedRules(page, label, selectedCell, trackerSkin = "vivid") {
 	const appearance = new Appearance(page);
 	await appearance.changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
@@ -205,14 +205,14 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.expectTail("arms", 2, "planned");
 	await days.expectLevel("core", 0, "done");
 	await days.expectLevel("arms", 1, "planned");
+	expect(await violatedRules(page, "tracker-entries-classic", undefined, "classic")).toEqual([]);
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
-	expect(await violatedRules(page, "tracker-entries-vivid", undefined, "vivid")).toEqual([]);
 
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
 	const selected = "standard-core > .pill__details";
+	expect(await violatedRules(page, "tracker-selected-classic", selected, "classic")).toEqual([]);
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
-	expect(await violatedRules(page, "tracker-selected-vivid", selected, "vivid")).toEqual([]);
 });
 
 test("A-14: The quick bar's new line, level and note", async ({ page }) => {

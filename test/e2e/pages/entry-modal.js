@@ -78,6 +78,11 @@ export class EntryModal {
 		return this.line(index).getByRole("spinbutton", { name: label, exact: true });
 	}
 
+	/** One of the buttons under the line that change its number (M-31). */
+	stepButton(name) {
+		return this.details.getByRole("button", { name, exact: true });
+	}
+
 	done(index) {
 		return this.line(index).getByRole("checkbox", { name: "Done", exact: true });
 	}

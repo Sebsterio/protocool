@@ -34,13 +34,15 @@ describe("Protocols page, private list", () => {
 		await renderApp("/protocols/private");
 
 		expect(await screen.findByRole("heading", { name: "Protocols" })).toBeVisible();
-		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Public" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Private", pressed: true })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Public", pressed: false })).toBeVisible();
 		expect(await screen.findByText("Standard protocol")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Duplicate" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
 		await waitFor(() => expect(screen.getByRole("button", { name: "Active" })).toBeDisabled());
+		const card = within(screen.getByRole("group", { name: "Standard protocol" }));
+		expect(card.getByRole("button", { name: "Edit" })).toBeVisible();
 		expect(
 			screen.getByRole("img", {
 				name: "Targets: cardio, arms, chest, core, back, glutes, quads, calves",
@@ -51,7 +53,7 @@ describe("Protocols page, private list", () => {
 	it("P-1: redirects /protocols to the private list", async () => {
 		await startGuest();
 		await renderApp("/protocols");
-		expect(screen.getByRole("button", { name: "Private" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Private", pressed: true })).toBeVisible();
 		expect(getPath()).toBe("/protocols/private");
 	});
 

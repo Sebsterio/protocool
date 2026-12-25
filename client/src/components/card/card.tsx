@@ -11,13 +11,19 @@ import "./card.scss";
 
 interface CardProps {
 	children?: ReactNode;
+	/** What the card is about, for a screen reader that comes to one of its buttons. */
+	label: string;
 	/** The current one of a list. */
 	highlight?: boolean;
 	greyedOut?: boolean;
 }
 
 export const Card = (props: CardProps) => (
-	<div className={getClassNamesFromProps("card", props, ["highlight", "greyedOut"])}>
+	<div
+		role="group"
+		aria-label={props.label}
+		className={getClassNamesFromProps("card", props, ["highlight", "greyedOut"])}
+	>
 		{props.children}
 	</div>
 );
