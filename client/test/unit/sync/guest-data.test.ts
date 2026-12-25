@@ -347,6 +347,28 @@ describe("#423: a guest logs in to an account with a starter protocol of its own
 		});
 	});
 
+	it("a target that the guest archived keeps its entries when their starter replaces the account's unedited one", async () => {
+		await log("standard-arms", { "arms-reps": 6 });
+		await deleteTargetFrom(STARTER, "standard-arms");
+		accountHas(own, pulledStarter(starterProtocol, FLOOR));
+		await logIn();
+		expect(await names()).toEqual(["Standard protocol"]);
+		expect((await db.archivedTargets.get("standard-arms"))?.data?.target.name).toBe("arms");
+		expect(await entryIds()).toContain(`${DAY}:standard-arms`);
+	});
+
+	it("entries stay in the Tracker when an archived version of their target exists too", async () => {
+		const [cardio, ...others] = starterProtocol.targets;
+		if (!cardio) throw new Error("no target");
+		const targets = [{ ...cardio, name: "Swimming" }, ...others];
+		await saveProtocol(STARTER, { ...starterProtocol, targets });
+		await log("standard-cardio", { "cardio-km": 1 });
+		await deleteProtocol(STARTER); // their only one, so the starter comes back with the same target ids
+		accountHas(own, pulledStarter(accounts));
+		await logIn();
+		expect(await entryIds()).toContain(`${DAY}:standard-cardio`);
+	});
+
 	it("a server restored between two pages starts it over", async () => {
 		fake.pull(0, { ...page([own], 1, true), epoch: ID_A });
 		fake.pull(1, { ...page([], 1), epoch: ID_B });

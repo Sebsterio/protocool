@@ -57,9 +57,9 @@ function fits(entries: EntryData[], from: Target, to: Target | undefined): boole
 	const metrics = new Set(
 		entries.flatMap(({ details }) => details.flatMap(({ values }) => Object.keys(values)))
 	);
-	// What the target didn't show before can't get lost
+	// What the target didn't show before can't get lost, but mustn't come back as something else either
 	const isKept = (id: string, mine: readonly Part[], theirs: readonly Part[]) =>
-		!mine.some((part) => part.id === id) || isSamePart(id, mine, theirs);
+		![...mine, ...theirs].some((part) => part.id === id) || isSamePart(id, mine, theirs);
 	return (
 		[...levels].every((id) => isKept(id, from.levels, to.levels)) &&
 		[...metrics].every((id) => isKept(id, from.metrics, to.metrics))
@@ -115,6 +115,12 @@ export async function settleGuestDataIn(database: AppDatabase, account: PulledCh
 			await forget(database, type, id);
 
 	const { protocols, targets, entries, hasSettings } = indexOf(account);
+	/** The guest's targets in use. One can be archived too: the starter that comes back has the ids of the deleted one. */
+	const inUse = new Set(
+		(await database.protocols.toArray()).flatMap(
+			({ data }) => data?.targets.map(({ id }) => id) ?? []
+		)
+	);
 	/** The protocols that the account keeps as they are, and the guest's copy of each, if there is one. */
 	const settled = new Map<string, { id: string; name: string } | undefined>();
 	for (const [id, { data: accounts, isDefault }] of protocols) {
@@ -134,7 +140,11 @@ export async function settleGuestDataIn(database: AppDatabase, account: PulledCh
 						data.targets.find((t) => t.id === target.id)
 					)
 				);
-			if (isDefault && !isUntouchedStarter && canReplace()) continue;
+			if (isDefault && !isUntouchedStarter && canReplace()) {
+				// Its targets won't be in the account any more
+				for (const target of accounts?.targets ?? []) targets.delete(target.id);
+				continue;
+			}
 
 			const moving = new Map<string, EntryData[]>();
 			for (const target of data.targets) {
@@ -164,7 +174,7 @@ export async function settleGuestDataIn(database: AppDatabase, account: PulledCh
 			continue;
 		}
 		const own = await entriesOf(database, id);
-		if (!fits(own, target, targets.get(id))) {
+		if (!inUse.has(id) && !fits(own, target, targets.get(id))) {
 			const newId = crypto.randomUUID();
 			await putArchivedTarget(database, newId, {
 				...data,

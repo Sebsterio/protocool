@@ -289,8 +289,8 @@ async function runOnce() {
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
-		await pushAndPull(run, withHeld);
-		setProgress({ status: "idle", hasFailed: false });
+		const isDone = await pushAndPull(run, withHeld);
+		setProgress(isDone ? { status: "idle", hasFailed: false } : { status: "idle" });
 		void keepSession();
 	} catch (error) {
 		if (error instanceof AccountChanged) {
@@ -308,14 +308,16 @@ async function runOnce() {
 /** How often one run starts over. Once is enough, unless the server is restored again meanwhile. */
 const MAX_RESTARTS = 2;
 
-async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<void> {
+/** Returns false when the first sync has to wait (`pullAll`). */
+async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<boolean> {
 	try {
-		if ((await isJoining()) && !(await pullAll(run, withHeld))) return;
+		if ((await isJoining()) && !(await pullAll(run, withHeld))) return false;
 		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
+		return true;
 	} catch (error) {
 		if (!(error instanceof ServerRestored) || restarts >= MAX_RESTARTS) throw error;
-		await pushAndPull(run, withHeld, restarts + 1);
+		return pushAndPull(run, withHeld, restarts + 1);
 	}
 }
 
