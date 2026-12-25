@@ -225,7 +225,7 @@ describe("Log out, rejected changes", () => {
 			type: "protocol",
 			id: P1,
 			hlc: "0".repeat(15) + ":00001:" + "a".repeat(16),
-			rejected: true,
+			rejected: 1,
 		});
 		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
 
@@ -1031,6 +1031,16 @@ describe("a start while the server can't be reached", () => {
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
+	it("#423: a guest's start doesn't ask for a session, so it doesn't wait for the server", async () => {
+		await startGuest();
+		const asked = vi.fn(() => delay("infinite"));
+		server.use(http.get("*/api/auth/get-session", asked));
+		await renderAt(Account, { url: "/account" });
+		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
+		await flushIo();
+		expect(asked).not.toHaveBeenCalled();
+	});
+
 	it("#297: gives up a lookup that hangs, and makes it again", async () => {
 		await startAccount();
 		const timeouts = [];
@@ -1233,7 +1243,31 @@ describe("a start while the server can't be reached", () => {
 		expect(seen).not.toContain("GET /api/auth/get-session"); // there is nothing left to find out
 	});
 
-	it("#225, A-6: a guest's start asks once, and never says that a session has ended", async () => {
+	it("A-6, #423: guest mode chosen in another tab during the start holds, and the data goes to no account", async () => {
+		const late = Promise.withResolvers();
+		const asked = vi.fn();
+		void renderAt(Account, { url: "/account" });
+		server.use(
+			http.get("*/api/auth/get-session", async () => {
+				asked();
+				await late.promise;
+				return HttpResponse.json({ user, session: { id: "s2" } });
+			})
+		);
+		const seen = record();
+		await waitFor(() => expect(asked).toHaveBeenCalled());
+		await setMode("guest");
+		await act(async () => {
+			late.resolve();
+			await flushIo();
+		});
+		expect(await screen.findByRole("button", { name: "Leave guest mode" })).toBeVisible();
+		expect(await getMode()).toBe("guest");
+		expect(await getMeta("accountId")).toBeUndefined();
+		expect(seen).not.toContain("POST /api/sync");
+	});
+
+	it("#225, A-6: a guest's start never says that a session has ended", async () => {
 		await startGuest();
 		await start();
 		const seen = record();

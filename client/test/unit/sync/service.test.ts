@@ -312,7 +312,7 @@ describe("#303: while the page is hidden", () => {
 	it("a change that the server refused doesn't count as unsent", async () => {
 		await startIdle({ debounceMs: 60 * 60_000 });
 		await saveProtocol(ID_A, protocolData("A"));
-		await db.outbox.toCollection().modify({ rejected: true });
+		await db.outbox.toCollection().modify({ rejected: 1 });
 		turn("hidden");
 		await vi.advanceTimersByTimeAsync(10 * 60_000);
 		await flushIo();
