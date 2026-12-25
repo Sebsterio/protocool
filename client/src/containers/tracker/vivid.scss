@@ -263,11 +263,21 @@
 	}
 
 	// Under the pills beside it. Not while this pill is drawn as a layer of its own, which its neighbours can't cover
-	.pill--recovery-done:not(:hover, .pill--picking, .pill--disabled) {
+	.pill--recovery-done:not(.pill--picking, .pill--disabled) {
 		--tail-right: calc(#{$gap} + #{$tuck});
 
 		&.pill--recovery-joined {
 			--tail-left: calc(#{$gap} + #{$tuck});
+		}
+	}
+
+	@media (hover: hover) {
+		.pill--recovery-done:hover {
+			--tail-right: calc(#{$gap} / 2);
+
+			&.pill--recovery-joined {
+				--tail-left: #{$gap};
+			}
 		}
 	}
 
