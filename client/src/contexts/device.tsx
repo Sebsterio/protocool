@@ -2,7 +2,7 @@
 // (Log out, another user's sign-in, Leave guest mode), this starts the UI over: the open editor, the Undo toast,
 // Duplicate's pick and unsaved input all go. A tab in the background can learn of it late; `write` refuses its writes
 // until then.
-import { holdGeneration, isMadeHere, watchDevice } from "@/data/device.ts";
+import { holdGeneration, isMadeHere, isUnopenable, watchDevice } from "@/data/device.ts";
 import { getNode } from "@/data/meta.ts";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -16,8 +16,16 @@ const CLEARED_ELSEWHERE =
 type Generation = string | undefined;
 const UNREADABLE = "unreadable";
 
-export function DeviceBoundary({ children }: { children: ReactNode }) {
+/** `unopened` gives what shows instead of the app when the database can't be opened. */
+export function DeviceBoundary({
+	children,
+	unopened,
+}: {
+	children: ReactNode;
+	unopened: (error: unknown) => ReactNode;
+}) {
 	const [generation, setGeneration] = useState<Generation>();
+	const [openError, setOpenError] = useState<unknown>();
 	const { showAlert } = useAlert();
 
 	useEffect(
@@ -29,7 +37,10 @@ export function DeviceBoundary({ children }: { children: ReactNode }) {
 					else getNode().catch(() => setGeneration(UNREADABLE));
 				},
 				// What is on screen stays; at the start, the parts that read the database show the failure themselves (A-4)
-				() => setGeneration((current) => current ?? UNREADABLE)
+				(error) => {
+					if (isUnopenable()) setOpenError(error);
+					else setGeneration((current) => current ?? UNREADABLE);
+				}
 			),
 		[]
 	);
@@ -44,5 +55,6 @@ export function DeviceBoundary({ children }: { children: ReactNode }) {
 		return () => holdGeneration(undefined);
 	}, [generation, showAlert]);
 
+	if (generation === undefined && openError) return unopened(openError);
 	return generation === undefined ? null : <Fragment key={generation}>{children}</Fragment>;
 }

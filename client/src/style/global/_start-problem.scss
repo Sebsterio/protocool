@@ -1,0 +1,45 @@
+@use "@/style/library" as *;
+
+@keyframes start-problem-show {
+	to {
+		visibility: visible;
+	}
+}
+
+// What is on the page when the app can't start (A-4)
+.start-problem {
+	max-width: 30rem;
+	margin-inline: auto;
+	padding: $spacing-l $spacing-m;
+
+	> * + * {
+		margin-top: $spacing-m;
+	}
+
+	h1 {
+		font-size: 1.25rem;
+		font-weight: bold;
+	}
+
+	a {
+		display: inline-block;
+		padding-block: $spacing-s;
+		color: inherit;
+		text-decoration: underline;
+	}
+
+	// In index.html, for when no script runs: after 10 seconds without anything from the app
+	&--late {
+		visibility: hidden;
+		animation: start-problem-show 0s 10s forwards;
+	}
+}
+
+// It is as high as the window
+#root:empty {
+	display: none;
+}
+
+#root:not(:empty) + .start-problem {
+	display: none;
+}

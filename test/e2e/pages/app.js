@@ -34,6 +34,11 @@ export class App {
 		return this.page.getByRole("heading", { name });
 	}
 
+	// What shows in place of the app when it can't start (A-4)
+	startProblem(title) {
+		return this.page.getByRole("heading", { name: title });
+	}
+
 	// What shows in place of a page that broke or whose code couldn't be loaded
 	pageFailed() {
 		return this.page.getByText("This page failed to load.");
