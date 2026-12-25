@@ -130,6 +130,17 @@ describe("duplicateTarget", () => {
 		expect(result[0]!.name).toBe(`${"a".repeat(42)} (copy)`);
 	});
 
+	it("P-25: a copy whose name is taken gets a number, also when the name is cut", () => {
+		let targets = [target("standard-a", "arms")];
+		for (let i = 0; i < 3; i++) targets = duplicateTarget(targets, "standard-a");
+		const names = targets.map((t) => t.name);
+		expect(names).toEqual(["arms (copy)", "arms (copy 2)", "arms (copy 3)", "arms"]);
+
+		const long = `${"a".repeat(43)} (copy)`; // 50 characters, and what the copy of it would be called
+		const [copy] = duplicateTarget([target("standard-a", long)], "standard-a");
+		expect(copy!.name).toBe(`${"a".repeat(41)} (copy 2)`);
+	});
+
 	it("two copies get different ids", () => {
 		const { targets } = make();
 		const once = duplicateTarget(targets, "standard-b");

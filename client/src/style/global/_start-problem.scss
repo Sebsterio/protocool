@@ -12,6 +12,11 @@
 	margin-inline: auto;
 	padding: $spacing-l $spacing-m;
 
+	// It takes the focus from the update bar, as the app's own `main` does
+	&:focus {
+		outline: none;
+	}
+
 	> * + * {
 		margin-top: $spacing-m;
 	}

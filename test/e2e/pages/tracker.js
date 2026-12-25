@@ -197,6 +197,15 @@ export class TrackerPage {
 		await this.table.evaluate((table, y) => table.scrollBy(0, y), pixels);
 	}
 
+	/** The dates are at the top of the table, wherever its rows are scrolled to. */
+	async expectDatesAtTop() {
+		const offset = await this.table.evaluate((table) => {
+			const head = table.querySelector(".tracker-column--today .tracker-column__head");
+			return head.getBoundingClientRect().top - table.getBoundingClientRect().top;
+		});
+		expect(Math.abs(offset)).toBeLessThan(1);
+	}
+
 	async scrolledRows() {
 		return this.table.evaluate((table) => table.scrollTop);
 	}

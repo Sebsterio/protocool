@@ -362,6 +362,28 @@ test("T-4, A-20: a long name in the wide sidebar is cut with an ellipsis at each
 	}
 });
 
+for (const [width, height] of [
+	[375, 553],
+	[667, 375],
+]) {
+	test(`#423, T-16: the dates stay when the last row is scrolled to or selected (${width} x ${height})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.scrollRows(5000);
+		expect(await tracker.scrolledRows()).toBeGreaterThan(100);
+		await tracker.expectDatesAtTop();
+		await tracker.selectToday("calves");
+		await tracker.expectSelectedInView();
+		await tracker.expectDatesAtTop();
+	});
+}
+
 test("T-3, T-4: the target column's width correction doesn't stop a scroll in progress", async ({
 	page,
 }) => {

@@ -191,6 +191,27 @@ describe("Account page", () => {
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 	});
 
+	it.each([
+		["Log in", "sign-in", ["Email", "Password"]],
+		["Create account", "sign-up", ["Name", "Email", "Password"]],
+	])("#423: Enter in any field of %s sends the form, once", async (button, path, labels) => {
+		let sent = 0;
+		server.use(
+			http.post(`*/api/auth/${path}/email`, () => {
+				sent++;
+				return HttpResponse.json({ message: "Not now" }, { status: 401 });
+			})
+		);
+		await renderAt(Account, { url: "/account" });
+		await userEvent.click(screen.getByRole("button", { name: button }));
+		for (const [index, label] of labels.entries()) {
+			await userEvent.type(screen.getByLabelText(label), "a{Enter}");
+			await waitFor(() => expect(sent).toBe(index + 1));
+			await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
+		}
+		expect(sent).toBe(labels.length);
+	});
+
 	it("after a successful login the form closes, the user is welcomed and the account mode is set", async () => {
 		server.use(
 			http.post("*/api/auth/sign-in/email", () =>

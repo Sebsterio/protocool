@@ -49,13 +49,18 @@ export const replaceTarget = (targets: Target[], targetId: string, replacement: 
 
 /**
  * Inserts a copy before the original. The copy is a new target (new id), so it has its own history. Its name is cut so
- * that name + " (copy)" fits the schema; at the target limit nothing is added.
+ * that name + " (copy)" fits the schema, or " (copy 2)" and so on when that name is taken (P-25); at the target limit
+ * nothing is added.
  */
 export function duplicateTarget(targets: Target[], targetId: string): Target[] {
 	const index = targets.findIndex((f) => f.id === targetId);
 	const original = targets[index];
 	if (!original || targets.length >= MAX_TARGETS) return [...targets];
-	const name = truncate(original.name, MAX_TARGET_NAME - COPY_SUFFIX.length) + COPY_SUFFIX;
+	const taken = new Set(targets.map((t) => t.name.trim()));
+	const nameWith = (suffix: string) =>
+		truncate(original.name, MAX_TARGET_NAME - suffix.length) + suffix;
+	let name = nameWith(COPY_SUFFIX);
+	for (let n = 2; taken.has(name.trim()); n++) name = nameWith(` (copy ${n})`);
 	const copy: Target = { ...original, id: crypto.randomUUID(), name };
 	return [...targets.slice(0, index), copy, ...targets.slice(index)];
 }
