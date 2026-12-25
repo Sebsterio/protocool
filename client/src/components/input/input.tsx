@@ -35,6 +35,8 @@ export interface InputProps {
 	emptyIsZero?: boolean;
 	/** Which on-screen keyboard the box opens; "none" for none. */
 	inputMode?: "none" | "numeric";
+	/** A new value replaces the input's element. The typed text stays. */
+	elementKey?: number;
 	placeholder?: string;
 	/** What the browser can fill in: a token of the HTML autocomplete attribute. */
 	autoComplete?: string;
@@ -173,7 +175,7 @@ export const Input = (props: InputProps) => {
 						))}
 				</select>
 			) : (
-				<input {...attributes} />
+				<input key={props.elementKey} {...attributes} />
 			)}
 		</div>
 	);
