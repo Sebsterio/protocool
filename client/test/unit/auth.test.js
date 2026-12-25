@@ -1,10 +1,12 @@
 import {
 	KEEP_SESSION_MS,
+	changePassword,
 	deleteAccount,
 	getSession,
 	keepSession,
 	signIn,
 	signOut,
+	signOutElsewhere,
 	signUp,
 } from "@/api/auth";
 import { ApiError, isApiError } from "@/api/call";
@@ -245,5 +247,19 @@ describe("auth wrapper", () => {
 		expect(err.status).toBe(500);
 		expect(err.body.error.code).toBe("internal");
 		expect(typeof err.message).toBe("string");
+	});
+});
+
+describe("requests for the account", () => {
+	it.each([
+		["sign-out", () => signOut("u1")],
+		["delete-user", () => deleteAccount("pw", "u1")],
+		["change-password", () => changePassword({ password: "a", newPassword: "b" }, "u1")],
+		["revoke-other-sessions", () => signOutElsewhere("u1")],
+	])("#423: %s ends after 30 seconds without an answer", async (_path, send) => {
+		const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+		await expect(send()).rejects.toThrow();
+		expect(timeout).toHaveBeenCalledWith(30_000);
+		timeout.mockRestore();
 	});
 });
