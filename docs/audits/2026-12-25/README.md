@@ -8,11 +8,13 @@ The audit found 73 problems: 2 high, 23 medium and 48 low. It changed no code. N
 another's data, and about 540 random multi-device sync runs all ended with the same data everywhere.
 
 ## What came of it
-Everything below was written before the fixes and stays as it was. The fixes are in
+The findings describe the code before the fixes. The fixes are in
 [#423](https://github.com/Sebsterio/protocool/issues/423), and went live on the same day. What isn't fixed:
+- **Only slowed down:** using up the database's weekly transfer by reading the public library (part of B2-01). Smaller
+  pages and a limit per address make it take much longer, but don't rule it out. To be decided in M7 (#31).
 - **Has an issue of its own:** B1-02 (#437), B1-03 (#438), B1-04 (#439), B3-06 (#440), B4-05 (#441), the rest of B6-07
   (#442), the rest of B7-08 (#443), B8-07 and the rest of B10-09 (#444).
-- **Belongs to M7 (#31):** the privacy policy (B2-04) and password reset (B2-05).
+- **Belongs to M7 (#31):** the privacy policy (B2-04), password reset (B2-05) and one version number for all packages (B10-10).
 - **Left as it is:** B10-06 and B10-07.
 
 Sebastian's decisions: a guest's edited starter protocol is kept beside the account's; number boxes take whole numbers

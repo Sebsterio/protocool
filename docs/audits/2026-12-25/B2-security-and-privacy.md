@@ -7,6 +7,7 @@ the server), what users can do to protect an account (almost nothing after sign-
 Nothing here is high severity.
 
 The details of B2-01, B2-03 and B2-08 were added on 25 December, once the release with their fixes (#431) was live.
+Of B2-01, the use of the database's transfer is slowed down, not ruled out ([README](README.md#what-came-of-it)).
 
 ## Findings
 

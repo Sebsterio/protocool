@@ -48,7 +48,7 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   the bundle size ([ADR 0031](decisions/0031-performance-no-ssr.md)).
 
 ## M6a: UX, design and accessibility (outline)
-Epic: #322. Split into sub-epics, worked on in order (user, 2026-12-24). M6a3a and M6a4 are open.
+Epic: #322. Split into sub-epics, worked on in order (user, 2026-12-24).
 - **M6a1: Tracker overhaul** (#360): cell heights, a selected cell and the quick bar ([spec](spec/tracker.md)).
 - **M6a1a: Tracker interactions and quick actions** (#367): presses the user can set, and more quick actions. Built after
   M6a1.
