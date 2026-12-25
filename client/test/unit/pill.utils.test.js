@@ -4,6 +4,7 @@ import {
 	cellName,
 	getIntensity,
 	getRecoveryLevelStyles,
+	isSamePill,
 	linesStateOf,
 } from "@/containers/tracker/components/pill/pill.utils";
 
@@ -66,5 +67,51 @@ describe("pill.utils", () => {
 				"--background-pos-x-multiplier": 3,
 			}
 		);
+	});
+});
+
+describe("isSamePill", () => {
+	const press = () => {};
+	const props = () => ({
+		date: "2026-12-10",
+		pressCell: press,
+		isSelected: false,
+		lineCount: 2,
+		entry: {
+			date: "2026-12-10",
+			targetId: "arms",
+			level: { levelId: "a", intensity: 2, recovery: 3, done: true },
+			details: [{ done: true, values: { sets: 3 } }],
+			notes: "note",
+		},
+		recoveryLevel: { today: 1, initial: 2, done: true, afterLevel: false },
+	});
+	const { entry, recoveryLevel } = props();
+
+	it("#153: new objects with the same contents don't draw a cell again", () => {
+		expect(isSamePill(props(), props())).toBe(true);
+		const empty = { ...props(), entry: undefined, recoveryLevel: null };
+		expect(isSamePill(empty, { ...empty })).toBe(true);
+	});
+
+	it.each([
+		["the date", { date: "2026-12-11" }],
+		["a press's function", { pressCell: () => {} }],
+		["the selection", { isSelected: true }],
+		["the room for lines", { lineCount: 1 }],
+		["a prop that wasn't there", { isDisabled: true }],
+		["no entry", { entry: undefined }],
+		["the note", { entry: { ...entry, notes: undefined } }],
+		["the level's state", { entry: { ...entry, level: { ...entry.level, done: false } } }],
+		["no level", { entry: { ...entry, level: null } }],
+		["a line's value", { entry: { ...entry, details: [{ done: true, values: { sets: 4 } }] } }],
+		["a line's state", { entry: { ...entry, details: [{ done: false, values: { sets: 3 } }] } }],
+		["no tail", { recoveryLevel: null }],
+		["the tail's days", { recoveryLevel: { ...recoveryLevel, today: 2 } }],
+		["the tail's length", { recoveryLevel: { ...recoveryLevel, initial: 3 } }],
+		["the tail's state", { recoveryLevel: { ...recoveryLevel, done: false } }],
+		["the tail's start", { recoveryLevel: { ...recoveryLevel, afterLevel: true } }],
+	])("#153: %s draws it again", (_, change) => {
+		expect(isSamePill(props(), { ...props(), ...change })).toBe(false);
 	});
 });

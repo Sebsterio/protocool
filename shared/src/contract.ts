@@ -2,7 +2,7 @@
 // request schemas (params, query, body) and the success response. The server's route() and the client's call() read the
 // same object, so a request and its handler can't drift apart.
 // Approved on #93 (2026-12-04).
-import { z } from "zod";
+import { z } from "./zod.ts";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

@@ -3,10 +3,9 @@
 // programs-list endpoints were retired in M4 step 11.
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
-import { z } from "zod";
-
 import { LIBRARY_PAGE, Uuid, endpoint } from "./contract.ts";
 import { ProtocolData, PublicProtocol } from "./sync.ts";
+import { z } from "./zod.ts";
 
 export const health = endpoint({
 	method: "GET",

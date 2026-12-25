@@ -8,6 +8,7 @@
 	overflow: hidden;
 	display: flex;
 	flex-flow: column nowrap;
+	position: relative;
 
 	main {
 		flex: 1 1 0;
@@ -18,5 +19,16 @@
 		&:focus {
 			outline: none;
 		}
+	}
+}
+
+// Until the header appears there is only the spinner. Without a height, `main` doesn't jump down then, and can still take
+// the focus.
+.app > [data-page]:empty ~ main:has(> [role="status"]:only-child) {
+	flex: none;
+	position: static; // the spinner fills .app instead
+
+	[role="status"] {
+		pointer-events: none; // the update bar can be under it
 	}
 }

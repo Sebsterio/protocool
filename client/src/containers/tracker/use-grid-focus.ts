@@ -1,5 +1,5 @@
 import type { CellRef } from "@/contexts/modal";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 
 import { arrowStep } from "@/utils/arrow-keys";
@@ -65,11 +65,12 @@ export const useGridFocus = ({
 		if (pending.current) focusCell(pending.current);
 	});
 
-	const onCellFocus = (cell: CellRef) => {
+	// The same function each time, for the memoised cells
+	const onCellFocus = useCallback((cell: CellRef) => {
 		pending.current = null;
 		setLastCell(cell);
 		setHasFocus(true);
-	};
+	}, []);
 
 	const onFocus = (e: FocusEvent<HTMLElement>) => {
 		// The table takes the focus when the cell that had it is no longer drawn

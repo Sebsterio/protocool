@@ -1,9 +1,8 @@
 // The sync wire format (ADR 0020, addendum of 2026-12-04): one endpoint, POST /api/sync, that pushes the client's
 // outbox and pulls everything after its cursor. Step 9 builds the server side and step 10 the client.
 // Approved on #93 (2026-12-04). Steps 9 and 10 build on it.
-import { z } from "zod";
-
 import { Uuid, endpoint } from "./contract.ts";
+import { z } from "./zod.ts";
 
 // ------------------------------------------------------------------------------------------------------------------
 // Hybrid logical clock stamp

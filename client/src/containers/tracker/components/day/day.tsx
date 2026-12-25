@@ -2,6 +2,7 @@ import type { CellRef } from "@/contexts/modal";
 import { getRecoveryLevel, recoveryTailDays } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
+import { memo } from "react";
 
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
@@ -86,4 +87,5 @@ const Day = ({
 	);
 };
 
-export default Day;
+// Scrolling renders the page for each column that passes the middle, mostly with the same props for each day (#153)
+export default memo(Day);
