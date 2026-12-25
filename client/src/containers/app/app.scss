@@ -22,10 +22,11 @@
 	}
 }
 
-// Until the header appears there is only the spinner. Without a box, `main` doesn't jump down then. Later it needs the
-// box, to be able to take the focus.
+// Until the header appears there is only the spinner. Without a height, `main` doesn't jump down then, and can still take
+// the focus.
 .app > [data-page]:empty ~ main:has(> [role="status"]:only-child) {
-	display: contents;
+	flex: none;
+	position: static; // the spinner fills .app instead
 
 	[role="status"] {
 		pointer-events: none; // the update bar can be under it

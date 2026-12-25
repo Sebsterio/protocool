@@ -252,7 +252,7 @@ test("T-10, D-1, D-3: log, edit and duplicate by keyboard, returning to the righ
 	await expect(today).toBeFocused();
 });
 
-test("#428: a page opened by keyboard has the focus once it has loaded", async ({ page }) => {
+test("#153: a page opened by keyboard has the focus once it has loaded", async ({ page }) => {
 	const account = new AccountPage(page);
 	const app = new App(page);
 	const protocols = new ProtocolsPage(page);
