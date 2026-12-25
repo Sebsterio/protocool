@@ -186,9 +186,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
   [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names are derived*) Classic will be retired soon: it
   stays only to keep the design system open to several skins, and is no longer tested on its own (user, 2026-12-25).
-  Skins for the rest of the app are *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*. When the default of a device setting (A-13)
-  changes, a device that has saved any setting keeps all the values stored with it, also those that the user never
-  chose. *(derived)*
+  Skins for the rest of the app are *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*. When the
+  default of a device setting (A-13) changes, a device that has saved any setting keeps all the values stored with it,
+  also those that the user never chose. *(derived)*
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
   choice to Claude, 2026-12-24)*
 - **A-26** Settings offers the **target icons** as a choice of **Male** or **Female**. It changes the icons of all targets
