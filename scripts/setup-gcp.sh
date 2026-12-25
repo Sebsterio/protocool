@@ -223,7 +223,7 @@ is_current() { # image, hash of backup/
 	[ -z "${REBUILD_BACKUP:-}" ] || return 1
 	[[ $1 != *-"$2" ]] || return 0
 	[[ $1 =~ :([0-9]{8}-[0-9]{6})$ ]] || return 1
-	git -C "$BACKUP" diff --quiet HEAD -- . || return 1
+	changed=$(git -C "$BACKUP" status --porcelain -- .) && [ -z "$changed" ] || return 1
 	changed=$(TZ=UTC git -C "$BACKUP" log -1 --date=format-local:%Y%m%d-%H%M%S --format=%cd -- .) || return 1
 	[[ -n $changed && ${BASH_REMATCH[1]} > $changed ]]
 }
@@ -239,7 +239,7 @@ create_backup() { # project
 	images=$(query gcloud run jobs list --project="$1" --region="$REGION" \
 		--format="value(metadata.name,spec.template.spec.template.spec.containers[0].image)")
 	image=$(awk -v job="$job" '$1 == job { print $2 }' <<<"$images")
-	hash=$(cat "$BACKUP"/* | sha256sum | cut -c1-12)
+	hash=$(find "$BACKUP" -type f -print0 | LC_ALL=C sort -z | xargs -0 cat | sha256sum | cut -c1-12)
 	# The build downloads its base from Docker Hub, which can take an hour in Cloud Shell
 	if [ -n "$image" ] && is_current "$image" "$hash"; then
 		echo "The image is current: $image"
