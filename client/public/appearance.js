@@ -12,7 +12,7 @@
 	const { theme, colorMode, trackerSkin } = stored ?? {};
 	root.dataset.theme = ["sky", "mint", "ember"].includes(theme) ? theme : "sky";
 	root.dataset.mode = ["system", "light", "dark"].includes(colorMode) ? colorMode : "system";
-	root.dataset.trackerSkin = trackerSkin === "vivid" ? "vivid" : "classic";
+	root.dataset.trackerSkin = trackerSkin === "classic" ? "classic" : "vivid";
 
 	// The browser bar's colour. The first frame comes after the stylesheet has loaded
 	requestAnimationFrame(() => {

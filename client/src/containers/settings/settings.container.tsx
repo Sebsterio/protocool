@@ -27,7 +27,8 @@ export const Settings = () => {
 	const scaleText = trackerScale + "%";
 	return (
 		<div className="settings">
-			<div>
+			<section className="settings__section" aria-labelledby="settings-appearance">
+				<h3 id="settings-appearance">Appearance</h3>
 				<Picker
 					legend="Theme"
 					options={THEMES}
@@ -61,8 +62,6 @@ export const Settings = () => {
 					onChange={(targetIcons) => saveAppearance({ targetIcons })}
 					label={(id) => iconSetNames[id]}
 				/>
-			</div>
-			<div>
 				<div className="settings-size">
 					<label htmlFor="tracker-scale">Tracker scale</label>
 					<span>{scaleText}</span>
@@ -86,8 +85,8 @@ export const Settings = () => {
 					onChange={(cellHeight) => saveAppearance({ cellHeight })}
 					label={(lines) => (lines === 1 ? "1 line" : `${lines} lines`)}
 				/>
-				<PressSettings />
-			</div>
+			</section>
+			<PressSettings />
 		</div>
 	);
 };

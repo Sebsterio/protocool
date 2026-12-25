@@ -73,8 +73,8 @@ function PressSelect<T extends SecondPressFunction>({
 export const PressSettings = () => {
 	const { secondPress, longPress, longPressSelected } = useAppearance();
 	return (
-		<fieldset className="press-settings">
-			<legend>Presses in the Tracker</legend>
+		<section className="settings__section press-settings" aria-labelledby="settings-presses">
+			<h3 id="settings-presses">Tracker presses</h3>
 			<PressSelect
 				label="Press on the selected cell"
 				options={SECOND_PRESS_FUNCTIONS}
@@ -94,6 +94,6 @@ export const PressSettings = () => {
 				onChange={(longPressSelected) => saveAppearance({ longPressSelected })}
 			/>
 			<p>On a keyboard, Shift+Enter is a long press.</p>
-		</fieldset>
+		</section>
 	);
 };
