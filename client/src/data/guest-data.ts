@@ -4,7 +4,7 @@
 //     becomes a protocol of its own when they have changed it, or when entries of theirs wouldn't show without it.
 //   - A target that both have, also an archived one. The guest's entries join the account's target only when they mean
 //     the same there (`fits`).
-//   - A guest's deletions. They were about the guest's data, and the account's under the same id isn't theirs to delete.
+//   - Deletions. They were about the data of the side that made them, and the other's under the same id isn't theirs.
 // To know what the account has, the first sync reads all of it before it sends or stores anything (`isJoining`).
 import {
 	DATA_LIMITS,
@@ -184,6 +184,13 @@ export async function settleGuestDataIn(database: AppDatabase, account: PulledCh
 			await moveEntries(database, own, newId);
 		}
 		await forget(database, "archivedTarget", id);
+	}
+
+	// The account's deletions were about its own entries: a newer stamp keeps the guest's
+	for (const { type, id, deleted } of account) {
+		if (type !== "entry" || !deleted) continue;
+		const own = (await database.entries.get(id))?.data;
+		if (own) await putEntry(database, own.date, own.targetId, own);
 	}
 
 	// The guest's choice meant their version of it: the account keeps its own choice
