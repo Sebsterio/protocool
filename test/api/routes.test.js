@@ -13,15 +13,17 @@ const COVERED = [
 	"ALL /api/auth/sign-out",
 	"ALL /api/auth/get-session",
 	"ALL /api/auth/delete-user",
+	"ALL /api/auth/change-password",
+	"ALL /api/auth/revoke-other-sessions",
 	"POST /api/sync", // sync.test.js
 	"GET /api/library", // library.test.js
 	"POST /api/library",
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 4 contract endpoints (health, sync, library) and Better Auth's 5 paths", () => {
+	it("has exactly the 4 contract endpoints (health, sync, library) and Better Auth's 7 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(9);
+		expect(routes).toHaveLength(11);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

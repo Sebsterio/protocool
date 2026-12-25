@@ -239,6 +239,96 @@ describe("Log out, an entry that is being edited", () => {
 	});
 });
 
+describe("Log out, while it runs", () => {
+	it("#423: a second press doesn't start another one", async () => {
+		await signedInAccountPage();
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true); // the unsent changes may go
+		const answer = Promise.withResolvers();
+		const seen = record();
+		server.use(
+			http.post("*/api/auth/sign-out", async () => {
+				await answer.promise;
+				return HttpResponse.json({ success: true });
+			})
+		);
+		await logOut();
+		await waitFor(() => expect(seen).toContain("POST /api/auth/sign-out"));
+		expect(screen.getByRole("button", { name: "Log out" })).toHaveAttribute(
+			"aria-disabled",
+			"true"
+		);
+		await logOut();
+		answer.resolve();
+		await waitFor(async () => expect(await getMode()).toBeUndefined());
+		expect(seen.filter((r) => r === "POST /api/auth/sign-out")).toHaveLength(1);
+	});
+});
+
+describe("Change password, and Log out other devices", () => {
+	const PATH = "*/api/auth/change-password";
+	const fillIn = async () => {
+		await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+		await userEvent.type(screen.getByLabelText("Old password"), "old-pw-1");
+		await userEvent.type(screen.getByLabelText("New password"), "new-pw-22");
+		await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+	};
+
+	it("#423: sends both passwords for this account, ends the other sessions, and says so", async () => {
+		await signedInAccountPage();
+		const sent = Promise.withResolvers();
+		server.use(
+			http.post(PATH, async ({ request }) => {
+				sent.resolve([request.headers.get(ACCOUNT_HEADER), await request.json()]);
+				return HttpResponse.json({ token: "t2", user });
+			})
+		);
+		await fillIn();
+		expect(await sent.promise).toEqual([
+			"u1",
+			{ currentPassword: "old-pw-1", newPassword: "new-pw-22", revokeOtherSessions: true },
+		]);
+		expect(await screen.findByText(/Your password is changed/)).toBeVisible();
+		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+	});
+
+	it("#423: a refusal shows the reason and keeps the form", async () => {
+		await signedInAccountPage();
+		server.use(
+			http.post(PATH, () => HttpResponse.json({ message: "Invalid password" }, { status: 400 }))
+		);
+		await fillIn();
+		expect(await screen.findByText("Invalid password")).toBeVisible();
+		expect(screen.getByLabelText("New password")).toHaveValue("new-pw-22");
+	});
+
+	it("#423: a session that has ended meanwhile ends here too, and the data stays", async () => {
+		await signedInAccountPage();
+		await userData();
+		server.use(
+			http.post(PATH, () => HttpResponse.json({ message: "Unauthorized" }, { status: 401 }))
+		);
+		await fillIn();
+		expect(await screen.findByText(/You're signed out/)).toBeVisible();
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+		expect(await db.protocols.get(P1)).toBeDefined();
+	});
+
+	it("#423: Log out other devices ends the other sessions and stays logged in", async () => {
+		await signedInAccountPage();
+		const account = Promise.withResolvers();
+		server.use(
+			http.post("*/api/auth/revoke-other-sessions", ({ request }) => {
+				account.resolve(request.headers.get(ACCOUNT_HEADER));
+				return HttpResponse.json({ status: true });
+			})
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Log out other devices" }));
+		expect(await account.promise).toBe("u1");
+		expect(await screen.findByText(/You're logged out on all other devices/)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
+	});
+});
+
 describe("Log out, rejected changes", () => {
 	it("counts the changes the server refused among the unsent ones in the warning", async () => {
 		await signedInAccountPage();

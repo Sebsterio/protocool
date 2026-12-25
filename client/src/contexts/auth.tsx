@@ -52,6 +52,10 @@ interface AuthValue {
 	/** "Leave guest mode" (A-9). Ends a session that went on meanwhile, which would open the account at the next start.
 	 * `device` is what it held when the user was asked. Throws when nothing was deleted. */
 	leaveGuest: (device: Device) => Promise<void>;
+	/** Sets a new password, which logs the user out on all other devices. */
+	changePassword: (passwords: { password: string; newPassword: string }) => Promise<void>;
+	/** Logs the user out on all other devices. Those keep their copy of the data until it is cleared there. */
+	signOutElsewhere: () => Promise<void>;
 	/** Rejects with an error that says so when the account is, or may be, deleted but the device still holds its data. */
 	deleteAccount: (password: string) => Promise<void>;
 	/** "Clear this device": deletes the data of an account whose session has ended. `device` is what it held when the user
@@ -580,6 +584,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[clearEndedAlerts, dropUser, forAccount, refresh]
 	);
 
+	/** Runs it for the signed-in user. A session that has ended meanwhile, on another device for example, ends here too. */
+	const withSession = useCallback(
+		(request: (userId: string) => Promise<void>) =>
+			forAccount(async (id) => {
+				try {
+					await request(id);
+				} catch (error) {
+					if (!isApiError(error) || error.status !== 401) throw error;
+					dropUser(id);
+					throw new Error(SIGNED_OUT, { cause: error });
+				}
+			}),
+		[dropUser, forAccount]
+	);
+	const changePassword = useCallback<AuthValue["changePassword"]>(
+		(passwords) => withSession((id) => authApi.changePassword(passwords, id)),
+		[withSession]
+	);
+	const signOutElsewhere = useCallback(() => withSession(authApi.signOutElsewhere), [withSession]);
+
 	const leaveGuest = useCallback(
 		async (device: Device) => {
 			// Guests can be offline for long, so without an answer it goes on
@@ -629,6 +653,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signOut,
 			continueAsGuest,
 			leaveGuest,
+			changePassword,
+			signOutElsewhere,
 			deleteAccount,
 			clearDevice,
 		}),
@@ -643,6 +669,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signOut,
 			continueAsGuest,
 			leaveGuest,
+			changePassword,
+			signOutElsewhere,
 			deleteAccount,
 			clearDevice,
 		]

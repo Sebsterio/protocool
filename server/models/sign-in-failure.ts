@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const DAY_SECONDS = 24 * 60 * 60;
 
 // The wrong passwords in a row for one email address, whether it has an account or not, or for one account: from its known
-// browsers, or to delete it (sign-in-limit.ts). `_id` is a hash of which: unique also without an index of ours, which the
+// browsers, or with a session (sign-in-limit.ts). `_id` is a hash of which: unique also without an index of ours, which the
 // limit relies on. A day after the last one they are forgotten.
 const schema = new mongoose.Schema(
 	{

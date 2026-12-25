@@ -15,7 +15,10 @@ interface AccountPageProps {
 	canClearDevice: boolean;
 	/** The browser offers to install the app. */
 	canInstall: boolean;
+	/** A log out is under way. */
+	isPending: boolean;
 	logout: () => void;
+	logoutElsewhere: () => void;
 	skipAuth: () => void;
 	leaveGuest: () => void;
 	clearDevice: () => void;
@@ -26,8 +29,7 @@ interface AccountPageProps {
 const FORM_TITLES: Record<AuthFormMode, string> = {
 	login: "Log in",
 	register: "Create account",
-	connect: "Connect with PT",
-	update: "Manage account",
+	password: "Change password",
 	remove: "Delete account",
 };
 
@@ -50,7 +52,9 @@ const AccountPage = ({
 	hasOwner,
 	canClearDevice,
 	canInstall,
+	isPending,
 	logout,
+	logoutElsewhere,
 	skipAuth,
 	leaveGuest,
 	clearDevice,
@@ -77,9 +81,10 @@ const AccountPage = ({
 		setOpened(null);
 	};
 
-	// A sign-in has ended, maybe without a user (#348). The user can have opened a form of their account since, and
-	// that one stays (#321)
-	const closeSignedOutForm = () => setOpened((now) => (now?.userId ? now : null));
+	// The form's action has succeeded. A sign-in can have ended without a user (#348), or after the user has opened a form
+	// of their account, and that one stays (#321)
+	const closeDoneForm = (done: AuthFormMode) =>
+		setOpened((now) => (now?.userId && now.mode !== done ? now : null));
 
 	const installButton = canInstall && <Button text="Install" handler={install} />;
 
@@ -87,13 +92,13 @@ const AccountPage = ({
 		<Page>
 			<PageTitle text={form ? FORM_TITLES[form] : "Account"} />
 			{form ? (
-				<AuthForm mode={form} goBack={closeForm} onDone={closeSignedOutForm} />
+				<AuthForm mode={form} goBack={closeForm} onDone={() => closeDoneForm(form)} />
 			) : user ? (
 				<Stack compact>
 					<Heading text={`Welcome, ${user.name}`} />
-					<Button text="Log out" handler={logout} />
-					<Button text="Connect with PT" handler={() => openForm("connect")} />
-					<Button text="Manage account" handler={() => openForm("update")} />
+					<Button text="Log out" busy={isPending} handler={logout} />
+					<Button text="Log out other devices" busy={isPending} handler={logoutElsewhere} />
+					<Button text="Change password" handler={() => openForm("password")} />
 					<Button text="Delete account" handler={() => openForm("remove")} />
 					{installButton}
 				</Stack>

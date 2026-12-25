@@ -1,5 +1,5 @@
-// The limit on attempts with a password: per email address at sign-in, and per account for its known browsers and for its
-// deletion (ADR 0024 has the limits per IP address). After some wrong passwords in a row, each further attempt has to
+// The limit on attempts with a password: per email address at sign-in, and per account for its known browsers and for what
+// a session can do with the password (ADR 0024 has the limits per IP address). After some wrong passwords in a row, each further attempt has to
 // wait, longer each time, up to a minute.
 //
 // The delay alone would let a stranger keep the owner waiting. So a browser that has signed in to the account gets a cookie,
@@ -14,20 +14,22 @@ import SignInFailure from "./models/sign-in-failure.ts";
 const DUPLICATE_KEY = 11000;
 
 export const MAX_EMAIL_LENGTH = 254; // the longest that mail can be sent to (RFC 5321)
-export const MAX_PASSWORD_LENGTH = 128; // Better Auth's
+const MAX_PASSWORD_LENGTH = 128; // Better Auth's
 
 /** The cookie of a browser that has signed in: the account's id, signed. Signing out leaves it. */
 export const KNOWN_BROWSER_COOKIE = "protocool.known-browser";
 export const KNOWN_BROWSER_SECONDS = 400 * 24 * 60 * 60; // the longest that browsers keep one
+
+/** A password that Better Auth compares; it refuses others without a look. */
+export const isCheckable = (password: unknown): password is string =>
+	typeof password === "string" && password.length > 0 && password.length <= MAX_PASSWORD_LENGTH;
 
 /** An attempt that Better Auth will check. What it refuses unchecked isn't counted, so it leaves no record. */
 export const isAttempt = (email: unknown, password: unknown): email is string =>
 	typeof email === "string" &&
 	email.length <= MAX_EMAIL_LENGTH &&
 	/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-	typeof password === "string" &&
-	password.length > 0 &&
-	password.length <= MAX_PASSWORD_LENGTH;
+	isCheckable(password);
 
 /** The prefix keeps these apart from the signatures of cookies, which use the same secret. */
 const hash = (secret: string, ...parts: string[]) =>
@@ -41,8 +43,8 @@ export const attemptKeys = (secret: string) => ({
 	address: (email: string) => hash(secret, "address", email.toLowerCase()),
 	/** All the browsers that have signed in to this account: one count, so more cookies give no more attempts. */
 	knownBrowser: (userId: string) => hash(secret, "known", userId),
-	/** The deletion of the account, which needs a session. */
-	deletion: (userId: string) => hash(secret, "deletion", userId),
+	/** What needs a session and the password too: a new password, and the deletion of the account. */
+	withSession: (userId: string) => hash(secret, "deletion", userId),
 });
 
 /**

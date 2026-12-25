@@ -176,3 +176,28 @@ export async function keepSession(): Promise<void> {
 export async function deleteAccount(password: string, userId: string): Promise<void> {
 	unwrap(await authClient.deleteUser({ password, fetchOptions: meantFor(userId) }));
 }
+
+/**
+ * Sets a new password and logs the user out everywhere else. The server replaces this browser's session too, so it is a
+ * new start like a sign-in: the answer to a lookup with the old one could delete the new cookie.
+ */
+export async function changePassword(
+	{ password, newPassword }: { password: string; newPassword: string },
+	userId: string
+): Promise<void> {
+	await startSession(async () =>
+		unwrap(
+			await authClient.changePassword({
+				currentPassword: password,
+				newPassword,
+				revokeOtherSessions: true,
+				fetchOptions: meantFor(userId),
+			})
+		)
+	);
+}
+
+/** Ends the user's sessions on every other device and browser. */
+export async function signOutElsewhere(userId: string): Promise<void> {
+	unwrap(await authClient.revokeOtherSessions({ fetchOptions: meantFor(userId) }));
+}

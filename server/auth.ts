@@ -21,11 +21,11 @@ import {
 	KNOWN_BROWSER_COOKIE,
 	KNOWN_BROWSER_SECONDS,
 	MAX_EMAIL_LENGTH,
-	MAX_PASSWORD_LENGTH,
 	attemptKeys,
 	countAttempt,
 	forgetAttempts,
 	isAttempt,
+	isCheckable,
 } from "./sign-in-limit.ts";
 
 /**
@@ -45,6 +45,8 @@ export const AUTH_PATHS = [
 	"/sign-out",
 	"/get-session",
 	"/delete-user",
+	"/change-password",
+	"/revoke-other-sessions",
 ] as const;
 
 /** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
@@ -54,6 +56,8 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 	"/sign-out": "POST",
 	"/get-session": "GET",
 	"/delete-user": "POST",
+	"/change-password": "POST",
+	"/revoke-other-sessions": "POST",
 };
 
 /**
@@ -64,14 +68,15 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn the text around";
 const DisplayName = cleanString().max(100).refine(isReadableName);
 
+const EASY_PASSWORD = "That password is too easy to guess. Please choose another one.";
+
 /** What our own rules refuse in a sign-up, beyond Better Auth's. */
 function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
 	if (image !== undefined) return "An account has no image";
 	if (typeof email !== "string" || typeof password !== "string") return undefined; // Better Auth refuses these
 	if (email.length > MAX_EMAIL_LENGTH)
 		return `The email address can be up to ${MAX_EMAIL_LENGTH} characters`;
-	if (isCommonPassword(password, email))
-		return "That password is too easy to guess. Please choose another one.";
+	if (isCommonPassword(password, email)) return EASY_PASSWORD;
 	return undefined;
 }
 
@@ -104,7 +109,12 @@ export interface AuthOptions {
 }
 
 /** The Better Auth endpoints that act on the session's account, so the request must name it (ACCOUNT_HEADER). */
-const ACCOUNT_BOUND_PATHS = ["/sign-out", "/delete-user"];
+const ACCOUNT_BOUND_PATHS = [
+	"/sign-out",
+	"/delete-user",
+	"/change-password",
+	"/revoke-other-sessions",
+];
 
 /**
  * Compares the account a request is meant for (ACCOUNT_HEADER) with the session's user (#222). Returns the refusal, or
@@ -163,7 +173,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					logger.info({ userId: user.id }, "Account deleted");
 					forgetFirstPages();
 					const { id, email } = user;
-					const gone = [keys.address(email), keys.knownBrowser(id), keys.deletion(id)];
+					const gone = [keys.address(email), keys.knownBrowser(id), keys.withSession(id)];
 					await forgetAttempts(...gone).catch(logForgetting);
 				},
 			},
@@ -173,9 +183,12 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			enabled: true,
 			// In MongoDB, so the limits hold across instances and restarts (ADR 0024).
 			storage: "database",
-			// Better Auth's defaults limit sign-in and sign-up to 3 per 10 s; deletion checks a password too, so it gets the
-			// same limit (the default for other paths is 100 per 10 s).
-			customRules: { "/delete-user": { window: 10, max: 3 } },
+			// Better Auth's defaults limit sign-in and sign-up to 3 per 10 s; deletion and a new password check one too, so
+			// they get the same limit (the default for other paths is 100 per 10 s).
+			customRules: {
+				"/delete-user": { window: 10, max: 3 },
+				"/change-password": { window: 10, max: 3 },
+			},
 		},
 		advanced: {
 			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
@@ -222,16 +235,16 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Too many attempts for this account. Please try again in a minute.",
 						});
 				};
-				let sessionUserId: string | undefined;
+				let sessionUser: { id: string; email: string } | undefined;
 				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
 				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
 				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
 					const { authCookies, secret: signedWith, internalAdapter } = ctx.context;
 					const token = await ctx.getSignedCookie(authCookies.sessionToken.name, signedWith);
 					const found = token ? await internalAdapter.findSession(token) : null;
-					if (found && found.session.expiresAt > new Date()) sessionUserId = found.session.userId;
+					if (found && found.session.expiresAt > new Date()) sessionUser = found.user;
 					const problem =
-						sessionUserId && accountProblem(ctx.headers?.get(ACCOUNT_HEADER), sessionUserId);
+						sessionUser && accountProblem(ctx.headers?.get(ACCOUNT_HEADER), sessionUser.id);
 					if (problem)
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
@@ -244,9 +257,15 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Password is required to delete the account",
 						});
 					}
-					// Better Auth refuses a longer one unchecked
-					if (sessionUserId && password.length <= MAX_PASSWORD_LENGTH)
-						await countOrRefuse(keys.deletion(sessionUserId));
+					if (sessionUser && isCheckable(password))
+						await countOrRefuse(keys.withSession(sessionUser.id));
+				}
+				if (ctx.path === "/change-password" && sessionUser) {
+					const { currentPassword, newPassword }: Record<string, unknown> = ctx.body ?? {};
+					if (typeof newPassword === "string" && isCommonPassword(newPassword, sessionUser.email))
+						throw new APIError("BAD_REQUEST", { message: EASY_PASSWORD });
+					if (isCheckable(currentPassword) && isCheckable(newPassword))
+						await countOrRefuse(keys.withSession(sessionUser.id));
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
 				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
@@ -274,6 +293,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				if (ctx.path === "/delete-user")
 					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
 				const user = ctx.context.newSession?.user;
+				if (user && ctx.path === "/change-password")
+					await forgetAttempts(keys.withSession(user.id)).catch(logForgetting);
 				if (!user || !["/sign-in/email", "/sign-up/email"].includes(ctx.path)) return;
 				// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
 				const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
