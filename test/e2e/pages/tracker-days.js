@@ -43,9 +43,8 @@ export class TrackerDays {
 		const tracker = new TrackerPage(this.page);
 		await expect(tracker.quickButton("Edit")).toBeVisible();
 		// A phone has some behind More (Q-6)
-		if (!(await tracker.quickButton(name).count()))
-			await tracker.pressQuick(tracker.quickButton("More"));
-		await tracker.quickButton(name).click();
+		if (await tracker.quickButton(name).count()) await tracker.quickButton(name).click();
+		else await tracker.pressMore(name);
 	}
 
 	/** Opens the Entry modal (Q-12). */
@@ -56,6 +55,9 @@ export class TrackerDays {
 	/** Deletes the cell's entry (Q-12, M-17). */
 	async clear(target, offset) {
 		await this.pressQuick(target, offset, "Clear");
+		// On a phone the bar goes back to its first view, and takes no press right after that
+		await expect(new TrackerPage(this.page).quickButton("Edit")).toBeVisible();
+		await this.page.waitForTimeout(450);
 	}
 
 	// Duplicates the entry of one cell through its modal, and picks another cell as the destination (D-1, D-7)
