@@ -16,6 +16,7 @@ import {
 	Fieldset,
 	Heading,
 	Page,
+	PageTitle,
 	Text,
 	TextArea,
 	TextInput,
@@ -175,6 +176,7 @@ const ProtocolMenu = ({
 
 	return (
 		<Page top>
+			<PageTitle text={`Edit ${saved.name}`} />
 			<Fieldset disabled={isPending}>
 				<div className="protocol-menu__header">
 					<Button iconOnly glyph="back" text="Done" handler={goBack} />
@@ -196,7 +198,7 @@ const ProtocolMenu = ({
 				<div className="protocol-menu__body">
 					<div className="protocol-menu__column">
 						{problem && <Text>{problem}</Text>}
-						<Card>
+						<Card label="Protocol">
 							<TextInput
 								name="name"
 								label="Name"

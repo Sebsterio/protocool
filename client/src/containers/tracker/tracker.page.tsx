@@ -5,6 +5,7 @@ import { DATA_LIMITS } from "@app/shared";
 import type { EntryData } from "@app/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { PageTitle } from "@/components";
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
@@ -140,6 +141,7 @@ const TrackerPage = ({
 
 	return (
 		<>
+			<PageTitle text="Tracker" />
 			{hasTitle && (
 				<TrackerTitle
 					date={dates[middle] ?? today}

@@ -24,6 +24,21 @@ describe("Account page", () => {
 		expect(screen.getByRole("button", { name: "Continue as guest" })).toBeEnabled();
 	});
 
+	it("A-28, #374: the forms have a title, and tell the browser what it can fill in", async () => {
+		await renderAt(Account, { url: "/account" });
+		const fills = (label) => screen.getByLabelText(label).getAttribute("autocomplete");
+
+		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+		expect(globalThis.document.title).toBe("Log in · Protocool");
+		expect(["Email", "Password"].map(fills)).toEqual(["email", "current-password"]);
+
+		await userEvent.click(screen.getByRole("button", { name: "Back" }));
+		expect(globalThis.document.title).toBe("Account · Protocool");
+		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+		expect(globalThis.document.title).toBe("Create account · Protocool");
+		expect(["Name", "Email", "Password"].map(fills)).toEqual(["name", "email", "new-password"]);
+	});
+
 	it("continues as a guest: 'Continue as guest' sets the guest mode", async () => {
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));

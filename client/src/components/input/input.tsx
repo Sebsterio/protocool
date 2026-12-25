@@ -32,6 +32,8 @@ export interface InputProps {
 	/** Which on-screen keyboard the box opens; "none" for none. */
 	inputMode?: "none" | "numeric";
 	placeholder?: string;
+	/** What the browser can fill in: a token of the HTML autocomplete attribute. */
+	autoComplete?: string;
 	disabled?: boolean;
 	checked?: boolean;
 	cols?: number;
@@ -71,6 +73,7 @@ export const Input = (props: InputProps) => {
 			"max",
 			"inputMode",
 			"placeholder",
+			"autoComplete",
 			"disabled",
 			["checked", type === "checkbox"],
 			["type", type !== "textarea"],

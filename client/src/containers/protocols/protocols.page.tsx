@@ -1,7 +1,7 @@
 import type { SavedProtocol } from "@/data/protocols";
 import { useNavigate, useParams } from "react-router";
 
-import { Button, Heading, Page, Stack } from "@/components";
+import { Button, Heading, Page, PageTitle, Stack } from "@/components";
 import NotFound from "@/containers/not-found";
 import { PRIVATE_PROTOCOLS_PATH, PUBLIC_PROTOCOLS_PATH, protocolEditPath } from "@/routes/paths";
 
@@ -32,22 +32,13 @@ const ProtocolsPage = ({ clearError }: { clearError: () => void }) => {
 
 	return (
 		<Page top>
+			<PageTitle text={list === "private" ? "Private protocols" : "Public protocols"} />
 			<Stack compact>
 				<div className="protocols-header">
 					<Heading text="Protocols" />
 					<div className="protocols-header__lists" role="group" aria-label="Lists">
-						<Button
-							text="Private"
-							handler={openPrivateList}
-							active={list === "private"}
-							disabled={list === "private"}
-						/>
-						<Button
-							text="Public"
-							handler={openPublicList}
-							active={list === "public"}
-							disabled={list === "public"}
-						/>
+						<Button text="Private" handler={openPrivateList} pressed={list === "private"} />
+						<Button text="Public" handler={openPublicList} pressed={list === "public"} />
 					</div>
 				</div>
 				{list === "private" ? (

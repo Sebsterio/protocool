@@ -56,6 +56,16 @@ describe("Edit Target modal", () => {
 		await user.keyboard(" ");
 		expect(arms).toHaveAttribute("aria-pressed", "true");
 	});
+
+	it("#374: a screen reader hears which tab is open", async () => {
+		await renderMenu();
+		const pressed = () =>
+			screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+		expect(pressed()).toEqual(["Description"]);
+		await userEvent.click(screen.getByRole("button", { name: "Levels" }));
+		expect(pressed()).toEqual(["Levels"]);
+	});
+
 	it("P-26, A-26: the Icon tab shows the set that Settings chose", async () => {
 		onTestFinished(() => act(() => saveAppearance({ targetIcons: "male" })));
 		await renderMenu();

@@ -17,12 +17,12 @@ export class ProtocolsPage {
 
 	async openPrivate() {
 		await this.privateTab.click();
-		await expect(this.privateTab).toBeDisabled();
+		await expect(this.privateTab).toHaveAttribute("aria-pressed", "true");
 	}
 
 	async openPublic() {
 		await this.publicTab.click();
-		await expect(this.publicTab).toBeDisabled();
+		await expect(this.publicTab).toHaveAttribute("aria-pressed", "true");
 	}
 
 	// A list row: the card holding the protocol name text (and its buttons)
@@ -71,6 +71,11 @@ export class ProtocolsPage {
 
 	async activate(name) {
 		await this.row(name).getByRole("button", { name: "Activate" }).click();
+	}
+
+	/** By keyboard. The button is disabled afterwards. */
+	async activateByKeyboard(name) {
+		await this.row(name).getByRole("button", { name: "Activate" }).press("Enter");
 	}
 
 	async expectActivated(name) {

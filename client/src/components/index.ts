@@ -10,6 +10,7 @@ export * from "./icon";
 export * from "./glyph";
 export * from "./spinner";
 export * from "./page";
+export * from "./page-title";
 export * from "./block";
 export * from "./card";
 export * from "./stack";

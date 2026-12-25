@@ -54,7 +54,7 @@ export const ProtocolCard = ({
 	const noSavedProtocols = id === "standard" && protocolsLength === 1;
 
 	return (
-		<Card highlight={isActivated} greyedOut={isFetched && (isSaved || isActivated)}>
+		<Card label={name} highlight={isActivated} greyedOut={isFetched && (isSaved || isActivated)}>
 			<div className="protocol-card__header">
 				<div className="protocol-card__title">
 					<h3 className="protocol-card__name">{name}</h3>

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
-import { Button, ErrorBoundary, Heading, Page, Stack, Text } from "@/components";
+import { Button, ErrorBoundary, Heading, Page, PageTitle, Stack, Text } from "@/components";
 
 type Fallback = (retry: () => void) => ReactNode;
 
 const pageFallback: Fallback = (retry) => (
 	<Page>
+		<PageTitle text="Something went wrong" />
 		<Stack>
 			<Heading text="Something went wrong" />
 			<Text>This page failed to load. If trying again doesn't help, reload the app.</Text>
