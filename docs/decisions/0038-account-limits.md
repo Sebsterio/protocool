@@ -57,7 +57,11 @@ Decided by the user:
   stronger sign-in and a log of changes, for a few changes a year).
 - **V2 brings several tiers** with different limits.
 
+- **An unlimited tier now,** for the user's own accounts. Which accounts have it is only in the database, not in the repo.
+
 Claude's proposals for the tiers, provisional:
 - The tier sets what an account may store and publish. Request rates, sign-in delays and the sizes the client checks stay the same for everyone.
-- `limits.ts` has the numbers of each tier. The account has only the tier's name, which its user can't set.
+- `limits.ts` has the numbers of each tier (`TIERS`). The account has only the tier's name, in the field `tier` of its `user`
+  document. No request can set it. An account without one, or with an unknown one, has the standard limits.
+- "Unlimited" means no limit on storage and publishing. The 512 MB of the free database are still shared by everyone.
 - When a limit drops, an account keeps what it has and can't add more.
