@@ -13,8 +13,11 @@ import type { Request } from "express";
 import mongoose from "mongoose";
 import type { Logger } from "pino";
 
+import { isCommonPassword } from "./common-passwords.ts";
 import { HttpError } from "./middleware/errors.ts";
 import { deleteAccount, touchOwner } from "./owner.ts";
+import { forgetFirstPages } from "./routes/library.ts";
+import { countSignIn, forgetFailures } from "./sign-in-limit.ts";
 
 /**
  * The request header Better Auth reads the client IP from (rate limits, session tracking). app.ts writes it from
@@ -53,6 +56,20 @@ const NAME_ERROR = "Name must be 1 to 100 characters, without control characters
 const DisplayName = cleanString()
 	.max(100)
 	.refine((name) => name.trim().length > 0);
+
+/** The longest address that mail can be sent to (RFC 5321). */
+const MAX_EMAIL_LENGTH = 254;
+
+/** What our own rules refuse in a sign-up, beyond Better Auth's: it takes any size, and a picture the app doesn't have. */
+function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
+	if (image !== undefined) return "An account has no image";
+	if (typeof email !== "string" || typeof password !== "string") return undefined; // Better Auth refuses these
+	if (email.length > MAX_EMAIL_LENGTH)
+		return `The email address can be up to ${MAX_EMAIL_LENGTH} characters`;
+	if (isCommonPassword(password, email))
+		return "That password is too easy to guess. Please choose another one.";
+	return undefined;
+}
 
 /**
  * What Better Auth logs as an error when it rightly refuses a request (403). Anyone can send one, and errors email the
@@ -125,7 +142,10 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				enabled: true,
 				// Deletes everything, Better Auth's own documents included, in one transaction. What Better Auth deletes next
 				// is already gone, except for a session that a concurrent sign-in created meanwhile.
-				beforeDelete: async (user) => deleteAccount(user.id),
+				beforeDelete: async (user) => {
+					await deleteAccount(user.id);
+					forgetFirstPages();
+				},
 			},
 		},
 		rateLimit: {
@@ -207,6 +227,21 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				if (isNameWrite && typeof name === "string" && !DisplayName.safeParse(name).success) {
 					throw new APIError("BAD_REQUEST", { message: NAME_ERROR });
 				}
+				if (ctx.path === "/sign-up/email") {
+					const problem = signUpProblem(ctx.body ?? {});
+					if (problem) throw new APIError("BAD_REQUEST", { message: problem });
+				}
+				const email: unknown = ctx.body?.email;
+				if (ctx.path === "/sign-in/email" && typeof email === "string")
+					if (!(await countSignIn(email, secret)))
+						throw new APIError("TOO_MANY_REQUESTS", {
+							message: "Too many wrong passwords. Please wait a minute and try again.",
+						});
+			}),
+			after: createAuthMiddleware(async (ctx) => {
+				const email: unknown = ctx.body?.email;
+				if (ctx.path === "/sign-in/email" && ctx.context.newSession && typeof email === "string")
+					await forgetFailures(email, secret);
 			}),
 		},
 		telemetry: { enabled: false },

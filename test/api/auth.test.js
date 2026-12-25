@@ -464,6 +464,90 @@ describe("POST /api/auth/sign-in/email", () => {
 	});
 });
 
+describe("#423: what a sign-up may hold", () => {
+	const signUp = (changes) =>
+		api()
+			.post("/api/auth/sign-up/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({
+				name: "Ann",
+				email: "ann.smith@example.test",
+				password: "correct-horse-1",
+				...changes,
+			});
+
+	it.each([
+		["a common password", { password: "Password123" }, "too easy to guess"],
+		["one repeated character", { password: "aaaaaaaaaa" }, "too easy to guess"],
+		[
+			"the email address as the password",
+			{ password: "Ann.Smith@example.test" },
+			"too easy to guess",
+		],
+		["the name in the email address", { password: "ann.smith" }, "too easy to guess"],
+		["an email address that is too long", { email: `${"a".repeat(245)}@example.test` }, "254"],
+		["an image", { image: "data:," }, "no image"],
+	])("400 for %s; nothing is created", async (_what, changes, message) => {
+		const res = await signUp(changes);
+		expect(res.status).toBe(400);
+		expect(res.body.message).toContain(message);
+		expect(await mongoose.connection.collection("user").countDocuments()).toBe(0);
+	});
+
+	it("200 for a long email address and an ordinary password", async () => {
+		expect((await signUp({ email: `${"a".repeat(60)}@${"b".repeat(60)}.test` })).status).toBe(200);
+	});
+});
+
+describe("#423: wrong passwords in a row for one email address", () => {
+	const signIn = (email, password) =>
+		api()
+			.post("/api/auth/sign-in/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ email, password });
+	const failures = () => mongoose.connection.collection("signInFailures");
+	const waitOver = () => failures().updateMany({}, { $set: { nextAt: new Date(0) } });
+
+	it("after 10, each attempt has to wait, the right password too, and longer each time up to a minute", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 10; i++)
+			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		const refused = await signIn(user.email.toUpperCase(), user.password);
+		expect(refused.status).toBe(429);
+		expect(refused.body.message).toContain("Too many wrong passwords");
+
+		const waits = [];
+		for (let i = 0; i < 6; i++) {
+			const { lastAt, nextAt } = await failures().findOne();
+			waits.push((nextAt - lastAt) / 1000);
+			await waitOver();
+			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		}
+		expect(waits).toEqual([5, 10, 20, 40, 60, 60]);
+
+		await waitOver();
+		expect((await signIn(user.email, user.password)).status).toBe(200);
+		expect(await failures().countDocuments()).toBe(0);
+	});
+
+	it("attempts at the same moment can't get past the limit", async () => {
+		const user = await registerUser();
+		const statuses = await Promise.all(
+			Array.from({ length: 25 }, async () => (await signIn(user.email, "wrong-password")).status)
+		);
+		expect(statuses.filter((status) => status === 401)).toHaveLength(10);
+		expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+	});
+
+	it("counts an address without an account the same, and no other address; the address isn't stored", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 10; i++) await signIn("nobody@example.test", "wrong-password");
+		expect((await signIn("nobody@example.test", "wrong-password")).status).toBe(429);
+		expect((await signIn(user.email, user.password)).status).toBe(200);
+		expect(JSON.stringify(await failures().find().toArray())).not.toContain("nobody");
+	});
+});
+
 describe("GET /api/auth/get-session", () => {
 	it("200 null without a cookie", async () => {
 		const res = await getSession();

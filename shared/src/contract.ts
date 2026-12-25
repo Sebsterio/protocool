@@ -104,3 +104,14 @@ export const Uuid = z.uuid();
 
 /** The public library shows this many protocols at a time (P-9). */
 export const LIBRARY_PAGE = 20;
+
+/**
+ * A page of the library ends with the protocol that brings its JSON to this many characters, so a page of very large
+ * protocols holds fewer. About 20 ordinary ones take a third of it.
+ */
+export const LIBRARY_PAGE_CHARACTERS = 250_000;
+
+/** Whether an answer reached that size. Then more protocols may follow, however few it holds. */
+export const isFullLibraryPage = (protocols: readonly unknown[]): boolean =>
+	protocols.reduce<number>((sum, protocol) => sum + JSON.stringify(protocol).length, 0) >=
+	LIBRARY_PAGE_CHARACTERS;

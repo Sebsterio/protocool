@@ -542,7 +542,7 @@ describe("request logging", () => {
 						.post("/api/auth/sign-up/email")
 						.set("Origin", ORIGIN)
 						.set("X-Forwarded-For", uniqueIp())
-						.send({ name: "Ann", email: "ann@example.com", password: "password12" });
+						.send({ name: "Ann", email: "ann@example.com", password: "correct-horse-1" });
 				const answers = await Promise.all(Array.from({ length: count }, signUp));
 				const logged = cap.lines().filter(({ message }) => message === "Failed to create user");
 				return {

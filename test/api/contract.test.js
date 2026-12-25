@@ -16,6 +16,7 @@ import { LIBRARY, SYNC, protocolData, publishBody } from "./sync-helpers.js";
 useDatabase();
 
 // The endpoints here are mounted on small apps that have no private route, so Better Auth is never asked for a session.
+const limitAnonymous = () => undefined;
 const NO_AUTH = () => {
 	throw new Error("this endpoint needs no session");
 };
@@ -186,7 +187,7 @@ describe("field paths never echo client-sent keys", () => {
 	});
 	const app = express();
 	app.use(express.json());
-	createRoute(app, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(
+	createRoute(app, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH, limitAnonymous })(
 		withRecord,
 		() => undefined
 	);
@@ -213,10 +214,12 @@ describe("field paths never echo client-sent keys", () => {
 		});
 		const app2 = express();
 		app2.use(express.json());
-		createRoute(app2, { appOrigin: ORIGIN, checkResponses: true, getAuth: NO_AUTH })(
-			deep,
-			() => undefined
-		);
+		createRoute(app2, {
+			appOrigin: ORIGIN,
+			checkResponses: true,
+			getAuth: NO_AUTH,
+			limitAnonymous,
+		})(deep, () => undefined);
 		app2.use(errorHandler);
 		const longKey = key + "Z".repeat(60);
 		const res = await request(app2)
@@ -240,7 +243,10 @@ describe("response check (development and tests)", () => {
 	const handler = () => ({ n: "not a number SENTINEL" });
 	const build = (checkResponses) => {
 		const app = express();
-		createRoute(app, { appOrigin: ORIGIN, checkResponses, getAuth: NO_AUTH })(bad, handler);
+		createRoute(app, { appOrigin: ORIGIN, checkResponses, getAuth: NO_AUTH, limitAnonymous })(
+			bad,
+			handler
+		);
 		app.use(errorHandler);
 		return app;
 	};

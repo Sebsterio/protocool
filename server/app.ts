@@ -18,7 +18,11 @@ import { pinoHttp } from "pino-http";
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { createIndexCheck } from "./indexes.ts";
-import { ANSWER_TIMEOUT_MS, MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
+import {
+	ANSWER_TIMEOUT_MS,
+	MAX_ANONYMOUS_REQUESTS_PER_MINUTE,
+	MAX_REQUESTS_PER_MINUTE,
+} from "./limits.ts";
 import {
 	createLogger,
 	serializeError,
@@ -70,6 +74,8 @@ export interface AppOptions {
 	authSecret?: string;
 	/** Per account; default MAX_REQUESTS_PER_MINUTE. */
 	maxRequestsPerMinute?: number;
+	/** Per address, without a session; default MAX_ANONYMOUS_REQUESTS_PER_MINUTE. */
+	maxAnonymousRequestsPerMinute?: number;
 	/** Default ANSWER_TIMEOUT_MS. */
 	answerTimeoutMs?: number;
 	/** The folder of the client build to serve; default client/dist in production, and none otherwise. */
@@ -104,6 +110,7 @@ export function createApp({
 	appOrigin = parseAppUrl(process.env.APP_URL),
 	authSecret = parseAuthSecret(process.env.BETTER_AUTH_SECRET),
 	maxRequestsPerMinute = MAX_REQUESTS_PER_MINUTE,
+	maxAnonymousRequestsPerMinute = MAX_ANONYMOUS_REQUESTS_PER_MINUTE,
 	answerTimeoutMs = ANSWER_TIMEOUT_MS,
 	clientDist = process.env.NODE_ENV === "production" ? CLIENT_DIST : undefined,
 	routes,
@@ -197,6 +204,7 @@ export function createApp({
 		appOrigin,
 		getAuth,
 		limitRate: createRateLimiter(maxRequestsPerMinute),
+		limitAnonymous: createRateLimiter(maxAnonymousRequestsPerMinute),
 		checkResponses: process.env.NODE_ENV !== "production",
 	});
 	health.register(route, createIndexCheck(getAuth, logger));

@@ -1,7 +1,7 @@
 import { listLibrary } from "@/api/library";
 import { errorMessage, useAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import { LIBRARY_PAGE } from "@app/shared";
+import { LIBRARY_PAGE, isFullLibraryPage } from "@app/shared";
 import type { PublicProtocol } from "@app/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -29,7 +29,8 @@ const ProtocolsListFetchedContainer = () => {
 		networkMode: "always",
 		queryFn: ({ pageParam }) => getPage(pageParam),
 		initialPageParam: NONE,
-		getNextPageParam: (answer) => (answer.length > LIBRARY_PAGE ? pageOf(answer) : null),
+		getNextPageParam: (answer) =>
+			answer.length > LIBRARY_PAGE || isFullLibraryPage(answer) ? pageOf(answer) : null,
 	});
 
 	// "Try again" stays while it tries, and so does the focus on it

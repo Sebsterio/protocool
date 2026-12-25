@@ -2,7 +2,9 @@
 // collection. The old /api/programs/public and /api/program/publish (named before #159) were retired in step 11 (#97).
 import * as shared from "@app/shared";
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import PublicProtocol from "../../server/models/public-protocol.ts";
 
 import { api, authGuardTests, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
 import {
@@ -156,6 +158,48 @@ describe("GET /api/library", () => {
 			expect(res.status).toBe(400);
 			expect(res.body.error.fields).toEqual([field]);
 		});
+	});
+
+	it("#423: a page of very large protocols holds fewer, and the pages together still hold all", async () => {
+		const authorId = new mongoose.Types.ObjectId();
+		const description = "x".repeat(1000);
+		const targets = Array.from({ length: 30 }, () => ({
+			...targetData(randomUUID()),
+			description,
+		}));
+		const large = Array.from({ length: 21 }, (_, i) => ({
+			id: randomUUID(),
+			authorId,
+			author: "Ann",
+			name: `Large ${i}`,
+			description: "",
+			targets,
+			sources: [],
+			allowRepublish: true,
+			publishedAt: new Date(Date.now() - i * 1000),
+		}));
+		await published().insertMany(large);
+		const pages = [(await api().get(LIBRARY).query({ limit: 21 })).body];
+		while (shared.isFullLibraryPage(pages.at(-1))) {
+			const { publishedAt, id } = pages.at(-1).at(-1);
+			const query = { limit: 21, before: publishedAt, beforeId: id };
+			pages.push((await api().get(LIBRARY).query(query)).body);
+		}
+		expect(pages[0].length).toBeLessThan(10);
+		expect(JSON.stringify(pages[0]).length).toBeLessThan(400_000);
+		expect(pages.flat().map(({ name }) => name)).toEqual(large.map(({ name }) => name));
+	});
+
+	it("#423: the first page is read once for many readers, and again after a deleted account", async () => {
+		const user = await registerUser();
+		await publish(user, publishBody());
+		const find = vi.spyOn(PublicProtocol, "find");
+		const answers = await Promise.all(Array.from({ length: 5 }, () => api().get(LIBRARY)));
+		expect(answers.map(({ body }) => body.length)).toEqual([1, 1, 1, 1, 1]);
+		expect(find).toHaveBeenCalledTimes(1);
+		find.mockRestore();
+		await authed("post", "/api/auth/delete-user", user.token).send({ password: user.password });
+		expect((await api().get(LIBRARY)).body).toEqual([]);
 	});
 
 	it("matches the contract's PublicProtocol list", async () => {
