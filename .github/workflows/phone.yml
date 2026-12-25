@@ -12,12 +12,11 @@ env:
 
 jobs:
   iphone:
-    if: false # trial: the last run still has these
     name: iphone ${{ matrix.os }} ${{ matrix.app }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, xcode-27]
+        os: [xcode-27]
         app: [0a88887, ceb3ec3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -64,9 +63,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone.xcresult" --output-path "$RUNNER_TEMP/screens"
       - name: Trial only, print the screenshots
-        if: failure()
+        if: ${{ !cancelled() }}
         run: |
-          for f in "$RUNNER_TEMP"/screens/*.png; do sips -Z 900 -s format jpeg "$f" --out "$f.jpg" > /dev/null && echo "SHOT $(basename "$f") $(base64 < "$f.jpg" | tr -d '\n')"; done
+          ls -R "$RUNNER_TEMP/screens"; find "$RUNNER_TEMP/screens" -name "*.png" | while read -r f; do sips -Z 900 -s format jpeg "$f" --out "$f.jpg" > /dev/null && echo "SHOT $(basename "$f") $(base64 < "$f.jpg" | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -79,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [1a29009, ceb3ec3]
+        app: [ceb3ec3]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

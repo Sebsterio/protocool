@@ -12,12 +12,12 @@ final class KeyboardTests: XCTestCase {
 	}
 
 	override func tearDown() {
+		let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+		screen.name = name
+		screen.lifetime = .keepAlways
+		add(screen)
 		// What the page looked like to the test, for a failure that the screenshot doesn't explain
 		if testRun?.hasSucceeded == false { print(safari.debugDescription) }
-	}
-
-	private func element(_ label: String) -> XCUIElement {
-		safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
 	}
 
 	private func tap(_ element: XCUIElement) {
@@ -45,9 +45,9 @@ final class KeyboardTests: XCTestCase {
 		tap(safari.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch)
 		tap(safari.webViews.buttons["Log/Plan"].firstMatch)
 
-		let reps = element("reps")
+		let reps = safari.webViews.sliders["Reps"].firstMatch // what Safari makes of a spinbutton
 		tap(reps)
-		XCTAssertTrue(element("+5 reps").waitForExistence(timeout: 10))
+		XCTAssertTrue(safari.webViews.buttons["+5 reps"].firstMatch.waitForExistence(timeout: 10))
 		sleep(2)
 		XCTAssertFalse(keyboard.exists, "The first tap opened the keyboard")
 		tap(reps)
