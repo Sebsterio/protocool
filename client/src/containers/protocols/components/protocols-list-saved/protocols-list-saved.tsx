@@ -2,7 +2,7 @@ import type { SavedProtocol } from "@/data/protocols";
 
 import { Cards } from "@/components";
 
-import { ProtocolCard } from "../index";
+import { ProtocolCard } from "../protocol-card";
 
 interface ProtocolsListSavedProps {
 	protocols: SavedProtocol[];

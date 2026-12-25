@@ -31,6 +31,19 @@ const baseRestrictedSyntax = [
 	},
 ];
 
+/** `no-restricted-imports` sees neither `import()` nor `import("...")` types, so the layers (ADR 0034) would have a way around. */
+const layersOnlyByImport = [
+	{
+		selector: "ImportExpression",
+		message:
+			"Only containers/pages.ts loads code later: import() isn't covered by the layer rule (ADR 0034).",
+	},
+	{
+		selector: "TSImportType",
+		message: "Write `import type`: an import() type isn't covered by the layer rule (ADR 0034).",
+	},
+];
+
 // The list of the package `confusing-browser-globals`, as CRA's react-app preset restricted it: bare globals that are easily
 // mistaken for a local variable (`name`, `event`, `location`...). Write `window.name` when the global is meant.
 const confusingBrowserGlobals = [
@@ -245,6 +258,11 @@ export default defineConfig([
 	{
 		files: ["client/src/index.tsx"],
 		rules: { "no-restricted-imports": ["error", { patterns: clientOnlyRules }] },
+	},
+	{
+		files: ["client/src/**"],
+		ignores: ["client/src/containers/pages.ts"],
+		rules: { "no-restricted-syntax": ["error", ...baseRestrictedSyntax, ...layersOnlyByImport] },
 	},
 	...Object.entries(clientLayers).map(([folder, mayImport]) => ({
 		files: [`client/src/${folder}/**`],

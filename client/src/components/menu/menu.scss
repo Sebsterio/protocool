@@ -1,14 +1,7 @@
 .menu {
 	display: flex;
 	flex-flow: column nowrap;
-
-	&--h-m {
-		max-height: 45vh;
-	}
-
-	&--h-xl {
-		max-height: 88dvh;
-	}
+	max-height: 88dvh;
 
 	&__header {
 		padding-bottom: 1rem;
@@ -24,11 +17,9 @@
 	// With a very large font size on a phone, or zoomed in on a small screen, the header alone fills it: the dialog's card
 	// scrolls. A phone on its side is as low, but wider, and there the content scrolls as usual
 	@media (max-height: 22rem) and (max-width: 30rem) {
-		&--h-xl {
-			max-height: none;
-		}
+		max-height: none;
 
-		&--h-xl &__content {
+		&__content {
 			overflow-y: visible;
 		}
 	}

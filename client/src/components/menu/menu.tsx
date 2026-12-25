@@ -12,16 +12,15 @@ import "./menu.scss";
  *************************************************/
 
 interface MenuProps {
-	size?: string;
 	header?: ReactNode;
 	footer?: ReactNode;
 	contentLabel?: string;
 	children?: ReactNode;
 }
 
-export const Menu = ({ size = "xl", header, footer, contentLabel, children }: MenuProps) => {
+export const Menu = ({ header, footer, contentLabel, children }: MenuProps) => {
 	return (
-		<div className={`menu menu--h-${size}`}>
+		<div className="menu">
 			{header && <div className="menu__header">{header}</div>}
 
 			<div

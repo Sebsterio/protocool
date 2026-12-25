@@ -181,6 +181,13 @@ describe("error handler", () => {
 		expect(cap.lines().filter((l) => l.level >= 50)).toEqual([]);
 	});
 
+	it("#423: a body that isn't JSON is 415, and not an empty one", async () => {
+		const user = await registerUser();
+		const res = await authed("post", "/api/sync", user.token).type("text/plain").send("{}");
+		expect(res.status).toBe(415);
+		expect(res.body.error.code).toBe("unsupported_media_type");
+	});
+
 	it("malformed JSON is 400 bad_request and an oversize body is 413 payload_too_large", async () => {
 		const bad = await api()
 			.post("/api/library")
@@ -595,7 +602,8 @@ describe("request logging", () => {
 			];
 			expect(answers.map((res) => res.status)).toEqual([403, 403, 403]);
 			const refusals = cap.lines().filter((l) => l.component === "better-auth");
-			expect(refusals.map((l) => [l.severity, l.message.split(/[:(]/)[0].trim()])).toEqual([
+			// Without the address, which can be of any length and hold request data (#423)
+			expect(refusals.map((l) => [l.severity, l.message.split("(")[0].trim()])).toEqual([
 				["WARNING", "Invalid origin"],
 				["WARNING", "Invalid callbackURL"],
 				["WARNING", "Blocked cross-site navigation login attempt"],

@@ -15,17 +15,16 @@ import trackerIcon from "@/assets/icons/nav/tracker.svg";
 
 // Nav bar entries (the Header renders these)
 export const routes: NavRoute[] = [
-	{ path: "/", name: "Tracker", inNavBar: true, icon: trackerIcon },
-	{ path: "/protocols", name: "Protocols", inNavBar: true, icon: protocolsIcon },
-	{ path: "/statistics", name: "Statistics", inNavBar: true, icon: statisticsIcon },
-	{ path: "/account", name: "Account", inNavBar: true, icon: accountIcon },
-	{ path: "/settings", name: "Settings", inNavBar: true, icon: settingsIcon },
+	{ path: "/", name: "Tracker", icon: trackerIcon },
+	{ path: "/protocols", name: "Protocols", icon: protocolsIcon },
+	{ path: "/statistics", name: "Statistics", icon: statisticsIcon },
+	{ path: "/account", name: "Account", icon: accountIcon },
+	{ path: "/settings", name: "Settings", icon: settingsIcon },
 ];
 
 const page = (element: ReactNode) => <Guarded>{element}</Guarded>;
 
-// The route table. Every route sits under the start guard (RequireStart). Routes that need an account (RequireAccount,
-// a layout route in containers/guards) would go in a nested <Route element={<RequireAccount />}>; none does yet, because
+// The route table. Every route sits under the start guard (RequireStart). None needs an account:
 // publishing is a button, not a route.
 export const AppRoutes = () => (
 	<Routes>

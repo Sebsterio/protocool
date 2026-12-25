@@ -1,12 +1,12 @@
-// Renders the app's UI the way it runs: the real providers (query client, alert, auth, modal) over the real Dexie
+// Renders the app's UI the way it runs: the real providers (alert, auth, modal) over the real Dexie
 // database (fake-indexeddb, see setup.js), inside a MemoryRouter, with the Alert and the Modal next to the routes. The
 // session lookup goes to MSW: `user` is who the session belongs to (null: nobody is signed in).
+import { queryClient } from "@/api/query-client.ts";
 import { AlertProvider } from "@/contexts/alert";
 import { AuthProvider, useAuth } from "@/contexts/auth";
 import { DeviceBoundary } from "@/contexts/device";
 import { ModalProvider } from "@/contexts/modal";
 import { getMode } from "@/data/meta.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { HttpResponse, http } from "msw";
@@ -47,7 +47,7 @@ const AuthLoaded = ({ loaded }) => {
 };
 
 const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}) => {
-	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	queryClient.clear(); // the client of the whole app: nothing is left from the test before
 	const content = (
 		<>
 			<ModalProvider>
@@ -60,16 +60,14 @@ const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}
 		</>
 	);
 	return (
-		<QueryClientProvider client={queryClient}>
-			<AlertProvider>
-				<AuthProvider>
-					<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
-						<Startup />
-						<DeviceBoundary unopened={() => content}>{content}</DeviceBoundary>
-					</MemoryRouter>
-				</AuthProvider>
-			</AlertProvider>
-		</QueryClientProvider>
+		<AlertProvider>
+			<AuthProvider>
+				<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
+					<Startup />
+					<DeviceBoundary unopened={() => content}>{content}</DeviceBoundary>
+				</MemoryRouter>
+			</AuthProvider>
+		</AlertProvider>
 	);
 };
 

@@ -189,10 +189,22 @@ describe("POST /api/auth/delete-user", () => {
 		const res = await authed("post", DELETE, user.token).send({ password: "wrong-password" });
 		expect(res.status).toBe(400);
 		expect(res.body).toEqual({ message: "Invalid password", code: "INVALID_PASSWORD" });
+		expect(res.headers["set-cookie"]).toBeUndefined(); // the browser stays a known one (#423)
 		expect(await holdings(user)).toEqual(before);
 		expect((await api().get("/api/auth/get-session").set("Cookie", user.token)).body.user.id).toBe(
 			user.id
 		);
+	});
+
+	it("#423: an attempt that is refused unchecked doesn't count: a password that is too long, or an expired session", async () => {
+		const user = await registerUser();
+		const attempt = (password) =>
+			authed("post", DELETE, user.token).set("X-Forwarded-For", uniqueIp()).send({ password });
+		expect((await attempt("a".repeat(129))).status).toBe(400);
+		await collection("session").updateMany({}, { $set: { expiresAt: new Date(0) } });
+		expect((await attempt(user.password)).status).toBe(401);
+		expect(await collection("signInFailures").countDocuments()).toBe(0);
+		expect(await collection("user").countDocuments()).toBe(1);
 	});
 
 	it("200 { success: true }; the user, sessions, accounts, sync records, revision counter and published copies are gone", async () => {
@@ -331,6 +343,24 @@ describe("POST /api/auth/delete-user", () => {
 		expect(device.get("protocol", otherProtocolId).deleted).toBe(false);
 		const library = (await api().get(LIBRARY)).body;
 		expect(library.map((p) => p.author)).toEqual(["Bob"]);
+	});
+
+	it("#423: logs which account was deleted, by its id only, so that it can be deleted again after a restore", async () => {
+		const user = await registerUser();
+		const cap = capturedLogger();
+		const res = await request(createApp({ logger: cap.logger }))
+			.post(DELETE)
+			.set("Origin", ORIGIN)
+			.set("Cookie", user.token)
+			.set(ACCOUNT_HEADER, user.id)
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ password: user.password });
+		expect(res.status).toBe(200);
+		const lines = cap.lines();
+		expect(lines.filter((l) => l.message === "Account deleted").map((l) => l.userId)).toEqual([
+			user.id,
+		]);
+		expect(JSON.stringify(lines)).not.toContain(user.email);
 	});
 
 	it("is one transaction: when a collection fails partway, nothing was deleted and the user stays; the answer is our JSON 500, logged through pino", async () => {

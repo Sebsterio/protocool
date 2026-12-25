@@ -25,6 +25,18 @@ const entry = (details: unknown[], overrides: Record<string, unknown> = {}) => (
 });
 const accepted = (data: unknown) => EntryData.safeParse(data).success;
 
+describe("ADR 0032: the day of an entry", () => {
+	it.each([
+		["2028-02-29", true],
+		["2026-02-29", false],
+		["2026-02-30", false],
+		["2026-13-01", false],
+		["2026-1-1", false],
+	])("#423: %s is a date: %s", (date, isDate) => {
+		expect(accepted(entry([line()], { date }))).toBe(isDate);
+	});
+});
+
 describe("M-4: the lines of an entry", () => {
 	it("M-4: an entry holds at most 20 lines", () => {
 		const lines = (count: number) => Array.from({ length: count }, (_, i) => line({ "m-sets": i }));

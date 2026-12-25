@@ -116,6 +116,10 @@ test("Edit Target modal", async ({ page }) => {
 	await editor.expectOpen();
 	await editor.editTarget("arms");
 	expect(await violatedRules(page, "edit-target")).toEqual([]);
+	for (const tab of ["Icon", "Metrics", "Levels"]) {
+		await editor.openTargetTab(tab);
+		expect(await violatedRules(page, `edit-target, ${tab}`)).toEqual([]);
+	}
 });
 
 test("A-14: Settings page", async ({ page }) => {

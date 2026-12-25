@@ -129,12 +129,15 @@ export async function signIn({
 	);
 }
 
-/** The account a request is meant for: the server refuses it (409) when the session is another one's by now (#222). */
-const meantFor = (userId: string) => ({ headers: { [ACCOUNT_HEADER]: userId } });
+/** The account a request is meant for, and how long it may take: the server refuses it (409) when the session is another one's by now (#222). */
+const meantFor = (userId: string, signal = AbortSignal.timeout(SESSION_TIMEOUT_MS)) => ({
+	headers: { [ACCOUNT_HEADER]: userId },
+	signal,
+});
 
 /** Ends the session, if it is still this user's. */
 export async function signOut(userId: string, signal?: AbortSignal): Promise<void> {
-	unwrap(await authClient.signOut({ fetchOptions: { ...meantFor(userId), signal } }));
+	unwrap(await authClient.signOut({ fetchOptions: meantFor(userId, signal) }));
 }
 
 /** The signed-in user, or null when there is no session. During a sign-in or a sign-up, the answer comes after it. */
@@ -175,4 +178,29 @@ export async function keepSession(): Promise<void> {
 /** Deletes the account of the session, if it is still this user's. */
 export async function deleteAccount(password: string, userId: string): Promise<void> {
 	unwrap(await authClient.deleteUser({ password, fetchOptions: meantFor(userId) }));
+}
+
+/**
+ * Sets a new password and logs the user out everywhere else. The server replaces this browser's session too, so it is a
+ * new start like a sign-in: the answer to a lookup with the old one could delete the new cookie.
+ */
+export async function changePassword(
+	{ password, newPassword }: { password: string; newPassword: string },
+	userId: string
+): Promise<void> {
+	await startSession(async () =>
+		unwrap(
+			await authClient.changePassword({
+				currentPassword: password,
+				newPassword,
+				revokeOtherSessions: true,
+				fetchOptions: meantFor(userId),
+			})
+		)
+	);
+}
+
+/** Ends the user's sessions on every other device and browser. */
+export async function signOutElsewhere(userId: string): Promise<void> {
+	unwrap(await authClient.revokeOtherSessions({ fetchOptions: meantFor(userId) }));
 }

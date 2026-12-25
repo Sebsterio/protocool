@@ -109,7 +109,10 @@ describe("GET /api/health", () => {
 			await Promise.all([check(), check()]);
 			await check();
 			expect(error.mock.calls).toEqual([
-				["The database's indexes aren't there yet; starting without them"],
+				[
+					{ missing: expect.arrayContaining(["user_email_uidx", "session_token_uidx"]) },
+					"The database's indexes aren't there yet; starting without them",
+				],
 			]);
 		});
 

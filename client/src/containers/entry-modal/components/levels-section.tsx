@@ -1,4 +1,3 @@
-import { LevelButton } from ".";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@app/shared";
 import { useRef } from "react";
@@ -9,6 +8,7 @@ import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-moda
 import type { Day } from "../entry-modal.utils";
 
 import { GUARD_MS } from "./changed-warning";
+import { LevelButton } from "./level-button";
 import { NumberSteps, stepValue } from "./number-steps";
 import { useNumberSteps } from "./use-number-steps";
 

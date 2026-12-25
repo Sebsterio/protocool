@@ -150,7 +150,7 @@ describe("POST /api/auth/sign-up/email", () => {
 });
 
 describe("sign-up display name (at most 100 characters, as the old contract had it)", () => {
-	const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
+	const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn the text around";
 	const body = (name) => ({ name, email: "n@example.test", password: "secret-pw-1" });
 
 	it("400 for a name of 101 characters; nothing is created", async () => {
@@ -188,6 +188,10 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		["a unit separator (U+001F)", "Ann\u001fSmith"],
 		["a lone high surrogate", "Ann\ud800"],
 		["a lone low surrogate", "\udc00Ann"],
+		["only a zero-width space (#423)", "\u200b"],
+		["only a blank Braille pattern (#423)", "\u2800"],
+		["only a Hangul filler (#423)", "\u3164"],
+		["a right-to-left override (#423)", "Ann\u202eSmith"],
 	])("ADR 0032: 400 for a name with %s; nothing is created", async (_label, name) => {
 		const res = await signUp(body(name));
 		expect(res.status).toBe(400);
@@ -323,13 +327,13 @@ describe("request bodies on Better Auth's paths (JSON only, at most 100 kb)", ()
 describe("only the paths the app uses reach Better Auth", () => {
 	const rateLimitRows = () => collection("rateLimit").countDocuments();
 
-	it("GET /api/auth/ok, POST update-user and change-password, and a long unknown path get our JSON 404; no rate-limit row is written", async () => {
+	it("GET /api/auth/ok, POST update-user and change-email, and a long unknown path get our JSON 404; no rate-limit row is written", async () => {
 		const user = await registerUser();
 		const before = await rateLimitRows();
 		const requests = [
 			api().get("/api/auth/ok"),
 			authed("post", "/api/auth/update-user", user.token).send({ name: "Changed" }),
-			authed("post", "/api/auth/change-password", user.token).send({
+			authed("post", "/api/auth/change-email", user.token).send({
 				currentPassword: user.password,
 				newPassword: "another-pw-1",
 			}),
@@ -491,6 +495,7 @@ describe("#423: what a sign-up may hold", () => {
 		const res = await signUp(changes);
 		expect(res.status).toBe(400);
 		expect(res.body.message).toContain(message);
+		expect(res.headers["set-cookie"]).toBeUndefined();
 		expect(await mongoose.connection.collection("user").countDocuments()).toBe(0);
 	});
 
@@ -512,6 +517,7 @@ describe("#423: wrong passwords in a row for one email address", () => {
 		const user = await registerUser();
 		for (let i = 0; i < 10; i++)
 			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		expect((await failures().find().toArray()).map(({ count }) => count)).toEqual([10]);
 		const refused = await signIn(user.email.toUpperCase(), user.password);
 		expect(refused.status).toBe(429);
 		expect(refused.body.message).toContain("Too many attempts");

@@ -3,7 +3,7 @@
 // pushes what is on the device and pulls the account's data, and signing out or deleting the account clears the device.
 import * as authApi from "@/api/auth.ts";
 import type { SessionUser } from "@/api/auth.ts";
-import { isApiError } from "@/api/call.ts";
+import { NO_ANSWER, isApiError } from "@/api/call.ts";
 import { errorMessage, useAlert } from "@/contexts/alert.tsx";
 import { readDevice, readShownDevice, watchDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
@@ -52,6 +52,10 @@ interface AuthValue {
 	/** "Leave guest mode" (A-9). Ends a session that went on meanwhile, which would open the account at the next start.
 	 * `device` is what it held when the user was asked. Throws when nothing was deleted. */
 	leaveGuest: (device: Device) => Promise<void>;
+	/** Sets a new password, which logs the user out on all other devices. */
+	changePassword: (passwords: { password: string; newPassword: string }) => Promise<void>;
+	/** Logs the user out on all other devices. Those keep their copy of the data until it is cleared there. */
+	signOutElsewhere: () => Promise<void>;
 	/** Rejects with an error that says so when the account is, or may be, deleted but the device still holds its data. */
 	deleteAccount: (password: string) => Promise<void>;
 	/** "Clear this device": deletes the data of an account whose session has ended. `device` is what it held when the user
@@ -97,6 +101,15 @@ const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 const SIGNED_OUT = "You're signed out. Sign in again first.";
+const CHANGING_PASSWORD = "Your password is still being changed. Try again in a moment.";
+const ACCOUNT_BUSY =
+	"Your password wasn't changed: something else is still running for your account. Try again in a moment.";
+const PASSWORD_NOT_CONFIRMED =
+	"The server didn't confirm the new password, and you're still logged in. Try again in a moment.";
+const PASSWORD_UNKNOWN =
+	"The server didn't answer properly, so your password may or may not be changed. Try again in a moment.";
+const MAYBE_NEW_PASSWORD =
+	"You're logged out, and your password may be changed. Log in with the new one. If that fails, use the old one.";
 
 // The way back when clearing the device fails after the session has ended (#223): the Account page offers it
 const CLEAR_AGAIN = 'To delete its data here, use "Clear this device".';
@@ -199,6 +212,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
 	const unconfirmedDeletion = useRef<string | null>(null);
+	/** The user whose new password the server may have set without this tab getting the answer. */
+	const unconfirmedPassword = useRef<string | null>(null);
 
 	// The start couldn't reach the server, and nothing has told since who the user is
 	const isUnanswered = useRef(false);
@@ -212,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const userId = useCallback(() => userRef.current?.id ?? null, []);
 	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
 	const clearSessionAlerts = useCallback(() => {
-		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
+		for (const old of [SESSION_EXPIRED, SESSION_REPLACED, MAYBE_NEW_PASSWORD]) clearAlert(old);
 	}, [clearAlert]);
 
 	// The user kept the other account's data: end the new session and leave the data alone. If the sign-out fails the
@@ -264,7 +279,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 							? SESSION_REPLACED
 							: unconfirmedDeletion.current === owner
 								? `${MAYBE_DELETED} ${CLEAR_AGAIN}`
-								: SESSION_EXPIRED
+								: unconfirmedPassword.current === owner
+									? MAYBE_NEW_PASSWORD
+									: SESSION_EXPIRED
 					);
 				// A session of someone else than the account the device holds isn't ours to sync. In guest mode nothing syncs, so
 				// the tab mustn't look signed in
@@ -317,10 +334,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[follow, setSessionUser, userId]
 	);
 
+	const isChangingPassword = useRef(false);
+	const running = useRef(0); // requests for the account
 	const forAccount = useCallback<AuthValue["forAccount"]>(
 		async (request) => {
 			const id = userId();
 			if (id === null) throw new Error(SIGNED_OUT);
+			// This browser's session is being replaced: a request with the old one would fail, or its answer end the new one
+			if (isChangingPassword.current) throw new Error(CHANGING_PASSWORD);
+			running.current += 1;
 			try {
 				return await request(id);
 			} catch (error) {
@@ -328,6 +350,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				if (!isRefused && !(error instanceof OtherAccount)) throw error;
 				await refresh();
 				throw isRefused ? new OtherAccount({ cause: error }) : error;
+			} finally {
+				running.current -= 1;
 			}
 		},
 		[userId, refresh]
@@ -423,6 +447,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const join = useCallback(
 		async (user: SessionUser, isNew = false) => {
 			unconfirmedDeletion.current = null; // the account they signed in to exists
+			unconfirmedPassword.current = null; // and they know its password
 			try {
 				const activate = () => {
 					setSessionUser(user);
@@ -576,8 +601,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				dropUser(id);
 				await clearAfter(DELETED_NOT_CLEARED, id, device, "all");
 				clearEndedAlerts();
+				clearAlert(MAYBE_NEW_PASSWORD);
 			}),
-		[clearEndedAlerts, dropUser, forAccount, refresh]
+		[clearAlert, clearEndedAlerts, dropUser, forAccount, refresh]
+	);
+
+	const changePassword = useCallback<AuthValue["changePassword"]>(
+		(passwords) =>
+			forAccount(async (id) => {
+				// The change starts a new session, which would outlive a log out under way
+				if (running.current > 1) throw new Error(ACCOUNT_BUSY);
+				isChangingPassword.current = true;
+				try {
+					await authApi.changePassword(passwords, id);
+				} catch (error) {
+					const status = isApiError(error) ? error.status : undefined;
+					const failure = (message: string) => new Error(message, { cause: error });
+					if (status === 401) {
+						const isUnconfirmed = unconfirmedPassword.current === id;
+						dropUser(id);
+						throw failure(isUnconfirmed ? MAYBE_NEW_PASSWORD : SIGNED_OUT);
+					}
+					if (status !== undefined && status < 500) throw error;
+					// No answer or a server error. A new password ends this session too, and its successor didn't arrive
+					unconfirmedPassword.current = id;
+					const session = await authApi.getSession().catch(() => undefined);
+					if (session === undefined) throw failure(PASSWORD_UNKNOWN);
+					if (session?.id === id) throw failure(PASSWORD_NOT_CONFIRMED);
+					dropUser(id);
+					throw failure(MAYBE_NEW_PASSWORD);
+				} finally {
+					isChangingPassword.current = false;
+				}
+				unconfirmedPassword.current = null;
+				void syncNow(); // one that ran meanwhile was refused, which stops the next ones
+			}),
+		[dropUser, forAccount]
+	);
+	const signOutElsewhere = useCallback(
+		() =>
+			forAccount(async (id) => {
+				try {
+					await authApi.signOutElsewhere(id);
+				} catch (error) {
+					if (!isApiError(error)) throw new Error(NO_ANSWER, { cause: error });
+					if (error.status !== 401) throw error;
+					dropUser(id); // the session has ended meanwhile, on another device for example
+					throw new Error(SIGNED_OUT, { cause: error });
+				}
+			}),
+		[dropUser, forAccount]
 	);
 
 	const leaveGuest = useCallback(
@@ -629,6 +702,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signOut,
 			continueAsGuest,
 			leaveGuest,
+			changePassword,
+			signOutElsewhere,
 			deleteAccount,
 			clearDevice,
 		}),
@@ -643,6 +718,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			signOut,
 			continueAsGuest,
 			leaveGuest,
+			changePassword,
+			signOutElsewhere,
 			deleteAccount,
 			clearDevice,
 		]

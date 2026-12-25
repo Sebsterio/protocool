@@ -28,6 +28,16 @@ const requests = [
 	["a pull", SYNC, () => ({ cursor: 0, changes: [] })],
 	["publishing", LIBRARY, () => publishBody()],
 	["signing out", SIGN_OUT, () => ({})],
+	[
+		"a new password",
+		"/api/auth/change-password",
+		() => ({
+			currentPassword: bob.password,
+			newPassword: "another-pw-2",
+			revokeOtherSessions: true,
+		}),
+	],
+	["logging out elsewhere", "/api/auth/revoke-other-sessions", () => ({})],
 	["deleting the account", DELETE, () => ({ password: bob.password })],
 ];
 /** Sends one of them with bob's session; `account` is the account it names (null: none). */

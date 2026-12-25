@@ -273,6 +273,16 @@ describe("POST /api/library", () => {
 		expect(publishedAt).toBeLessThanOrEqual(after);
 	});
 
+	it("#423: 400 for a name that nobody can see or that turns the text around", async () => {
+		const user = await registerUser();
+		for (const name of ["\u200b", "\u2800", "Strength\u202e"]) {
+			const res = await publish(user, publishBody({ ...protocolData(), name }));
+			expect(res.status).toBe(400);
+			expect(res.body.error.message).toMatch(/visible characters/);
+		}
+		expect((await api().get(LIBRARY)).body).toEqual([]);
+	});
+
 	it("P-31: stores the session user as author (name, and the id as an ObjectId), whatever the body says", async () => {
 		const user = await registerUser({ name: "Ann Author" });
 		const res = await publish(user, { ...publishBody(), author: "Mallory", authorId: "x" });

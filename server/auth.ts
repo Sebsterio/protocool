@@ -4,10 +4,11 @@
 //
 // Better Auth answers everything under /api/auth/* itself (its endpoints are outside the shared contract). Our own
 // endpoints read the session through sessionUser().
-import { ACCOUNT_HEADER, cleanString } from "@app/shared";
+import { ACCOUNT_HEADER, cleanString, isReadableName } from "@app/shared";
 import { betterAuth } from "better-auth";
+import type { AuthContext } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
@@ -24,7 +25,10 @@ import {
 	attemptKeys,
 	countAttempt,
 	forgetAttempts,
+	isAcceptable,
 	isAttempt,
+	isCheckable,
+	knownBrowser,
 } from "./sign-in-limit.ts";
 
 /**
@@ -44,6 +48,8 @@ export const AUTH_PATHS = [
 	"/sign-out",
 	"/get-session",
 	"/delete-user",
+	"/change-password",
+	"/revoke-other-sessions",
 ] as const;
 
 /** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
@@ -53,17 +59,19 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 	"/sign-out": "POST",
 	"/get-session": "GET",
 	"/delete-user": "POST",
+	"/change-password": "POST",
+	"/revoke-other-sessions": "POST",
 };
 
 /**
  * A display name: shown to everyone as a published protocol's author, and copied into the sources of protocols that
- * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, with
- * something besides whitespace, and the shared string rule (ADR 0032): well formed, no control characters.
+ * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, readable
+ * for others, and the shared string rule (ADR 0032): well formed, no control characters.
  */
-const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
-const DisplayName = cleanString()
-	.max(100)
-	.refine((name) => name.trim().length > 0);
+const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn the text around";
+const DisplayName = cleanString().max(100).refine(isReadableName);
+
+const EASY_PASSWORD = "That password is too easy to guess. Please choose another one.";
 
 /** What our own rules refuse in a sign-up, beyond Better Auth's. */
 function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
@@ -71,8 +79,7 @@ function signUpProblem({ email, password, image }: Record<string, unknown>): str
 	if (typeof email !== "string" || typeof password !== "string") return undefined; // Better Auth refuses these
 	if (email.length > MAX_EMAIL_LENGTH)
 		return `The email address can be up to ${MAX_EMAIL_LENGTH} characters`;
-	if (isCommonPassword(password, email))
-		return "That password is too easy to guess. Please choose another one.";
+	if (isCommonPassword(password, email)) return EASY_PASSWORD;
 	return undefined;
 }
 
@@ -95,6 +102,9 @@ const isDuplicateSignUp = (message: string, error: unknown) =>
 	error instanceof mongoose.mongo.MongoServerError &&
 	LOST_WRITE.includes(Number(error.code));
 
+/** Longer than any request takes: a password older than this wasn't changed during a sign-in. */
+const RECENT_MS = 10 * 60_000;
+
 export interface AuthOptions {
 	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
 	appOrigin: string;
@@ -105,7 +115,12 @@ export interface AuthOptions {
 }
 
 /** The Better Auth endpoints that act on the session's account, so the request must name it (ACCOUNT_HEADER). */
-const ACCOUNT_BOUND_PATHS = ["/sign-out", "/delete-user"];
+const ACCOUNT_BOUND_PATHS = [
+	"/sign-out",
+	"/delete-user",
+	"/change-password",
+	"/revoke-other-sessions",
+];
 
 /**
  * Compares the account a request is meant for (ACCOUNT_HEADER) with the session's user (#222). Returns the refusal, or
@@ -141,6 +156,28 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		secure: appOrigin.startsWith("https:"),
 		path: "/api/auth",
 	} as const;
+	/** What the cookie of a browser that knows the account's present password holds. */
+	const knownValue = async (
+		{ internalAdapter }: Pick<AuthContext, "internalAdapter">,
+		userId: string
+	) => {
+		const account = await internalAdapter.findCredentialAccount(userId);
+		return knownBrowser(secret, userId, account?.password ?? "");
+	};
+	/** Whether the password of this sign-in, which was right a moment ago, has been replaced since (#423). */
+	const isReplaced = async (
+		{ internalAdapter, password }: Pick<AuthContext, "internalAdapter" | "password">,
+		userId: string,
+		given: unknown
+	) => {
+		const account = await internalAdapter.findCredentialAccount(userId);
+		if (!account?.password || Date.now() - account.updatedAt.getTime() > RECENT_MS) return false;
+		return !(await password.verify({ hash: account.password, password: String(given) }));
+	};
+	const endOtherSessions = ({ userId, token }: { userId: string; token: string }) =>
+		mongoose.connection
+			.collection("session")
+			.deleteMany({ userId: new mongoose.Types.ObjectId(userId), token: { $ne: token } });
 
 	return betterAuth({
 		appName: "Protocool",
@@ -160,9 +197,11 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				// is already gone, except for a session that a concurrent sign-in created meanwhile.
 				beforeDelete: async (user) => {
 					await deleteAccount(user.id);
+					// After a restore, the owner has to delete these accounts again (scripts/restore-test.sh)
+					logger.info({ userId: user.id }, "Account deleted");
 					forgetFirstPages();
 					const { id, email } = user;
-					const gone = [keys.address(email), keys.knownBrowser(id), keys.deletion(id)];
+					const gone = [keys.address(email), keys.knownBrowser(id), keys.withSession(id)];
 					await forgetAttempts(...gone).catch(logForgetting);
 				},
 			},
@@ -172,9 +211,12 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			enabled: true,
 			// In MongoDB, so the limits hold across instances and restarts (ADR 0024).
 			storage: "database",
-			// Better Auth's defaults limit sign-in and sign-up to 3 per 10 s; deletion checks a password too, so it gets the
-			// same limit (the default for other paths is 100 per 10 s).
-			customRules: { "/delete-user": { window: 10, max: 3 } },
+			// Better Auth's defaults limit sign-in and sign-up to 3 per 10 s; deletion and a new password check one too, so
+			// they get the same limit (the default for other paths is 100 per 10 s).
+			customRules: {
+				"/delete-user": { window: 10, max: 3 },
+				"/change-password": { window: 10, max: 3 },
+			},
 		},
 		advanced: {
 			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
@@ -191,7 +233,11 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					before: () => Promise.resolve({ data: { ipAddress: "", userAgent: "" } }),
 					// A sign-in that checked the password before the account was deleted can store its session during or after
 					// the deletion. This waits for a deletion under way, and then removes the session (#223).
-					after: async (session) => {
+					after: async (session, ctx) => {
+						const refuse = async (message: string) => {
+							await mongoose.connection.collection("session").deleteOne({ token: session.token });
+							throw new APIError("UNAUTHORIZED", { message });
+						};
 						const userId = new mongoose.Types.ObjectId(session.userId);
 						// The session is stored already, and maybe a new account too. When the check itself fails, they stay
 						const isGone = await touchOwner(userId).then(
@@ -204,15 +250,18 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 								return false;
 							}
 						);
-						if (!isGone) return;
-						await mongoose.connection.collection("session").deleteOne({ token: session.token });
-						throw new APIError("UNAUTHORIZED", { message: "This account no longer exists" });
+						if (isGone) return refuse("This account no longer exists");
+						if (ctx?.path !== "/sign-in/email") return;
+						// The same for a new password (#423): one that was set since the check ends this session. One that is set
+						// after this look ends it itself, in the hook below
+						if (await isReplaced(ctx.context, session.userId, ctx.body?.password))
+							return refuse("Invalid email or password");
 					},
 				},
 			},
 		},
 		hooks: {
-			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
+			// What acts on the session's account does so only for the account the request names (#222). Deleting an account always asks for
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
 				const countOrRefuse = async (key: string) => {
@@ -221,22 +270,20 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Too many attempts for this account. Please try again in a minute.",
 						});
 				};
-				let sessionUserId: string | undefined;
+				let sessionUser: { id: string; email: string } | undefined;
 				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
 				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
 				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
 					const { authCookies, secret: signedWith, internalAdapter } = ctx.context;
 					const token = await ctx.getSignedCookie(authCookies.sessionToken.name, signedWith);
 					const found = token ? await internalAdapter.findSession(token) : null;
+					if (found && found.session.expiresAt > new Date()) sessionUser = found.user;
 					const problem =
-						found &&
-						found.session.expiresAt > new Date() &&
-						accountProblem(ctx.headers?.get(ACCOUNT_HEADER), found.session.userId);
+						sessionUser && accountProblem(ctx.headers?.get(ACCOUNT_HEADER), sessionUser.id);
 					if (problem)
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
 						});
-					sessionUserId = found?.session.userId;
 				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
@@ -245,7 +292,20 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Password is required to delete the account",
 						});
 					}
-					if (sessionUserId) await countOrRefuse(keys.deletion(sessionUserId));
+					if (sessionUser && isCheckable(password))
+						await countOrRefuse(keys.withSession(sessionUser.id));
+				}
+				if (ctx.path === "/change-password" && sessionUser) {
+					const { currentPassword, newPassword, revokeOtherSessions }: Record<string, unknown> =
+						ctx.body ?? {};
+					if (revokeOtherSessions !== true)
+						throw new APIError("BAD_REQUEST", {
+							message: "A new password ends the other sessions: revokeOtherSessions must be true",
+						});
+					if (typeof newPassword === "string" && isCommonPassword(newPassword, sessionUser.email))
+						throw new APIError("BAD_REQUEST", { message: EASY_PASSWORD });
+					if (isCheckable(currentPassword) && isAcceptable(newPassword))
+						await countOrRefuse(keys.withSession(sessionUser.id));
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
 				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
@@ -264,21 +324,39 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					// The cookie can be another account's, or one's with this address that was deleted since
 					const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
 					const found = known ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-					const isKnown = !!found && found.user.id === known;
-					await countOrRefuse(isKnown ? keys.knownBrowser(known) : keys.address(email));
+					const isKnown = !!found && known === (await knownValue(ctx.context, found.user.id));
+					await countOrRefuse(isKnown ? keys.knownBrowser(found.user.id) : keys.address(email));
 				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
-				if (ctx.context.returned instanceof APIError) return;
+				if (isAPIError(ctx.context.returned)) return;
 				if (ctx.path === "/delete-user")
 					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
-				const user = ctx.context.newSession?.user;
-				if (!user || !["/sign-in/email", "/sign-up/email"].includes(ctx.path)) return;
-				// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
-				const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
-				const counted = known === user.id ? keys.knownBrowser(user.id) : keys.address(user.email);
-				await forgetAttempts(counted).catch(logForgetting);
-				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, user.id, secret, {
+				// Better Auth's own code reads at most 100 sessions, with the expired ones, so it can leave some (#423)
+				if (ctx.path === "/revoke-other-sessions" && ctx.context.session)
+					await endOtherSessions(ctx.context.session.session);
+				const { user, session } = ctx.context.newSession ?? {};
+				if (!user || !session) return;
+				const known = await knownValue(ctx.context, user.id);
+				if (ctx.path === "/change-password") {
+					// A sign-in with the old password can have stored its session while the transaction ran
+					await endOtherSessions(session);
+					await forgetAttempts(keys.withSession(user.id), keys.knownBrowser(user.id)).catch(
+						logForgetting
+					);
+				} else if (["/sign-in/email", "/sign-up/email"].includes(ctx.path)) {
+					// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
+					const sent = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
+					const counted = sent === known ? keys.knownBrowser(user.id) : keys.address(user.email);
+					await forgetAttempts(counted).catch(logForgetting);
+					// The new password's cookie isn't for a browser that had the old one
+					if (
+						ctx.path === "/sign-in/email" &&
+						(await isReplaced(ctx.context, user.id, ctx.body?.password))
+					)
+						return;
+				} else return;
+				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, known, secret, {
 					...knownBrowserCookie,
 					maxAge: KNOWN_BROWSER_SECONDS,
 				});
@@ -293,7 +371,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			level: "warn",
 			log: (level, message, ...args: unknown[]) => {
 				const isHarmless = REFUSAL.test(message) || isDuplicateSignUp(message, args[0]);
-				logger[isHarmless ? "warn" : level]({ component: "better-auth" }, message);
+				// A refusal ends with the address that was sent, of any length and with its query
+				const text = REFUSAL.test(message) ? message.split(":")[0] : message;
+				logger[isHarmless ? "warn" : level]({ component: "better-auth" }, text);
 			},
 		},
 	});

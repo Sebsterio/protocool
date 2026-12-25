@@ -9,6 +9,7 @@ import {
 	getVolume,
 	numberMetrics,
 } from "@/containers/statistics/statistics.utils";
+import { daysBetween } from "@/utils/date";
 
 const TODAY = "2026-12-23";
 const metric = (id, type = "number") => ({ id, label: id, type });
@@ -295,6 +296,13 @@ describe("where the clocks change", () => {
 	afterEach(() => {
 		if (zone === undefined) delete process.env.TZ;
 		else process.env.TZ = zone;
+	});
+
+	it("S-5, #423: a day of 23 hours counts as one: a streak that ended before yesterday isn't current", () => {
+		// Forward by an hour on 2027-03-28
+		expect(new Date(2027, 2, 29).getTime() - new Date(2027, 2, 28).getTime()).toBe(23 * 3_600_000);
+		expect(daysBetween("2027-03-27", "2027-03-29")).toBe(2);
+		expect(getStreak([entry("2027-03-27", [log])], "2027-03-29").current).toBeNull();
 	});
 
 	it("S-3, S-5, S-6: no day is lost or counted twice", () => {

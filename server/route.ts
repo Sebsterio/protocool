@@ -4,9 +4,10 @@
 //   2. the session check for `auth: "required"` (401 `unauthorized`);
 //   3. for the same endpoints, the account the request is meant for (ACCOUNT_HEADER) against the session's user (400
 //      `bad_request` when it is missing, 409 `conflict` when it is another one);
-//   4. the rate limit (429 `too_many_requests`, #134): the account's, or without a session the address's, except for the
-//      health check, which the platform must always get;
-//   5. Zod parsing of params, query and body (400 `bad_request` with `fields`);
+//   4. the rate limit (429 `too_many_requests`, #134): the account's, or for a public endpoint the address's (also of a
+//      reader who is signed in), except for the health check, which the platform must always get;
+//   5. a body that isn't JSON (415 `unsupported_media_type`), then Zod parsing of params, query and body (400
+//      `bad_request` with `fields`);
 //   6. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
 import {
@@ -64,6 +65,12 @@ const MAX_FIELDS = 20;
 /** A longer path segment is cut to this length. */
 const MAX_SEGMENT = 40;
 
+/** Whether the request has a body that isn't JSON: it is refused with a 415 instead of read as an empty one. */
+export const hasOtherBody = (req: Request): boolean =>
+	(Number(req.headers["content-length"] ?? 0) > 0 ||
+		req.headers["transfer-encoding"] !== undefined) &&
+	!req.is("application/json");
+
 /** Builds the route() for an app. */
 export function createRoute(
 	app: Express,
@@ -88,6 +95,9 @@ export function createRoute(
 			// 4. The rate limit
 			if (user) limitRate(user.id);
 			else if (path !== endpoints.health.path) limitAnonymous(networkOf(req.ip));
+
+			if (request.body && hasOtherBody(req))
+				throw new HttpError(415, "unsupported_media_type", "Unsupported media type");
 
 			// 5. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
 			const issues: string[] = [];
