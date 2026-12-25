@@ -6,7 +6,7 @@ It runs in browsers from 2023 or later (on an iPhone, iOS 16.4) that let a site 
 
 ## Getting started (Windows)
 
-The commands below are for PowerShell. Git Bash, macOS and Linux work the same way, except for setting `NODE_ENV`.
+The commands below are for PowerShell. Git Bash, macOS and Linux work the same way, except for setting environment variables.
 
 ### Prerequisites
 - **Node 26** and **npm 11 or later**. The version is pinned in `.nvmrc`; with nvm-windows, run `nvm install 26` and

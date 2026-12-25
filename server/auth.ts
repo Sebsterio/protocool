@@ -61,7 +61,7 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
  * import it. Better Auth stores the name as sent, so the bounds apply to the raw string: 1 to 100 characters, readable
  * for others, and the shared string rule (ADR 0032): well formed, no control characters.
  */
-const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
+const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn the text around";
 const DisplayName = cleanString().max(100).refine(isReadableName);
 
 /** What our own rules refuse in a sign-up, beyond Better Auth's. */

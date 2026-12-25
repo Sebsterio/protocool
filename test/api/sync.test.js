@@ -1087,6 +1087,19 @@ describe("POST /api/sync: the cursor when a request also pushes", () => {
 // ------------------------------------------------------------------------------------------------------------------
 // Paging
 
+describe("POST /api/sync: names that new accounts and publishing refuse", () => {
+	it("#423: a protocol that already has one goes on syncing", async () => {
+		const user = await registerUser();
+		const [writer, reader] = [createDevice(user), createDevice(user)];
+		const changes = ["\u200b", "Strength\u202e"].map((name) =>
+			protocolChange(randomUUID(), writer.stamp(), protocolData({ name }))
+		);
+		expect((await writer.push(changes)).accepted).toEqual(changes.map(refOf));
+		await reader.pull();
+		expect(reader.live("protocol").map((c) => c.data.name)).toEqual(["\u200b", "Strength\u202e"]);
+	});
+});
+
 describe("POST /api/sync: a pull reads one snapshot", () => {
 	it("#423: a push that lands between two reads of a pull is delivered whole by the next one", async () => {
 		const user = await registerUser();

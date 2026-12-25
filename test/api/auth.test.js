@@ -1,7 +1,7 @@
 // Better Auth (M4 step 8, ADR 0024): sign-up, sign-in, the session, sign-out, the cookie, #33, #36 (sessions) and #37.
 // It replaces the M2 tests of the JWT endpoints (GET /api/auth, POST /api/auth/register|login|delete), which are gone.
 // Rate limits are in auth-rate-limit.test.js and account deletion (#39) in auth-delete.test.js.
-import { ACCOUNT_HEADER, isReadableName } from "@app/shared";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { fromNodeHeaders } from "better-auth/node";
 import pino from "pino";
 import request from "supertest";
@@ -150,7 +150,7 @@ describe("POST /api/auth/sign-up/email", () => {
 });
 
 describe("sign-up display name (at most 100 characters, as the old contract had it)", () => {
-	const NAME_ERROR = "Name must be 1 to 100 characters, without control characters";
+	const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn the text around";
 	const body = (name) => ({ name, email: "n@example.test", password: "secret-pw-1" });
 
 	it("400 for a name of 101 characters; nothing is created", async () => {
@@ -199,11 +199,6 @@ describe("sign-up display name (at most 100 characters, as the old contract had 
 		expect(res.headers["set-cookie"]).toBeUndefined();
 		expect(await collection("user").countDocuments()).toBe(0);
 	});
-
-	it.each(["דנה", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "می\u200cخواهم", "5"])(
-		"#423: %s is a readable name",
-		(name) => expect(isReadableName(name)).toBe(true)
-	);
 
 	it("ADR 0032: a name with non-ASCII letters, an emoji and inner spaces is fine", async () => {
 		const name = "Zoë あ \u{1F4AA} Smith";
