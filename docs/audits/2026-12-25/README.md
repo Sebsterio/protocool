@@ -15,7 +15,7 @@ another's data, and about 540 random multi-device sync runs all ended with the s
 | 2 | **A guest's starter protocol replaces the account's at log-in,** on every device and without a question. Entries of targets that only the account had show nowhere. *Needs a decision* | M | [B1-01](B1-data-and-sync.md) |
 | 3 | **The page stays blank for good** when the browser gives the app no storage, or its script doesn't load. This may be the iPhone in #377 | S | [B6-01](B6-accessibility-and-browsers.md) |
 | 4 | **Backups can stop without anyone noticing,** and after 30 days none are left. The alert emails didn't arrive in the test | M | [B9-01](B9-ci-releases-backup.md) |
-| 5 | **Requests wait for the database without a limit.** This would also turn a hang like #356 into an error after about 40 s | S | [B3-01](B3-server.md) |
+| 5 | **Requests wait for the database without a limit.** A stalled database, which may be the cause of #356, then leaves the user without an answer or an error | S | [B3-01](B3-server.md) |
 | 6 | **An app that stays open is signed out after 7 days,** even when used daily, because a sync renews the session but not the cookie | S | [B3-02](B3-server.md) |
 | 7 | **Reading the public library isn't limited** and can use up the server's memory | M | [B2-01](B2-security-and-privacy.md) |
 | 8 | **Quick fixes that visitors notice:** the header says "flX", Enter doesn't submit the log-in form, a target copied twice gets a name already taken, and on small phones the dates scroll out of sight | S each | [B4-01, B4-02](B4-client-code.md), B5-02, B6-02 |
@@ -85,8 +85,8 @@ The [plan](PLAN.md) names the model and effort for each area. The audit covers `
   confirmed, except B2-04, B3-03, B6-04 and B9-01, which were checked by reading the code. B3-01 was run again for one of
   its five cases.
 - **Changed in that check:** B3-03, B8-02 and B8-03 went from medium to low.
-- **Security details:** the measurements for B2-01 and B2-03 aren't in these files, because the repository is public. They
-  went to Sebastian privately.
+- **Security details:** the measurements for B2-01, B2-03 and B2-08 aren't in these files, because the repository is public.
+  They went to Sebastian privately.
 
 ## Limits
 - Everything ran in Chromium on Linux. No iPhone, Safari, Firefox or screen reader was used.

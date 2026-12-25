@@ -119,7 +119,8 @@ keyframes, the Sass compile of `max-width("s")`, and grep for each name. Fix: de
   CSS or set from code, and every token is used.
 - Promises: every `void`ed or unawaited promise either can't reject or handles it (`commit`, `report`, `catch`);
   swallowed errors say why.
-- Error boundaries: header, update bar, routes, each modal and the whole app have one, as ADR 0034 section 5 asks.
+- Error boundaries: header, update bar, routes, each modal and `App` have one, as ADR 0034 section 5 asks. What runs
+  above `App` at the start has none, see [B6-01](B6-accessibility-and-browsers.md).
 - Effects: listeners, timers and subscriptions have cleanups; late async results are guarded (`current`, `cancelled`,
   `decisions`, `isGone`). Editors are keyed by what they edit.
 - Rerenders: context values are memoised, and the memoised tracker grid keeps stable callbacks across toast and modal

@@ -117,15 +117,14 @@ the same rule. React escapes all of it, so this misleads but runs nothing.
 **Fix:** in single-line strings, refuse format characters except the joiner that emoji need, and ask for one visible
 character. Existing records must stay valid for sync, so apply it to new names and to publishing only.
 
-### B2-08 · Sign-up stores fields and sizes that the app has no use for
+### B2-08 · Sign-up doesn't limit everything it stores
 
 **Low · Reproduced · effort S**
 
-Sign-up accepted an `image` of 90,000 characters, which the app never uses, and an email address of 85,464 characters.
-Both are stored outside the account's 20 MB limit. The `before` hook checks only the name (`server/auth.ts:177-208`).
-PRODUCT.md asks to validate every input and to collect only email and name.
+The `before` hook checks only the name (`server/auth.ts:177-208`), while PRODUCT.md asks to validate every input and to
+collect only email and name. *The details were given to Sebastian privately, as for B2-01.*
 
-**Fix:** in the same hook, refuse `image` and an email over 254 characters.
+**Fix:** in the same hook, accept only the fields that the app sends, each with a maximum length.
 
 ### B2-09 · A refused callback URL is written to the log in full
 

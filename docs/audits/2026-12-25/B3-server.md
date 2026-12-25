@@ -27,10 +27,11 @@ Measured with the real server and MongoDB 8.0.38:
 Rows 3 and 4 used a TCP proxy that keeps acknowledging packets. On a real network, TCP keepalive could end row 4
 earlier. Whether idle connections go silent like this between Cloud Run and Atlas was not tested.
 
-Fix: pass `serverSelectionTimeoutMS` (5 to 10 s) and `socketTimeoutMS` (about 20 s) to `connect`. With 5 s and 10 s, row
-4 became a logged 500 after 20 s, and row 5 one after 40 s (the driver tries a write twice). A socket timeout also
-applies to index builds, so a release that adds an index to a large collection needs a thought. Commits are retried for
-up to 120 s, so an overall limit per request (a 503) would be the stricter bound.
+Fix: an overall limit per request (a 503 before the client gives up at 30 s), and `serverSelectionTimeoutMS` and
+`socketTimeoutMS` on `connect`, so that the connection is given up too. The two timeouts alone aren't enough: with 5 s
+and 10 s, row 4 became a logged 500 after 20 s, but row 5 only after 40 s (the driver tries a write twice), and commits
+are retried for up to 120 s. A socket timeout also applies to index builds, so a release that adds an index to a large
+collection needs a thought.
 
 ### B3-02 · A sync can use up the session's daily renewal without renewing the cookie, so an active user is signed out
 **Medium · Reproduced · S**
@@ -47,7 +48,9 @@ cookie. `/get-session` after it sent none either. Without the sync before it, `/
 wait itself was not run.
 
 Fix: call `getSession` with `returnHeaders: true` and copy its `Set-Cookie` to the answer. Only turning the renewal off
-for our endpoints (`disableRefresh`) isn't enough: then the open app's session ends in the database too.
+for our endpoints (`disableRefresh`) isn't enough: then the open app's session ends in the database too. A sync answer
+that arrives late must not overwrite the cookie of a log-in made meanwhile (the same kind of race as #345, whose fix
+stops only session lookups), so a log-in has to stop a running sync first.
 
 ### B3-03 · Normal cold starts are logged as errors, which triggers the error alert
 **Low (lowered from medium in the review: the alert emails don't arrive today, so the effect is noise) · Reproduced
@@ -76,11 +79,10 @@ a restore, when every device sends everything again (#338).
 
 Fix: read the batch's records with one `find` per type (`id: { $in }`), and write them with one `bulkWrite` per type.
 
-### B3-05 · One page of the public library can be 3 MB, and a burst of them nearly fills the server's memory
-**Counted as B2-01 · Reproduced with the largest valid protocols · M**
+### B3-05 · Reading the public library has no size cap and no limit
+**Counted as B2-01 · Reproduced · M**
 
-The same finding as [B2-01](B2-security-and-privacy.md), reached independently. A page of ordinary protocols is about
-75 kB.
+The same finding as [B2-01](B2-security-and-privacy.md), reached independently.
 
 ### B3-06 · A brief database error at the first write of a sign-up answers "Failed to create user" instead of trying
 again
@@ -97,8 +99,7 @@ Checked with a failpoint that fails one insert with the `TransientTransactionErr
 ### B3-07 · When the free database is full, every write fails with a plain 500, and nothing warns before that
 **Low · Answer simulated, Atlas's behaviour read only · S**
 
-Atlas counts uncompressed data and indexes towards 0.5 GB. With 20 MB per account (ADR 0038), about 25 full accounts
-fill it. A write that Atlas refuses gives a 500 with "Something went wrong", for sign-ups and syncs alike. No document
+ADR 0038 limits what one account stores, not the total. A write that Atlas refuses because the database is full gives a 500 with "Something went wrong", for sign-ups and syncs alike. No document
 or script mentions a warning before that point.
 
 Checked by failing one write with code 8000, which is assumed to be Atlas's code for this.

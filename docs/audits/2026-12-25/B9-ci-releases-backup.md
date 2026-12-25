@@ -24,7 +24,8 @@ looked at, so whether backups run today is unknown.
 
 **Fix:** open an issue that blocks v1. A daily GitHub workflow that fails when the newest backup is over two days old
 would not depend on Google's emails: GitHub reports the failed run itself. It needs an identity that may only list the
-bucket.
+bucket. GitHub switches such schedules off after 60 days without activity in a public repository, so it needs a look
+in quiet times, or an outside service that expects a daily signal.
 
 ### B9-02 · After a restore, sessions that were signed out work again
 **Low · Reproduced · S**
@@ -61,7 +62,7 @@ Of the last 100 runs for a push to `main`, 86 passed, 8 failed and 6 were cancel
 the failures are in the `test` job, one is #356. Three were in the last night. None was rerun, so none of those
 commits can be released or gone back to. `release.yml` says so clearly, but only at the moment someone needs it.
 
-Two causes seen in the logs:
+Two causes seen in the logs, both fixed since by #415, which is part of the audited revision:
 - `client/test/component/dialogs.test.jsx:137` ("A-22: Back closes only the dialog, and the page stays") failed in two
   of the three newest.
 - In the newest, a timer ran after the test's page was gone: "window is not defined", from
@@ -69,8 +70,8 @@ Two causes seen in the logs:
 
 **How checked:** GitHub's list of runs and jobs, and the logs of the three newest failures. The tests were not rerun.
 
-**Fix:** repair these two tests, and rerun a failed run on `main` when it was chance (all jobs: the image that
-`publish` needs is kept for one day only, `ci.yml:270`).
+**Fix:** rerun a failed run on `main` when it was chance (all jobs: the image that `publish` needs is kept for one day
+only, `ci.yml:270`). [B8](B8-tests.md) lists the causes that are still open.
 
 ### B9-05 · A backup made while someone syncs can hold records that are newer than their counter
 **Low · Reproduced · S**
