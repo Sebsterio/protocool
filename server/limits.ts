@@ -1,5 +1,13 @@
-// What one account may use (#134), so that a single account can't fill the database or the public library,
-// and how long a request may take.
+// The one place for the numbers that limit what an account, an address or a request may use (ADR 0038), so that a single
+// account can't fill the database or the public library (#134). To change a limit, change it here: it goes live with the
+// next release. There are no environment variables or admin page for them, on purpose.
+//
+// Today every account has the same limits. V2 brings several tiers. Then what an account may store and publish
+// (MAX_SYNC_BYTES, MAX_PUBLISHED_PER_DAY, MAX_PUBLISHED) depends on its tier, and the tiers' numbers are in this file.
+// The other limits protect the service, so they stay the same for everyone.
+//
+// Not here: the sizes that the client checks too (shared/src: SYNC_LIMITS and the schemas), and Better Auth's limits per
+// IP address (auth.ts).
 
 /** Synced data per account, tombstones included. Ten entries a day for five years take about half of it. */
 export const MAX_SYNC_BYTES = 20_000_000;
