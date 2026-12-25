@@ -1,8 +1,9 @@
-// A hidden tab lets go of the database, so that one a phone has suspended can't keep a new version from upgrading it (A-17).
+// A hidden tab lets go of the database, so that one a phone has suspended can't keep a new version from upgrading it (#466).
 import { db } from "@/data/db.ts";
 import { watchDevice } from "@/data/device.ts";
 import { getMeta, setMeta } from "@/data/meta.ts";
 import { RELEASE_MS, releaseWhenHidden } from "@/data/release.ts";
+import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
@@ -29,7 +30,7 @@ afterEach(() => {
 });
 
 describe("releaseWhenHidden", () => {
-	it("A-17: a hidden tab lets go of the database, and again after something has used it", async () => {
+	it("#466: a hidden tab lets go of the database, and again after something has used it", async () => {
 		show("hidden");
 		vi.advanceTimersByTime(RELEASE_MS);
 		await until(() => !db.isOpen());
@@ -41,7 +42,7 @@ describe("releaseWhenHidden", () => {
 		expect(await getMeta("cursor")).toBe(7);
 	});
 
-	it("A-17: a visible tab keeps the database open", async () => {
+	it("#466: a visible tab keeps the database open", async () => {
 		show("hidden");
 		show("visible");
 		vi.advanceTimersByTime(5 * RELEASE_MS);
@@ -49,13 +50,13 @@ describe("releaseWhenHidden", () => {
 		expect(db.isOpen()).toBe(true);
 	});
 
-	it("A-17: a tab that the browser suspends lets go at once", async () => {
+	it("#466: a tab that the browser suspends lets go at once", async () => {
 		setVisibility("hidden");
 		document.dispatchEvent(new Event("freeze"));
 		await until(() => !db.isOpen());
 	});
 
-	it("A-17: a transaction that is running when the tab lets go is saved in full", async () => {
+	it("#466: a transaction that is running when the tab lets go is saved in full", async () => {
 		show("hidden");
 		await db.transaction("rw", db.meta, async () => {
 			await setMeta("cursor", 1);
@@ -66,6 +67,51 @@ describe("releaseWhenHidden", () => {
 		});
 		expect(await getMeta("cursor")).toBe(1);
 		expect(await getMeta("epoch")).toBe("e");
+	});
+
+	it("#466: a tab that is hidden while it upgrades the database finishes the upgrade", async () => {
+		stop();
+		db.close();
+		await Dexie.delete(db.name);
+		const old = new Dexie(db.name);
+		old.version(4).stores({ outbox: "key", meta: "key" });
+		await old.table("meta").put({ key: "cursor", value: 9 });
+		old.close();
+
+		db.close({ disableAutoOpen: false });
+		const close = vi.spyOn(db, "close");
+		const opened = db.open();
+		await until(() => db.isOpen()); // from the start of the upgrade
+		setVisibility("hidden");
+		stop = releaseWhenHidden();
+		document.dispatchEvent(new Event("freeze"));
+		expect(close).not.toHaveBeenCalled();
+		await opened;
+		expect(db.verno).toBe(5);
+		await until(() => !db.isOpen());
+		expect(await getMeta("cursor")).toBe(9);
+	});
+
+	it("#466: a tab that is shown again while it lets go keeps the database open", async () => {
+		show("hidden");
+		vi.advanceTimersByTime(RELEASE_MS);
+		show("visible");
+		await flushIo();
+		expect(db.isOpen()).toBe(true);
+	});
+
+	it("#466: a tab that is shown again works after the storage has failed once", async () => {
+		show("hidden");
+		await until(() => !db.isOpen());
+		const failing = vi.spyOn(globalThis.indexedDB, "open").mockImplementationOnce(() => {
+			throw new DOMException("Internal error opening backing store", "InvalidStateError");
+		});
+		show("visible");
+		await until(() => failing.mock.calls.length > 0);
+		await flushIo();
+		await setMeta("cursor", 3);
+		expect(await getMeta("cursor")).toBe(3);
+		expect(db.hasFailed()).toBe(false);
 	});
 
 	it("#222: a tab that has let go still learns of a change in another tab", async () => {

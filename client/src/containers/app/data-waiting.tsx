@@ -8,13 +8,17 @@ const DataWaiting = () => (
 	<>
 		<AppUpdate />
 		<main className="start-problem" tabIndex={-1}>
-			<h1>Close Protocool's other tabs</h1>
-			<p>
-				Protocool is waiting for its data. Another tab, or the installed app, is probably still
-				using it in an older version.
-			</p>
-			<p>Close them all, and Protocool opens here by itself. If it doesn't, restart the browser.</p>
-			<p>Don't clear the site's data: that deletes workouts that haven't been synced.</p>
+			<div role="alert">
+				<h1>Close Protocool's other tabs</h1>
+				<p>
+					Protocool is waiting for its data. Another tab, or the installed app, is probably still
+					using it in an older version.
+				</p>
+				<p>
+					Close them all, and Protocool opens here by itself. If it doesn't, restart the browser.
+				</p>
+				<p>Don't clear the site's data: that deletes workouts that haven't been synced.</p>
+			</div>
 			<a href="/">Try again</a>
 		</main>
 	</>
