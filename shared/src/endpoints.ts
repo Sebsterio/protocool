@@ -4,7 +4,7 @@
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
 import { LIBRARY_PAGE, Uuid, endpoint } from "./contract.ts";
-import { ProtocolData, PublicProtocol, isTooLargeToPublish } from "./sync.ts";
+import { ProtocolData, PublicProtocol } from "./sync.ts";
 import { z } from "./zod.ts";
 
 export const health = endpoint({
@@ -50,7 +50,7 @@ export const listLibrary = endpoint({
 /**
  * The published copy gets a new id (target ids are kept); the author is the session user's name. The server publishes
  * only the visible targets (P-31) and the sources as sent. A protocol with no visible target (P-31) or with a source
- * that disallows republishing (P-32) is refused (400), and so is one that is too large (P-31).
+ * that disallows republishing (P-32) is refused (400), and so is one that is too large (P-31), by the handler, whose message the user sees.
  */
 export const publishToLibrary = endpoint({
 	method: "POST",
@@ -64,14 +64,10 @@ export const publishToLibrary = endpoint({
 					message: "A source doesn't allow republishing",
 					path: ["sources"],
 				}
-			)
-				.refine((protocol) => protocol.targets.some((target) => !target.hidden), {
-					message: "A protocol with no visible target can't be published",
-					path: ["targets"],
-				})
-				.refine((protocol) => !isTooLargeToPublish(protocol), {
-					message: "The protocol is too large to publish",
-				}),
+			).refine((protocol) => protocol.targets.some((target) => !target.hidden), {
+				message: "A protocol with no visible target can't be published",
+				path: ["targets"],
+			}),
 			allowRepublish: z.boolean(),
 		}),
 	},

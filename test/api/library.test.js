@@ -441,7 +441,7 @@ describe("POST /api/library", () => {
 });
 
 // Review of #127.
-describe("POST /api/library: what a synced protocol may hold, it may publish", () => {
+describe("POST /api/library: large protocols and empty descriptions", () => {
 	it("P-31: publishes a protocol with an empty description", async () => {
 		const user = await registerUser();
 		const res = await authed("post", LIBRARY, user.token).send(
@@ -475,7 +475,7 @@ describe("POST /api/library: what a synced protocol may hold, it may publish", (
 		fits.protocol.name += "x";
 		const res = await publish(user, fits);
 		expect(res.status).toBe(400);
-		expect(res.body.error.fields).toEqual(["protocol"]);
+		expect(res.body.error.message).toMatch(/too large to publish/);
 		expect(await published().countDocuments()).toBe(1);
 	});
 
