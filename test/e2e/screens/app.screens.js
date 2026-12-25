@@ -93,7 +93,7 @@ async function addEntries(page, overflow = false) {
 	await modal.expectClosed();
 	await modal.dismiss(); // the toast with Undo (M-28)
 	await days.expectLevel("chest", 0, "done");
-	if (overflow) await expect(days.cell("chest", 0)).toContainText("…");
+	if (overflow) await days.expectHidden("chest", 0, 1);
 }
 
 async function editEntry(page) {
@@ -320,6 +320,7 @@ test.describe("Guest", () => {
 		const modal = new EntryModal(page);
 		await modal.duplicate();
 		await expect(modal.pickBanner).toBeVisible();
+		await tracker.expectTakesPointer();
 		await new App(page).capture("pick-hover", { hover: tracker.todayCell("chest") });
 	});
 
@@ -327,6 +328,7 @@ test.describe("Guest", () => {
 		const modal = await editEntry(page);
 		await modal.duplicate();
 		await modal.expectPicking(true);
+		await new TrackerPage(page).expectTakesPointer();
 		await new TrackerDays(page).press("arms", 1);
 		await expect(modal.confirmCancelButton).toBeFocused();
 		await new App(page).capture("replace");

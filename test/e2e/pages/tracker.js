@@ -331,6 +331,14 @@ export class TrackerPage {
 		await this.page.getByRole("button", { name: "Dismiss", exact: true }).click();
 	}
 
+	/**
+	 * The grid ignores the pointer for a moment after Duplicate and Move (Q-14). A hover in that time makes Playwright
+	 * scroll the grid until it finds the cell.
+	 */
+	async expectTakesPointer() {
+		await expect(this.table).toHaveCSS("pointer-events", "auto");
+	}
+
 	async expectEntry(target) {
 		await expect(this.todayCell(target)).toHaveClass(/pill--activity/);
 	}
