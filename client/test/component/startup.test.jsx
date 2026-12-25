@@ -1,10 +1,13 @@
 // The app's startup work (containers/app): a failed local write is reported, not dropped (ADR 0034 section 5).
+import { AlertProvider } from "@/contexts/alert";
+import { DeviceBoundary, WAITING_MS } from "@/contexts/device";
 import { db } from "@/data/db.ts";
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import AppContainer from "@/containers/app";
+import DataWaiting from "@/containers/app/data-waiting";
 
 import { renderAt } from "./render.jsx";
 import { startAccount, user } from "./seed.js";
@@ -37,6 +40,28 @@ describe("App startup", () => {
 		expect(screen.getByText(/^The reason: .*storage is broken$/)).toBeVisible();
 		expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
 	});
+
+	it("A-4: says what to do while a suspended tab keeps the database from opening, and then shows the app", async () => {
+		db.close();
+		// Nothing comes back, not even `blocked`, until that tab is gone
+		const { promise: isGone, resolve: closeTab } = Promise.withResolvers();
+		const open = db.open.bind(db);
+		vi.spyOn(db, "open").mockImplementation(() => isGone.then(open));
+		const read = db.meta.get.bind(db.meta);
+		vi.spyOn(db.meta, "get").mockImplementation((key) => isGone.then(open).then(() => read(key)));
+
+		render(
+			<DeviceBoundary waiting={<DataWaiting />} unopened={() => "unopened"}>
+				the app
+			</DeviceBoundary>,
+			{ wrapper: AlertProvider }
+		);
+		const title = { name: "Close Protocool's other tabs" };
+		expect(await screen.findByRole("heading", title, { timeout: WAITING_MS + 2000 })).toBeVisible();
+		closeTab();
+		expect(await screen.findByText("the app")).toBeVisible();
+		expect(screen.queryByRole("heading", title)).toBeNull();
+	}, 15_000);
 
 	it("#423: a sync that is refused although the user is still signed in starts again, but not at once a second time", async () => {
 		await startAccount();
