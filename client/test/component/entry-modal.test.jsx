@@ -876,6 +876,7 @@ describe("Entry modal: buttons", () => {
 			["Ctrl+Shift+Z", { key: "Z", code: "KeyZ", ctrlKey: true, shiftKey: true }],
 			["a held Ctrl+Z", { key: "z", code: "KeyZ", ctrlKey: true, repeat: true }],
 			["Ctrl+Y on a German keyboard", { key: "y", code: "KeyZ", ctrlKey: true }],
+			["Ctrl+Ü where Z would be", { key: "ü", code: "KeyZ", ctrlKey: true }],
 		])("M-17: %s doesn't", async (_, init) => {
 			await clear();
 			press(init);

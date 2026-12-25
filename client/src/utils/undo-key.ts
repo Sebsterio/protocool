@@ -10,7 +10,7 @@ const isTextField = (element: EventTarget | null | undefined) =>
 
 // By its letter, wherever the layout has it. A layout without Latin letters has another one there, so then by its place
 const isZ = ({ key, code }: KeyboardEvent) =>
-	key.toLowerCase() === "z" || (code === "KeyZ" && key.charCodeAt(0) > 127);
+	key.toLowerCase() === "z" || (code === "KeyZ" && /^(?!\p{Script=Latin})\p{L}$/u.test(key));
 
 /** A press of Ctrl+Z, or Cmd+Z, outside a text field. Not the repeats of a held key. */
 export const isUndoPress = (e: KeyboardEvent) =>

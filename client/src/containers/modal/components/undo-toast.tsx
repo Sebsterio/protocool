@@ -129,12 +129,7 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 			<div className="toast__actions">
 				<Fieldset disabled={isPending}>
 					{canUndo && (
-						<button
-							type="button"
-							className="button button--primary"
-							aria-keyshortcuts="Control+Z Meta+Z"
-							onClick={onUndo}
-						>
+						<button type="button" className="button button--primary" onClick={onUndo}>
 							Undo
 						</button>
 					)}

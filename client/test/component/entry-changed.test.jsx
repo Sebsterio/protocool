@@ -457,8 +457,11 @@ describe("A deletion and its Undo (M-17)", () => {
 		await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
 		await expectStored({ ...SEED, notes: "theirs" });
 		expect(toast()).not.toHaveTextContent("Ctrl+Z"); // nothing is left to undo (#416)
-		await user.keyboard("{Control>}z{/Control}");
-		await expectStored({ ...SEED, notes: "theirs" });
+		const isLeftToBrowser = fireEvent.keyDown(globalThis.document.body, {
+			key: "z",
+			ctrlKey: true,
+		});
+		expect(isLeftToBrowser).toBe(true);
 		await user.hover(cellButton(container, NOW, ROW.squats));
 		act(() => cellButton(container, NOW, ROW.squats).focus()); // jsdom takes a click for the keyboard
 		await wait(8000);
