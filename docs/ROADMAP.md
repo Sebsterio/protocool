@@ -41,9 +41,11 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
 - **M5: CI/CD and hosting**, closed 2026-12-24. Epic [#29](https://github.com/Sebsterio/protocool/issues/29) has its
   plan, decisions and PRs. The hosting is [ADR 0009](decisions/0009-hosting-cloud-run.md), releases and previews are
   [ADR 0010](decisions/0010-cicd-previews-no-staging.md).
+- **M6: v1 features**, closed 2026-12-24. Epic [#30](https://github.com/Sebsterio/protocool/issues/30) has its plan and
+  PRs; the outline is below.
 
 ## M6: v1 features
-Epic: #30, which holds the plan. All steps are built and reviewed (2026-12-24); the user tries it before it closes.
+Epic: #30, closed 2026-12-24, which holds the plan.
 - Multi-device sync correctness, with conflict tests.
 - An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
   that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route

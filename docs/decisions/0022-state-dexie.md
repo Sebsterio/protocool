@@ -83,7 +83,8 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
     are stamped `wall 0, counter 0` for this node, without advancing the clock. A fresh device then can't override
     an account's current program or its edited starter, and any real edit on any device wins over them.
   - A device last used by a **different account** clears its data first, after asking when that account's changes
-    are still unsent. Data never moves from one account to another.
+    are still unsent. Data never moves from one account to another. *(Since 2026-12-24 it always asks,
+    [A-27](../spec/general.md), #348.)*
 - **Sync runs for one identity:** only when the device's `accountId` is the session's user. A pulled answer is applied
   only if that still holds inside its transaction. Clearing the device first pauses sync and waits for a running one.
 - **A record the server refuses** (400) is set aside, counted as `rejected`, and doesn't block the rest. Writes are
