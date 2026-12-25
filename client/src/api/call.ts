@@ -32,6 +32,8 @@ type CallInput<E extends Endpoint> = AccountInput<E> & {
 	body?: BodyOf<E>;
 	/** Aborts the request (e.g. `AbortSignal.timeout(ms)`); the fetch then rejects, like a network failure. */
 	signal?: AbortSignal;
+	/** How the browser's HTTP cache is used: "no-cache" asks the server whether a kept answer is still right. */
+	cache?: RequestCache;
 };
 
 const buildPath = (path: string, params: object = {}): string =>
@@ -70,6 +72,7 @@ export async function call<E extends Endpoint>(
 			body: input?.body !== undefined ? JSON.stringify(input.body) : undefined,
 			credentials: "same-origin",
 			signal: input?.signal,
+			cache: input?.cache,
 		});
 		return { res, text: await res.text() };
 	};

@@ -1,4 +1,4 @@
-import { call } from "@/api/call";
+import { publishToLibrary } from "@/api/library";
 import { errorMessage, useAlert, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
@@ -12,7 +12,6 @@ import {
 } from "@/data/protocol-edits";
 import { getProtocolOf, useProtocol } from "@/data/protocols";
 import type { SavedProtocol } from "@/data/protocols";
-import { endpoints } from "@app/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -44,10 +43,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 				const current = await getProtocolOf(account, id);
 				if (!current) throw new Error("This protocol no longer exists, so it can't be published.");
 				const { id: _id, ...data } = current;
-				return call(endpoints.publishToLibrary, {
-					account,
-					body: { protocol: data, allowRepublish },
-				});
+				return publishToLibrary(account, { protocol: data, allowRepublish });
 			}),
 		onError: (error) => showAlert(errorMessage(error)),
 	});
