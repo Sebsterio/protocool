@@ -42,6 +42,9 @@ fixes in M4 or the features in M6.
   The test-writer agent follows both modes.
 - Lighthouse CI arrives with the performance budgets in M6. Note, 2026-12-05: [ADR 0031](0031-performance-no-ssr.md)
   moves it to M6b, the performance pass.
+- Note, 2026-12-25: tests on phones (`test/phone`), for what no desktop browser has, such as the on-screen keyboard. XCUITest
+  drives Safari on an iPhone simulator, and Playwright drives Chrome on an Android emulator. No new package. They are slow,
+  so they run on demand and before a release, outside `ci-pass`.
 
 ## Consequences
 - M4 adds devDependencies: `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`,
