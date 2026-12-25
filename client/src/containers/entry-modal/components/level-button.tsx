@@ -1,25 +1,30 @@
-import type { Ref } from "react";
-
 import "./level-button.scss";
 
 interface LevelButtonProps {
 	label: string;
 	recovery?: number;
 	expanded?: boolean;
-	ref?: Ref<HTMLButtonElement>;
+	/** The choice of no level, which is neither planned nor done. */
+	isNone?: boolean;
 	/** Whether this is the entry's level, and its state: half-selected for planned, fully for done (M-11). */
 	state: "planned" | "done" | null;
 	onTap: () => void;
 }
 
 // aria-pressed: "mixed" for a planned level, "true" for a done one, and the state is part of the name (M-16)
-export const LevelButton = ({ label, recovery, state, expanded, ref, onTap }: LevelButtonProps) => {
+export const LevelButton = ({
+	label,
+	recovery,
+	state,
+	expanded,
+	isNone,
+	onTap,
+}: LevelButtonProps) => {
 	let classes = "level-button";
 	if (state) classes += ` level-button--${state}`;
 
 	return (
 		<button
-			ref={ref}
 			aria-expanded={expanded}
 			type="button"
 			className={classes}
@@ -34,7 +39,7 @@ export const LevelButton = ({ label, recovery, state, expanded, ref, onTap }: Le
 					{recovery === 1 ? "1 day" : `${recovery} days`}
 				</span>
 			)}
-			{state && <span className="sr-only"> ({state})</span>}
+			{state && !isNone && <span className="sr-only"> ({state})</span>}
 		</button>
 	);
 };

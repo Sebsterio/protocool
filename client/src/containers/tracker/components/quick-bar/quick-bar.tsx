@@ -96,7 +96,7 @@ interface LevelViewProps {
 // The modal's level row without its switch (Q-8)
 const LevelView = ({ target, day, level, setLevel, onBack }: LevelViewProps) => {
 	const done = doneOn(day, true);
-	const { known, custom, setCustom, customLevel, pressCustom, discardCustom } = useLevelDraft(
+	const { known, custom, setCustom, customLevel, toggleCustom } = useLevelDraft(
 		target,
 		level,
 		done
@@ -108,15 +108,14 @@ const LevelView = ({ target, day, level, setLevel, onBack }: LevelViewProps) => 
 			</Button>
 			<LevelsSection
 				{...{ target, day, level, known, custom, setCustom, done }}
-				onTap={setLevel}
-				onCustom={() =>
-					pressCustom(() => {
-						const next = customLevel();
-						if (next) setLevel(next);
-						else onBack(); // both inputs were emptied
-					})
-				}
-				onDiscard={discardCustom}
+				// None without a level has nothing to store
+				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
+				// Saving leaves this view. If it fails, the inputs are still there
+				onCustom={() => {
+					const typed = customLevel();
+					if (typed) setLevel(typed);
+					else toggleCustom();
+				}}
 			/>
 		</>
 	);

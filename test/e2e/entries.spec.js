@@ -84,7 +84,7 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 	await modal.expectClosed();
 });
 
-test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then Clear level", async ({
+test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then None", async ({
 	page,
 }) => {
 	const days = new TrackerDays(page);
@@ -130,7 +130,7 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await days.expectTail(TARGET, 1, "done");
 	await days.expectTail(TARGET, 2, "done");
 
-	// Clear level removes the level, saves and closes; the lines stay (M-14)
+	// None removes the level, saves and closes; the lines stay (M-14)
 	await days.open(TARGET, 0);
 	await modal.expectLevelState("Hard", "true");
 	await modal.clearLevel();
@@ -143,7 +143,7 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	]);
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Edit entry");
-	await expect(modal.clearLevelButton).toBeDisabled();
+	await expect(modal.noneButton).toHaveAttribute("aria-pressed", "true");
 	await modal.close();
 });
 
@@ -669,7 +669,7 @@ test("A-22: a reload with the modal open leaves nothing behind in the history", 
 	await protocols.expectOpen();
 });
 
-test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on its second tap, and × discards it", async ({
+test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, and Custom saves on its second tap", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
@@ -684,17 +684,17 @@ test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, Custom saves on i
 	await modal.openCustom();
 	expect((await modal.customButton.boundingBox()).x).toBeCloseTo(x, 1);
 	await modal.fillIntensity(7);
+	await modal.expectCustomFits();
 	await modal.customButton.click();
-	await modal.expectClosed();
+	await modal.expectLevelsShown();
+	await modal.close();
 	await days.expectLevel(TARGET, 0, "done");
 
 	// The level has no button of its own, so the modal opens on its inputs (M-21)
 	await days.open(TARGET, 0);
 	await expect(modal.customButton).toHaveAttribute("aria-pressed", "true");
 	await modal.expectIntensity(7);
-	await modal.fillIntensity(2);
-	// A double click: its second click must not reach Clear level (M-14)
-	await modal.discardCustomButton.dblclick();
+	await modal.customButton.click();
 	await modal.expectLevelsShown();
 	await modal.expectOpen("Edit entry");
 	await modal.expectRows();

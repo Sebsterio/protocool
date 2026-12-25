@@ -14,11 +14,7 @@ export class EntryModal {
 		this.levelGroup = this.dialog.getByRole("group", { name: "Level", exact: true });
 		this.customButton = this.levelGroup.getByRole("button", { name: /^Custom/ });
 		this.loggingSwitch = this.levelGroup.getByRole("switch", { name: "Logging" });
-		this.clearLevelButton = this.dialog.getByRole("button", { name: "Clear level", exact: true });
-		this.discardCustomButton = this.levelGroup.getByRole("button", {
-			name: "Discard custom level",
-			exact: true,
-		});
+		this.noneButton = this.levelGroup.getByRole("button", { name: "None", exact: true });
 		this.duplicateButton = this.dialog.getByRole("button", { name: "Duplicate", exact: true });
 		this.moveButton = this.dialog.getByRole("button", { name: "Move", exact: true });
 		this.doneButton = this.dialog.getByRole("button", { name: "Done", exact: true });
@@ -131,7 +127,7 @@ export class EntryModal {
 	}
 
 	async clearLevel() {
-		await this.clearLevelButton.click();
+		await this.noneButton.click();
 	}
 
 	async openCustom() {
@@ -139,6 +135,12 @@ export class EntryModal {
 		const recovery = this.dialog.getByLabel("Recovery", { exact: true });
 		await recovery.scrollIntoViewIfNeeded();
 		await expect(recovery).toBeInViewport();
+	}
+
+	/** Custom and its inputs with their arrows are all in sight (M-15). */
+	async expectCustomFits() {
+		const row = this.levelGroup.locator(".entry-level__row");
+		expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 	}
 
 	/** The levels keep their width as Custom's inputs take their place, so they slide out completely (M-15). */
@@ -160,7 +162,7 @@ export class EntryModal {
 
 	// Waits out the slide (M-15)
 	async expectLevelsShown() {
-		await expect(this.discardCustomButton).toHaveCount(0);
+		await expect(this.noneButton).toBeVisible();
 		await this.levelGroup.evaluate((group) =>
 			Promise.all(group.getAnimations({ subtree: true }).map((a) => a.finished))
 		);
@@ -217,7 +219,7 @@ export class EntryModal {
 		]);
 		expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width);
 		await this.expectOneRow(
-			this.levelGroup.getByRole("button").filter({ hasText: /Custom|Recovery|×/ })
+			this.levelGroup.getByRole("button").filter({ hasText: /Custom|None|Recovery/ })
 		);
 		// The modal doesn't scroll sideways; only the level row may
 		const wide = await this.dialog.evaluate((dialog) =>

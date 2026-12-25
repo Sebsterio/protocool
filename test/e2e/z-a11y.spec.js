@@ -37,7 +37,7 @@ const isCoveredElsewhere = (node, selectedCell) =>
 				/\.snippet|\.level-button__/.test(node.target.join(" "))) ||
 			(data?.messageKey === "shortTextContent" &&
 				!data.bgColor &&
-				/\.snippet|Clear level/.test(node.target.join(" "))) ||
+				/\.snippet/.test(node.target.join(" "))) ||
 			(data?.messageKey === "bgGradient" &&
 				(node.html.includes('class="pill__line') ||
 					node.html.includes('class="pill__more') ||

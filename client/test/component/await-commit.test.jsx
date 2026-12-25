@@ -86,7 +86,7 @@ describe("The Entry modal", () => {
 		["M-20", "Done", (d) => button(d, "Done"), EDITED, saved],
 		["M-20", "Escape", null, EDITED, saved],
 		["M-12", "a level tap", (d) => levelButton(d, "Light"), { ...EDITED, level: tapped }, saved],
-		["M-14", "Clear level", (d) => button(d, "Clear level"), { ...EDITED, level: null }, saved],
+		["M-14", "None", (d) => button(d, "None"), { ...EDITED, level: null }, saved],
 		["D-1", "Duplicate", (d) => button(d, "Duplicate"), EDITED, () => picking("copy")],
 		["D-1", "Move", (d) => button(d, "Move"), EDITED, () => picking("move")],
 	];
@@ -139,7 +139,7 @@ describe("The Entry modal", () => {
 			await expectStored(SEED);
 
 			// The cleared level is one of the edits that are still there
-			await act(user, dialog, name === "Clear level" ? (d) => button(d, "Done") : control);
+			await act(user, dialog, name === "None" ? (d) => button(d, "Done") : control);
 			const second = await question();
 			recover();
 			await user.click(button(second, "Try again"));
@@ -150,7 +150,7 @@ describe("The Entry modal", () => {
 		}
 	);
 
-	it("M-15, M-30: a typed custom level that closing couldn't store can still be discarded", async () => {
+	it("M-15, M-30: a typed custom level that closing couldn't store can still be changed back", async () => {
 		const { dialog, user } = await openEdited();
 		await user.click(button(dialog, "Custom"));
 		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
@@ -160,7 +160,8 @@ describe("The Entry modal", () => {
 		await user.click(button(dialog, "Done"));
 		await user.click(button(await question(), "Cancel"));
 		expect(intensity).toHaveValue("8");
-		await user.click(button(dialog, "Discard custom level"));
+		await user.clear(intensity);
+		await user.type(intensity, "2");
 		recover();
 		await user.click(button(dialog, "Done"));
 		await gone("dialog");

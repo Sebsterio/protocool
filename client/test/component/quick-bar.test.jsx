@@ -142,7 +142,7 @@ describe("The quick bar", () => {
 		expect(within(bar()).queryByRole("button", { name: "Back" })).toBeNull();
 		await act(async () => release());
 		await waitFor(() => expect(button("Back")).toHaveFocus());
-		expect(button("Clear level")).toBeVisible();
+		expect(button("None")).toBeVisible();
 		spy.mockRestore();
 	});
 
@@ -228,7 +228,7 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Level")).toHaveFocus());
 	});
 
-	it("Q-8, M-14, M-15: Level has Custom and Clear level, and Back changes nothing", async () => {
+	it("Q-8, M-14, M-15: Level has Custom and None, and Back changes nothing", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL, notes: "kept" }]]);
 		const before = await entryRecords();
 		await user.click(button("Level"));
@@ -252,8 +252,8 @@ describe("The quick bar", () => {
 		await waitFor(() => expect(button("Level")).toBeVisible());
 		await user.click(button("Level"));
 		// A custom level opens in Custom
-		await user.click(button("Discard custom level"));
-		await user.click(button("Clear level"));
+		await user.click(button("Custom (done)"));
+		await user.click(button("None"));
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
 	});
 
@@ -520,6 +520,19 @@ describe("The quick bar", () => {
 		expect(await screen.findByText("The disk is full")).toBeVisible();
 		expect(within(bar()).getByLabelText("reps")).toHaveValue("12");
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+	});
+
+	it("M-15, ADR 0034: a failed write shows the alert and keeps what was typed in Custom", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
+		await user.click(button("Level"));
+		await user.click(button("Custom"));
+		const intensity = within(bar()).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "3");
+		vi.spyOn(db.entries, "put").mockRejectedValue(new Error("The disk is full"));
+		await user.click(button("Custom"));
+		expect(await screen.findByText("The disk is full")).toBeVisible();
+		expect(within(bar()).getByRole("spinbutton", { name: "Intensity" })).toHaveValue("3");
 	});
 
 	it("Q-7 to Q-9: the second tap of a double tap does nothing", async () => {

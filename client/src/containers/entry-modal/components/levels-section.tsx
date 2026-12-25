@@ -1,16 +1,13 @@
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@app/shared";
-import { useRef } from "react";
 
-import { Button, Input } from "@/components";
+import { Button } from "@/components";
 
-import { MAX_INTENSITY, MAX_RECOVERY, levelState, toNumber } from "../entry-modal.utils";
+import { MAX_INTENSITY, MAX_RECOVERY, levelState } from "../entry-modal.utils";
 import type { Day } from "../entry-modal.utils";
 
-import { GUARD_MS } from "./changed-warning";
 import { LevelButton } from "./level-button";
-import { NumberSteps, stepValue } from "./number-steps";
-import { useNumberSteps } from "./use-number-steps";
+import { NumberWithArrows } from "./number-with-arrows";
 
 import "./levels-section.scss";
 
@@ -40,16 +37,14 @@ interface LevelsSectionProps {
 	setCustom: (custom: CustomInputs) => void;
 	/** Sets a level from its button, the planned one marked done, or none (M-14), saves and closes (M-12, M-23). */
 	onTap: (level: EntryLevel | null) => void;
-	/** Custom's button: shows the inputs, or saves them and closes; unchanged ones only go away (M-15). */
+	/** Custom's button: shows the inputs, or saves them and brings the levels back (M-15). */
 	onCustom: () => void;
-	/** Drops what was typed in the inputs and brings the levels back (M-15). */
-	onDiscard: () => void;
 	/** The state a level set now takes (M-12, M-15). */
 	done: boolean;
 }
 
-// The level (M-10 to M-16): one row with "×", Custom, then the target's levels or Custom's inputs. The last two stay mounted, so that
-// they can slide. On today's cells, the Planning / Logging switch decides whether a level set now is planned or done.
+// The level (M-10 to M-16): one row with Custom, then None and the target's levels, or Custom's inputs. The last two stay mounted, so
+// that they can slide. On today's cells, the Planning / Logging switch decides whether a level set now is planned or done.
 export const LevelsSection = ({
 	target,
 	day,
@@ -61,22 +56,13 @@ export const LevelsSection = ({
 	setCustom,
 	onTap,
 	onCustom,
-	onDiscard,
 	done,
 }: LevelsSectionProps) => {
-	const customButton = useRef<HTMLButtonElement>(null);
-	// The second tap of a double tap on Discard would save whatever comes in under the finger: a level, or Clear level
-	const discardedAt = useRef(-Infinity);
-	const isAfterDiscard = () => performance.now() - discardedAt.current < GUARD_MS;
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
-	const steps = useNumberSteps();
-	const setInput = (id: string, value: number | undefined) => setCustom({ ...custom, [id]: value });
-	const stepped = CUSTOM_BOXES.find(({ id }) => custom.open && id === steps.activeId);
-
 	return (
-		<div className="entry-level" role="group" aria-label="Level" {...steps.group}>
+		<div className="entry-level" role="group" aria-label="Level">
 			{day === "today" && setLogging && (
 				<div className="entry-level__switch">
 					<span aria-hidden="true">Planning</span>
@@ -95,47 +81,20 @@ export const LevelsSection = ({
 			)}
 
 			<div className="entry-level__row">
-				{/* One place for both, so that the row doesn't move (M-14, M-15) */}
-				{custom.open ? (
-					<Button
-						key="discard"
-						compact
-						text="×"
-						aria-label="Discard custom level"
-						handler={() => {
-							discardedAt.current = performance.now();
-							customButton.current?.focus();
-							onDiscard();
-						}}
-					/>
-				) : (
-					<Button
-						key="clear"
-						compact
-						text="×"
-						aria-label="Clear level"
-						disabled={!level}
-						handler={() => {
-							if (!isAfterDiscard()) onTap(null);
-						}}
-					/>
-				)}
 				<LevelButton
-					ref={customButton}
 					label="Custom"
 					expanded={custom.open}
 					state={known ? null : levelState(level)}
 					onTap={onCustom}
 				/>
 				<div className="entry-level__panels">
-					<div
-						className="entry-level__panel"
-						inert={custom.open}
-						aria-hidden={custom.open}
-						onClickCapture={(e) => {
-							if (isAfterDiscard()) e.stopPropagation();
-						}}
-					>
+					<div className="entry-level__panel" inert={custom.open} aria-hidden={custom.open}>
+						<LevelButton
+							label="None"
+							isNone
+							state={level ? null : "done"}
+							onTap={() => onTap(null)}
+						/>
 						{target.levels.map((lvl) => (
 							<LevelButton
 								key={lvl.id}
@@ -154,17 +113,12 @@ export const LevelsSection = ({
 						aria-hidden={!custom.open}
 					>
 						{CUSTOM_BOXES.map(({ id, label, max }) => (
-							<Input
+							<NumberWithArrows
 								key={id}
-								type="number"
 								label={label}
-								column
-								narrow
-								min={0}
 								max={max}
-								value={custom[id] ?? ""}
-								handler={(text) => setInput(id, toNumber(text))}
-								{...steps.box(id)}
+								value={custom[id]}
+								setValue={(value) => setCustom({ ...custom, [id]: value })}
 							/>
 						))}
 						{level && !known && !level.done && day !== "future" && (
@@ -173,15 +127,6 @@ export const LevelsSection = ({
 					</div>
 				</div>
 			</div>
-			{stepped && (
-				<NumberSteps
-					key={stepped.id}
-					label={stepped.label}
-					value={custom[stepped.id]}
-					max={stepped.max}
-					onStep={(step) => setInput(stepped.id, stepValue(custom[stepped.id], step, stepped.max))}
-				/>
-			)}
 		</div>
 	);
 };

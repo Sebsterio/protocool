@@ -155,7 +155,7 @@ describe("When an edit is stored (M-30)", () => {
 describe("Done and Saved (M-20)", () => {
 	it("M-20: Saved shows once an edit is stored, goes while one waits, and is announced once", async () => {
 		const { dialog, user } = await open();
-		const live = dialog.querySelector("[aria-live=polite]");
+		const live = dialog.querySelector(".entry-modal__footer [aria-live=polite]");
 		expect(saved(dialog)).toBe(false);
 		expect(live).toHaveTextContent("");
 		await user.click(button(dialog, "Add log"));

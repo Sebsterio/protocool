@@ -40,9 +40,8 @@ const EntryModal = ({
 	done,
 }: EntryModalProps) => {
 	const notesId = useId();
-	const { draft, isStored, setNotes, setRows, leaveField, touch, close } = entryDraft;
-	const { known, custom, setCustom, customLevel, pressCustom, discardCustom, followTap } =
-		levelDraft;
+	const { draft, isStored, setNotes, setRows, setLevel, leaveField, touch, close } = entryDraft;
+	const { known, custom, setCustom, customLevel, toggleCustom, followTap } = levelDraft;
 	const { rows, notes, level } = draft;
 	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
 
@@ -123,10 +122,15 @@ const EntryModal = ({
 								{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
 								onTap={(tapped) => {
 									followTap(tapped);
-									close("close", tapped);
+									// None without a level has nothing to store
+									if (tapped || level) close("close", tapped);
+									else close();
 								}}
-								onCustom={() => pressCustom(() => close())}
-								onDiscard={discardCustom}
+								onCustom={() => {
+									const typed = customLevel();
+									toggleCustom(typed);
+									if (typed) setLevel(typed);
+								}}
 							/>
 						</section>
 					</div>

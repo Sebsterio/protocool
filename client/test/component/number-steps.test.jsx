@@ -172,18 +172,6 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveValue("10");
 	});
 
-	it("M-31, M-15: the Custom level's boxes have the buttons too, up to their own limits", async () => {
-		const { user, dialog } = await openLines([]);
-		await user.click(within(dialog).getByRole("button", { name: /^Custom/ }));
-		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
-		await user.click(intensity);
-		await user.click(step("+5 Intensity"));
-		await user.click(step("+5 Intensity"));
-		expect(intensity).toHaveValue("10");
-		await user.click(within(dialog).getByRole("button", { name: "Discard custom level" }));
-		await waitFor(() => expect(rows()).toHaveLength(0));
-	});
-
 	it("M-31, Q-9: the quick bar's new line has the buttons", async () => {
 		const { container, user } = await setupTracker();
 		await user.click(cellButton(container, NOW, ROW.squats));

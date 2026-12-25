@@ -193,8 +193,9 @@
 	}
 }
 
-// Next to Done, once an edit is stored (M-20)
+// At the other end from Done, once an edit is stored (M-20)
 .entry-saved {
+	margin-right: auto;
 	display: flex;
 	align-items: center;
 	gap: $spacing-xxs;
