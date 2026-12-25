@@ -188,6 +188,11 @@
 		--border-width: 3px;
 	}
 
+	// Its fill is strong enough without a border
+	.pill--done .pill__exercise::after {
+		content: none;
+	}
+
 	.pill--planned .pill__exercise {
 		box-shadow: none;
 

@@ -62,13 +62,14 @@
 
   | | Classic | Vivid |
   |---|---|---|
-  | Done | the pill's relief (how raised it looks) | a strong fill, with an inset shadow that gets deeper |
+  | Done | the pill's relief (how raised it looks), with a thin solid border *(user, 2026-12-25)* | a strong fill, with an inset shadow that gets deeper |
   | Planned | the same relief; the dashed border keeps one thickness *(derived)* | a pale fill without relief; the dashed border gets thicker |
 
   (user, 2026-12-24) Intensity 0 has the weakest look, and everything above 3 looks like 3. *(derived)*
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
-  cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour.
+  cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour
+  and by a dashed line through its days, at the bottom of a cell with lines (user, 2026-12-25; *where it runs is derived*).
   In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24), and a tail
   starts at the entry's pill, without a gap (user, 2026-12-24). In Vivid, a done level's tail that a pill with its own
   level cuts off also fills the gap before that pill; a planned level's line stops at the edge of its last cell.

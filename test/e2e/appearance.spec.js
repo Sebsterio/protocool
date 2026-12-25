@@ -16,8 +16,7 @@ const BACKGROUNDS = {
 	ember: { light: "rgb(254, 248, 243)", dark: "rgb(24, 18, 15)" },
 };
 
-// The days are 90 px wide at 100% on every screen
-const CLASSIC = { trackerSkin: "classic", cellHeight: 1 };
+const LOW_CELLS = { cellHeight: 1 };
 
 // Holds back every request that matches, until release() is called
 async function hold(page, url) {
@@ -177,13 +176,13 @@ test("A-19, A-13, T-2: the tracker scale survives reload and today opens centere
 	const account = new AccountPage(page);
 	const settings = new SettingsPage(page);
 	const tracker = new TrackerPage(page);
-	await new Appearance(page).startWith(CLASSIC);
+	await new Appearance(page).startWith(LOW_CELLS);
 	await account.goto();
 	await account.continueAsGuest();
 	for (const [scale, width, keys] of [
-		[70, 63, ["Home"]],
-		[150, 135, ["End"]],
-		[100, 90, Array(5).fill("ArrowLeft")],
+		[70, 102.188, ["Home"]], // 102.2, in the 64ths of a px that the browser counts in
+		[150, 219, ["End"]],
+		[100, 146, Array(5).fill("ArrowLeft")],
 	]) {
 		await settings.open();
 		for (const key of keys) await settings.trackerScale.press(key);
@@ -204,83 +203,81 @@ test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scr
 }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
-	await new Appearance(page).startWith(CLASSIC);
+	await new Appearance(page).startWith(LOW_CELLS);
 	await account.goto();
 	await account.continueAsGuest();
-	await tracker.expectCenteredToday(90);
+	await tracker.expectCenteredToday(146);
 	await tracker.scrollOneDay();
 	const second = await context.newPage();
 	watch(second);
 	await second.goto("/settings");
 	const settings = new SettingsPage(second);
 	await settings.trackerScale.press("End");
-	await tracker.expectCenteredToday(135);
+	await tracker.expectCenteredToday(219);
 });
 
-for (const trackerSkin of ["vivid", "classic"])
-	test(`T-8, A-19, A-20: the pill's text fits at every scale and cell height, in ${trackerSkin}`, async ({
-		page,
-	}) => {
-		const account = new AccountPage(page);
-		const settings = new SettingsPage(page);
-		const days = new TrackerDays(page);
-		const modal = new EntryModal(page);
-		await new Appearance(page).startWith({ trackerSkin, cellHeight: 1 });
-		await account.goto();
-		await account.continueAsGuest();
-		await new TrackerPage(page).expectVisible();
-		await days.open("chest", 0);
-		for (let i = 0; i < 4; i++) {
-			await modal.addLog();
-			for (const [label, value] of [
-				["sets", 12],
-				["reps", 10],
-				["kg", 100],
-			])
-				await modal.fillMetric(i, label, value);
-		}
-		await modal.close();
-		await modal.expectClosed();
-		for (const lines of [1, 2, 3]) {
-			await settings.open();
-			await settings.setCellHeight(lines);
-			await settings.trackerScale.press("Home");
-			for (let scale = 70; scale <= 150; scale += 20) {
-				await settings.open();
-				if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
-				await expect(settings.trackerScale).toHaveValue(String(scale));
-				await new App(page).goTo("Tracker");
-				if (trackerSkin === "classic") await new TrackerPage(page).expectCenteredToday(scale * 0.9);
-				else await new TrackerPage(page).expectVisible();
-				await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
-				await days.expectHidden("chest", 0, 4 - lines);
-				await days.expectTextFits("chest", 0);
-				await days.expectSignsClear("chest", 0);
-			}
-		}
-
-		await days.open("chest", 0);
-		for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
-		await modal.close();
-		await modal.expectClosed();
+test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", async ({ page }) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).startWith(LOW_CELLS);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await days.open("chest", 0);
+	for (let i = 0; i < 4; i++) {
+		await modal.addLog();
+		for (const [label, value] of [
+			["sets", 12],
+			["reps", 10],
+			["kg", 100],
+		])
+			await modal.fillMetric(i, label, value);
+	}
+	await modal.close();
+	await modal.expectClosed();
+	for (const lines of [1, 2, 3]) {
 		await settings.open();
+		await settings.setCellHeight(lines);
 		await settings.trackerScale.press("Home");
-		await new App(page).goTo("Tracker");
-		await new TrackerPage(page).expectVisible();
-		// Only Classic's narrower days are too narrow for it
-		if (trackerSkin === "classic") await days.expectCutAtEnd("chest", 0, "999·999·999");
-		else await days.expectTextFits("chest", 0);
-		await days.expectSignsClear("chest", 0);
+		for (let scale = 70; scale <= 150; scale += 20) {
+			await settings.open();
+			if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
+			await expect(settings.trackerScale).toHaveValue(String(scale));
+			await new App(page).goTo("Tracker");
+			await new TrackerPage(page).expectVisible();
+			await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
+			await days.expectHidden("chest", 0, 4 - lines);
+			await days.expectTextFits("chest", 0);
+			await days.expectSignsClear("chest", 0);
+		}
+	}
 
-		// A count of two digits, and a note
-		await days.open("chest", 0);
-		for (let i = 0; i < 10; i++) await modal.addLog();
-		await modal.notes.fill("A note");
-		await modal.close();
-		await modal.expectClosed();
-		await days.expectHidden("chest", 0, 11);
-		await days.expectSignsClear("chest", 0);
-	});
+	await days.open("chest", 0);
+	for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
+	await modal.close();
+	await modal.expectClosed();
+	await settings.open();
+	await settings.trackerScale.press("Home");
+	await new App(page).goTo("Tracker");
+	await new TrackerPage(page).expectVisible();
+	await days.expectTextFits("chest", 0);
+	await days.expectSignsClear("chest", 0);
+	// Only a phone's narrower days are too narrow for it
+	await page.setViewportSize({ width: 360, height: 740 });
+	await days.expectCutAtEnd("chest", 0, "999·999·999");
+	await days.expectSignsClear("chest", 0);
+
+	// A count of two digits, and a note
+	await days.open("chest", 0);
+	for (let i = 0; i < 10; i++) await modal.addLog();
+	await modal.notes.fill("A note");
+	await modal.close();
+	await modal.expectClosed();
+	await days.expectHidden("chest", 0, 11);
+	await days.expectSignsClear("chest", 0);
+});
 
 test("A-19: on a phone the days reach both edges while scrolling, at the largest scale", async ({
 	page,
@@ -289,30 +286,28 @@ test("A-19: on a phone the days reach both edges while scrolling, at the largest
 	const settings = new SettingsPage(page);
 	const tracker = new TrackerPage(page);
 	await page.setViewportSize({ width: 360, height: 740 });
-	await new Appearance(page).startWith(CLASSIC);
+	await new Appearance(page).startWith(LOW_CELLS);
 	await account.goto();
 	await account.continueAsGuest();
 	await settings.open();
 	await settings.trackerScale.press("End");
 	await new App(page).goTo("Tracker");
-	await tracker.expectCenteredToday(135);
+	await tracker.expectCenteredToday(153);
 	expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
 	expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
 });
 
-for (const [width, trackerSkin, columnWidth] of [
-	[1280, "vivid", 146],
-	[360, "vivid", 102],
-	[1280, "classic", 90],
-	[360, "classic", 90],
+for (const [width, columnWidth] of [
+	[1280, 146],
+	[360, 102],
 ]) {
-	test(`T-4, A-13, T-2: the target column expands, keeps the middle day and survives reload, ${width} px wide, in ${trackerSkin}`, async ({
+	test(`T-4, A-13, T-2: the target column expands, keeps the middle day and survives reload, ${width} px wide`, async ({
 		page,
 	}) => {
 		const account = new AccountPage(page);
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 740 });
-		await new Appearance(page).startWith({ trackerSkin, cellHeight: 1 });
+		await new Appearance(page).startWith(LOW_CELLS);
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectCenteredToday(columnWidth);
@@ -389,10 +384,10 @@ test("T-3, T-4: the target column's width correction doesn't stop a scroll in pr
 }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
-	await new Appearance(page).startWith(CLASSIC);
+	await new Appearance(page).startWith(LOW_CELLS);
 	await account.goto();
 	await account.continueAsGuest();
-	await tracker.expectCenteredToday(90);
+	await tracker.expectCenteredToday(146);
 	expect(await tracker.smoothScroll(260)).toBeCloseTo(260, -1);
 });
 
@@ -403,7 +398,7 @@ test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await page.clock.setFixedTime(new Date("2026-03-12T12:00:00Z"));
-	await new Appearance(page).startWith(CLASSIC);
+	await new Appearance(page).startWith({ trackerSkin: "classic", cellHeight: 1 });
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();

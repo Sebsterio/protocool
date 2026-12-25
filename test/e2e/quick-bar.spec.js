@@ -496,6 +496,7 @@ test.describe("on a touch screen", () => {
 	}) => {
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width: 844, height: 390 });
+		// Vivid's higher rows leave too little room for it here (#442)
 		await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
 		await openAsGuest(page);
 		await tracker.selectToday("calves");
