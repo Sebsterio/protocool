@@ -12,23 +12,33 @@ import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 
 import { isCommonPassword } from "./common-passwords.ts";
+import { ACCOUNT_WAITS, NETWORK_WAITS, SIGN_UP_WAITS } from "./limits.ts";
 import { HttpError } from "./middleware/errors.ts";
+import NetworkAttempt from "./models/network-attempt.ts";
+import SignInFailure from "./models/sign-in-failure.ts";
 import { deleteAccount, touchOwner } from "./owner.ts";
+import { networkOf } from "./rate-limit.ts";
 import { forgetFirstPages } from "./routes/library.ts";
 import {
 	KNOWN_BROWSER_COOKIE,
 	KNOWN_BROWSER_SECONDS,
 	MAX_EMAIL_LENGTH,
+	SIGN_UP_BROWSER_COOKIE,
+	SIGN_UP_BROWSER_SECONDS,
 	attemptKeys,
 	countAttempt,
 	forgetAttempts,
+	forgetNetworkAttempts,
+	inWords,
 	isAcceptable,
 	isAttempt,
 	isCheckable,
 	knownBrowser,
+	waitFor,
 } from "./sign-in-limit.ts";
 
 /**
@@ -72,6 +82,9 @@ const NAME_ERROR = "Name must be 1 to 100 visible characters, and none that turn
 const DisplayName = cleanString().max(100).refine(isReadableName);
 
 const EASY_PASSWORD = "That password is too easy to guess. Please choose another one.";
+
+/** The machine that the server runs on: development, never a visitor behind Cloud Run's proxy. */
+const LOOPBACK = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
 
 /** What our own rules refuse in a sign-up, beyond Better Auth's. */
 function signUpProblem({ email, password, image }: Record<string, unknown>): string | undefined {
@@ -150,6 +163,12 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 	// They go by themselves after a day
 	const logForgetting = (err: unknown) =>
 		logger.error({ err, component: "better-auth" }, "Forgetting the attempts failed");
+	const ipOf = (headers: Headers | undefined) => headers?.get(CLIENT_IP_HEADER) ?? "";
+	const refuseFor = (what: string, wait: number) => {
+		throw new APIError("TOO_MANY_REQUESTS", {
+			message: `${what} Please try again in ${inWords(wait)}.`,
+		});
+	};
 	const knownBrowserCookie = {
 		httpOnly: true,
 		sameSite: "lax",
@@ -265,7 +284,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
 				const countOrRefuse = async (key: string) => {
-					if (!(await countAttempt(key)))
+					if (!(await countAttempt(SignInFailure, key, ACCOUNT_WAITS)))
 						throw new APIError("TOO_MANY_REQUESTS", {
 							message: "Too many attempts for this account. Please try again in a minute.",
 						});
@@ -320,12 +339,44 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					if (problem) throw new APIError("BAD_REQUEST", { message: problem });
 				}
 				const { email, password }: Record<string, unknown> = ctx.body ?? {};
+				const ip = ipOf(ctx.headers);
+				// An address that is taken counts too, so this also limits asking which addresses have an account
+				if (
+					ctx.path === "/sign-up/email" &&
+					isAttempt(email, password) &&
+					isAcceptable(password) &&
+					typeof name === "string" &&
+					!LOOPBACK.includes(ip)
+				) {
+					const browser = await ctx.getSignedCookie(SIGN_UP_BROWSER_COOKIE, secret);
+					const browserWait = browser ? await waitFor(NetworkAttempt, keys.signUpsOf(browser)) : 0;
+					if (browserWait)
+						refuseFor("Too many accounts were created from this browser.", browserWait);
+					const key = keys.signUps(networkOf(ip));
+					if (!(await countAttempt(NetworkAttempt, key, SIGN_UP_WAITS)))
+						refuseFor(
+							"Too many accounts were created from this network.",
+							await waitFor(NetworkAttempt, key)
+						);
+				}
 				if (ctx.path === "/sign-in/email" && isAttempt(email, password)) {
 					// The cookie can be another account's, or one's with this address that was deleted since
 					const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
 					const found = known ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
 					const isKnown = !!found && known === (await knownValue(ctx.context, found.user.id));
-					await countOrRefuse(isKnown ? keys.knownBrowser(found.user.id) : keys.address(email));
+					if (isKnown) return countOrRefuse(keys.knownBrowser(found.user.id));
+					// The network's wait comes first, so that a blocked one doesn't keep everyone else waiting
+					const key = keys.network(email, networkOf(ip));
+					const refuseNetwork = (wait: number) =>
+						refuseFor(
+							"Too many wrong passwords for this account from your network. You can still log in from another network, or in a browser where you have logged in before.",
+							wait
+						);
+					const wait = await waitFor(NetworkAttempt, key);
+					if (wait) refuseNetwork(wait);
+					await countOrRefuse(keys.address(email));
+					if (!(await countAttempt(NetworkAttempt, key, NETWORK_WAITS)))
+						refuseNetwork(await waitFor(NetworkAttempt, key));
 				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
@@ -349,6 +400,23 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					const sent = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
 					const counted = sent === known ? keys.knownBrowser(user.id) : keys.address(user.email);
 					await forgetAttempts(counted).catch(logForgetting);
+					const ip = ipOf(ctx.headers);
+					if (sent !== known)
+						await forgetNetworkAttempts(keys.network(user.email, networkOf(ip))).catch(
+							logForgetting
+						);
+					if (ctx.path === "/sign-up/email" && !LOOPBACK.includes(ip)) {
+						const browser =
+							(await ctx.getSignedCookie(SIGN_UP_BROWSER_COOKIE, secret)) || randomUUID();
+						await countAttempt(NetworkAttempt, keys.signUpsOf(browser), SIGN_UP_WAITS).catch(
+							(err: unknown) =>
+								logger.error({ err, component: "better-auth" }, "Counting a new account failed")
+						);
+						await ctx.setSignedCookie(SIGN_UP_BROWSER_COOKIE, browser, secret, {
+							...knownBrowserCookie,
+							maxAge: SIGN_UP_BROWSER_SECONDS,
+						});
+					}
 					// The new password's cookie isn't for a browser that had the old one
 					if (
 						ctx.path === "/sign-in/email" &&

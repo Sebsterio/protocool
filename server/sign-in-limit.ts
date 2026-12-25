@@ -5,10 +5,15 @@
 // The delay alone would let a stranger keep the owner waiting. So a browser that has signed in to the account gets a cookie,
 // and the attempts of such browsers are counted apart from everyone else's. Only on a new device can the owner have to wait
 // for a stranger. A browser remembers the last account only. Devices that are signed in don't notice any of it.
+//
+// Every other browser is also counted per network and address, and after 10 wrong passwords that network is blocked for a
+// day, for that address only. So is a network, or a browser, that creates many accounts (#481).
 import mongoose from "mongoose";
 import { createHmac } from "node:crypto";
+import { z } from "zod";
 
-import { FREE_SIGN_IN_ATTEMPTS, SIGN_IN_DELAY_MAX_MS, SIGN_IN_DELAY_MS } from "./limits.ts";
+import type { Waits } from "./limits.ts";
+import NetworkAttempt from "./models/network-attempt.ts";
 import SignInFailure from "./models/sign-in-failure.ts";
 
 const DUPLICATE_KEY = 11000;
@@ -19,6 +24,9 @@ const MIN_NEW_PASSWORD_LENGTH = 8; // Better Auth's
 
 /** The cookie of a browser that has signed in (`knownBrowser`), signed. Signing out leaves it. */
 export const KNOWN_BROWSER_COOKIE = "protocool.known-browser";
+/** The cookie of a browser that has created an account: a random id, signed. It lasts as long as its count. */
+export const SIGN_UP_BROWSER_COOKIE = "protocool.sign-ups";
+export const SIGN_UP_BROWSER_SECONDS = 24 * 60 * 60;
 export const KNOWN_BROWSER_SECONDS = 400 * 24 * 60 * 60; // the longest that browsers keep one
 
 /** A password that Better Auth compares; it refuses others without a look. */
@@ -33,7 +41,7 @@ export const isAcceptable = (password: unknown): password is string =>
 export const isAttempt = (email: unknown, password: unknown): email is string =>
 	typeof email === "string" &&
 	email.length <= MAX_EMAIL_LENGTH &&
-	/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+	z.email().safeParse(email).success && // Better Auth's own check
 	isCheckable(password);
 
 /** The prefix keeps these apart from the signatures of cookies, which use the same secret. */
@@ -57,31 +65,40 @@ export const attemptKeys = (secret: string) => ({
 	knownBrowser: (userId: string) => hash(secret, "known", userId),
 	/** What needs a session and the password too: a new password, and the deletion of the account. */
 	withSession: (userId: string) => hash(secret, "deletion", userId),
+	/** The attempts for one address from one network. */
+	network: (email: string, network: string) =>
+		hash(secret, "network", network, email.toLowerCase()),
+	/** The accounts created from one network, and by one browser. */
+	signUps: (network: string) => hash(secret, "sign-ups", network),
+	signUpsOf: (browser: string) => hash(secret, "sign-ups-browser", browser),
 });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Which collection counts it. */
+type Counter = typeof SignInFailure | typeof NetworkAttempt;
 
 /**
  * Counts an attempt before its password is checked, so that attempts at the same moment can't get past the limit. Returns
  * false when it comes too early; that one isn't counted.
  */
-export async function countAttempt(_id: string): Promise<boolean> {
+export async function countAttempt(counter: Counter, _id: string, waits: Waits): Promise<boolean> {
 	const now = new Date();
-	const count = { $add: [{ $ifNull: ["$count", 0] }, 1] };
-	const beyond = { $subtract: ["$count", FREE_SIGN_IN_ATTEMPTS] };
-	const delay = {
-		$min: [SIGN_IN_DELAY_MAX_MS, { $multiply: [SIGN_IN_DELAY_MS, { $pow: [2, beyond] }] }],
-	};
+	// The database forgets a record a day after its last attempt, but it can take a minute longer
+	const isOver = { $lte: ["$lastAt", new Date(now.getTime() - DAY_MS)] };
+	const count = { $cond: [isOver, 1, { $add: [{ $ifNull: ["$count", 0] }, 1] }] };
+	const wait = { $arrayElemAt: [waits, { $subtract: [{ $min: ["$count", waits.length] }, 1] }] };
+	// In the past when there is no wait: attempts at the same moment can arrive in another order, from another clock too
+	const nextAt = { $cond: [{ $gt: [wait, 0] }, { $add: [now, wait] }, new Date(0)] };
 	const attempt = () =>
 		// The driver's own method: Mongoose doesn't cast pipelines. It is one step, also for several server instances
-		mongoose.connection.collection<{ _id: string }>(SignInFailure.collection.name).updateOne(
-			{ _id, nextAt: { $lte: now } },
-			[
-				{ $set: { lastAt: now, count } },
-				{
-					$set: { nextAt: { $cond: [{ $gte: [beyond, 0] }, { $add: [now, delay] }, new Date(0)] } },
-				},
-			],
-			{ upsert: true }
-		);
+		mongoose.connection
+			.collection<{ _id: string }>(counter.collection.name)
+			.updateOne(
+				{ _id, nextAt: { $lte: now } },
+				[{ $set: { lastAt: now, count } }, { $set: { nextAt } }],
+				{ upsert: true }
+			);
 	// The address has a record that doesn't match, because it is too early, or because another first attempt has just made it
 	const isTaken = (error: unknown) =>
 		error instanceof mongoose.mongo.MongoServerError && error.code === DUPLICATE_KEY;
@@ -95,6 +112,24 @@ export async function countAttempt(_id: string): Promise<boolean> {
 		}
 }
 
+/** How long the next attempt has to wait, in ms; 0 when it needn't. */
+export async function waitFor(counter: Counter, _id: string): Promise<number> {
+	const found = await mongoose.connection
+		.collection<{ _id: string; nextAt: Date }>(counter.collection.name)
+		.findOne({ _id });
+	return found ? Math.max(0, found.nextAt.getTime() - Date.now()) : 0;
+}
+
+/** A wait as people say it, rounded up: "1 minute", "3 hours". */
+export function inWords(ms: number): string {
+	const minutes = Math.max(1, Math.ceil(ms / 60_000));
+	const [count, unit] = minutes < 60 ? [minutes, "minute"] : [Math.ceil(minutes / 60), "hour"];
+	return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 /** The password was right, or the account is gone. */
 export const forgetAttempts = (...keys: string[]) =>
 	SignInFailure.deleteMany({ _id: { $in: keys } });
+
+/** The password was right: this network may try again as before. */
+export const forgetNetworkAttempts = (key: string) => NetworkAttempt.deleteOne({ _id: key });
