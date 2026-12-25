@@ -1,4 +1,4 @@
-// The public library (ADR 0023). The browser keeps its answers for a minute (`maxAgeSeconds` in the contract).
+// The public library (ADR 0023). The browser keeps its answers for a while (`maxAgeSeconds` in the contract).
 import { endpoints } from "@app/shared";
 import type { BodyOf, QueryOf } from "@app/shared";
 
@@ -7,8 +7,10 @@ import { NO_ANSWER, call, isApiError } from "./call.ts";
 /** This tab has published something, or has tried to, so an answer from before that would look as if it had failed. */
 let hasPublished = false;
 
-export const listLibrary = (query: QueryOf<typeof endpoints.listLibrary>) =>
-	call(endpoints.listLibrary, { query, cache: hasPublished ? "no-cache" : undefined });
+export const listSummaries = (query: QueryOf<typeof endpoints.listSummaries>) =>
+	call(endpoints.listSummaries, { query, cache: hasPublished ? "no-cache" : undefined });
+
+export const getPublished = (id: string) => call(endpoints.getPublished, { params: { id } });
 
 /** A request that hangs would hold up a new password too, which waits for the account's other requests. */
 const PUBLISH_TIMEOUT_MS = 30_000;

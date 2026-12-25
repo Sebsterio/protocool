@@ -239,6 +239,16 @@ export const PublicProtocol = z
 	.refine(hasUniqueTargets, uniqueTargets);
 export type PublicProtocol = z.infer<typeof PublicProtocol>;
 
+/** What the library's list shows of a published protocol (P-9). */
+export const ProtocolSummary = z.strictObject({
+	id: Uuid,
+	name: PublicProtocol.shape.name,
+	author: PublicProtocol.shape.author,
+	publishedAt: PublicProtocol.shape.publishedAt,
+	targets: z.array(z.strictObject({ name: targetFields.name, icon: targetFields.icon })),
+});
+export type ProtocolSummary = z.infer<typeof ProtocolSummary>;
+
 // ------------------------------------------------------------------------------------------------------------------
 // The entry (ADR 0032)
 

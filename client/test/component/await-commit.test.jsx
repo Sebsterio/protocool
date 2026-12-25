@@ -436,27 +436,33 @@ describe("The Undo toast (M-17)", () => {
 
 describe("The library preview (P-12)", () => {
 	const ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
+	const listed = {
+		id: ID,
+		name: "Strength 5x5",
+		author: "Bob",
+		publishedAt: "2024-05-01T00:00:00.000Z",
+	};
 	const openPreview = async () => {
 		server.use(
-			http.get("*/api/library", () =>
-				HttpResponse.json([
-					{
-						id: ID,
-						name: "Strength 5x5",
-						author: "Bob",
-						description: "Five sets of five",
-						publishedAt: "2024-05-01T00:00:00.000Z",
-						allowRepublish: true,
-						sources: [],
-						targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
-					},
-				])
+			http.get("*/api/library/summaries", () =>
+				HttpResponse.json([{ ...listed, targets: [{ name: "arms", icon: "arms" }] }])
+			),
+			http.get(`*/api/library/${ID}`, () =>
+				HttpResponse.json({
+					...listed,
+					description: "Five sets of five",
+					allowRepublish: true,
+					sources: [],
+					targets: [target("7d2e3f4a-5b6c-4d7e-8f80-91a2b3c4d5e6", "arms")],
+				})
 			)
 		);
 		await startGuest();
 		await renderApp("/protocols/public");
 		await userEvent.click(await screen.findByRole("button", { name: "View" }));
-		return screen.findByRole("dialog");
+		const dialog = await screen.findByRole("dialog");
+		await within(dialog).findByText("Five sets of five");
+		return dialog;
 	};
 	const ACTIONS = [
 		["Save", "/protocols/public", "standard"],

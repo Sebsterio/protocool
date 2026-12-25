@@ -1,7 +1,15 @@
 // The alert (the banner at the top of the app). One message at a time; a new one replaces the old one. Replaces the
 // Redux `error` slice.
 import { isApiError } from "@/api/call.ts";
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { ReactNode } from "react";
 
 interface AlertValue {
@@ -50,6 +58,20 @@ export function useReport(): (work: () => Promise<unknown>) => void {
 		},
 		[showAlert]
 	);
+}
+
+/**
+ * Shows a failure while there is one. Pass null while it is tried again: that takes the alert away, so that a second
+ * failure is announced again.
+ */
+export function useErrorAlert(error: unknown) {
+	const { showAlert, clearAlert } = useAlert();
+	useEffect(() => {
+		if (!error) return;
+		const message = errorMessage(error);
+		showAlert(message);
+		return () => clearAlert(message);
+	}, [error, showAlert, clearAlert]);
 }
 
 export interface Commit {

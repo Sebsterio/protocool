@@ -1,29 +1,28 @@
-import { listLibrary } from "@/api/library";
+import { listSummaries } from "@/api/library";
 import { queryClient } from "@/api/query-client";
-import { errorMessage, useAlert } from "@/contexts/alert";
+import { useErrorAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import { LIBRARY_PAGE, isFullLibraryPage } from "@app/shared";
-import type { PublicProtocol } from "@app/shared";
+import { LIBRARY_PAGE } from "@app/shared";
+import type { ProtocolSummary } from "@app/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import ProtocolsListFetched from "./protocols-list-fetched";
 
 // The page after the ones shown so far. It asks for one more than the list shows, which tells whether any are left (P-9)
-const getPage = (shown: PublicProtocol[]) => {
+const getPage = (shown: ProtocolSummary[]) => {
 	const last = shown.at(-1);
-	return listLibrary({
+	return listSummaries({
 		limit: LIBRARY_PAGE + 1,
 		...(last && { before: last.publishedAt, beforeId: last.id }),
 	});
 };
-const pageOf = (answer: PublicProtocol[]) => answer.slice(0, LIBRARY_PAGE);
-const NONE: PublicProtocol[] = [];
+const pageOf = (answer: ProtocolSummary[]) => answer.slice(0, LIBRARY_PAGE);
+const NONE: ProtocolSummary[] = [];
 
 // The public library: one request when the list opens; "More" asks for the next page.
 const ProtocolsListFetchedContainer = () => {
 	const { openModal } = useModal();
-	const { showAlert, clearAlert } = useAlert();
 	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery(
 		{
 			queryKey: ["library"],
@@ -31,8 +30,7 @@ const ProtocolsListFetchedContainer = () => {
 			networkMode: "always",
 			queryFn: ({ pageParam }) => getPage(pageParam),
 			initialPageParam: NONE,
-			getNextPageParam: (answer) =>
-				answer.length > LIBRARY_PAGE || isFullLibraryPage(answer) ? pageOf(answer) : null,
+			getNextPageParam: (answer) => (answer.length > LIBRARY_PAGE ? pageOf(answer) : null),
 		},
 		queryClient
 	);
@@ -44,14 +42,8 @@ const ProtocolsListFetchedContainer = () => {
 		void refetch();
 	};
 
-	useEffect(() => {
-		// Not the error of an earlier visit, which stays until this visit's request has ended
-		if (!error || isFetching) return;
-		const message = errorMessage(error);
-		showAlert(message);
-		// Trying again takes it away, so that a second failure is announced again
-		return () => clearAlert(message);
-	}, [error, isFetching, showAlert, clearAlert]);
+	// Not the error of an earlier visit, which stays until this visit's request has ended
+	useErrorAlert(isFetching ? null : error);
 
 	return (
 		<ProtocolsListFetched

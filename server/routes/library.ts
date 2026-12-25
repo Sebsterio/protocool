@@ -1,5 +1,7 @@
 import {
+	type ProtocolSummary,
 	type PublicProtocol as PublicProtocolBody,
+	type QueryOf,
 	endpoints,
 	isFullLibraryPage,
 	isReadableName,
@@ -46,13 +48,14 @@ async function checkPublishLimits(
 		);
 }
 
-/** Newest first, after `last` if there is one, up to `limit` protocols or the size of a page. */
-async function readPage(
-	limit: number,
-	last?: { before: Date; beforeId: string | undefined }
-): Promise<PublicProtocolBody[]> {
-	// Two protocols can be published in the same millisecond, so the id decides between those
-	const rest = last
+interface Last {
+	before: Date;
+	beforeId: string | undefined;
+}
+
+/** What comes after `last` in the list. Two protocols can be published in the same millisecond, so the id decides then. */
+const after = (last?: Last) =>
+	last
 		? {
 				$or: [
 					{ publishedAt: { $lt: last.before } },
@@ -60,26 +63,58 @@ async function readPage(
 				],
 			}
 		: {};
+const NEWEST_FIRST = { publishedAt: -1, id: -1 } as const;
+
+/** Only what the list shows is read, because the database's transfer is limited (B2-01). */
+async function readSummaries(limit: number, last?: Last): Promise<ProtocolSummary[]> {
+	const shown = {
+		_id: 0,
+		id: 1,
+		name: 1,
+		author: 1,
+		publishedAt: 1,
+		"targets.name": 1,
+		"targets.icon": 1,
+	};
+	const docs = await PublicProtocol.find(after(last), shown).sort(NEWEST_FIRST).limit(limit).lean();
+	return docs.map(({ id, name, author, publishedAt, targets }) => ({
+		id,
+		name,
+		author,
+		publishedAt: publishedAt.toISOString(),
+		targets,
+	}));
+}
+
+type Doc = Omit<PublicProtocolBody, "publishedAt"> & { publishedAt: Date };
+const WITHOUT_AUTHOR_ID = { _id: 0, authorId: 0 } as const;
+
+const toBody = (doc: Doc): PublicProtocolBody => {
+	const { id, name, description, targets, sources, author, publishedAt, allowRepublish } = doc;
+	return {
+		id,
+		name,
+		description,
+		targets,
+		sources,
+		author,
+		publishedAt: publishedAt.toISOString(),
+		allowRepublish,
+	};
+};
+
+/** Whole protocols, up to `limit` or the size of a page. */
+async function readPage(limit: number, last?: Last): Promise<PublicProtocolBody[]> {
 	// A few at a time: they can be large, and the rest of a full page isn't needed
-	const docs = PublicProtocol.find(rest, { _id: 0, authorId: 0 })
-		.sort({ publishedAt: -1, id: -1 })
+	const docs = PublicProtocol.find(after(last), WITHOUT_AUTHOR_ID)
+		.sort(NEWEST_FIRST)
 		.limit(limit)
 		.lean()
 		.cursor({ batchSize: READ_AT_ONCE });
 	const page: PublicProtocolBody[] = [];
 	try {
 		for await (const doc of docs) {
-			const { id, name, description, targets, sources, author, publishedAt, allowRepublish } = doc;
-			page.push({
-				id,
-				name,
-				description,
-				targets,
-				sources,
-				author,
-				publishedAt: publishedAt.toISOString(),
-				allowRepublish,
-			});
+			page.push(toBody(doc));
 			if (isFullLibraryPage(page)) break;
 		}
 	} finally {
@@ -88,23 +123,40 @@ async function readPage(
 	return page;
 }
 
-/** The first page, by its limit: everyone who opens the library asks for it. */
-const firstPages = new Map<number, { page: Promise<PublicProtocolBody[]>; until: number }>();
+const forgetters: (() => void)[] = [];
 
 /** After a publication, and after an account's deletion, which takes its copies with it. */
-export const forgetFirstPages = () => firstPages.clear();
+export const forgetFirstPages = () => forgetters.forEach((forget) => forget());
 
-export function register(route: Route, logger: Logger): void {
-	route(endpoints.listLibrary, ({ query: { limit, before, beforeId } }) => {
-		if (before !== undefined) return readPage(limit, { before: new Date(before), beforeId });
+/** Keeps the first page for a while, by its limit: everyone who opens the library asks for it. */
+function keepFirstPage<T>(read: (limit: number, last?: Last) => Promise<T>) {
+	const firstPages = new Map<number, { page: Promise<T>; until: number }>();
+	forgetters.push(() => firstPages.clear());
+	return ({ limit, before, beforeId }: QueryOf<typeof endpoints.listSummaries>): Promise<T> => {
+		if (before !== undefined) return read(limit, { before: new Date(before), beforeId });
 		const kept = firstPages.get(limit);
 		if (kept && performance.now() < kept.until) return kept.page;
-		const page = readPage(limit);
-		const read = { page, until: performance.now() + LIBRARY_CACHE_MS };
-		firstPages.set(limit, read);
-		page.catch(() => firstPages.get(limit) === read && firstPages.delete(limit));
+		const page = read(limit);
+		const first = { page, until: performance.now() + LIBRARY_CACHE_MS };
+		firstPages.set(limit, first);
+		page.catch(() => firstPages.get(limit) === first && firstPages.delete(limit));
 		return page;
+	};
+}
+
+const listSummaries = keepFirstPage(readSummaries);
+const listWhole = keepFirstPage(readPage);
+
+export function register(route: Route, logger: Logger): void {
+	route(endpoints.listSummaries, ({ query }) => listSummaries(query));
+
+	route(endpoints.getPublished, async ({ params: { id } }) => {
+		const doc = await PublicProtocol.findOne({ id }, WITHOUT_AUTHOR_ID).lean();
+		if (!doc) throw new HttpError(404, "not_found", "This protocol is no longer in the library.");
+		return toBody(doc);
 	});
+
+	route(endpoints.listLibrary, ({ query }) => listWhole(query));
 
 	const publish: Handler<typeof endpoints.publishToLibrary> = async ({ user, body }) => {
 		const id = randomUUID();

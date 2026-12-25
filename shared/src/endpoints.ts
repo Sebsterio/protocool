@@ -4,7 +4,7 @@
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
 import { LIBRARY_PAGE, Uuid, endpoint } from "./contract.ts";
-import { ProtocolData, PublicProtocol } from "./sync.ts";
+import { ProtocolData, ProtocolSummary, PublicProtocol } from "./sync.ts";
 import { z } from "./zod.ts";
 
 export const health = endpoint({
@@ -17,33 +17,54 @@ export const health = endpoint({
 
 // Public library (step 9) -------------------------------------------------------------------------------------------
 
+const LibraryQuery = z
+	.object({
+		limit: z.coerce
+			.number()
+			.int()
+			.min(1)
+			.max(LIBRARY_PAGE + 1)
+			.default(LIBRARY_PAGE),
+		before: z.iso.datetime().optional(),
+		beforeId: Uuid.optional(),
+	})
+	.refine(({ before, beforeId }) => (before === undefined) === (beforeId === undefined), {
+		message: "before and beforeId belong together",
+		path: ["beforeId"],
+	});
+
 /**
  * Newest first. `before` and `beforeId` are the `publishedAt` and `id` of the last protocol the client has: the answer
  * starts after it, also when newer ones were published since or that one is gone. A client that asks for one more than it
- * shows learns whether more are left. Without a query it is the first page, which clients from before M6 ask for.
+ * shows learns whether more are left.
+ */
+export const listSummaries = endpoint({
+	method: "GET",
+	path: "/api/library/summaries",
+	auth: "none",
+	request: { query: LibraryQuery },
+	// So the library can be up to a minute out of date (ADR 0031)
+	response: { status: 200, body: z.array(ProtocolSummary), maxAgeSeconds: 60 },
+});
+
+/** One published protocol, whole. Its author's account can be deleted, and then it is a 404 (after a minute at most). */
+export const getPublished = endpoint({
+	method: "GET",
+	path: "/api/library/:id",
+	auth: "none",
+	request: { params: z.object({ id: Uuid }) },
+	response: { status: 200, body: PublicProtocol, maxAgeSeconds: 60 },
+});
+
+/**
+ * The list with whole protocols, for apps from before `listSummaries` (#481) that haven't updated yet. The app doesn't use it
+ * any more. Without a query it is the first page, which clients from before M6 ask for.
  */
 export const listLibrary = endpoint({
 	method: "GET",
 	path: "/api/library",
 	auth: "none",
-	request: {
-		query: z
-			.object({
-				limit: z.coerce
-					.number()
-					.int()
-					.min(1)
-					.max(LIBRARY_PAGE + 1)
-					.default(LIBRARY_PAGE),
-				before: z.iso.datetime().optional(),
-				beforeId: Uuid.optional(),
-			})
-			.refine(({ before, beforeId }) => (before === undefined) === (beforeId === undefined), {
-				message: "before and beforeId belong together",
-				path: ["beforeId"],
-			}),
-	},
-	// So the library can be up to a minute out of date (ADR 0031)
+	request: { query: LibraryQuery },
 	response: { status: 200, body: z.array(PublicProtocol), maxAgeSeconds: 60 },
 });
 

@@ -4,12 +4,14 @@ import { useModal } from "@/contexts/modal";
 import { getProtocol } from "@/data/protocols.ts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ProtocolPreview } from "@/containers/protocol-preview";
 
 import { renderAt } from "./render.jsx";
 import { startGuest } from "./seed.js";
+import { server } from "./server.js";
 
 const LIBRARY_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 const protocol = {
@@ -38,12 +40,20 @@ const protocol = {
 	],
 };
 
+const { id, name, author, publishedAt } = protocol;
+const summary = { id, name, author, publishedAt, targets: [{ name: "squat", icon: "quads" }] };
+
+beforeEach(() =>
+	server.use(http.get(`*/api/library/${LIBRARY_ID}`, () => HttpResponse.json(protocol)))
+);
+
 const renderPreview = async () => {
 	await startGuest();
-	const Preview = () => <ProtocolPreview protocol={protocol} {...useCommit()} />;
+	const Preview = () => <ProtocolPreview summary={summary} {...useCommit()} />;
 	await renderAt(Preview, {
 		url: "/protocols/public",
 	});
+	await screen.findByText("Five sets of five");
 };
 
 describe("Protocol preview", () => {
@@ -83,7 +93,7 @@ describe("Protocol preview", () => {
 		await startGuest();
 		const Opener = () => {
 			const { openModal } = useModal();
-			return <button onClick={() => openModal({ mode: "protocol", protocol })}>View</button>;
+			return <button onClick={() => openModal({ mode: "protocol", summary })}>View</button>;
 		};
 		await renderAt(Opener, { url: "/protocols/public" });
 		await userEvent.click(screen.getByRole("button", { name: "View" }));

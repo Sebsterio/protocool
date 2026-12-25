@@ -1,5 +1,5 @@
 import type { PageMenu } from "@/contexts/modal";
-import type { PublicProtocol } from "@app/shared";
+import type { ProtocolSummary } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Cards, Spinner, Stack } from "@/components";
@@ -7,7 +7,7 @@ import { Button, Cards, Spinner, Stack } from "@/components";
 import { ProtocolCard } from "../protocol-card";
 
 interface ProtocolsListFetchedProps {
-	protocols: PublicProtocol[];
+	protocols: ProtocolSummary[];
 	downloading: boolean;
 	/** Missing when none are left. */
 	getMore: (() => void) | undefined;
@@ -33,7 +33,8 @@ const ProtocolsList = ({
 		if (focused === document.body || focused === more.current)
 			newView.current?.focus({ preventScroll: true });
 	}, [firstNew, protocols.length]);
-	const viewProtocol = (protocol: PublicProtocol) => openModal({ mode: "protocol", protocol });
+	const viewProtocol = (protocol: ProtocolSummary) =>
+		openModal({ mode: "protocol", summary: protocol });
 
 	return (
 		<Stack compact>

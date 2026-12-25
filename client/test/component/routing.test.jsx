@@ -45,7 +45,7 @@ describe("Route table", () => {
 		["/settings", "Settings"],
 		["/nowhere", "Page not found"],
 	])("A-28: the title of %s is %s", async (url, title) => {
-		server.use(http.get("*/api/library", () => HttpResponse.json([])));
+		server.use(http.get("*/api/library/summaries", () => HttpResponse.json([])));
 		await withMyProtocol();
 		await renderApp(url);
 		await waitFor(() => expect(globalThis.document.title).toBe(`${title} · Protocool`));

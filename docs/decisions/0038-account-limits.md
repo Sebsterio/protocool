@@ -49,6 +49,10 @@ Provisional numbers, in `server/limits.ts`.
   on one network can share an address.
 - **A page of the library ends at 250,000 characters,** however few protocols that is.
 - **The server keeps the first page for 10 seconds,** so many readers cost one read.
+- **Later that day ([#481](https://github.com/Sebsterio/protocool/issues/481)):** the list has only summaries (name, author, date, and
+  each target's name and icon), and a protocol is loaded when it is opened. A page is about a tenth of the size, so the
+  limit of 250,000 characters is only for apps that haven't updated and still ask for whole protocols. The first page is
+  kept for a minute now, and a browser may keep an opened protocol for a minute.
 
 ## Addendum: where the limits live, and tiers in v2 (2026-12-25)
 Decided by the user:

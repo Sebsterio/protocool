@@ -68,7 +68,7 @@ export const NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, MINUTE, MINUTE, MINUTE,
 export const SIGN_UP_WAITS: Waits = [0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
 
 /** The server keeps the first page of the library for this long, so that many readers cost one read. */
-export const LIBRARY_CACHE_MS = 10_000;
+export const LIBRARY_CACHE_MS = 60_000;
 
 /**
  * A request without an answer by now gets a 503: before the client gives up on a sync (30 s) and the platform ends the

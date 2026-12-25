@@ -1,6 +1,6 @@
 import { useAppearance } from "@/data/appearance";
 import type { SavedProtocol } from "@/data/protocols";
-import type { PublicProtocol } from "@app/shared";
+import type { ProtocolSummary } from "@app/shared";
 import type { Ref } from "react";
 
 import { Button, Card, IconTile, Text } from "@/components";
@@ -15,7 +15,7 @@ export const isReset = (id: string, protocolsLength?: number) =>
 
 /** What the list passes to a card. */
 export interface ProtocolCardParentProps {
-	protocol: SavedProtocol | PublicProtocol;
+	protocol: SavedProtocol | ProtocolSummary;
 	isFetched?: boolean;
 	protocolsLength?: number;
 	/** The View button of a library card. */
@@ -48,7 +48,9 @@ export const ProtocolCard = ({
 	const { targetIcons } = useAppearance();
 	const { id, name } = protocol;
 	const author = "author" in protocol ? protocol.author : undefined;
-	const targets = protocol.targets.filter((target) => !("hidden" in target && target.hidden));
+	const targets: { id?: string; name: string; icon: string }[] = protocol.targets.filter(
+		(target) => !("hidden" in target && target.hidden)
+	);
 
 	const reset = isReset(id, protocolsLength);
 	const noSavedProtocols = id === "standard" && protocolsLength === 1;
@@ -79,9 +81,9 @@ export const ProtocolCard = ({
 					role="img"
 					aria-label={`Targets: ${targets.map((target) => target.name).join(", ")}`}
 				>
-					{targets.map((target) => (
+					{targets.map((target, i) => (
 						<IconTile
-							key={target.id}
+							key={target.id ?? i}
 							icon={target.icon ? getTargetIcon(target.icon, targetIcons) : undefined}
 							name={target.name}
 						/>
