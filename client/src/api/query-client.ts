@@ -5,3 +5,5 @@ import { QueryClient } from "@tanstack/react-query";
 export const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+// What the provider would do: without it, a query with `refetchOnReconnect` doesn't hear of a new connection
+queryClient.mount();

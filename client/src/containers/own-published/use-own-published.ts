@@ -14,21 +14,25 @@ interface Mine {
 export const refreshLibrary = () => queryClient.invalidateQueries({ queryKey: ["library"] });
 
 /**
- * What the signed-in user has in the library, and how many they may have (P-36). Undefined until it has loaded, and when it
- * can't be loaded: nothing waits for it.
+ * What the signed-in user has in the library, and how many they may have (P-36). `own` is undefined while that isn't known:
+ * until it has loaded, and when it can't be loaded. `load` asks again then, and throws when it fails.
  */
 export function useOwnPublished() {
 	const { user, forAccount } = useAuth();
-	const { data } = useQuery(
+	const { data, dataUpdatedAt, refetch } = useQuery(
 		{
 			queryKey: [...MINE, user?.id],
 			queryFn: () => forAccount(listOwnPublished),
 			networkMode: "always",
+			refetchOnReconnect: true,
 			enabled: !!user,
 		},
 		queryClient
 	);
-	return data;
+	const load = async () => {
+		if (!data) await refetch({ throwOnError: true, cancelRefetch: false });
+	};
+	return { own: data, updatedAt: dataUpdatedAt, load };
 }
 
 /** Takes one of the user's protocols out of the library. When that fails, the copy may have changed, so the pages ask again too. */

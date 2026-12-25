@@ -1,6 +1,8 @@
 // The Protocols page (routes "/protocols" -> redirect, "/protocols/private", "/protocols/public"; main container:
 // containers/protocols).
+import { setMeta } from "@/data/meta.ts";
 import { deleteProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -434,6 +436,39 @@ describe("Protocols page, the user's own published protocols (P-36)", () => {
 		);
 		return library;
 	};
+
+	it("Try again asks for them again too", async () => {
+		await startAccount();
+		useLibrary();
+		server.use(
+			http.get("*/api/library/summaries", () => HttpResponse.error(), { once: true }),
+			http.get("*/api/library/mine", () => HttpResponse.error(), { once: true })
+		);
+		await renderApp("/protocols/public", { user });
+		await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+		expect(await screen.findByRole("button", { name: "Published by you (2 of 5)" })).toBeVisible();
+	});
+
+	it("#222: when another account takes over the browser, nothing of the first one's shows", async () => {
+		await startAccount();
+		useLibrary();
+		await renderApp("/protocols/public", { user });
+		await screen.findByRole("button", { name: "Published by you (2 of 5)" });
+
+		const asked = [];
+		server.use(
+			http.get("*/api/auth/get-session", () =>
+				HttpResponse.json({ user: { ...user, id: "u2", name: "Bob" }, session: { id: "s2" } })
+			),
+			http.get("*/api/library/mine", ({ request }) => {
+				asked.push(request.headers.get(ACCOUNT_HEADER));
+				return new Promise(() => {}); // Bob's answer takes its time
+			})
+		);
+		await act(() => setMeta("accountId", "u2"));
+		await waitFor(() => expect(asked).toEqual(["u2"]));
+		expect(screen.queryByRole("button", { name: /Published by you/ })).toBeNull();
+	});
 
 	it("P-36: the preview says when a protocol was updated", async () => {
 		await startGuest();

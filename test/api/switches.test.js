@@ -62,6 +62,14 @@ describe("#479: the switches", () => {
 		expect((await post(user, { cursor: 0, changes: [] })).status).toBe(200);
 	});
 
+	it("P-36: publishing off: what is published can still be unpublished", async () => {
+		const user = await registerUser();
+		const { body } = await publish(user);
+		await setSwitches({ publishing: false, signUp: true });
+		expect((await authed("delete", `${LIBRARY}/${body.id}`, user.token)).status).toBe(204);
+		expect((await api().get(LIBRARY)).body).toEqual([]);
+	});
+
 	it("sign-up off: 503, no account is made, and existing ones work", async () => {
 		const user = await registerUser();
 		await setSwitches({ publishing: true, signUp: false });

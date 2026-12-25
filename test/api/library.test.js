@@ -583,7 +583,7 @@ describe("P-36: updating and unpublishing", () => {
 		for (const path of ["", "/summaries", `/${body.id}`])
 			expect(JSON.stringify((await api().get(LIBRARY + path)).body)).not.toContain(P);
 		const res = await authed("get", `${LIBRARY}/mine`, user.token);
-		expect(res.headers["cache-control"] ?? "").not.toContain("public");
+		expect(res.headers["cache-control"]).toBe("no-store");
 	});
 
 	it("unpublishing takes it out of the library at once, and only its author can", async () => {

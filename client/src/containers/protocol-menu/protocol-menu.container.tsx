@@ -34,7 +34,8 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const { showAlert, clearAlert } = useAlert();
 	const unpublish = useUnpublish();
 	const unpublication = useCommit();
-	const own = useOwnPublished();
+	const { own, updatedAt, load } = useOwnPublished();
+	const question = useCommit();
 	const published = own?.published.find((copy) => copy.protocolId === protocolId);
 
 	// Publishing sends a copy of the protocol to the public library, or updates the one that is there (it needs a session).
@@ -52,7 +53,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 						throw new Error("This protocol no longer exists, so it can't be published.");
 					const { id: _id, ...data } = current;
 					await publishToLibrary(account, { protocol: data, protocolId: id, allowRepublish });
-					return JSON.stringify(current);
+					return { sent: JSON.stringify(current), at: Date.now() };
 				}),
 			// Also after a failure: without an answer, it may be published
 			onSettled: () => void refreshLibrary(),
@@ -65,6 +66,10 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	// An id that isn't a saved protocol (a stale link, cleared storage)
 	const shown = protocol ?? lastSeen;
 	if (!shown) return <NotFound />;
+	// Until the protocol changes, or the copy turns out to be gone again
+	const isPublished =
+		publication.data?.sent === JSON.stringify(shown) &&
+		(!!published || !own || updatedAt <= publication.data.at);
 	return (
 		<ProtocolMenu
 			protocol={shown}
@@ -79,18 +84,30 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			openModal={openModal}
 			canPublish={!!user && protocol !== null}
 			// Asking again takes the last failure away: it covers the question, and no longer holds after a success
-			onAskToPublish={() => publication.error && clearAlert(errorMessage(publication.error))}
+			// Whether it is a publication or an update, and what the copy allows, has to be known first
+			askToPublish={(ask) => {
+				if (publication.error) clearAlert(errorMessage(publication.error));
+				if (own) return ask();
+				void question.commit(async () => {
+					await load();
+					ask();
+				});
+			}}
+			isPreparing={question.isPending}
 			publish={(allowRepublish) => publication.mutate({ id: protocolId, allowRepublish })}
 			isPublishing={publication.isPending}
-			isPublished={publication.data === JSON.stringify(shown)}
+			isPublished={isPublished}
 			published={published}
 			isLibraryFull={!published && !!own?.max && own.published.length >= own.max}
 			isUnpublishing={unpublication.isPending}
 			unpublish={(id, onDone) =>
 				unpublication.commit(async () => {
-					await unpublish(id);
-					publication.reset();
-					onDone();
+					try {
+						await unpublish(id);
+						onDone();
+					} finally {
+						publication.reset(); // without an answer, it may be gone
+					}
 				})
 			}
 		/>

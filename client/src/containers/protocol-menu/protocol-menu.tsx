@@ -70,7 +70,9 @@ interface ProtocolMenuProps {
 	showTarget: (targetId: string) => void;
 	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
-	onAskToPublish: () => void;
+	/** Calls `ask` once it is known whether the protocol is in the library. */
+	askToPublish: (ask: () => void) => void;
+	isPreparing: boolean;
 	publish: (allowRepublish: boolean) => void;
 	isPublishing: boolean;
 	/** This page has just published the protocol as it is. */
@@ -94,7 +96,8 @@ const ProtocolMenu = ({
 	showTarget,
 	openModal,
 	canPublish,
-	onAskToPublish,
+	askToPublish,
+	isPreparing,
 	publish,
 	isPublishing,
 	isPublished,
@@ -218,12 +221,9 @@ const ProtocolMenu = ({
 											? "Update"
 											: "Publish"
 							}
-							handler={() => {
-								onAskToPublish();
-								setAskingToPublish(true);
-							}}
+							handler={() => askToPublish(() => setAskingToPublish(true))}
 							disabled={!!problem}
-							busy={isPublishing || isPublished}
+							busy={isPreparing || isPublishing || isPublished}
 						/>
 					)}
 				</div>

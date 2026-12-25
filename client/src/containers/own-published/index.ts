@@ -1,2 +1,2 @@
-export * from "./own-published";
+export * from "./use-own-published";
 export * from "./unpublish-dialog";

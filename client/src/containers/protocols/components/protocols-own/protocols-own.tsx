@@ -12,7 +12,7 @@ import "./protocols-own.scss";
  * before updates don't say which it was. Nothing while there is none, or when it can't be loaded.
  */
 const ProtocolsOwn = () => {
-	const own = useOwnPublished();
+	const { own } = useOwnPublished();
 	const unpublish = useUnpublish();
 	const { openModal } = useModal();
 	const { isPending, commit } = useCommit();
