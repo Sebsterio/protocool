@@ -49,6 +49,7 @@ export const joinDevice = (userId: string, database: AppDatabase = db): Promise<
 	database.transaction("rw", database.allTables, async () => {
 		const owner = await getMeta("accountId", database);
 		if (owner && owner !== userId) return false;
+		if (!owner) await setMeta("isJoining", true, database);
 		await enqueueAll(database);
 		await setMode("account", database);
 		await setMeta("accountId", userId, database);

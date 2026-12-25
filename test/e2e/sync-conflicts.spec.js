@@ -394,3 +394,48 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 		await statistics.expectVolumeThisWeek("1,400");
 	}
 });
+
+test("#423: a guest who edited the starter protocol and logs in keeps both, on every device", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const a = deviceOf(page);
+	const user = await a.account.signUp("Starter");
+	await a.account.expectSynced();
+	await a.editor.goto("standard");
+	await a.editor.rename("My training");
+	await a.editor.save();
+	await expect(a.editor.saveButton).toBeDisabled();
+	await a.editor.done();
+	await a.account.expectSynced();
+
+	const pageB = await (await newContext()).newPage();
+	watch(pageB);
+	const b = deviceOf(pageB);
+	await b.account.goto();
+	await b.account.continueAsGuest();
+	await b.app.expectHeaderVisible();
+	await b.editor.goto("standard");
+	await b.editor.rename("Guest plan");
+	await b.editor.save();
+	await expect(b.editor.saveButton).toBeDisabled();
+	await b.editor.done();
+	await b.app.goTo("Tracker");
+	await log(b, "arms", 0, { notes: "as a guest", level: "Hard" });
+	await b.app.goTo("Account");
+	await b.account.login(user);
+	await b.account.expectWelcome(user.name);
+	await b.account.expectSynced();
+
+	await a.app.goTo("Tracker");
+	await a.tracker.syncByHand();
+	for (const device of [b, a]) {
+		await device.app.goTo("Tracker");
+		await device.days.expectLevel("arms", 0, "done");
+		await device.app.goTo("Protocols");
+		await device.protocols.openPrivate();
+		await device.protocols.expectListed("My training");
+		await device.protocols.expectListed("Guest plan");
+	}
+});

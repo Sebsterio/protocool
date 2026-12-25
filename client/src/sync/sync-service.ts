@@ -1,7 +1,8 @@
 // The sync service (ADR 0020, 0022): runs outside React, talks to POST /api/sync, and reads and writes the device's
 // data through `data/` (ADR 0034).
 //
-// One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
+// One sync = push the outbox in batches, then pull until `more` is false. The first sync of a guest's data in an account
+// pulls everything before that (`data/guest-data.ts`). Triggers: start, the `online` event, a
 // debounce after a local write, the return to the page, and an interval. While the page is hidden, the interval and the
 // `online` event start one only with unsent changes, which are also sent at once when it is hidden (#303). It never
 // runs in guest mode, and only for the account whose data the device holds (`meta.accountId` must equal the session's
@@ -13,6 +14,7 @@ import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
 import type { ClearResult } from "@/data/empty-tables.ts";
+import { isJoining } from "@/data/guest-data.ts";
 import { getMode, getPosition, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import {
@@ -25,7 +27,7 @@ import {
 	setAfterWrite,
 } from "@/data/sync-store.ts";
 import { SYNC_LIMITS, sync } from "@app/shared";
-import type { Change } from "@app/shared";
+import type { Change, PulledChange } from "@app/shared";
 import { useSyncExternalStore } from "react";
 
 import { heldEntries, lockEntry } from "./entry-locks.ts";
@@ -287,8 +289,8 @@ async function runOnce() {
 		signal: () => AbortSignal.timeout(current.requestTimeoutMs),
 	};
 	try {
-		await pushAndPull(run, withHeld);
-		setProgress({ status: "idle", hasFailed: false });
+		const isDone = await pushAndPull(run, withHeld);
+		setProgress(isDone ? { status: "idle", hasFailed: false } : { status: "idle" });
 		void keepSession();
 	} catch (error) {
 		if (error instanceof AccountChanged) {
@@ -306,13 +308,16 @@ async function runOnce() {
 /** How often one run starts over. Once is enough, unless the server is restored again meanwhile. */
 const MAX_RESTARTS = 2;
 
-async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<void> {
+/** Returns false when the first sync has to wait (`pullAll`). */
+async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<boolean> {
 	try {
+		if ((await isJoining()) && !(await pullAll(run, withHeld))) return false;
 		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
+		return true;
 	} catch (error) {
 		if (!(error instanceof ServerRestored) || restarts >= MAX_RESTARTS) throw error;
-		await pushAndPull(run, withHeld, restarts + 1);
+		return pushAndPull(run, withHeld, restarts + 1);
 	}
 }
 
@@ -416,6 +421,39 @@ async function send(run: Run, changes: Change[]): Promise<void> {
 }
 
 // --- Pull ----------------------------------------------------------------------------------------------------------
+
+/**
+ * The first sync of a guest's data: gets everything the account has, and stores it in one go. Whatever stops it, the next
+ * run starts it over. Returns false when it has to wait: this can move entries to another target, and not the one that the
+ * user is editing (M-29). The end of that hold starts the next run.
+ */
+async function pullAll(run: Run, withHeld: boolean): Promise<boolean> {
+	const isWaiting = async () => !withHeld && (await heldEntries()).size > 0;
+	if (await isWaiting()) return false;
+	const position = await getPosition();
+	const changes: PulledChange[] = [];
+	let cursor = 0;
+	let epoch: string | undefined;
+	for (;;) {
+		await assertAccount(run);
+		const response = await call(sync, {
+			account: run.accountId,
+			body: { cursor, changes: [] },
+			signal: run.signal(),
+		});
+		// Restored between two pages: their revisions don't belong together
+		if (cursor > 0 && response.epoch !== epoch) throw new ServerRestored();
+		epoch = response.epoch;
+		changes.push(...response.changes);
+		cursor = response.cursor;
+		// Another tab may have done it meanwhile
+		if (!(await isJoining())) return true;
+		if (response.more) continue;
+		if (await isWaiting()) return false;
+		await applyResponse(run.device, { ...response, changes }, [], position);
+		return true;
+	}
+}
 
 async function pull(run: Run) {
 	for (;;) {
