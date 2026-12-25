@@ -56,7 +56,7 @@ export interface RouteOptions {
 	getAuth: () => Auth;
 	/** Counts a request of this account, and throws when it has made too many. */
 	limitRate: (userId: string) => void;
-	/** The same for a request without a session, by its IP address. */
+	/** The same for a request to a public endpoint, by its IP address. */
 	limitAnonymous: (network: string) => void;
 }
 

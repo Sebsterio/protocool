@@ -217,8 +217,8 @@ replace the account's. The rules are Claude's provisional choices. Code: `client
 - **A protocol that both have** stays as the account has it. The guest's gets new ids and becomes a protocol of its own if
   the guest changed it, or if entries of theirs wouldn't show otherwise. When nobody has edited the account's starter, the
   guest's replaces it, unless entries of the account wouldn't show in it.
-- **The current protocol:** when both chose one, the account's choice wins if the guest's was a protocol that both have and
-  the account's version of it stays. Otherwise the latest choice wins.
+- **The current protocol:** when both chose one, the account's choice wins if the guest's was a protocol that the account
+  deleted, or one that both have and that stays as the account has it. Otherwise the latest choice wins.
 - **Entries and archived targets** join the account's target when the target, its metrics and the levels they use mean the
   same there. Otherwise they go with the guest's copy.
 - **A deletion on one side** doesn't delete anything of the other's.

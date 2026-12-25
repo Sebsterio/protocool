@@ -191,7 +191,7 @@ ask_secret() { # project, secret, question
 			echo "That is the production database ($host): previews run code that nobody has reviewed"
 			continue
 		fi
-		[ "$1" = "$PREVIEWS" ] || PRODUCTION_HOST=$host
+		[ "$1/$2" != "$PROD/mongo-uri" ] || PRODUCTION_HOST=$host
 		break
 	done
 	printf %s "$value" | gcloud secrets versions add "$2" --project="$1" --data-file=- >/dev/null

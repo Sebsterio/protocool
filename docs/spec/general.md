@@ -205,8 +205,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   stays as the account has it, and the guest's becomes a protocol of its own if they changed it (user, 2026-12-25). It
   gets " (guest)" after its name when both have the same name. The guest's entries join the account's target when it means
   the same there; otherwise they stay with the guest's protocol. Nothing that one side deleted disappears from the other.
-  When both chose the current protocol, the account's choice wins if the guest's was a protocol that both have and the account's version of it stays. *(the last
-  four sentences are derived; the rules are in [ADR 0020](../decisions/0020-sync-per-record.md))*
+  When both chose the current protocol, the account's choice wins if the guest's was a protocol that the account deleted,
+  or one that both have and that stays as the account has it. *(the last four sentences are derived; the rules are in
+  [ADR 0020](../decisions/0020-sync-per-record.md))*
 - **A-28** Every page has its own title, which the browser shows on the tab and in the history, and which a screen reader
   says: "Statistics · Protocool". An editor's says what it edits. *(derived from the WCAG 2.2 AA target)*
 - **A-29** The Account page offers a signed-in user **Change password** and **Log out other devices**. A new password

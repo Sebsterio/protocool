@@ -37,12 +37,13 @@
 #          db[name].aggregate([{ $group: { _id: "$userId", rev: { $max: "$rev" } } }]).forEach(({ _id, rev }) =>
 #            db.syncCounters.updateOne({ userId: _id }, { $max: { rev } }, { upsert: true }));
 #    - Delete the accounts again that were deleted since the backup. The app's log names them for as long as it is kept
-#      (30 days, unless that was changed). In Cloud Shell:
+#      (30 days, unless that was changed). In Cloud Shell, with a time like 2026-12-25T03:30:00Z:
 #        gcloud logging read 'jsonPayload.message="Account deleted" AND timestamp>="<time of the backup>"' \
 #          --project=<production project id> --format="value(jsonPayload.userId)"
 #      Then, for each id:
 #        const userId = ObjectId("<id>");
-#        for (const name of [...synced, "syncCounters", "session", "account"]) db[name].deleteMany({ userId });
+#        for (const name of ["protocols", "entries", "settings", "archivedTargets", "syncCounters", "session", "account"])
+#          db[name].deleteMany({ userId });
 #        db.publicProtocols.deleteMany({ authorId: userId });
 #        db.user.deleteOne({ _id: userId });
 #    - Take down again the published protocols that you have taken down since the backup (docs/RUNBOOK.md).
