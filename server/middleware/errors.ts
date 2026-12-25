@@ -90,8 +90,16 @@ export function limitTime(ms: number) {
 	return (req: Request, res: Response, next: NextFunction): void => {
 		const timer = setTimeout(() => {
 			if (res.headersSent) return;
-			const message = "The server took too long to answer. Try again later.";
-			errorHandler(new HttpError(503, "unavailable", message), req, res, next);
+			// A slow upload is no fault of the server's, and it mustn't raise an alert
+			const error = req.complete
+				? new HttpError(
+						503,
+						"unavailable",
+						"The server took too long to answer. It may still have gone through, so check before you try again."
+					)
+				: new HttpError(408, "bad_request", "The connection is too slow. Please try again later.");
+			if (!req.complete) res.set("Connection", "close");
+			errorHandler(error, req, res, next);
 		}, ms);
 		res.once("close", () => clearTimeout(timer));
 		next();
@@ -105,7 +113,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 	// handler doesn't log it again.
 	if (status >= 500) Object.assign(res, { err });
 	// The request had its 503 already (limitTime), and its connection may be serving the next one by now
-	if (res.writableEnded) return;
+	if (res.writableEnded) return void req.log.warn({ err }, "Failed after its answer");
 	if (res.headersSent) return void req.socket.destroy();
 	// The failed answer can already have its own caching header: a file in /assets that couldn't be read would leave its
 	// error in the browser for a year (ADR 0031).

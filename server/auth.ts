@@ -118,7 +118,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		// The same driver and connection as Mongoose; the client enables Better Auth's transactions.
 		database: mongodbAdapter(db, { client: mongoose.connection.getClient() }),
 		emailAndPassword: { enabled: true },
-		// Session durations: Better Auth's defaults (7 days, refreshed once a day while in use), recorded in ADR 0024.
+		// Session durations: Better Auth's defaults (7 days, renewed at most once a day), recorded in ADR 0024. Only
+		// /get-session renews one (sessionUser).
 		user: {
 			deleteUser: {
 				enabled: true,

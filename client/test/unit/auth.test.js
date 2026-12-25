@@ -202,6 +202,12 @@ describe("auth wrapper", () => {
 		expect(headers.get("x-auth-token")).toBeNull();
 	});
 
+	it("#423: an error of our own server keeps its message", async () => {
+		const error = { code: "unavailable", message: "The server took too long to answer." };
+		stub(Response.json({ error }, { status: 503 }));
+		await expect(signIn({ email: "a@b.co", password: "password1" })).rejects.toThrow(error.message);
+	});
+
 	it("turns Better Auth's { code, message } error into an ApiError with the contract's body shape", async () => {
 		stub(
 			Response.json(

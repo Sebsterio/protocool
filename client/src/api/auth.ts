@@ -24,6 +24,8 @@ interface AuthFailure {
 	statusText?: string;
 	code?: string;
 	message?: string;
+	/** Our own server's body, for what doesn't reach Better Auth. */
+	error?: { message?: string };
 }
 
 const codeForStatus = (status: number): ErrorCode => {
@@ -42,7 +44,10 @@ const toApiError = (failure: AuthFailure): ApiError =>
 		error: {
 			code: codeForStatus(failure.status),
 			message:
-				failure.message || failure.statusText || `Request failed with status ${failure.status}`,
+				failure.message ||
+				failure.error?.message ||
+				failure.statusText ||
+				`Request failed with status ${failure.status}`,
 		},
 	});
 
@@ -163,7 +168,7 @@ export const KEEP_SESSION_MS = 12 * 60 * 60_000;
  * is gone, the next sync says so.
  */
 export async function keepSession(): Promise<void> {
-	if (Date.now() - lookedUpAt < KEEP_SESSION_MS) return;
+	if (Math.abs(Date.now() - lookedUpAt) < KEEP_SESSION_MS) return;
 	await getSession().catch(() => undefined);
 }
 

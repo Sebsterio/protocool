@@ -168,6 +168,7 @@ export function createApp({
 		if (!hasUsableUrl(req)) return next(new HttpError(400, "bad_request", "Bad request"));
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);
+			if (res.headersSent) return; // it took too long (limitTime), and the client may try again
 			// This runs in the body parser's callback, outside Express's own try: an error thrown here (getAuth() before
 			// MongoDB has connected answers 503) would be uncaught and end the process, so it goes to next() instead.
 			try {

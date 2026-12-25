@@ -5,6 +5,8 @@ import { HttpError } from "../middleware/errors.ts";
 import type { Route } from "../route.ts";
 
 const PING_TIMEOUT_MS = 2000;
+/** How long the platform waits for the first healthy answer (.github/workflows/release.yml). */
+const STARTUP_MS = 60_000;
 
 /** True when the connection is up, the database answers a ping and its indexes exist (#356). */
 async function databaseIsReady(indexesExist: () => Promise<void>): Promise<boolean> {
@@ -25,12 +27,13 @@ async function databaseIsReady(indexesExist: () => Promise<void>): Promise<boole
 }
 
 export function register(route: Route, indexesExist: () => Promise<void>): void {
+	const startedAt = Date.now();
 	let wasReady = false;
 	route(endpoints.health, async () => {
 		if (!(await databaseIsReady(indexesExist))) {
 			const error = new HttpError(503, "unavailable", "Database unavailable");
-			// The platform asks from the start on, while the server still connects. When that fails, server.ts says so
-			error.isExpected = !wasReady;
+			// The platform asks from the start on, while the server still connects
+			error.isExpected = !wasReady && Date.now() - startedAt < STARTUP_MS;
 			throw error;
 		}
 		wasReady = true;
