@@ -1,7 +1,7 @@
 # 0010. CI/CD: PR checks, previews, releases on approval, no staging
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-22, 2026-12-24 and 2026-12-25 (see the amendments)
+- Status: Accepted, amended 2026-12-22, 2026-12-24 and twice on 2026-12-25 (see the amendments)
 
 ## Context
 There is one developer, and the project needs feature branches, checks on every PR, and separate preview and
@@ -45,3 +45,15 @@ may carry several merges at once.
 - **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
   none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.
   *Changed 2026-12-25:* it does wait, through the `lighthouse` job ([ADR 0031](0031-performance-no-ssr.md)).
+
+## Amendment (2026-12-25): versions
+The user asked for versioned releases, shown in the app ([A-31](../spec/general.md)).
+
+- **The number belongs to the commit,** not to the release: CI builds the image, with the version in it, before anyone
+  decides to release it. So released numbers can skip.
+- **The user picks the first two numbers,** in the root `package.json`. The last one counts the merges since that was
+  changed (`scripts/version.sh`). It starts at 0.9.0, and the launch is 1.0.0.
+- **Going back** to an earlier release shows its old number again.
+- **A release tags its commit,** such as `v0.9.14`, in a job of its own, the only one that may write to the repository.
+- Not chosen: numbers set by hand, which need a pull request before each release, and dates, which say nothing about the
+  size of a change and need a suffix when there are several merges a day.

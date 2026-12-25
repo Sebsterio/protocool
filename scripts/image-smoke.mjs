@@ -2,7 +2,7 @@
 // against it, and loads the page and its script. It checks that the server runs without root, that no local files or
 // development packages got in, and that on SIGTERM it answers the request under way and exits.
 //
-// Usage: docker build -t protocool . && node scripts/image-smoke.mjs protocool
+// Usage: docker build -t protocool . && node scripts/image-smoke.mjs protocool [the version it was built with]
 import { MongoClient } from "mongodb";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import assert from "node:assert/strict";
@@ -13,7 +13,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const image = process.argv[2];
-assert(image, "Usage: node scripts/image-smoke.mjs <image>");
+const version = process.argv[3];
+assert(image, "Usage: node scripts/image-smoke.mjs <image> [<version>]");
 const CONTAINER = "protocool-smoke";
 const PORT = "8080"; // Cloud Run's default, not the server's own
 const BASE_URL = `http://localhost:${PORT}`;
@@ -89,6 +90,8 @@ try {
 	const { status, headers } = await fetch(BASE_URL + script);
 	assert.equal(status, 200);
 	assert.match(headers.get("content-type"), /javascript/);
+	// grep fails, and so does this, when no file has it
+	if (version) docker("exec", CONTAINER, "grep", "-rqF", version, "/app/client/dist/assets");
 
 	assert.notEqual(docker("exec", CONTAINER, "id", "-u"), "0", "The server runs as root");
 	const isLocal = ["-name", "*.env*", "-o", "-name", "*.local*", "-o", "-name", "*.log"];

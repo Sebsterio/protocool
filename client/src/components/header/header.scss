@@ -22,8 +22,17 @@
 		// $screen-s in em, which grows with the browser's text size: enlarged, the links need the room
 		@media (min-width: 43.75em) {
 			@include flex-bar;
+			flex-direction: column;
+			align-items: flex-start;
 			padding: 0 $spacing-m;
+			line-height: 1.1;
 		}
+	}
+
+	&__version {
+		font-size: $sizing-xs;
+		color: var(--color-text-weak);
+		user-select: text;
 	}
 
 	&__nav {
