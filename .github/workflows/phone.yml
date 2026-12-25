@@ -1,0 +1,118 @@
+name: Phone
+
+on:
+  push:
+    branches: [claude/project-thread-lvmzpb]
+
+permissions:
+  contents: read
+
+env:
+  MONGOMS_DISABLE_POSTINSTALL: "1"
+
+jobs:
+  iphone:
+    name: iphone ${{ matrix.os }} ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+        app: [0a88887, ceb3ec3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          path: app
+      - run: git -C app checkout ${{ matrix.app }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build the app
+        working-directory: app
+        run: npm ci && npm run client-build
+      - name: Start the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")] | last.udid')
+          xcrun simctl list devices available | grep -B30 "$id" | grep -e '^--' -e "$id" | tail -2
+          # With a hardware keyboard connected, the simulator hides its own
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          defaults write com.apple.iphonesimulator DevicePreferences -dict-add "$id" '<dict><key>ConnectHardwareKeyboard</key><false/></dict>'
+          xcrun simctl bootstatus "$id" -b
+          # The tip that covers the keyboard the first time
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Start the app
+        working-directory: app
+        run: |
+          nohup node test/e2e/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl -sSf --retry 90 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:5055/ || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test -project test/phone/ios/Phone.xcodeproj -scheme PhoneTests \
+            -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/phone.xcresult"
+      - name: Export the screenshots
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone-${{ matrix.os }}-${{ matrix.app }}
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
+
+  android:
+    name: android ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [1a29009, ceb3ec3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          path: app
+      - run: git -C app checkout ${{ matrix.app }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Build the app
+        working-directory: app
+        run: npm ci && npm run client-build
+      - name: Start the emulator
+        env:
+          IMAGE: system-images;android-36;google_apis;x86_64
+        run: |
+          # Lets this user use the processor's virtualization
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null || true
+          echo no | "$sdk/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          find ~/.android ~/.config -name config.ini -path '*phone.avd*' -exec sh -c 'echo "hw.keyboard=no" >> "$1"' _ {} \;
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb reverse tcp:5055 tcp:5055
+          adb shell dumpsys package com.android.chrome | grep versionName
+      - name: Test
+        env:
+          PHONE_APP_DIR: app
+        run: npx playwright test -c playwright.phone.config.mjs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: android-${{ matrix.app }}
+          path: test-results/
+          retention-days: 7
