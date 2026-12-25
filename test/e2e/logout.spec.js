@@ -41,11 +41,9 @@ test("log out clears the session and local data; continuing as a guest afterward
 	await app.expectHeaderGone();
 
 	// Guest mode starts from a clean slate
-	// The URL is still /account, so guest mode opens on the Account page; go to the tracker from there
 	await account.continueAsGuest();
 	await app.expectHeaderVisible();
-	await app.goTo("Tracker");
-	await tracker.expectVisible();
+	await tracker.expectVisible(); // A-30
 	await tracker.expectNoEntry("chest");
 	await expect(tracker.activityCount()).toHaveCount(0);
 });

@@ -58,8 +58,8 @@ $icon-width: min(#{$icon-cell} * 0.75, var(--cell-height) * 0.84);
 	&--selected {
 		position: absolute;
 		inset-inline: 0;
-		top: calc((1 - var(--selected-height)) / 2 * 100%);
-		height: calc(var(--selected-height) * 100%);
+		top: calc((1 - var(--selected-header-height)) / 2 * 100%);
+		height: calc(var(--selected-header-height) * 100%);
 		background: var(--color-accent-soft);
 		border-radius: $radius-1;
 		box-shadow: inset 0 0 0 1px var(--color-accent);
@@ -81,7 +81,7 @@ $icon-width: min(#{$icon-cell} * 0.75, var(--cell-height) * 0.84);
 	&--named &__icon {
 		$name-height: calc(1.2 * #{$sizing-xs} * var(--selected-name-lines));
 		$free-height: calc(
-			var(--selected-height) * var(--cell-height) - (#{$name-height} + 3px) * var(--tracker-scale)
+			var(--selected-header-height) * var(--cell-height) - (#{$name-height} + 3px) * var(--tracker-scale)
 		);
 
 		width: min(#{$icon-cell} * 0.9, #{$free-height});

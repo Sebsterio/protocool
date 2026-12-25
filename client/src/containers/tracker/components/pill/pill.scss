@@ -32,7 +32,7 @@
 
 	@media (hover: hover) {
 		&:hover {
-			transform: scale(1.2);
+			transform: scale(1.06); // less than the selected one (T-16)
 			box-shadow: 2px 2px 6px 0 var(--color-cell-hover-shadow);
 		}
 	}
