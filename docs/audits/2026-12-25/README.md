@@ -7,6 +7,18 @@ device. Before M7 makes the app public, a few gaps in backups, time limits and p
 The audit found 73 problems: 2 high, 23 medium and 48 low. It changed no code. No way was found for one account to reach
 another's data, and about 540 random multi-device sync runs all ended with the same data everywhere.
 
+## What came of it
+Everything below was written before the fixes and stays as it was. The fixes are in
+[#423](https://github.com/Sebsterio/protocool/issues/423), and went live on the same day. What isn't fixed:
+- **Has an issue of its own:** B1-02 (#437), B1-03 (#438), B1-04 (#439), B3-06 (#440), B4-05 (#441), the rest of B6-07
+  (#442), the rest of B7-08 (#443), B8-07 and the rest of B10-09 (#444).
+- **Belongs to M7 (#31):** the privacy policy (B2-04) and password reset (B2-05).
+- **Left as it is:** B10-06 and B10-07.
+
+Sebastian's decisions: a guest's edited starter protocol is kept beside the account's; number boxes take whole numbers
+only; iOS 16.4 is the oldest supported version (iOS 15 is #446, for V2); Classic gets borders and is retired soon; only
+Sebastian merges the two Google Cloud scripts. The blank page on the iPhone (#377) is gone.
+
 ## What to do first
 
 | Order | Problem | Effort | Findings |
@@ -85,8 +97,8 @@ The [plan](PLAN.md) names the model and effort for each area. The audit covers `
   confirmed, except B2-04, B3-03, B6-04 and B9-01, which were checked by reading the code. B3-01 was run again for one of
   its five cases.
 - **Changed in that check:** B3-03, B8-02 and B8-03 went from medium to low.
-- **Security details:** the measurements for B2-01, B2-03 and B2-08 aren't in these files, because the repository is public.
-  They went to Sebastian privately.
+- **Security details:** the measurements for B2-01, B2-03 and B2-08 first went to Sebastian privately, because the
+  repository is public. They were added on the same day, once their fixes were live.
 
 ## Limits
 - Everything ran in Chromium on Linux. No iPhone, Safari, Firefox or screen reader was used.
