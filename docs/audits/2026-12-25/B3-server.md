@@ -28,7 +28,8 @@ Rows 3 and 4 used a TCP proxy that keeps acknowledging packets. On a real networ
 earlier. Whether idle connections go silent like this between Cloud Run and Atlas was not tested.
 
 Fix: an overall limit per request (a 503 before the client gives up at 30 s), and `serverSelectionTimeoutMS` and
-`socketTimeoutMS` on `connect`, so that the connection is given up too. The two timeouts alone aren't enough: with 5 s
+`socketTimeoutMS` on `connect`, so that the connection is given up too. A 503 then means that the result is unknown: a sign-up may still have gone
+through. The two timeouts alone aren't enough: with 5 s
 and 10 s, row 4 became a logged 500 after 20 s, but row 5 only after 40 s (the driver tries a write twice), and commits
 are retried for up to 120 s. A socket timeout also applies to index builds, so a release that adds an index to a large
 collection needs a thought.

@@ -212,7 +212,7 @@ changes the page's state, and each time all cells render: 31,860 pill renders ov
 The header renders only once the mode is known, and its height isn't reserved, so `main` moves down by 66 px:
 CLS 0.078 on the phone and 0.048 on the desktop, in most loads with data. The planned Lighthouse limit is 0.1 (#413).
 
-- Evidence: `client/src/containers/app/app.container.tsx` (`AppHeader` returns `null`).
+- Evidence: `client/src/containers/app/app.tsx:16-20` (`AppHeader` returns `null`).
 - Fix: keep the header's box while the mode loads.
 
 ### B7-08 · About 8 to 25 kB of the initial JavaScript and 100 kB of the precache could go

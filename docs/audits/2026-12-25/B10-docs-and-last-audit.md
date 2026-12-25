@@ -111,7 +111,8 @@ account is affected. Fix: derive the key from `LocalDate` and `TargetId`; consid
 **Low · Reproduced · S**
 
 Signed in, `POST /api/sync` with `Content-Type: text/plain` answers 400 `Invalid fields: changes, cursor`.
-The 415 check exists only for the auth paths (`server/app.ts:157`). ADR 0023's convention is unmet on our routes.
+The 415 check exists only for the auth paths (`server/app.ts:157`). ADR 0024 asks for the 415 on the auth
+paths only, so this would extend that rule to ours.
 
 ### B10-09 · Two test gaps from the last audit remain (A6-03, A6-07)
 **Low · Read only · S**
