@@ -133,3 +133,7 @@ section 3 for it: a change from elsewhere shows in the parts of the open modal t
 patches one part of the current record, as section 2 asks. Section 4 changes for it too: these saves don't block the
 modal, and only closing it, or starting pick mode, waits for them. In section 2, the modal's baseline is what each part
 held when its edit began, and Duplicate carries no draft any more. The other editors keep their drafts and Save.
+
+## Addendum: code that loads later (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
+`no-restricted-imports` doesn't see `import()` or `import("...")` types, so ESLint now refuses both in `client/src`. Only
+`containers/pages.ts` loads code later.

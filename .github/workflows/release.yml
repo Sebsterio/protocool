@@ -113,7 +113,7 @@ jobs:
             echo "BEFORE=$(jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | join(", ")' <<< "$service")"
           } >> "$GITHUB_ENV"
       # Every setting is named, because Cloud Run takes one that isn't from the last deploy. The probe makes the deploy
-      # fail when the server doesn't start or can't reach its database; the server gives up after 30 seconds. One
+      # fail when the server doesn't start or can't reach its database; the server gives up after 15 seconds. One
       # instance at most, because the rate limits are counted in its memory (ADR 0038).
       - name: Start the new version, without visitors
         run: |

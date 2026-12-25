@@ -65,7 +65,8 @@ jobs:
           if [ "$EVENT" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: run everything"; exit 0
           fi
-          files=$(git diff --name-only HEAD^1 HEAD)
+          # A rename counts as both names: moving code into docs/ changes code
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           echo "changed files:"; echo "$files"
           other=$(printf '%s\n' "$files" | grep -Ev '(\.md$|^docs/)' | grep -v '^$' || true)
           if [ -z "$files" ] || [ -n "$other" ]; then

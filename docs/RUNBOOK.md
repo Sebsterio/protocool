@@ -1,0 +1,44 @@
+# Runbook
+
+What the owner does when something happens in production. Set-up and replacing a wrong secret:
+the header of [setup-gcp.sh](../scripts/setup-gcp.sh). Restoring a backup: the header of
+[restore-test.sh](../scripts/restore-test.sh). Releases and going back: [README](../README.md#releases).
+
+`<project>` is the production project's id. The database steps need an Atlas user with `readWrite` on `protocool` (make a
+temporary one, and delete it afterwards) and mongosh. In Cloud Shell, this asks for the password:
+`docker run --rm -it mongo:8 mongosh "mongodb+srv://<host>/protocool" --username <temporary user>`
+
+## The app is down, or an alert came
+Nothing checks from outside whether the app answers: `scripts/setup-gcp.sh` creates no uptime check.
+1. Open `<app>/api/health`. A 200 means that the server runs and reaches the database.
+2. Look at the errors: Google Cloud console, Error Reporting, or
+   `gcloud run services logs read protocool --project=<project> --region=europe-west1 --limit=100`.
+3. Did it start with a release? Then release the version before it, which the release's summary names. Look for the cause
+   afterwards.
+4. "Database unavailable" or 503: look at the cluster in Atlas (paused, full, or its password was changed).
+
+**"A backup failed", or `Backup watch` is red:** the reason is in the logs of the Cloud Run job `backup`. Then run it by
+hand: `gcloud run jobs execute backup --project=<project> --region=europe-west1 --wait`. If it works, check that Cloud
+Scheduler's job `backup` isn't paused. Backups are deleted after 30 days, so don't leave it.
+
+## Take down a published protocol
+v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
+```js
+db.publicProtocols.find({ name: "<name>" }, { name: 1, author: 1, authorId: 1 })
+db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })
+```
+The list can show it for up to a minute more. Copies that people have saved stay on their devices.
+
+## A secret has leaked
+- **`better-auth-secret`:** add a new version, then release the current commit again, so that the server reads it. Everyone
+  has to log in again. Nothing else is lost.
+  `openssl rand -base64 32 | tr -d '\n' | gcloud secrets versions add better-auth-secret --project=<project> --data-file=-`
+- **A database password** (`mongo-uri` or `mongo-uri-backup`): change the user's password in Atlas, destroy the old version
+  of the secret and run `scripts/setup-gcp.sh` again, which asks for the new address. For `mongo-uri`, also release the
+  current commit again. Until then the app has no database.
+
+## A user asks for something
+- **Deletion:** they can do it on the Account page, with their password. Without the password there is no way before
+  password reset (M7): don't delete an account on the word of an email from another address.
+- **A copy of their data:** there is no export yet. It is in `protocols`, `entries`, `settings` and `archivedTargets`,
+  by `userId`.

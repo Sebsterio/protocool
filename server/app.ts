@@ -74,7 +74,7 @@ export interface AppOptions {
 	authSecret?: string;
 	/** Per account; default MAX_REQUESTS_PER_MINUTE. */
 	maxRequestsPerMinute?: number;
-	/** Per address, without a session; default MAX_ANONYMOUS_REQUESTS_PER_MINUTE. */
+	/** Per address, on the public endpoints; default MAX_ANONYMOUS_REQUESTS_PER_MINUTE. */
 	maxAnonymousRequestsPerMinute?: number;
 	/** Default ANSWER_TIMEOUT_MS. */
 	answerTimeoutMs?: number;
