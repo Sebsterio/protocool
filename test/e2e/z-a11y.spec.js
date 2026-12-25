@@ -380,5 +380,8 @@ test("A-28, #423: a page opened from the navigation has its title read out, the 
 	await app.expectAnnounced("Statistics");
 	await app.goTo("Tracker");
 	await app.expectAnnounced("Tracker");
+	await app.goTo("Account");
+	await account.openRegisterForm();
+	await app.expectAnnounced("Create account"); // the title changes on the same page
 	await app.expectAnnounced(""); // it doesn't stay for a user who reads through the page
 });

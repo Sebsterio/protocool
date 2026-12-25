@@ -71,3 +71,25 @@ const isInSight = (element: Element, table: Element) => {
 		box.right > view.left && box.left < view.right && box.bottom > view.top && box.top < view.bottom
 	);
 };
+
+/** As in _base.scss, where the bar's other views are higher than its actions. */
+const LOW_SCREEN = "(max-height: 30rem)";
+
+/** On a low screen, scrolls the selected pill clear of the quick bar again as the bar gets higher (T-16). */
+export const useRevealAboveBar = (bar: RefObject<HTMLElement | null>) => {
+	useEffect(() => {
+		if (!bar.current || typeof ResizeObserver === "undefined") return; // jsdom has none
+		let lastHeight = Infinity;
+		const observer = new ResizeObserver(([entry]) => {
+			const { height } = entry!.target.getBoundingClientRect();
+			const isHigher = height > lastHeight;
+			lastHeight = height;
+			if (!isHigher || !matchMedia(LOW_SCREEN).matches) return;
+			const pill = document.querySelector<HTMLElement>(".pill--selected");
+			const table = pill?.closest(".tracker-table");
+			if (pill && table && isInSight(pill, table)) revealTrackerCell(pill);
+		});
+		observer.observe(bar.current);
+		return () => observer.disconnect();
+	}, [bar]);
+};
