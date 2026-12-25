@@ -337,6 +337,18 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(source).toHaveFocus();
 	});
 
+	it.each(KINDS)(
+		"D-4, D-7: %s of only an unrated level to a future day says why not",
+		async (kind) => {
+			const level = { intensity: 0, recovery: 0, done: true };
+			const { pick } = await start(kind, [[NOW, SQUATS.id, { level }]]);
+			const before = await entryRecords();
+			await pick(FUTURE);
+			expect(await screen.findByText(/the entry holds nothing to plan\.$/)).toBeVisible();
+			expect(await entryRecords()).toEqual(before);
+		}
+	);
+
 	it("D-7, M-21: values of a removed metric don't make a copy of empty lines", async () => {
 		const { pick } = await start("Duplicate", [
 			[NOW, SQUATS.id, { details: [line({ "m-gone": 5 })] }],

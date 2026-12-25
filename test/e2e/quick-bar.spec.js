@@ -588,3 +588,21 @@ for (const [width, height] of [
 		await expect(box).toBeFocused();
 		await context.close();
 	});
+
+for (const width of [360, 1000])
+	test(`Q-8, M-15: Custom's inputs are whole and centred between Back and the tick, ${width} px wide`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		const days = new TrackerDays(page);
+		await page.setViewportSize({ width, height: 740 });
+		await openAsGuest(page);
+		await days.press("chest", 0);
+		await tracker.pressQuick(tracker.quickButton("Level"));
+		await tracker.pressQuick(tracker.quickButton("Custom"));
+		await tracker.expectCustomRow();
+		await tracker.pressQuick(tracker.quickButton("+1 Intensity"));
+		await tracker.pressQuick(tracker.quickButton("Save level"));
+		await expect(tracker.quickButton("Level")).toBeVisible();
+		await days.expectLevel("chest", 0, "done");
+	});

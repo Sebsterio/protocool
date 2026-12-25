@@ -22,13 +22,9 @@
 		padding-inline: $spacing-xs;
 	}
 
-	// M-11: planned is half-selected, an outline with a bar along half of the bottom; done is filled
+	// M-11: planned has a dashed line around it, as a planned pill does (T-6); done is filled
 	&--planned {
-		border-color: var(--color-accent);
-		background-image: linear-gradient(to right, var(--color-accent) 50%, transparent 50%);
-		background-position: bottom;
-		background-size: 100% 4px;
-		background-repeat: no-repeat;
+		border: 2px dashed var(--color-accent);
 	}
 
 	&--done {
@@ -36,10 +32,10 @@
 		background-color: var(--color-accent);
 	}
 
-	// Forced colours drop the fill and the bar
+	// Forced colours drop the fill, and draw every button's border
 	@media (forced-colors: active) {
 		&--planned {
-			border-bottom: 6px double;
+			border-width: 4px;
 		}
 
 		&--done {

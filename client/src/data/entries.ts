@@ -203,12 +203,14 @@ export const updateEntryParts = (
 
 /**
  * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds an
- * entry that the user hasn't agreed to replace. `empty`: the copy would hold nothing. Only `written` changed anything.
+ * entry that the user hasn't agreed to replace. `empty`: the copy would hold nothing, because its
+ * lines lost their values, or without `hadLines`, because its level can't be planned (D-4). Only `written` changed
+ * anything.
  */
 export type TransferResult =
 	| { status: "gone" }
 	| { status: "occupied"; destination: CellRead }
-	| { status: "empty"; source: Target; destination: Target }
+	| { status: "empty"; source: Target; destination: Target; hadLines: boolean }
 	| {
 			status: "written";
 			source: Target;
@@ -250,7 +252,9 @@ export const transferEntry = (
 			!!entry &&
 			moved.details.some(hasValues) &&
 			isEmptyEntry({ ...entry, details: entry.details.filter(hasValues) });
-		if (!entry || hasLostAll) return { status: "empty", ...targets };
+		if (!entry || hasLostAll) {
+			return { status: "empty", ...targets, hadLines: moved.details.length > 0 };
+		}
 		if (destination.entry && !isSameVersion(destination.stamp, replacing))
 			return { status: "occupied", destination };
 		const { stamp } = await replaceEntry(database, date, targetId, entry, destination.entry);

@@ -15,11 +15,17 @@
 		min-height: 2.25rem;
 		margin-bottom: 2px; // as the input's padding
 		padding: 0;
+		border: 0;
 		touch-action: manipulation; // quick taps don't zoom
 
 		@include min-width("s") {
 			width: 2.25rem;
 		}
+	}
+
+	&__arrow > .glyph {
+		width: 1.875rem;
+		height: 1.875rem;
 	}
 
 	.input {

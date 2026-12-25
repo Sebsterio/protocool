@@ -39,6 +39,8 @@ interface LevelsSectionProps {
 	onTap: (level: EntryLevel | null) => void;
 	/** Custom's button: shows the inputs, or saves them and brings the levels back (M-15). */
 	onCustom: () => void;
+	/** The inputs show alone, between buttons that the caller has beside them (Q-8). */
+	hasInputsAlone?: boolean;
 	/** The state a level set now takes (M-12, M-15). */
 	done: boolean;
 }
@@ -56,6 +58,7 @@ export const LevelsSection = ({
 	setCustom,
 	onTap,
 	onCustom,
+	hasInputsAlone,
 	done,
 }: LevelsSectionProps) => {
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
@@ -81,12 +84,14 @@ export const LevelsSection = ({
 			)}
 
 			<div className="entry-level__row">
-				<LevelButton
-					label="Custom"
-					expanded={custom.open}
-					state={known ? null : levelState(level)}
-					onTap={onCustom}
-				/>
+				{!(hasInputsAlone && custom.open) && (
+					<LevelButton
+						label="Custom"
+						expanded={custom.open}
+						state={known ? null : levelState(level)}
+						onTap={onCustom}
+					/>
+				)}
 				<div className="entry-level__panels">
 					<div className="entry-level__panel" inert={custom.open} aria-hidden={custom.open}>
 						<LevelButton
@@ -121,7 +126,7 @@ export const LevelsSection = ({
 								setValue={(value) => setCustom({ ...custom, [id]: value })}
 							/>
 						))}
-						{level && !known && !level.done && day !== "future" && (
+						{!hasInputsAlone && level && !known && !level.done && day !== "future" && (
 							<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
 						)}
 					</div>

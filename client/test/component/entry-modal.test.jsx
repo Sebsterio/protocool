@@ -391,7 +391,7 @@ describe("Entry modal: level", () => {
 		expect(buttons[1]).toHaveTextContent("None");
 	});
 
-	it("M-11: selected level: planned half, done full, no Done box", async () => {
+	it("M-11: the selected level is planned or done, and has no Done box", async () => {
 		const { container, user } = await setupTracker([
 			withLine(PAST, { details: [], level: MEDIUM_LEVEL }),
 			withLine(FUTURE, {
