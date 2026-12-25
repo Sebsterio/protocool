@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { createLogger } from "../../server/logger.ts";
-import { SWITCHES_CACHE_MS, SWITCHES_TIMEOUT_MS, forgetSwitches } from "../../server/switches.ts";
+import { SWITCHES_CACHE_MS, forgetSwitches } from "../../server/switches.ts";
 
 import { ORIGIN, api, authed, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 import { LIBRARY, post, publishBody } from "./sync-helpers.js";
