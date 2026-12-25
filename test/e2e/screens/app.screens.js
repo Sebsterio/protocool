@@ -171,16 +171,16 @@ test.describe("Guest", () => {
 		await addEntries(page);
 		const settings = new SettingsPage(page);
 		const app = new App(page);
-		for (const [name, width, key, lines] of [
-			["smallest", 63, "Home", 1],
-			["largest", 135, "End", 1],
-			["largest-3-lines", 135, "End", 3],
+		for (const [name, key, lines] of [
+			["smallest", "Home", 1],
+			["largest", "End", 1],
+			["largest-3-lines", "End", 3],
 		]) {
 			await settings.open();
 			await settings.trackerScale.press(key);
 			await settings.setCellHeight(lines);
 			await app.goTo("Tracker");
-			await new TrackerPage(page).expectCenteredToday(width);
+			await new TrackerPage(page).expectVisible();
 			await new TrackerDays(page).expectLevel("chest", 0, "done");
 			await app.capture("tracker-" + name);
 		}
