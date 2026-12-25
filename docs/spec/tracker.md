@@ -22,7 +22,8 @@
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
-  2026-12-14; *the names and the focus are derived*)
+  2026-12-14; *the names and the focus are derived*) When the selected cell's entry changes, for example by an action of
+  the quick bar, assistive technology hears what the cell holds now. *(derived from the WCAG 2.2 AA target)*
 - **T-12** Tab goes through each link of the navigation, then the Today button in the Vivid skin (T-23), the button in
   the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
   count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
@@ -279,7 +280,8 @@ Buttons:
 - **M-17** *(the modal's Delete button is retired: Clear in the quick bar does the same, Q-12)* (user, 2026-12-24)
   Deleting an entry never asks. A prominent toast then summarizes what was deleted (its lines, level and notes), with
   two buttons: **Undo**, which restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is
-  derived: 10 seconds, or until dismissed)* If something newer has replaced the deletion by then, such as an entry saved
+  derived: 10 seconds, or until dismissed; it stays while the mouse is over it or the keyboard focus is in it, and then
+  for another 10 seconds)* If something newer has replaced the deletion by then, such as an entry saved
   in that cell on another device, Undo writes nothing and the toast says so (user, 2026-12-12). A deletion removes the
   entry as it is at that moment, and the toast and Undo use that version. If the entry was already deleted elsewhere, it
   writes nothing and there is no toast. *(the last two sentences are derived)*

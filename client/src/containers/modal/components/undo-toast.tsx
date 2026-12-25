@@ -1,11 +1,11 @@
 import type { Toast } from "@/contexts/modal";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 
 import { Fieldset } from "@/components";
 import { focusFirst } from "@/utils/focus";
 
-/** How long the toast stays unless dismissed (M-17). */
+/** How long the toast stays unless dismissed (M-17). It starts over when the mouse or the keyboard leaves the toast. */
 export const TOAST_MS = 10_000;
 
 /** The toast's wrapper. Like the alert, it is named in the open dialog's `aria-owns`. */
@@ -27,11 +27,14 @@ interface UndoToastProps {
 // usable again, for its whole time. An Undo that was overtaken wrote nothing, and the toast says so, also for its whole
 // time.
 export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: UndoToastProps) => {
+	const [isHovered, setHovered] = useState(false);
+	const [isFocused, setFocused] = useState(false);
+	const isHeld = isHovered || isFocused;
 	useEffect(() => {
-		if (isUndoing) return;
+		if (isUndoing || isHeld) return;
 		const timer = setTimeout(() => onDismiss(toast), TOAST_MS);
 		return () => clearTimeout(timer);
-	}, [toast, onDismiss, isUndoing]);
+	}, [toast, onDismiss, isUndoing, isHeld]);
 
 	// The Undo button is gone then, so the focus it had goes to Dismiss
 	const { text, undo, isOvertaken } = toast;
@@ -47,11 +50,15 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 	const cameFrom = useRef<EventTarget | null>(null);
 	const keepFocus = (e: FocusEvent<HTMLElement>) => {
 		hadFocus.current = true;
+		// Not after a click, which would keep it there for good
+		setFocused(e.target.matches(":focus-visible"));
 		const from = e.relatedTarget;
 		if (from && !e.currentTarget.contains(from)) cameFrom.current = from;
 	};
 	const leaveFocus = (e: FocusEvent<HTMLElement>) => {
-		if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hadFocus.current = false;
+		if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget)) return;
+		hadFocus.current = false;
+		setFocused(false);
 	};
 	// When the toast goes, the focus returns to where it came from, or else to the open dialog, or else to the page. The
 	// page can't take it while a dialog is open
@@ -69,7 +76,14 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 	);
 
 	return (
-		<div className="toast" role="status" onFocus={keepFocus} onBlur={leaveFocus}>
+		<div
+			className="toast"
+			role="status"
+			onFocus={keepFocus}
+			onBlur={leaveFocus}
+			onPointerEnter={(e) => setHovered(e.pointerType === "mouse")}
+			onPointerLeave={() => setHovered(false)}
+		>
 			<p className="toast__text">
 				{text}
 				{isOvertaken &&
