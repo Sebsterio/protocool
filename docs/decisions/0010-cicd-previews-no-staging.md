@@ -44,3 +44,4 @@ may carry several merges at once.
   request that gets a preview.
 - **A preview** (`preview.yml`) is a tagged revision with a database of its own. Docs-only pull requests and forks get
   none. `ci-pass` doesn't wait for it, so a broken preview never blocks a merge.
+  *Changed 2026-12-25:* it does wait, through the `lighthouse` job ([ADR 0031](0031-performance-no-ssr.md)).

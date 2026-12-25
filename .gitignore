@@ -6,6 +6,7 @@ node_modules/
 coverage/
 /test-results/
 /playwright-report/
+/.lighthouseci/
 *.log
 .DS_Store
 # Personal, never pushed: CLAUDE.local.md, .claude/settings.local.json and the like
