@@ -80,8 +80,16 @@ a restore, when every device sends everything again (#338).
 
 Fix: read the batch's records with one `find` per type (`id: { $in }`), and write them with one `bulkWrite` per type.
 
-### B3-05 · Reading the public library has no size cap and no limit
-**Counted as B2-01 · Reproduced · M**
+### B3-05 · One page of the public library can be 3 MB, and a burst of them nearly fills the server's memory
+**Counted as B2-01 · Reproduced with the largest valid protocols · M**
+
+`GET /api/library` returns whole protocols, up to 21 (`shared/src/endpoints.ts:37`). It needs no session and has no rate
+limit. With 21 protocols of the largest valid size, which three accounts can publish in a day, a page was 2,985,487
+bytes before compression. 80 requests at once (Cloud Run's `--concurrency=80`) took 3.4 to 4.0 s, and the server's peak
+memory was 492 MB of the 512 MB it gets. It wasn't run with that limit, so a crash is not proven. A page of ordinary
+protocols is about 75 kB.
+
+Fix: stop a page at a number of bytes, as the pull does, or list without the targets and load one protocol at a time.
 
 The same finding as [B2-01](B2-security-and-privacy.md), reached independently.
 
@@ -100,9 +108,9 @@ Checked with a failpoint that fails one insert with the `TransientTransactionErr
 ### B3-07 · When the free database is full, every write fails with a plain 500, and nothing warns before that
 **Low · Answer simulated, Atlas's behaviour read only · S**
 
-ADR 0038 limits what one account stores, not the total. A write that Atlas refuses because the database is full gives a
-500 with "Something went wrong", for sign-ups and syncs alike. No document or script mentions a warning before that
-point.
+Atlas counts uncompressed data and indexes towards 0.5 GB. With 20 MB per account (ADR 0038), about 25 full accounts
+fill it. A write that Atlas refuses gives a 500 with "Something went wrong", for sign-ups and syncs alike. No document
+or script mentions a warning before that point.
 
 Checked by failing one write with code 8000, which is assumed to be Atlas's code for this.
 

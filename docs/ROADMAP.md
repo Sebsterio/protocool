@@ -42,26 +42,13 @@ Each one's detail is in its closed epic. M0 to M4a also have their plans in the 
   plan, decisions and PRs. The hosting is [ADR 0009](decisions/0009-hosting-cloud-run.md), releases and previews are
   [ADR 0010](decisions/0010-cicd-previews-no-staging.md).
 - **M6: v1 features**, closed 2026-12-24. Epic [#30](https://github.com/Sebsterio/protocool/issues/30) has its plan and
-  PRs; the outline is below.
-
-## M6: v1 features
-Epic: #30, closed 2026-12-24, which holds the plan.
-- Multi-device sync correctness, with conflict tests.
-- An offline, installable PWA, with route-level code splitting (`React.lazy` per page; Tracker stays eager). Check
-  that the precache includes the lazy chunks, and make the offline e2e test visit a lazily loaded route
-  ([ADR 0031](decisions/0031-performance-no-ssr.md)).
-- Basic statistics ([spec](spec/statistics.md)), without a chart library. They are calculated from the entries when the
-  page opens; precompute them only if that proves slow.
-- The public library: More loads the next page (P-9), the preview and editor show a protocol's sources (P-14, P-12), and
-  the publisher sets "Allow others to republish" (P-32). M4a stores the fields.
-
-**Done when:** each feature's acceptance tests pass in CI.
-
-**Mode:** one PR per step, with the reviewer agent on each.
+  PRs.
+- **M6b: Performance pass**, closed 2026-12-25, before M6a. Epic
+  [#153](https://github.com/Sebsterio/protocool/issues/153) has its plan and PRs. CI enforces the budgets for Lighthouse and
+  the bundle size ([ADR 0031](decisions/0031-performance-no-ssr.md)).
 
 ## M6a: UX, design and accessibility (outline)
-Epic: #322. After M6, so that its pages exist, and before M6b, which measures the final UI. Split into sub-epics, worked
-on in order (user, 2026-12-24).
+Epic: #322. Split into sub-epics, worked on in order (user, 2026-12-24).
 - **M6a1: Tracker overhaul** (#360): cell heights, a selected cell and the quick bar ([spec](spec/tracker.md)).
 - **M6a1a: Tracker interactions and quick actions** (#367): presses the user can set, and more quick actions. Built after
   M6a1.
@@ -71,29 +58,17 @@ on in order (user, 2026-12-24).
 - **M6a3a: Tracker changes after the phone test** (#390): fixes, the quick bar's new buttons, number buttons, a smaller
   selected cell and new defaults.
 - **M6a4: Finishing touches, fixes and QA** (#374): the accessibility check by hand, the checks on real devices and their
-  fixes (the blank page on an iPhone among them), and leftovers.
+  fixes, and leftovers.
 
 **Done when:** every sub-epic is closed.
 
-## M6b: Performance pass (outline)
-Epic: #153. After the features and the final UI exist, so the measurements are real
-([ADR 0031](decisions/0031-performance-no-ssr.md)). The numbers feed the M7 case study.
-- Accessibility and performance budgets, enforced with Lighthouse CI (moved from M6) against the PR preview URL, mobile
-  preset, as a `ci-pass` need. `@lhci/cli` is a new package and needs approval.
-- The bundle-size report from M5 becomes a failing budget, set from the measured baseline.
-- Vendor chunks (React and the router, Better Auth, Dexie, TanStack Query), so app releases don't invalidate them.
-- Brotli, if the installed `compression` supports it (1.8+).
-- `ETag` and a short `max-age` on the public library GETs.
-- Fix what Lighthouse and the profiler flag (fonts, images, render cost).
-
-**Done when:** the Lighthouse thresholds pass in CI on the preview URL, and the bundle budget fails the build when
-exceeded.
-
 ## M7: v1 release (outline)
+Epic: #31.
 - Decide on a domain (needs budget approval).
 - Password reset by email, moved from M6 (user, 2026-12-23), with a free email provider that the user sets up
   ([ADR 0024](decisions/0024-auth-better-auth.md)). After the domain, which the provider needs to send to users.
 - A privacy policy, moved from M6 (user, 2026-12-24), because it names the email provider.
+- Retire the Tracker's Classic skin (user, 2026-12-25; *doing it before v1 is Claude's proposal*).
 - README with a demo link and screenshots.
 - CHANGELOG and a v1.0.0 tag.
 - A portfolio case study.
@@ -106,12 +81,12 @@ v1.0.0 is tagged.
 - **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
   protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
 - **Unpublish and update a published protocol** (P-36), in v2 (user, 2026-12-24).
-- **Skins for the whole app** ([#376](https://github.com/Sebsterio/protocool/issues/376)), in v2 (user, 2026-12-24). v1 has
-  two for the tracker's grid ([ADR 0040](decisions/0040-tracker-skins.md)).
+- **Skins for the whole app** ([#376](https://github.com/Sebsterio/protocool/issues/376)), in v2 (user, 2026-12-24). Today
+  there are two, for the tracker's grid only ([ADR 0040](decisions/0040-tracker-skins.md)), and Classic goes.
 - **M9: Monetization.** Ads or paid sync, decided from usage data. The `can(user, feature)`
   check ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)) is built with the first paid feature.
 - **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web
-  Vitals only with an error tracker, which doesn't exist (M5 delivered alerts from the server's log); build-time prerendering of public pages only if M7
-  adds a landing page (no SSR, [ADR 0031](decisions/0031-performance-no-ssr.md)).
-- **Ongoing:** a weekly scheduled cloud task that produces a dependency and security digest, and Dependabot
-  version updates (`.github/dependabot.yml`, monthly).
+  Vitals only with an error tracker, which doesn't exist (M5 delivered alerts from the server's log); build-time
+  prerendering of public pages only if M7 adds a landing page (no SSR, [ADR 0031](decisions/0031-performance-no-ssr.md)).
+- **Ongoing:** Dependabot opens monthly version updates (`.github/dependabot.yml`), and security updates at once. A weekly
+  digest by a scheduled cloud task was planned and isn't built.

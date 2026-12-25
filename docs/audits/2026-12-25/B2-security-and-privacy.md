@@ -6,21 +6,30 @@ of answer carries the security headers. What is left concerns availability (read
 the server), what users can do to protect an account (almost nothing after sign-up), and the privacy groundwork for M7.
 Nothing here is high severity.
 
+The details of B2-01, B2-03 and B2-08 were added on 25 December, once the release with their fixes (#431) was live.
+Of B2-01, the use of the database's transfer is slowed down, not ruled out ([README](README.md#what-came-of-it)).
+
 ## Findings
 
 ### B2-01 · Anonymous reads of the public library have no limit and can use up the server's memory
 
 **Medium · Reproduced (memory measured locally, not on Cloud Run) · effort M**
 
-`GET /api/library` needs no session and isn't rate limited: only endpoints with a session are counted
-(`server/route.ts:84`). A page holds up to 21 whole protocols (`shared/src/endpoints.ts:37`,
-`server/routes/library.ts:39`) and has no cap in bytes, unlike a sync page. With the largest valid protocols, a burst of
-requests within the service's own concurrency took the server above the memory it has in production. Sync and sign-in
-would then fail for everyone until it restarts. It would also use up the free database's transfer allowance.
+`GET /api/library` needs no session and has no rate limit: only endpoints with a session are counted
+(`server/route.ts:84`). Each answer holds up to 21 whole protocols (`shared/src/endpoints.ts:37`,
+`server/routes/library.ts:39`), with no cap in bytes, unlike a sync page.
 
-With today's small protocols a page is far smaller, so it takes someone who means to do it. ADR 0038 accepts that one
-account can fill the first page; it doesn't mention these effects. *The measurements and steps were given to Sebastian
-privately, because this repository is public and the fix isn't in yet. B3-05 found the same.*
+- I published 20 protocols of about the largest valid size from two new accounts, which the limits of ADR 0038 allow in
+  one day. One list answer was then 3.1 MB (2.1 MB compressed).
+- 80 requests at once from one address were all answered 200, and the server's memory rose from 155 MB to 654 MB (the
+  test process, with its heap capped at 256 MB, my estimate for a container of that size). Production has 512 MiB, a
+  concurrency of 80 and one instance (`.github/workflows/release.yml:123`). Google terminates an instance that exceeds
+  its limit, so sync, sign-in and the library would fail for everyone until it restarts, and it can be repeated.
+- About 3,200 such requests read 10 GB from the database, the weekly transfer of a free Atlas cluster. Beyond that,
+  Atlas throttles it. The `max-age` of a minute helps only a browser that asks again.
+
+With today's small protocols a page is far smaller, so this takes a deliberate attacker, but one with little effort. ADR
+0038 accepts that one account can fill the first page; it doesn't mention these effects.
 
 **Fix:** cap a page in bytes, as the pull does (or list summaries and fetch a protocol when it is opened), keep the
 first page in the server's memory for a minute, and limit anonymous requests per address.
@@ -42,15 +51,16 @@ password reset; I found no plan for changing a password or for signing out elsew
 **Fix:** forward `/change-password` with `revokeOtherSessions`, add it to `ACCOUNT_BOUND_PATHS`, and offer "Log out
 everywhere". Until then, remove the form.
 
-### B2-03 · Guesses at a password aren't counted per account, and the weakest passwords are accepted
+### B2-03 · Guesses at one account's password are limited only per address, and the weakest passwords are accepted
 
 **Medium · Reproduced · effort M**
 
-Better Auth's limit counts per address and path. Nothing counts the failures of an account, whatever address they come
-from. Sign-up also checks only the default minimum length of 8 (`server/auth.ts:120`), so the most common passwords
-pass. NIST SP 800-63B-4 asks for a limit on failures in a row per account and for a list of refused passwords. ADR 0024
-chose limits per address on purpose, but doesn't discuss this case. *The measurements were given to Sebastian privately,
-as for B2-01.*
+Better Auth's limit counts per address and path: 3 in 10 seconds, or about 26,000 a day from one address. Nothing counts
+the failures of an account. 150 wrong guesses at one account from 150 addresses were all checked, and the right password
+then signed in. IPv6 is counted per /64, so eight /64 networks of one /56, which one home connection can have, got eight
+separate limits. `12345678`, `password` and `aaaaaaaa` are accepted at sign-up (`server/auth.ts:120`, only the default
+minimum of 8). NIST SP 800-63B-4 asks for at most 100 failures in a row per account and a list of refused passwords. ADR
+0024 chose limits per address on purpose, but doesn't discuss this case.
 
 **Fix:** count failures per email too, in the `before` hook, with a growing delay rather than a lock (a lock would let
 anyone shut a user out). Refuse the most common passwords from a small local list.
@@ -117,14 +127,15 @@ the same rule. React escapes all of it, so this misleads but runs nothing.
 **Fix:** in single-line strings, refuse format characters except the joiner that emoji need, and ask for one visible
 character. Existing records must stay valid for sync, so apply it to new names and to publishing only.
 
-### B2-08 · Sign-up doesn't limit everything it stores
+### B2-08 · Sign-up stores fields and sizes that the app has no use for
 
 **Low · Reproduced · effort S**
 
-The `before` hook checks only the name (`server/auth.ts:177-208`), while PRODUCT.md asks to validate every input and to
-collect only email and name. *The details were given to Sebastian privately, as for B2-01.*
+Sign-up accepted an `image` of 90,000 characters, which the app never uses, and an email address of 85,464 characters.
+Both are stored outside the account's 20 MB limit. The `before` hook checks only the name (`server/auth.ts:177-208`).
+PRODUCT.md asks to validate every input and to collect only email and name.
 
-**Fix:** in the same hook, accept only the fields that the app sends, each with a maximum length.
+**Fix:** in the same hook, refuse `image` and an email over 254 characters.
 
 ### B2-09 · A refused callback URL is written to the log in full
 
