@@ -5,12 +5,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
-import {
-	MAX_PUBLISHED,
-	MAX_PUBLISHED_PER_DAY,
-	MAX_SYNC_BYTES,
-	RECORD_OVERHEAD_BYTES,
-} from "../../server/limits.ts";
+import { RECORD_OVERHEAD_BYTES, TIERS, limitsOf } from "../../server/limits.ts";
 import { createLogger } from "../../server/logger.ts";
 import { createRateLimiter, networkOf } from "../../server/rate-limit.ts";
 
@@ -29,6 +24,11 @@ import {
 
 useDatabase();
 
+const {
+	maxSyncBytes: MAX_SYNC_BYTES,
+	maxPublished: MAX_PUBLISHED,
+	maxPublishedPerDay: MAX_PUBLISHED_PER_DAY,
+} = TIERS.standard;
 const raw = (name) => mongoose.connection.db.collection(name);
 const TARGET = "standard-arms";
 const sizeOf = (change) => RECORD_OVERHEAD_BYTES + Buffer.byteLength(JSON.stringify(change.data));
@@ -170,6 +170,41 @@ describe("#134: the storage limit of synced data", () => {
 	});
 });
 
+/** As the owner of the app does it (docs/RUNBOOK.md). */
+const setTier = (user, tier) => raw("user").updateOne({ email: user.email }, { $set: { tier } });
+
+describe("ADR 0038: the unlimited tier", () => {
+	it("stores more than the standard limit, and is held to it again without the tier", async () => {
+		const user = await registerUser();
+		await push(user, [entry(0)]);
+		await leaveRoom(0);
+		expect((await push(user, [entry(1)])).status).toBe(400);
+		await setTier(user, "unlimited");
+		expect((await push(user, [entry(1)])).status).toBe(200);
+		expect(await usedBytes()).toBeGreaterThan(MAX_SYNC_BYTES);
+		await setTier(user, "standard");
+		expect((await push(user, [entry(2)])).status).toBe(400);
+		// What it has stays, and can be deleted
+		expect(await raw("entries").countDocuments()).toBe(2);
+		expect((await push(user, [tombstone("entry", entry(1).id, stampAt(T + 2))])).status).toBe(200);
+	});
+
+	it("is for a known name only", () => {
+		expect(limitsOf("unlimited").maxPublished).toBe(Infinity);
+		for (const tier of [undefined, null, "", "Unlimited", "toString", "__proto__", 1, {}])
+			expect(limitsOf(tier)).toBe(TIERS.standard);
+	});
+
+	it("can't be asked for at sign-up, and the session doesn't tell it", async () => {
+		const user = await registerUser({ tier: "unlimited" });
+		expect((await raw("user").findOne({ email: user.email })).tier).toBeUndefined();
+		await setTier(user, "unlimited");
+		const res = await authed("get", "/api/auth/get-session", user.token);
+		expect(res.body.user.email).toBe(user.email);
+		expect(JSON.stringify(res.body)).not.toContain("unlimited");
+	});
+});
+
 describe("#134: the limits on publishing", () => {
 	const publish = (user) => authed("post", LIBRARY, user.token).send(publishBody());
 	/** Copies this account published this many hours ago. */
@@ -209,6 +244,13 @@ describe("#134: the limits on publishing", () => {
 		expect(res.status).toBe(403);
 		expect(res.body.error.message).toContain(String(MAX_PUBLISHED));
 		expect((await publish(other)).status).toBe(201);
+	});
+
+	it("ADR 0038: don't hold for the unlimited tier", async () => {
+		const user = await registerUser();
+		await addPublished(user, MAX_PUBLISHED, 1);
+		await setTier(user, "unlimited");
+		expect((await publish(user)).status).toBe(201);
 	});
 
 	it("lets only one of several requests at once take the last place", async () => {
