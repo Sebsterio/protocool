@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { forgetFirstPages } from "../../server/routes/library.ts";
+import { forgetSwitches } from "../../server/switches.ts";
 
 import { cookieHeader } from "./cookies.js";
 
@@ -84,6 +85,7 @@ export function useDatabase() {
 		const collections = await mongoose.connection.db.collections();
 		await Promise.all(collections.map((c) => c.deleteMany({})));
 		forgetFirstPages();
+		forgetSwitches();
 	});
 	afterAll(async () => {
 		await mongoose.connection.dropDatabase();

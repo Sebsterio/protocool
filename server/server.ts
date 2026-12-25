@@ -11,6 +11,7 @@ dotenv.config({ path: path.join(import.meta.dirname, "..", ".env") });
 const { createApp } = await import("./app.ts");
 const { parseMongoUri } = await import("./config.ts");
 const { createLogger } = await import("./logger.ts");
+const { readSwitches } = await import("./switches.ts");
 
 // One pino logger for startup and requests, so Cloud Logging parses every line.
 const logger = createLogger();
@@ -29,7 +30,13 @@ mongoose
 		waitQueueTimeoutMS: 15_000,
 		socketTimeoutMS: 45_000,
 	})
-	.then(() => logger.info("MongoDB connected"))
+	.then(() => {
+		logger.info("MongoDB connected");
+		// A new database gets its switches, so that the owner can find them (docs/RUNBOOK.md)
+		readSwitches(logger).catch((err: unknown) =>
+			logger.warn({ err }, "The switches couldn't be read")
+		);
+	})
 	.catch((err: unknown) => {
 		// Mongoose retries a connection it has lost, but not the first one. So the process ends, and the platform (or the
 		// developer) starts it again, instead of a server that answers 503 for good (#134).
