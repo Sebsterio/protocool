@@ -1,14 +1,19 @@
-import { type PublicProtocol as PublicProtocolBody, endpoints } from "@app/shared";
+import {
+	type PublicProtocol as PublicProtocolBody,
+	endpoints,
+	isFullLibraryPage,
+} from "@app/shared";
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 import { randomUUID } from "node:crypto";
 
-import { MAX_PUBLISHED, MAX_PUBLISHED_PER_DAY } from "../limits.ts";
+import { LIBRARY_CACHE_MS, MAX_PUBLISHED, MAX_PUBLISHED_PER_DAY } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
 import PublicProtocol from "../models/public-protocol.ts";
 import { lockOwner } from "../owner.ts";
 import type { Route } from "../route.ts";
 
+const READ_AT_ONCE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Throws when the account has published as much as it may (#134). After `lockOwner`, so two requests can't both fit. */
@@ -35,38 +40,64 @@ async function checkPublishLimits(
 		);
 }
 
-export function register(route: Route): void {
-	route(endpoints.listLibrary, async ({ query: { limit, before, beforeId } }) => {
-		const last = before === undefined ? undefined : new Date(before);
-		// Two protocols can be published in the same millisecond, so the id decides between those
-		const rest = last
-			? { $or: [{ publishedAt: { $lt: last } }, { publishedAt: last, id: { $lt: beforeId } }] }
-			: {};
-		const docs = await PublicProtocol.find(rest, { _id: 0, authorId: 0 })
-			.sort({ publishedAt: -1, id: -1 })
-			.limit(limit)
-			.lean();
-		return docs.map(
-			({
+/** Newest first, after `last` if there is one, up to `limit` protocols or the size of a page. */
+async function readPage(
+	limit: number,
+	last?: { before: Date; beforeId: string | undefined }
+): Promise<PublicProtocolBody[]> {
+	// Two protocols can be published in the same millisecond, so the id decides between those
+	const rest = last
+		? {
+				$or: [
+					{ publishedAt: { $lt: last.before } },
+					{ publishedAt: last.before, id: { $lt: last.beforeId } },
+				],
+			}
+		: {};
+	// A few at a time: they can be large, and the rest of a full page isn't needed
+	const docs = PublicProtocol.find(rest, { _id: 0, authorId: 0 })
+		.sort({ publishedAt: -1, id: -1 })
+		.limit(limit)
+		.lean()
+		.cursor({ batchSize: READ_AT_ONCE });
+	const page: PublicProtocolBody[] = [];
+	try {
+		for await (const doc of docs) {
+			const { id, name, description, targets, sources, author, publishedAt, allowRepublish } = doc;
+			page.push({
 				id,
 				name,
 				description,
 				targets,
 				sources,
 				author,
-				publishedAt,
-				allowRepublish,
-			}): PublicProtocolBody => ({
-				id,
-				name,
-				description,
-				targets: targets,
-				sources: sources,
-				author,
 				publishedAt: publishedAt.toISOString(),
 				allowRepublish,
-			})
-		);
+			});
+			if (isFullLibraryPage(page)) break;
+		}
+	} finally {
+		await docs.close(); // `break` doesn't, and the database would keep it open for 10 minutes
+	}
+	return page;
+}
+
+/** The first page, by its limit: everyone who opens the library asks for it. */
+const firstPages = new Map<number, { page: Promise<PublicProtocolBody[]>; until: number }>();
+
+/** After a publication, and after an account's deletion, which takes its copies with it. */
+export const forgetFirstPages = () => firstPages.clear();
+
+export function register(route: Route): void {
+	route(endpoints.listLibrary, ({ query: { limit, before, beforeId } }) => {
+		if (before !== undefined) return readPage(limit, { before: new Date(before), beforeId });
+		const kept = firstPages.get(limit);
+		if (kept && performance.now() < kept.until) return kept.page;
+		const page = readPage(limit);
+		const read = { page, until: performance.now() + LIBRARY_CACHE_MS };
+		firstPages.set(limit, read);
+		page.catch(() => firstPages.get(limit) === read && firstPages.delete(limit));
+		return page;
 	});
 
 	route(endpoints.publishToLibrary, async ({ user, body }) => {
@@ -97,6 +128,7 @@ export function register(route: Route): void {
 				{ session }
 			);
 		});
+		forgetFirstPages();
 		return { id };
 	});
 }

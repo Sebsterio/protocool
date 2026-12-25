@@ -12,7 +12,7 @@ import {
 	RECORD_OVERHEAD_BYTES,
 } from "../../server/limits.ts";
 import { createLogger } from "../../server/logger.ts";
-import { createRateLimiter } from "../../server/rate-limit.ts";
+import { createRateLimiter, networkOf } from "../../server/rate-limit.ts";
 
 import { ORIGIN, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
 import {
@@ -237,6 +237,34 @@ describe("#134: the limit on requests", () => {
 		expect((await send(other)).status).toBe(200);
 		expect((await request(app).get(LIBRARY)).status).toBe(200);
 	});
+
+	it("counts requests without a session per address, but never the health check", async () => {
+		const app = createApp({
+			logger: createLogger({ level: "silent" }),
+			maxAnonymousRequestsPerMinute: 2,
+		});
+		const get = (path, ip) => request(app).get(path).set("X-Forwarded-For", ip);
+		const statuses = [];
+		for (const ip of [
+			"2001:db8:1:2::1",
+			"2001:db8:1:2:3::9",
+			"2001:0db8:1:2:ffff::",
+			"2001:db8:1:3::1",
+		])
+			statuses.push((await get(LIBRARY, ip)).status);
+		expect(statuses).toEqual([200, 200, 429, 200]);
+		for (let i = 0; i < 4; i++)
+			expect((await get("/api/health", "2001:db8:1:2::1")).status).toBe(200);
+	});
+
+	it.each([
+		["192.0.2.1", "192.0.2.1"],
+		["::ffff:192.0.2.1", "::ffff:192.0.2.1"],
+		["2001:db8::1", "2001:db8:0:0"],
+		["::1", "0:0:0:0"],
+		["2001:0DB8:1:2:3:4:5:6", "2001:db8:1:2"],
+		[undefined, ""],
+	])("the address %s counts as %s", (ip, network) => expect(networkOf(ip)).toBe(network));
 
 	it("starts again after a minute, and when the clock was set back", () => {
 		const now = vi.spyOn(Date, "now");

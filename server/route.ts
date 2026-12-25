@@ -4,7 +4,8 @@
 //   2. the session check for `auth: "required"` (401 `unauthorized`);
 //   3. for the same endpoints, the account the request is meant for (ACCOUNT_HEADER) against the session's user (400
 //      `bad_request` when it is missing, 409 `conflict` when it is another one);
-//   4. for the same endpoints, the account's rate limit (429 `too_many_requests`, #134);
+//   4. the rate limit (429 `too_many_requests`, #134): the account's, or without a session the address's, except for the
+//      health check, which the platform must always get;
 //   5. Zod parsing of params, query and body (400 `bad_request` with `fields`);
 //   6. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
@@ -16,12 +17,14 @@ import {
 	type QueryOf,
 	type ResponseOf,
 	UNSAFE_METHODS,
+	endpoints,
 } from "@app/shared";
 import type { Express, NextFunction, Request, Response } from "express";
 import type { z } from "zod";
 
 import { type Auth, type SessionUser, accountProblem, sessionUser } from "./auth.ts";
 import { HttpError } from "./middleware/errors.ts";
+import { networkOf } from "./rate-limit.ts";
 
 /** What a handler receives. `userId` is set only for `auth: "required"`, and only from the session. */
 export interface RouteInput<E extends Endpoint> {
@@ -52,6 +55,8 @@ export interface RouteOptions {
 	getAuth: () => Auth;
 	/** Counts a request of this account, and throws when it has made too many. */
 	limitRate: (userId: string) => void;
+	/** The same for a request without a session, by its IP address. */
+	limitAnonymous: (network: string) => void;
 }
 
 /** At most this many failing paths are named in a 400 (ErrorBody.fields). */
@@ -62,7 +67,7 @@ const MAX_SEGMENT = 40;
 /** Builds the route() for an app. */
 export function createRoute(
 	app: Express,
-	{ appOrigin, checkResponses, getAuth, limitRate }: RouteOptions
+	{ appOrigin, checkResponses, getAuth, limitRate, limitAnonymous }: RouteOptions
 ): Route {
 	return (endpoint, handler) => {
 		const { method, path, auth, request, response } = endpoint;
@@ -82,6 +87,7 @@ export function createRoute(
 
 			// 4. The rate limit
 			if (user) limitRate(user.id);
+			else if (path !== endpoints.health.path) limitAnonymous(networkOf(req.ip));
 
 			// 5. The input. Express 5's req.query is a getter, so the parsed values go to the handler, not back onto req.
 			const issues: string[] = [];

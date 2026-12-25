@@ -464,6 +464,153 @@ describe("POST /api/auth/sign-in/email", () => {
 	});
 });
 
+describe("#423: what a sign-up may hold", () => {
+	const signUp = (changes) =>
+		api()
+			.post("/api/auth/sign-up/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({
+				name: "Ann",
+				email: "ann.smith@example.test",
+				password: "correct-horse-1",
+				...changes,
+			});
+
+	it.each([
+		["a common password", { password: "Password123" }, "too easy to guess"],
+		["one repeated character", { password: "aaaaaaaaaa" }, "too easy to guess"],
+		[
+			"the email address as the password",
+			{ password: "Ann.Smith@example.test" },
+			"too easy to guess",
+		],
+		["the name in the email address", { password: "ann.smith" }, "too easy to guess"],
+		["an email address that is too long", { email: `${"a".repeat(245)}@example.test` }, "254"],
+		["an image", { image: "data:," }, "no image"],
+	])("400 for %s; nothing is created", async (_what, changes, message) => {
+		const res = await signUp(changes);
+		expect(res.status).toBe(400);
+		expect(res.body.message).toContain(message);
+		expect(await mongoose.connection.collection("user").countDocuments()).toBe(0);
+	});
+
+	it("200 for a long email address and an ordinary password", async () => {
+		expect((await signUp({ email: `${"a".repeat(60)}@${"b".repeat(60)}.test` })).status).toBe(200);
+	});
+});
+
+describe("#423: wrong passwords in a row for one email address", () => {
+	const signIn = (email, password) =>
+		api()
+			.post("/api/auth/sign-in/email")
+			.set("X-Forwarded-For", uniqueIp())
+			.send({ email, password });
+	const failures = () => mongoose.connection.collection("signInFailures");
+	const waitOver = () => failures().updateMany({}, { $set: { nextAt: new Date(0) } });
+
+	it("after 10, each attempt has to wait, the right password too, and longer each time up to a minute", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 10; i++)
+			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		const refused = await signIn(user.email.toUpperCase(), user.password);
+		expect(refused.status).toBe(429);
+		expect(refused.body.message).toContain("Too many attempts");
+
+		const waits = [];
+		for (let i = 0; i < 6; i++) {
+			const { lastAt, nextAt } = await failures().findOne();
+			waits.push((nextAt - lastAt) / 1000);
+			await waitOver();
+			expect((await signIn(user.email, "wrong-password")).status).toBe(401);
+		}
+		expect(waits).toEqual([5, 10, 20, 40, 60, 60]);
+
+		await waitOver();
+		expect((await signIn(user.email, user.password)).status).toBe(200);
+		expect(await failures().countDocuments()).toBe(0);
+	});
+
+	it("a browser that has signed in to the account doesn't wait for a stranger's attempts, but for its own", async () => {
+		const user = await registerUser();
+		const first = await signIn(user.email, user.password);
+		await api()
+			.post("/api/auth/sign-out")
+			.set("Cookie", cookieHeader(first))
+			.set(ACCOUNT_HEADER, user.id)
+			.send({});
+		const cookies = first.headers["set-cookie"];
+		const known = cookies.find((cookie) => cookie.startsWith("protocool.known-browser="));
+		expect(known).toMatch(/HttpOnly/i);
+		const fromKnown = (password, email = user.email) =>
+			signIn(email, password).set("Cookie", known.split(";")[0]);
+
+		for (let i = 0; i < 11; i++) await signIn(user.email, "wrong-password");
+		expect((await signIn(user.email, user.password)).status).toBe(429);
+		expect((await fromKnown(user.password)).status).toBe(200);
+		for (let i = 0; i < 10; i++) expect((await fromKnown("wrong-password")).status).toBe(401);
+		expect((await fromKnown(user.password)).status).toBe(429);
+
+		// It is good for that account only
+		const other = await registerUser();
+		for (let i = 0; i < 11; i++) await signIn(other.email, "wrong-password");
+		expect((await fromKnown(other.password, other.email)).status).toBe(429);
+	});
+
+	it("a cookie from a deleted account doesn't count as known for the next one with that address", async () => {
+		const old = await registerUser();
+		const res = await authed("post", "/api/auth/delete-user", old.token).send({
+			password: old.password,
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers["set-cookie"].join()).toMatch(/protocool\.known-browser=; Max-Age=0/);
+		const next = await registerUser({ email: old.email });
+		for (let i = 0; i < 11; i++) await signIn(next.email, "wrong-password");
+		const withOld = signIn(next.email, next.password).set("Cookie", old.token);
+		expect((await withOld).status).toBe(429);
+	});
+
+	it("wrong passwords for the deletion of the account count too, apart from a stranger's", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 11; i++) await signIn(user.email, "wrong-password");
+		const remove = (password) =>
+			authed("post", "/api/auth/delete-user", user.token)
+				.set("X-Forwarded-For", uniqueIp())
+				.send({ password });
+		for (let i = 0; i < 10; i++) expect((await remove("wrong-password")).status).toBe(400);
+		expect((await remove(user.password)).status).toBe(429);
+		await waitOver();
+		expect((await remove(user.password)).status).toBe(200);
+		expect(await failures().countDocuments()).toBe(0);
+	});
+
+	it.each([
+		["no address", "junk", "wrong-password"],
+		["a very long one", `${"a".repeat(300)}@example.test`, "wrong-password"],
+		["no password", "a@example.test", undefined],
+		["a password that is too long", "a@example.test", "x".repeat(129)],
+	])("an attempt with %s leaves no record", async (_what, email, password) => {
+		await signIn(email, password);
+		expect(await failures().countDocuments()).toBe(0);
+	});
+
+	it("attempts at the same moment can't get past the limit", async () => {
+		const user = await registerUser();
+		const statuses = await Promise.all(
+			Array.from({ length: 25 }, async () => (await signIn(user.email, "wrong-password")).status)
+		);
+		expect(statuses.filter((status) => status === 401)).toHaveLength(10);
+		expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+	});
+
+	it("counts an address without an account the same, and no other address; the address isn't stored", async () => {
+		const user = await registerUser();
+		for (let i = 0; i < 10; i++) await signIn("nobody@example.test", "wrong-password");
+		expect((await signIn("nobody@example.test", "wrong-password")).status).toBe(429);
+		expect((await signIn(user.email, user.password)).status).toBe(200);
+		expect(JSON.stringify(await failures().find().toArray())).not.toContain("nobody");
+	});
+});
+
 describe("GET /api/auth/get-session", () => {
 	it("200 null without a cookie", async () => {
 		const res = await getSession();
@@ -482,8 +629,9 @@ describe("GET /api/auth/get-session", () => {
 
 	it("200 null for a forged cookie and for a valid one with its signature changed", async () => {
 		const user = await registerUser();
-		const tampered = user.token.replace(/.(%3D)?$/, "X");
-		expect(tampered).not.toBe(user.token);
+		const session = user.token.split("; ").find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+		const tampered = session.replace(/.(%3D)?$/, "X");
+		expect(tampered).not.toBe(session);
 		for (const cookie of [`${SESSION_COOKIE}=forged.value`, `${SESSION_COOKIE}=`, tampered]) {
 			const res = await getSession(cookie);
 			expect(res.status).toBe(200);
@@ -523,8 +671,11 @@ describe("POST /api/auth/sign-out", () => {
 describe("the session cookie", () => {
 	it("is httpOnly, SameSite=Lax, Path=/ and not Secure when the app's origin is http", async () => {
 		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
-		const [cookie, ...others] = res.headers["set-cookie"];
+		const [cookie, known, ...others] = res.headers["set-cookie"];
 		expect(others).toEqual([]);
+		expect(known).toMatch(
+			/^protocool\.known-browser=.*; Path=\/api\/auth;.*HttpOnly; SameSite=Lax/
+		);
 		expect(cookie.startsWith(`${SESSION_COOKIE}=`)).toBe(true);
 		expect(cookie).toMatch(/; HttpOnly/);
 		expect(cookie).toMatch(/; SameSite=Lax/);
