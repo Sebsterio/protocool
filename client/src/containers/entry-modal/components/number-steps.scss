@@ -1,6 +1,7 @@
 @use "@/style/library" as *;
 
 .number-steps {
+	align-self: stretch;
 	display: flex;
 	gap: $spacing-xs;
 	padding-block: $spacing-xxs;
