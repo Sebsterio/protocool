@@ -93,11 +93,13 @@ describe("releaseWhenHidden", () => {
 	});
 
 	it("#466: a tab that is shown again while it lets go keeps the database open", async () => {
+		const close = vi.spyOn(db, "close");
 		show("hidden");
 		vi.advanceTimersByTime(RELEASE_MS);
 		show("visible");
 		await flushIo();
 		expect(db.isOpen()).toBe(true);
+		expect(close).not.toHaveBeenCalled();
 	});
 
 	it("#466: a tab that is shown again works after the storage has failed once", async () => {
