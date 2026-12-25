@@ -6,7 +6,7 @@ import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/containers/guards";
+import { Guarded, RequireStart, RouteErrorBoundary } from "@/containers/guards";
 
 import { getPath, renderApp, renderAt } from "./render.jsx";
 import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
@@ -125,18 +125,15 @@ describe("Start guard, signed-in start", () => {
 					<Probe />
 					<Routes>
 						<Route element={<RequireStart />}>
-							<Route element={<RequireAccount />}>
-								<Route path="*" element={<p>Members only</p>} />
-							</Route>
+							<Route path="*" element={<p>The app</p>} />
 						</Route>
 					</Routes>
 				</>
 			),
-			{ url: "/secret", path: "*", user }
+			{ url: "/", path: "*", user }
 		);
-		expect(await screen.findByText("Members only")).toBeVisible();
+		expect(await screen.findByText("The app")).toBeVisible();
 		expect(states.some((state) => !state.isLoading && state.user === null)).toBe(false);
-		expect(screen.queryByText("Account required")).toBeNull();
 	});
 });
 
@@ -182,34 +179,5 @@ describe("Error boundary", () => {
 		// The link home changes the location, which clears the error
 		await userEvent.click(screen.getByRole("link", { name: "Go to the tracker" }));
 		expect(screen.getByText("Page /")).toBeVisible();
-	});
-});
-
-describe("Account guard", () => {
-	const renderGuarded = (options) =>
-		renderAt(
-			() => (
-				<Routes>
-					<Route element={<RequireAccount />}>
-						<Route path="*" element={<p>Members only</p>} />
-					</Route>
-				</Routes>
-			),
-			{ url: "/secret", path: "*", ...options }
-		);
-
-	it("renders the child route when signed in", async () => {
-		await startAccount();
-		await renderGuarded({ user });
-		expect(await screen.findByText("Members only")).toBeVisible();
-	});
-
-	it("shows a message with a link to /account otherwise", async () => {
-		await renderGuarded();
-		expect(screen.queryByText("Members only")).toBeNull();
-		expect(screen.getByRole("link", { name: "Go to the account page" })).toHaveAttribute(
-			"href",
-			"/account"
-		);
 	});
 });

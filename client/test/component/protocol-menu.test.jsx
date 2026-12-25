@@ -180,7 +180,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		);
 		await userEvent.click(ask.getByRole("checkbox"));
 		await userEvent.click(ask.getByRole("button", { name: "Publish" }));
-		expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+		expect(await screen.findByRole("alert")).toHaveTextContent("may or may not be published");
 		expect(screen.getByRole("button", { name: "Publish" })).toHaveFocus();
 		ask = await askToPublish();
 		expect(ask.getByRole("checkbox")).not.toBeChecked();

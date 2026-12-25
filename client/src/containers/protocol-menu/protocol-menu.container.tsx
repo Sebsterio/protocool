@@ -1,4 +1,5 @@
 import { publishToLibrary } from "@/api/library";
+import { queryClient } from "@/api/query-client";
 import { errorMessage, useAlert, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
@@ -33,20 +34,24 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 
 	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
 	// hidden targets (P-31).
-	const publication = useMutation({
-		// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
-		networkMode: "always",
-		// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31). Only the signed-in
-		// user's own protocol goes out, and only under their name (#222)
-		mutationFn: ({ id, allowRepublish }: { id: string; allowRepublish: boolean }) =>
-			forAccount(async (account) => {
-				const current = await getProtocolOf(account, id);
-				if (!current) throw new Error("This protocol no longer exists, so it can't be published.");
-				const { id: _id, ...data } = current;
-				return publishToLibrary(account, { protocol: data, allowRepublish });
-			}),
-		onError: (error) => showAlert(errorMessage(error)),
-	});
+	const publication = useMutation(
+		{
+			// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
+			networkMode: "always",
+			// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31). Only the signed-in
+			// user's own protocol goes out, and only under their name (#222)
+			mutationFn: ({ id, allowRepublish }: { id: string; allowRepublish: boolean }) =>
+				forAccount(async (account) => {
+					const current = await getProtocolOf(account, id);
+					if (!current)
+						throw new Error("This protocol no longer exists, so it can't be published.");
+					const { id: _id, ...data } = current;
+					return publishToLibrary(account, { protocol: data, allowRepublish });
+				}),
+			onError: (error) => showAlert(errorMessage(error)),
+		},
+		queryClient
+	);
 
 	if (protocol === undefined) return <Spinner />;
 	// An id that isn't a saved protocol (a stale link, cleared storage)

@@ -122,14 +122,19 @@ describe("call", () => {
 	});
 
 	it("ADR 0034: says in plain words that there was no answer, but passes an abort on", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(() => Promise.reject(new TypeError("Failed to fetch")))
-		);
-		const err = await call(endpoints.health).catch((e) => e);
-		expect(err.message).toBe("Can't reach the server. Check your connection and try again.");
-		expect(err.cause).toBeInstanceOf(TypeError);
-		expect(isApiError(err)).toBe(false);
+		for (const cause of [
+			new TypeError("Failed to fetch"),
+			new DOMException("signal timed out", "TimeoutError"), // #423
+		]) {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(() => Promise.reject(cause))
+			);
+			const err = await call(endpoints.health).catch((e) => e);
+			expect(err.message).toBe("Can't reach the server. Check your connection and try again.");
+			expect(err.cause).toBe(cause);
+			expect(isApiError(err)).toBe(false);
+		}
 
 		const aborted = new DOMException("Aborted", "AbortError");
 		vi.stubGlobal(

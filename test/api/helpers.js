@@ -74,7 +74,11 @@ export function useDatabase() {
 		// Mongoose takes a connection for dead when Date.now() is two heartbeats past the last one. A test that moves
 		// Date.now ahead would then wait up to 10 s for the next heartbeat, or fail (#423): so none is expected. Enough for a
 		// move of up to two hours
-		await mongoose.connect(inject("mongoUri"), { dbName, heartbeatFrequencyMS: 3_600_000 });
+		await mongoose.connect(inject("mongoUri"), {
+			dbName,
+			heartbeatFrequencyMS: 3_600_000,
+			monitorCommands: true,
+		});
 	});
 	beforeEach(async () => {
 		const collections = await mongoose.connection.db.collections();

@@ -1562,38 +1562,19 @@ describe("data model", () => {
 
 describe("a push is one transaction", () => {
 	/**
-	 * Makes every write to the model's collection after the first one throw. The first write really happens, so a
-	 * leftover would show that nothing was rolled back. Returns the call count and a restore function.
+	 * Lets the push's write to the model's collection fail once it has happened, so a leftover would show that nothing was
+	 * rolled back.
 	 */
-	function failAfterFirstWrite(Model) {
-		const collection = Model.collection;
-		const writes = [
-			"insertOne",
-			"insertMany",
-			"updateOne",
-			"updateMany",
-			"replaceOne",
-			"findOneAndUpdate",
-			"findOneAndReplace",
-			"bulkWrite",
-		];
-		const spies = [];
-		let calls = 0;
-		for (const name of writes) {
-			if (typeof collection[name] !== "function") continue;
-			const original = collection[name].bind(collection);
-			spies.push(
-				vi.spyOn(collection, name).mockImplementation((...args) => {
-					calls += 1;
-					if (calls >= 2) throw new Error("boom: forced failure");
-					return original(...args);
-				})
-			);
-		}
-		return { calls: () => calls, restore: () => spies.forEach((spy) => spy.mockRestore()) };
+	function failAfterWriting(Model) {
+		const { collection } = Model;
+		const original = collection.bulkWrite.bind(collection);
+		return vi.spyOn(collection, "bulkWrite").mockImplementation(async (...args) => {
+			await original(...args);
+			throw new Error("boom: forced failure");
+		});
 	}
 
-	it("a write that fails on the 2nd change leaves no change and no counter increment", async () => {
+	it("a failure after the changes are written leaves no change and no counter increment", async () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		// One earlier push, so a counter and a record exist to be left alone.
@@ -1601,14 +1582,14 @@ describe("a push is one transaction", () => {
 		expect((await raw("syncCounters").findOne({})).rev).toBe(1);
 
 		const changes = [0, 1, 2].map((i) => entryChange(day(i), TARGET, d.stamp()));
-		const failing = failAfterFirstWrite(EntryRecord);
+		const failing = failAfterWriting(EntryRecord);
 		try {
 			const res = await post(user, { cursor: 0, changes });
-			expect(failing.calls()).toBeGreaterThanOrEqual(2);
+			expect(failing).toHaveBeenCalled();
 			expect(res.status).toBe(500);
 			expect(res.body).toEqual({ error: { code: "internal", message: "Something went wrong" } });
 		} finally {
-			failing.restore();
+			failing.mockRestore();
 		}
 
 		expect(await raw("entries").countDocuments()).toBe(0);
@@ -1620,6 +1601,31 @@ describe("a push is one transaction", () => {
 		expect(retry.status).toBe(200);
 		expect(retry.body.accepted).toEqual(changes.map(refOf));
 		expect(retry.body.changes.map((c) => c.rev)).toEqual([2, 3, 4]);
+	});
+
+	it("#423: takes the same few commands for a hundred changes as for one of each type", async () => {
+		const user = await registerUser();
+		const d = createDevice(user, { now: at(0) });
+		const { client } = mongoose.connection;
+		const commands = [];
+		const count = ({ commandName }) => commands.push(commandName);
+		const push = async (changes) => {
+			commands.length = 0;
+			await pushOnly(user, changes);
+			return commands.length;
+		};
+		client.on("commandStarted", count);
+		try {
+			const few = await push([entryChange(day(0), TARGET, d.stamp()), settingsChange(d.stamp())]);
+			const many = await push([
+				...Array.from({ length: 99 }, (_, i) => entryChange(day(i), TARGET, d.stamp())),
+				settingsChange(d.stamp()),
+			]);
+			expect(few).toBeGreaterThan(4); // it does count
+			expect(many).toBeLessThanOrEqual(few + 6); // the pull reads its page in batches
+		} finally {
+			client.off("commandStarted", count);
+		}
 	});
 
 	it("#423: a transaction that runs again answers for its last run only", async () => {
@@ -1655,11 +1661,11 @@ describe("a push is one transaction", () => {
 		const user = await registerUser();
 		const d = createDevice(user, { now: at(0) });
 		const changes = [0, 1].map((i) => entryChange(day(i), TARGET, d.stamp()));
-		const failing = failAfterFirstWrite(EntryRecord);
+		const failing = failAfterWriting(EntryRecord);
 		try {
 			expect((await post(user, { cursor: 0, changes })).status).toBe(500);
 		} finally {
-			failing.restore();
+			failing.mockRestore();
 		}
 		expect(await raw("syncCounters").countDocuments()).toBe(0);
 		expect(await raw("entries").countDocuments()).toBe(0);

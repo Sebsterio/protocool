@@ -49,42 +49,6 @@
 		@media (min-width: $screen-s) {
 			@content;
 		}
-	} @else if $width == "m" {
-		@media (min-width: $screen-m) {
-			@content;
-		}
-	} @else if $width == "l" {
-		@media (min-width: $screen-l) {
-			@content;
-		}
-	} @else if $width == "xl" {
-		@media (min-width: $screen-xl) {
-			@content;
-		}
-	}
-}
-
-@mixin max-width($width) {
-	@if $width == "xs" {
-		@media (max-width: calc($screen-xs - 1px)) {
-			@content;
-		}
-	} @else if $width == "s" {
-		@media (max-width: calc($screen-s -1px)) {
-			@content;
-		}
-	} @else if $width == "m" {
-		@media (max-width: calc($screen-m -1px)) {
-			@content;
-		}
-	} @else if $width == "l" {
-		@media (max-width: calc($screen-l -1px)) {
-			@content;
-		}
-	} @else if $width == "xl" {
-		@media (max-width: calc($screen-xl -1px)) {
-			@content;
-		}
 	}
 }
 

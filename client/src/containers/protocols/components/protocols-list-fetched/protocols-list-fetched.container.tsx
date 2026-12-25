@@ -1,4 +1,5 @@
 import { listLibrary } from "@/api/library";
+import { queryClient } from "@/api/query-client";
 import { errorMessage, useAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import { LIBRARY_PAGE, isFullLibraryPage } from "@app/shared";
@@ -23,15 +24,18 @@ const NONE: PublicProtocol[] = [];
 const ProtocolsListFetchedContainer = () => {
 	const { openModal } = useModal();
 	const { showAlert, clearAlert } = useAlert();
-	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
-		queryKey: ["library"],
-		// Offline it fails at once, with an error (P-11). By default it would wait without a word
-		networkMode: "always",
-		queryFn: ({ pageParam }) => getPage(pageParam),
-		initialPageParam: NONE,
-		getNextPageParam: (answer) =>
-			answer.length > LIBRARY_PAGE || isFullLibraryPage(answer) ? pageOf(answer) : null,
-	});
+	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery(
+		{
+			queryKey: ["library"],
+			// Offline it fails at once, with an error (P-11). By default it would wait without a word
+			networkMode: "always",
+			queryFn: ({ pageParam }) => getPage(pageParam),
+			initialPageParam: NONE,
+			getNextPageParam: (answer) =>
+				answer.length > LIBRARY_PAGE || isFullLibraryPage(answer) ? pageOf(answer) : null,
+		},
+		queryClient
+	);
 
 	// "Try again" stays while it tries, and so does the focus on it
 	const [isRetried, setRetried] = useState(false);

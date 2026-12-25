@@ -7,7 +7,8 @@ import { memo } from "react";
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
-import { Column, Pill } from "../index";
+import { Column } from "../column";
+import { Pill } from "../pill";
 
 // `byCell` holds the entries on screen by id (`<date>:<targetId>`), `byTarget` the same by target.
 interface DayProps {

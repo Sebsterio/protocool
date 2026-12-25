@@ -437,6 +437,13 @@ describe("Change password, and Log out other devices", () => {
 		}
 	);
 
+	it("#423: Log out other devices, without an answer, says that the server can't be reached", async () => {
+		await signedInAccountPage();
+		server.use(http.post("*/api/auth/revoke-other-sessions", () => HttpResponse.error()));
+		await userEvent.click(screen.getByRole("button", { name: "Log out other devices" }));
+		expect(await screen.findByText(/^Can't reach the server/)).toBeVisible();
+	});
+
 	it("#423: Log out other devices, when this session has ended meanwhile, logs out here too", async () => {
 		await signedInAccountPage();
 		server.use(

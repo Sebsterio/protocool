@@ -11,7 +11,6 @@ import "./tracker-table.scss";
 
 // NOTE: Using fakePadding html element instead of CSS padding prop
 // due to tableSide having {position: sticky};
-// TODO: use {transform: translate} on tableContent
 
 interface TrackerTableProps {
 	sideColumn: ReactNode;
