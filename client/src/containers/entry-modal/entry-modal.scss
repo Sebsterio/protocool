@@ -134,10 +134,10 @@
 			align-self: flex-end;
 			margin-bottom: 0.5rem;
 		}
+	}
 
-		+ .entry-lines__line label {
-			@include visually-hidden;
-		}
+	.entry-lines > li + li label {
+		@include visually-hidden;
 	}
 
 	.entry-level {

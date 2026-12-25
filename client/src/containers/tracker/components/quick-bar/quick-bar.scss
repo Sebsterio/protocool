@@ -64,6 +64,18 @@
 		scrollbar-width: none;
 	}
 
+	// Above the inputs, in a higher bar (M-31)
+	.number-steps {
+		position: absolute;
+		inset-inline: $spacing-xs;
+		top: $spacing-xxs;
+	}
+
+	&:has(.number-steps) &__content {
+		box-sizing: border-box;
+		padding-top: 3.25rem;
+	}
+
 	&__form {
 		flex: 1 1 auto;
 		min-width: 0;

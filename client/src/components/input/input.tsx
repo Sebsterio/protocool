@@ -29,6 +29,8 @@ export interface InputProps {
 	value?: string | number | boolean;
 	min?: number | string;
 	max?: number | string;
+	/** Which on-screen keyboard the box opens; "none" for none. */
+	inputMode?: "none" | "numeric";
 	placeholder?: string;
 	disabled?: boolean;
 	checked?: boolean;
@@ -67,6 +69,7 @@ export const Input = (props: InputProps) => {
 			"value",
 			"min",
 			"max",
+			"inputMode",
 			"placeholder",
 			"disabled",
 			["checked", type === "checkbox"],

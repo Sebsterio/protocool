@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from "react";
+
+import type { Value } from "../entry-modal.utils";
+
+import { GUARD_MS } from "./changed-warning";
+
+import "./number-steps.scss";
+
+const STEPS = [-5, -1, 1, 5];
+
+/** A box's value after a step: an empty box counts as 0, and the box's limits hold (M-31). */
+export const stepValue = (value: Value | undefined, step: number, max: number) =>
+	Math.min(max, Math.max(0, (typeof value === "number" ? value : 0) + step));
+
+interface NumberStepsProps {
+	/** The name of the box that the row is for. */
+	label: string;
+	value: Value | undefined;
+	onStep: (step: number) => void;
+}
+
+/** The row of buttons for the number box that was tapped last (M-31). `useNumberSteps` says which that is. */
+export const NumberSteps = ({ label, value, onStep }: NumberStepsProps) => {
+	const row = useRef<HTMLDivElement>(null);
+	const [hasStepped, setHasStepped] = useState(false);
+	// The second tap of a double tap on the box must not press a button that has just come in under the finger
+	const shownAt = useRef<number>(undefined);
+	useEffect(() => {
+		shownAt.current = performance.now();
+		// In a dialog that scrolls, the row can be out of view. Not during the tap that brought it
+		const timer = setTimeout(() => row.current?.scrollIntoView?.({ block: "nearest" }), 300);
+		return () => clearTimeout(timer);
+	}, []);
+
+	return (
+		<div
+			ref={row}
+			className="number-steps"
+			role="group"
+			aria-label={`Change ${label}`}
+			onMouseDown={(e) => e.preventDefault()} // the box keeps the focus, and with it the keyboard
+		>
+			{STEPS.map((step) => {
+				const text = step < 0 ? `−${-step}` : `+${step}`;
+				return (
+					<button
+						key={step}
+						type="button"
+						className="button number-steps__button"
+						aria-label={`${text} ${label}`}
+						onClick={(e) => {
+							const isTooSoon = performance.now() - (shownAt.current ?? 0) < GUARD_MS;
+							if (e.detail && isTooSoon) return; // the keyboard's clicks have no `detail`
+							setHasStepped(true);
+							onStep(step);
+						}}
+					>
+						{text}
+					</button>
+				);
+			})}
+			<span className="sr-only" aria-live="polite">
+				{hasStepped && `${label} ${String(value ?? 0)}`}
+			</span>
+		</div>
+	);
+};

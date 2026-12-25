@@ -5,16 +5,21 @@ import { Input } from "@/components";
 import { MAX_VALUE, toNumber } from "../entry-modal.utils";
 import type { Day, Row as LineRow, Value } from "../entry-modal.utils";
 
+import { NumberSteps, stepValue } from "./number-steps";
+import type { NumberStepsState } from "./use-number-steps";
+
 interface LineInputsProps {
 	target: Target;
 	day: Day;
 	row: LineRow;
 	/** `isTyped`: a key press in a number box, which more will probably follow. */
 	onChange: (change: (row: LineRow) => LineRow, isTyped: boolean) => void;
+	/** Which box the step buttons are for (M-31); `LineSteps` shows them. */
+	steps: NumberStepsState;
 }
 
 /** One line's inputs: one per metric, and the Done box (M-4 to M-8). */
-export const LineInputs = ({ target, day, row, onChange }: LineInputsProps) => {
+export const LineInputs = ({ target, day, row, onChange, steps }: LineInputsProps) => {
 	const setInput = (metricId: string, value: Value, isTyped = false) =>
 		onChange((r) => ({ ...r, inputs: { ...r.inputs, [metricId]: value } }), isTyped);
 
@@ -42,6 +47,7 @@ export const LineInputs = ({ target, day, row, onChange }: LineInputsProps) => {
 						narrow
 						min={0}
 						max={MAX_VALUE}
+						{...steps.box(metric.id)}
 						value={row.inputs[metric.id] ?? ""}
 						handler={(text) => setInput(metric.id, toNumber(text, MAX_VALUE), true)}
 					/>
@@ -63,5 +69,29 @@ export const LineInputs = ({ target, day, row, onChange }: LineInputsProps) => {
 				}
 			/>
 		</>
+	);
+};
+
+/** The step buttons for the line's number box that was tapped last, if any (M-31). */
+export const LineSteps = ({
+	target,
+	row,
+	onChange,
+	steps,
+}: Pick<LineInputsProps, "target" | "row" | "onChange" | "steps">) => {
+	const metric = target.metrics.find(({ id }) => id === steps.activeId);
+	if (!metric) return null;
+	return (
+		<NumberSteps
+			key={metric.id}
+			label={metric.label}
+			value={row.inputs[metric.id]}
+			onStep={(step) =>
+				onChange((r) => {
+					const value = stepValue(r.inputs[metric.id], step, MAX_VALUE);
+					return { ...r, inputs: { ...r.inputs, [metric.id]: value } };
+				}, true)
+			}
+		/>
 	);
 };
