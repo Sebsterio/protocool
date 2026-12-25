@@ -127,7 +127,7 @@ export function useTransfer({ write, select, isSelected }: TransferOptions) {
 					undo: result.status === "written" ? result.undo : undefined,
 					// Back to the source, unless the user has gone on to another cell (D-7)
 					onUndone: () => {
-						if (isSelected(to)) select(source);
+						if (isSelected(to)) select(isDrawn(source) ? source : null);
 					},
 				});
 			}),
@@ -164,6 +164,9 @@ export function useTransfer({ write, select, isSelected }: TransferOptions) {
 
 	return { transfer, start, pickCell, cancel, confirmReplace, cancelReplace };
 }
+
+/** Far from the destination, the source's day isn't drawn. */
+const isDrawn = ({ date, targetId }: CellRef) => !!findTrackerCell(date, targetId);
 
 function focusCell({ date, targetId }: CellRef) {
 	const cell = findTrackerCell(date, targetId);

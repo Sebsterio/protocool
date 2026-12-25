@@ -128,6 +128,11 @@
 		border-style: dashed;
 	}
 
+	// Its border is part of the height, or three lines would grow the pill (T-16)
+	.pill--selected[data-lines] .pill__details {
+		padding-block: calc(9px * var(--tracker-scale) - 1px);
+	}
+
 	.pill--done {
 		background: var(--color-vivid-done);
 		color: var(--color-on-vivid-done);

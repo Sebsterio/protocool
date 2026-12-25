@@ -47,6 +47,25 @@ for (const [trackerSkin, cellHeight] of [
 	});
 }
 
+test("T-16: in Vivid at cell height 1, three lines fit in the selected pill without it growing", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid", cellHeight: 1 });
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await days.open("chest", 0);
+	for (let i = 0; i < 3; i++) await modal.addPlan();
+	await modal.close();
+	await modal.expectClosed();
+	await tracker.selectToday("chest");
+	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(3);
+	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(72, 0);
+	await days.expectTextFits("chest", 0);
+});
+
 test("T-16: on a phone the pill grows for its lines and scrolls into view, clear of the sidebar", async ({
 	page,
 }) => {

@@ -39,6 +39,14 @@ export function useSelection(isBusy: boolean) {
 		[cancelOpening, setQuickView]
 	);
 
+	// The toast's Undo outlives the Tracker, and must not find a cell selected in one that is gone
+	useEffect(
+		() => () => {
+			latest.current = null;
+		},
+		[]
+	);
+
 	/** Takes a press on a cell. False leaves it to the function of a press on the selected cell (T-19). */
 	const pressCell = useCallback(
 		(cell: CellRef) => {
