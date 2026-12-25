@@ -139,7 +139,8 @@ describe("Back while a dialog is open (A-22)", () => {
 		await pressBack();
 		await closed("dialog");
 		expect(getPath()).toBe(EDIT_PATH);
-		expect(history.state).toEqual({ idx: 3, key: "page" });
+		// The app leaves the dialog's other steps by itself, a moment later
+		await waitFor(() => expect(history.state).toEqual({ idx: 3, key: "page" }));
 	});
 
 	it("A-22: a dialog that closes in another way leaves no step behind, and Forward opens nothing", async () => {
