@@ -9,10 +9,10 @@ import { mongoose, registerUser, useDatabase } from "./helpers.js";
 import { day, entryChange, post, stampAt, tombstone } from "./sync-helpers.js";
 
 const LIMIT = 6_000;
-vi.mock(import("../../server/limits.ts"), async (original) => ({
-	...(await original()),
-	MAX_SYNC_BYTES: 6_000,
-}));
+vi.mock(import("../../server/limits.ts"), async (original) => {
+	const limits = await original();
+	return { ...limits, limitsOf: () => ({ ...limits.TIERS.standard, maxSyncBytes: 6_000 }) };
+});
 
 useDatabase();
 

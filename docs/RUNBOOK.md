@@ -44,6 +44,16 @@ db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })
 ```
 The list can show it for up to a minute more. Copies that people have saved stay on their devices.
 
+## Give an account another tier
+A tier sets what an account may store and publish (`TIERS` in `server/limits.ts`). Accounts without one are `standard`. In
+Atlas (Browse Collections), open `protocool`, then `user`, find the account by its email address and add the field `tier`
+with the text `unlimited`. Or in mongosh, with the address in lower case:
+```js
+db.user.updateOne({ email: "<address>" }, { $set: { tier: "unlimited" } })
+```
+It holds from the next request. A misspelt name gives the standard limits. To undo it, remove the field: what the account has
+stays, but it can't add more while it is over a limit. Never write in the repo or on GitHub which accounts have a tier.
+
 ## A secret has leaked
 - **`better-auth-secret`:** add a new version, then release the current commit again, so that the server reads it. Everyone
   has to log in again. Nothing else is lost.

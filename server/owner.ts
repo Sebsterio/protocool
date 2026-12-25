@@ -7,6 +7,7 @@
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
+import { type AccountLimits, limitsOf } from "./limits.ts";
 import { HttpError } from "./middleware/errors.ts";
 import ArchivedTargetRecord from "./models/archived-target-record.ts";
 import EntryRecord from "./models/entry-record.ts";
@@ -34,13 +35,23 @@ export async function touchOwner(
 	return matchedCount > 0;
 }
 
-/** The first step of every transaction that writes something the account owns. Throws 401 when the account is gone. */
+/**
+ * The first step of every transaction that writes something the account owns: the same write as `touchOwner`. Returns what
+ * the account may use, by its tier. Throws 401 when the account is gone.
+ */
 export async function lockOwner(
 	userId: mongoose.Types.ObjectId,
 	session: ClientSession
-): Promise<void> {
-	if (!(await touchOwner(userId, session)))
-		throw new HttpError(401, "unauthorized", "Not signed in");
+): Promise<AccountLimits> {
+	const user = await mongoose.connection
+		.collection(USERS)
+		.findOneAndUpdate(
+			{ _id: userId },
+			{ $inc: { ownerWrites: 1 } },
+			{ session, projection: { tier: 1 } }
+		);
+	if (!user) throw new HttpError(401, "unauthorized", "Not signed in");
+	return limitsOf(user.tier);
 }
 
 /**
