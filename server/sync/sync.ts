@@ -14,7 +14,7 @@ import {
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 
-import { MAX_SYNC_BYTES, RECORD_OVERHEAD_BYTES } from "../limits.ts";
+import { RECORD_OVERHEAD_BYTES } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
 import ArchivedTargetRecord from "../models/archived-target-record.ts";
 import EntryRecord from "../models/entry-record.ts";
@@ -150,7 +150,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		accepted.length = 0;
 		ignored.length = 0;
 		// The account first: it must still exist, and this write serializes a user's concurrent pushes.
-		await lockOwner(user, session);
+		const { maxSyncBytes } = await lockOwner(user, session);
 		const counter = await SyncCounter.findOneAndUpdate(
 			{ userId: user },
 			{ $inc: { rev: changes.length } },
@@ -176,7 +176,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		/** Counts the record's new size, if it fits. One that doesn't grow always does, so a full account can be emptied. */
 		const resize = (record: Current, size: number): boolean => {
 			const grows = size - record.size;
-			if (grows > 0 && bytes + grows > MAX_SYNC_BYTES) return false;
+			if (grows > 0 && bytes + grows > maxSyncBytes) return false;
 			bytes += grows;
 			record.size = size;
 			return true;

@@ -2,22 +2,41 @@
 // account can't fill the database or the public library (#134). To change a limit, change it here: it goes live with the
 // next release. There are no environment variables or admin page for them, on purpose.
 //
-// Today every account has the same limits. V2 brings several tiers. Then what an account may store and publish
-// (MAX_SYNC_BYTES, MAX_PUBLISHED_PER_DAY, MAX_PUBLISHED) depends on its tier, and the tiers' numbers are in this file.
-// The other limits protect the service, so they stay the same for everyone.
+// What an account may store and publish depends on its tier (TIERS). V2 brings more of them: add them here. The other
+// limits protect the service, so they are the same for everyone.
 //
 // Not here: the sizes that the client checks too (shared/src: SYNC_LIMITS and the schemas), and Better Auth's limits per
 // IP address (auth.ts).
 
-/** Synced data per account, tombstones included. Ten entries a day for five years take about half of it. */
-export const MAX_SYNC_BYTES = 20_000_000;
+export interface AccountLimits {
+	/** Synced data, tombstones included. */
+	maxSyncBytes: number;
+	/** Published copies in any 24 hours. */
+	maxPublishedPerDay: number;
+	/** Published copies in total (v1 has no unpublish, P-31). */
+	maxPublished: number;
+}
+
+/**
+ * The limits of each tier. An account's tier is the field `tier` of its `user` document. Only the owner of the app sets it, in the
+ * database (docs/RUNBOOK.md): no request can, and the repo doesn't say who has which.
+ */
+export const TIERS = {
+	/** Every account without a tier. Ten entries a day for five years take about half of the storage. */
+	standard: { maxSyncBytes: 20_000_000, maxPublishedPerDay: 10, maxPublished: 50 },
+	/** For the owner's own accounts. The whole database still has only 512 MB. */
+	unlimited: { maxSyncBytes: Infinity, maxPublishedPerDay: Infinity, maxPublished: Infinity },
+} satisfies Record<string, AccountLimits>;
+
+/** The limits of an account by its `tier`. A name that isn't in TIERS, such as a misspelt one, gives the standard limits. */
+export const limitsOf = (tier: unknown): AccountLimits =>
+	typeof tier === "string" && Object.hasOwn(TIERS, tier)
+		? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- hasOwn has just checked it
+			TIERS[tier as keyof typeof TIERS]
+		: TIERS.standard;
 
 /** Counted for each record on top of its data and its memory of clamped stamps: its other fields and its index entries. */
 export const RECORD_OVERHEAD_BYTES = 300;
-
-/** Published copies per account in any 24 hours, and in total (v1 has no unpublish, P-31). */
-export const MAX_PUBLISHED_PER_DAY = 10;
-export const MAX_PUBLISHED = 50;
 
 /** Requests per account and minute, over all endpoints that need a session, Better Auth's own excepted. */
 export const MAX_REQUESTS_PER_MINUTE = 300;
