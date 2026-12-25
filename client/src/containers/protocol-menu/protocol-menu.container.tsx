@@ -84,10 +84,9 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			openModal={openModal}
 			canPublish={!!user && protocol !== null}
 			// Asking again takes the last failure away: it covers the question, and no longer holds after a success
-			// Whether it is a publication or an update, and what the copy allows, has to be known first
+			// Whether it is a publication or an update, and what the copy allows, is asked each time
 			askToPublish={(ask) => {
 				if (publication.error) clearAlert(errorMessage(publication.error));
-				if (own) return ask();
 				void question.commit(async () => {
 					await load();
 					ask();

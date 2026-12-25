@@ -152,8 +152,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-36** The author can update or unpublish a published protocol. Copies that others saved are theirs: they stay, and
   they don't follow the original (user, 2026-12-24; moved from v2 into v1, user, 2026-12-25).
   - **Update** replaces Publish in the editor while the protocol is in the library. It asks first, as Publish does, and
-    *Allow others to republish* starts as it is for the published copy. When the app doesn't know yet whether the
-    protocol is in the library, it finds out first, and an alert says so when it can't. The protocol keeps its place in the list, and the
+    *Allow others to republish* starts as it is for the published copy. Before it asks, the app finds out whether the
+    protocol is in the library now, and an alert says so when it can't. *(derived)* The protocol keeps its place in the list, and the
     preview adds "updated <date>". Sending what is published already changes nothing and doesn't count.
   - **Unpublish** is in the editor, below the date of publication, and asks first. The Public list also has it, in
     **Published by you (n of 5)**, which lists everything the user has published, also when the private protocol is gone.

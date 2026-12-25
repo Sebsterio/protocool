@@ -513,7 +513,7 @@ describe("P-36: updating and unpublishing", () => {
 	authGuardTests("get", `${LIBRARY}/mine`);
 	authGuardTests("delete", `${LIBRARY}/${P}`);
 
-	it("publishing a protocol again updates its copy, which gets a new id and keeps its place", async () => {
+	it("P-36: publishing a protocol again updates its copy, which gets a new id and keeps its place", async () => {
 		const user = await registerUser();
 		const targets = [targetData(randomUUID())];
 		const { body: first } = await send(user, { name: "One", targets });
@@ -538,7 +538,7 @@ describe("P-36: updating and unpublishing", () => {
 		expect(summary).toMatchObject({ id: res.body.id, name: "Two", updatedAt: list[1].updatedAt });
 	});
 
-	it("the same protocol sent again, as after a lost answer, changes nothing and doesn't count", async () => {
+	it("P-36: the same protocol sent again, as after a lost answer, changes nothing and doesn't count", async () => {
 		const user = await registerUser();
 		const changes = {
 			name: "One",
@@ -555,7 +555,7 @@ describe("P-36: updating and unpublishing", () => {
 		expect(counter.changes).toHaveLength(1);
 	});
 
-	it("two requests at the same moment make one copy", async () => {
+	it("P-36: two requests at the same moment make one copy", async () => {
 		const user = await registerUser();
 		const changes = { name: "One", targets: [targetData()] };
 		const answers = await Promise.all([send(user, changes), send(user, changes)]);
@@ -563,7 +563,7 @@ describe("P-36: updating and unpublishing", () => {
 		expect(await published().countDocuments()).toBe(1);
 	});
 
-	it("two accounts with the same protocol id, such as the starter's, have a copy each", async () => {
+	it("P-36: two accounts with the same protocol id, such as the starter's, have a copy each", async () => {
 		const [ann, bob] = [await registerUser(), await registerUser()];
 		await send(ann, { name: "Ann's" }, "standard");
 		await send(bob, { name: "Bob's" }, "standard");
@@ -571,7 +571,7 @@ describe("P-36: updating and unpublishing", () => {
 		expect((await mine(bob)).published.map(({ name }) => name)).toEqual(["Bob's"]);
 	});
 
-	it("lists the account's own, with the protocol each came from, which nobody else gets", async () => {
+	it("P-36: lists the account's own, with the protocol each came from, which nobody else gets", async () => {
 		const user = await registerUser();
 		await publish(user, publishBody(protocolData({ name: "From an old app" })));
 		const { body } = await send(user, { name: "One" }, P, false);
@@ -586,7 +586,7 @@ describe("P-36: updating and unpublishing", () => {
 		expect(res.headers["cache-control"]).toBe("no-store");
 	});
 
-	it("unpublishing takes it out of the library at once, and only its author can", async () => {
+	it("P-36: unpublishing takes it out of the library at once, and only its author can", async () => {
 		const [ann, bob] = [await registerUser(), await registerUser()];
 		const { body } = await send(ann, {});
 		expect((await api().get(LIBRARY)).body).toHaveLength(1);

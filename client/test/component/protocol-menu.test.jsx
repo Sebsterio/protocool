@@ -172,7 +172,6 @@ describe("Protocol editor, publishing (#121)", () => {
 	const publish = async () =>
 		userEvent.click((await askToPublish()).getByRole("button", { name: "Publish" }));
 
-	const LIB_ID = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
 	const source = (name, author, allowRepublish = true) => ({
 		id: crypto.randomUUID(),
 		name,
@@ -436,7 +435,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		return within(await screen.findByRole("alertdialog"));
 	};
 
-	it("a published protocol offers Update, which starts with what the copy allows and sends the protocol's id", async () => {
+	it("P-36: a published protocol offers Update, which starts with what the copy allows and sends the protocol's id", async () => {
 		const library = useLibrary();
 		await renderEditor();
 		expect(await screen.findByText("In the library since Wed May 01 2024")).toBeVisible();
@@ -457,7 +456,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		]);
 	});
 
-	it("after a publication it offers Update as soon as the protocol changes", async () => {
+	it("P-36: after a publication it offers Update as soon as the protocol changes", async () => {
 		useLibrary([]);
 		await renderEditor();
 		await userEvent.click((await ask("Publish")).getByRole("button", { name: "Publish" }));
@@ -467,7 +466,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await button("Update")).toBeEnabled();
 	});
 
-	it("Unpublish asks first, then takes the copy out of the library and offers Publish again", async () => {
+	it("P-36: Unpublish asks first, then takes the copy out of the library and offers Publish again", async () => {
 		const library = useLibrary();
 		await renderEditor();
 		const question = await ask("Unpublish");
@@ -483,7 +482,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await getProtocol("p1")).toBeDefined();
 	});
 
-	it("right after a publication, Unpublish offers Publish again too", async () => {
+	it("P-36: right after a publication, Unpublish offers Publish again too", async () => {
 		useLibrary([]);
 		await renderEditor();
 		await userEvent.click((await ask("Publish")).getByRole("button", { name: "Publish" }));
@@ -491,7 +490,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await button("Publish")).toBeEnabled();
 	});
 
-	it("when the copy was updated elsewhere meanwhile, says so and asks about the one that is there now", async () => {
+	it("P-36: when the copy was updated elsewhere meanwhile, says so and asks about the one that is there now", async () => {
 		const library = useLibrary();
 		await renderEditor();
 		const question = await ask("Unpublish");
@@ -510,7 +509,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		await waitFor(() => expect(library.removed.at(-1)[0]).toBe(NEW_ID));
 	});
 
-	it("a protocol that can't be updated can still be unpublished", async () => {
+	it("P-36: a protocol that can't be updated can still be unpublished", async () => {
 		useLibrary();
 		await renderEditor();
 		await button("Update");
@@ -523,7 +522,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await button("Unpublish")).toBeEnabled();
 	});
 
-	it("with as many published as there can be, Publish is disabled with the reason, but Update isn't", async () => {
+	it("P-36: with as many published as there can be, Publish is disabled with the reason, but Update isn't", async () => {
 		const library = useLibrary([{ ...COPY, protocolId: "other" }], 1);
 		await renderEditor();
 		expect(await screen.findByText(/you have as many in the library as you can/)).toBeVisible();
@@ -533,7 +532,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await button("Update")).toBeEnabled();
 	});
 
-	it("doesn't ask before it is known what is published: a slow answer is waited for, and the box is right", async () => {
+	it("P-36: doesn't ask before it is known what is published: a slow answer is waited for, and the box is right", async () => {
 		const library = useLibrary();
 		const { promise, resolve } = Promise.withResolvers();
 		server.use(
@@ -553,7 +552,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(question.getByRole("checkbox")).not.toBeChecked();
 	});
 
-	it("when what is published can't be loaded, an alert says so on Publish, and nothing is asked or sent", async () => {
+	it("P-36: when what is published can't be loaded, an alert says so on Publish, and nothing is asked or sent", async () => {
 		const library = useLibrary();
 		server.use(http.get("*/api/library/mine", () => HttpResponse.error()));
 		await renderEditor();
@@ -572,7 +571,23 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
-	it("asks again what is published once the connection is back", async () => {
+	it("P-36: asks what is published on each press, so a change on another device or a failed refresh can't mislead", async () => {
+		const library = useLibrary([]);
+		await renderEditor();
+		await flushIo();
+		library.published = [COPY]; // another device
+		const update = await ask("Publish");
+		expect(screen.getByRole("alertdialog")).toHaveAccessibleName(/^Update/);
+		expect(update.getByRole("checkbox")).not.toBeChecked();
+		await userEvent.click(update.getByRole("button", { name: "Cancel" }));
+
+		server.use(http.get("*/api/library/mine", () => HttpResponse.error(), { once: true }));
+		await userEvent.click(await button("Update"));
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	it("P-36: asks again what is published once the connection is back", async () => {
 		useLibrary();
 		server.use(http.get("*/api/library/mine", () => HttpResponse.error(), { once: true }));
 		await renderEditor();
@@ -585,7 +600,7 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(await button("Update")).toBeEnabled();
 	});
 
-	it("offers Publish again when the answer to Unpublish was lost, or another device unpublished it", async () => {
+	it("P-36: offers Publish again when the answer to Unpublish was lost, or another device unpublished it", async () => {
 		const library = useLibrary([]);
 		await renderEditor();
 		await userEvent.click((await ask("Publish")).getByRole("button", { name: "Publish" }));

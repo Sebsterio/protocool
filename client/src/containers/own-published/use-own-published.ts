@@ -15,7 +15,8 @@ export const refreshLibrary = () => queryClient.invalidateQueries({ queryKey: ["
 
 /**
  * What the signed-in user has in the library, and how many they may have (P-36). `own` is undefined while that isn't known:
- * until it has loaded, and when it can't be loaded. `load` asks again then, and throws when it fails.
+ * until it has loaded, and when it can't be loaded. It can also be out of date, after a change on another device or a failed
+ * refresh, so `load` asks again before a step that depends on it, and throws when that fails.
  */
 export function useOwnPublished() {
 	const { user, forAccount } = useAuth();
@@ -29,9 +30,7 @@ export function useOwnPublished() {
 		},
 		queryClient
 	);
-	const load = async () => {
-		if (!data) await refetch({ throwOnError: true, cancelRefetch: false });
-	};
+	const load = () => refetch({ throwOnError: true, cancelRefetch: false });
 	return { own: data, updatedAt: dataUpdatedAt, load };
 }
 

@@ -437,7 +437,7 @@ describe("Protocols page, the user's own published protocols (P-36)", () => {
 		return library;
 	};
 
-	it("Try again asks for them again too", async () => {
+	it("P-11, P-36: Try again asks for them again too", async () => {
 		await startAccount();
 		useLibrary();
 		server.use(
@@ -487,7 +487,7 @@ describe("Protocols page, the user's own published protocols (P-36)", () => {
 		).toBeVisible();
 	});
 
-	it("lists them on request, and Unpublish takes one out of both lists", async () => {
+	it("P-36: lists them on request, and Unpublish takes one out of both lists", async () => {
 		await startAccount();
 		useLibrary();
 		await renderApp("/protocols/public", { user });
@@ -506,7 +506,7 @@ describe("Protocols page, the user's own published protocols (P-36)", () => {
 		expect(screen.getByRole("group", { name: "Running" })).toBeVisible();
 	});
 
-	it("shows no number to reach for an account without a limit, and nothing to a guest", async () => {
+	it("P-36: shows no number to reach for an account without a limit, and nothing to a guest", async () => {
 		await startAccount();
 		useLibrary(null);
 		const { unmount } = await renderApp("/protocols/public", { user });
