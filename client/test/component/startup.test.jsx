@@ -16,7 +16,7 @@ describe("App startup", () => {
 		expect(await db.protocols.count()).toBe(0);
 	});
 
-	it("A-4, #222: shows the reason, not a blank page, when the database can't be opened", async () => {
+	it("A-4, #222: shows a message with the reason, not a blank page, when the database can't be opened", async () => {
 		db.close();
 		const open = vi.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
 			throw new DOMException("storage is broken", "SecurityError");
@@ -28,6 +28,10 @@ describe("App startup", () => {
 		await db.open().catch(() => undefined); // as the first read does
 		await renderAt(AppContainer, { url: "/", path: "*" });
 
-		expect((await screen.findAllByText(/storage is broken/))[0]).toBeVisible();
+		expect(
+			await screen.findByRole("heading", { name: "Protocool can't open its data" })
+		).toBeVisible();
+		expect(screen.getByText(/storage is broken/)).toBeVisible();
+		expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
 	});
 });

@@ -35,6 +35,8 @@ const brokenHeader = (retry: () => void) => (
 // when the element that had it is gone and nothing nearer can.
 const App = () => {
 	useEffect(() => watchLostFocus(), []);
+	// index.html's message for a start that fails. Its style hides it already, if that loaded
+	useEffect(() => document.querySelector(".start-problem--late")?.remove(), []);
 	return (
 		<div className="app">
 			<Guarded>

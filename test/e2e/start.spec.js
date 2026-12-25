@@ -6,10 +6,26 @@ import { App } from "./pages/app.js";
 
 const issue = "https://github.com/Sebsterio/protocool/issues/423";
 const NOT_STARTED = "Protocool hasn't started yet";
-const NO_STORAGE = "Protocool can't store data here";
+const NO_STORAGE = "Protocool can't open its data";
 
 for (const [what, refuse] of [
 	["has no IndexedDB", () => Object.defineProperty(globalThis, "indexedDB", { value: undefined })],
+	[
+		"doesn't let the site store data",
+		() => {
+			// Chromium with site data blocked: the request fails later, with this name
+			globalThis.IDBFactory.prototype.open = () => {
+				const request = new EventTarget();
+				request.error = new DOMException("The user denied permission", "UnknownError");
+				setTimeout(() => {
+					const event = new Event("error", { cancelable: true });
+					request.dispatchEvent(event);
+					request.onerror?.(event);
+				});
+				return request;
+			};
+		},
+	],
 	[
 		"refuses IndexedDB",
 		() => {
@@ -20,7 +36,7 @@ for (const [what, refuse] of [
 	],
 ]) {
 	test.describe(() => {
-		test.use({ allowConsole: [{ pattern: /IndexedDB|Denied|SecurityError|MissingAPI/, issue }] });
+		test.use({ allowConsole: [{ pattern: /IndexedDB|[Dd]enied|MissingAPI|UnknownError/, issue }] });
 
 		test(`A-4: a browser that ${what} gets a message in place of the app`, async ({ page }) => {
 			await page.addInitScript(refuse);
@@ -61,5 +77,31 @@ test.describe(() => {
 		const app = new App(page);
 		await expect(app.startProblem(NOT_STARTED)).toBeHidden();
 		await expect(app.startProblem(NOT_STARTED)).toBeInViewport({ timeout: 15_000 });
+	});
+});
+
+test.describe(() => {
+	test.use({ allowConsole: [{ pattern: /Upgrade .* blocked by other connection/, issue }] });
+
+	test("A-4: a message shows while another tab keeps the database from opening, and then the app", async ({
+		page,
+		context,
+	}) => {
+		const other = await context.newPage();
+		await other.goto("/robots.txt");
+		// An old version of the app that doesn't let go. Dexie multiplies its versions by 10
+		await other.evaluate(() =>
+			new Promise((resolve, reject) => {
+				const request = globalThis.indexedDB.open("protocool", 5);
+				request.onsuccess = () => resolve((globalThis.held = request.result));
+				request.onerror = () => reject(request.error);
+			}).then(() => {})
+		);
+		await page.goto("/");
+		const app = new App(page);
+		await expect(app.startProblem(NOT_STARTED)).toBeInViewport({ timeout: 15_000 });
+		await other.close();
+		await new AccountPage(page).expectChoices();
+		await expect(app.startProblem(NOT_STARTED)).toHaveCount(0);
 	});
 });

@@ -48,21 +48,24 @@ const AuthLoaded = ({ loaded }) => {
 
 const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	const content = (
+		<>
+			<ModalProvider>
+				{!bare && <Alert />}
+				{children}
+				{!bare && <Modal />}
+				<LocationProbe />
+			</ModalProvider>
+			<AuthLoaded loaded={loaded} />
+		</>
+	);
 	return (
 		<QueryClientProvider client={queryClient}>
 			<AlertProvider>
 				<AuthProvider>
 					<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
 						<Startup />
-						<DeviceBoundary blocked={null}>
-							<ModalProvider>
-								{!bare && <Alert />}
-								{children}
-								{!bare && <Modal />}
-								<LocationProbe />
-							</ModalProvider>
-							<AuthLoaded loaded={loaded} />
-						</DeviceBoundary>
+						<DeviceBoundary unopened={() => content}>{content}</DeviceBoundary>
 					</MemoryRouter>
 				</AuthProvider>
 			</AlertProvider>
