@@ -79,7 +79,8 @@ about 8 s. Two devices, sharing one account:
   - on app start;
   - when the device comes back online;
   - a moment after each local write (debounced);
-  - on an interval.
+  - on an interval;
+  - in a hidden page only with unsent changes, and at once on the return to it (amendment of 2026-12-25).
 - Sync is a module outside React behind one interface: the sync service boundary PRODUCT.md asks for, where gating
   or metering can go later.
 - **Local mode** uses the same store and outbox, and never syncs.
@@ -177,3 +178,13 @@ From M6's sync steps (#30). The wire format is unchanged.
 Note, 2026-12-24: while the Entry modal is open, sync doesn't send its entry (M-29 in
 [tracker.md](../spec/tracker.md)); everything else, and all receiving, goes on. The change stays in the outbox, so it is
 sent after the hold, or at the next start.
+
+## Amendment (2026-12-25): a hidden page
+From [#303](https://github.com/Sebsterio/protocool/issues/303) (user). A tab that nobody looks at
+went on checking every minute: about 43,000 requests a month (calculated, not measured).
+- **While the page is hidden,** the interval and the `online` event start a sync only when there are unsent changes. So
+  these are still tried again every minute.
+- **When it is hidden,** unsent changes are sent at once, and so is what is saved after that, because the browser may stop
+  the page before the debounce ends.
+- **When it is visible again,** a sync runs at once.
+- A visible page keeps its check every minute, however long it goes without input.
