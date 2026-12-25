@@ -179,16 +179,15 @@ describe("GET /api/library", () => {
 			publishedAt: new Date(Date.now() - i * 1000),
 		}));
 		await published().insertMany(large);
-		const openCursors = async () =>
-			(await mongoose.connection.db.admin().serverStatus()).metrics.cursor.open.total;
-		const openBefore = await openCursors();
+		const close = vi.spyOn(mongoose.mongo.FindCursor.prototype, "close");
 		const pages = [(await api().get(LIBRARY).query({ limit: 21 })).body];
 		while (shared.isFullLibraryPage(pages.at(-1))) {
 			const { publishedAt, id } = pages.at(-1).at(-1);
 			const query = { limit: 21, before: publishedAt, beforeId: id };
 			pages.push((await api().get(LIBRARY).query(query)).body);
 		}
-		expect(await openCursors()).toBe(openBefore);
+		expect(close.mock.calls.length).toBeGreaterThanOrEqual(pages.length);
+		close.mockRestore();
 		expect(pages[0].length).toBeLessThan(10);
 		expect(JSON.stringify(pages[0]).length).toBeLessThan(400_000);
 		expect(pages.flat().map(({ name }) => name)).toEqual(large.map(({ name }) => name));

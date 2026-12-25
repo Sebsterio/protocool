@@ -550,14 +550,28 @@ describe("#423: wrong passwords in a row for one email address", () => {
 		for (let i = 0; i < 10; i++) expect((await fromKnown("wrong-password")).status).toBe(401);
 		expect((await fromKnown(user.password)).status).toBe(429);
 
-		// It is good for that address only, and only with its signature
+		// It is good for that account only
 		const other = await registerUser();
 		for (let i = 0; i < 11; i++) await signIn(other.email, "wrong-password");
 		expect((await fromKnown(other.password, other.email)).status).toBe(429);
 	});
 
-	it("a wrong password for the deletion of the account counts too", async () => {
+	it("a cookie from a deleted account doesn't count as known for the next one with that address", async () => {
+		const old = await registerUser();
+		const res = await authed("post", "/api/auth/delete-user", old.token).send({
+			password: old.password,
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers["set-cookie"].join()).toMatch(/protocool\.known-browser=; Max-Age=0/);
+		const next = await registerUser({ email: old.email });
+		for (let i = 0; i < 11; i++) await signIn(next.email, "wrong-password");
+		const withOld = signIn(next.email, next.password).set("Cookie", old.token);
+		expect((await withOld).status).toBe(429);
+	});
+
+	it("wrong passwords for the deletion of the account count too, apart from a stranger's", async () => {
 		const user = await registerUser();
+		for (let i = 0; i < 11; i++) await signIn(user.email, "wrong-password");
 		const remove = (password) =>
 			authed("post", "/api/auth/delete-user", user.token)
 				.set("X-Forwarded-For", uniqueIp())
@@ -566,12 +580,14 @@ describe("#423: wrong passwords in a row for one email address", () => {
 		expect((await remove(user.password)).status).toBe(429);
 		await waitOver();
 		expect((await remove(user.password)).status).toBe(200);
+		expect(await failures().countDocuments()).toBe(0);
 	});
 
 	it.each([
 		["no address", "junk", "wrong-password"],
 		["a very long one", `${"a".repeat(300)}@example.test`, "wrong-password"],
 		["no password", "a@example.test", undefined],
+		["a password that is too long", "a@example.test", "x".repeat(129)],
 	])("an attempt with %s leaves no record", async (_what, email, password) => {
 		await signIn(email, password);
 		expect(await failures().countDocuments()).toBe(0);

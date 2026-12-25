@@ -21,10 +21,10 @@ import {
 	KNOWN_BROWSER_COOKIE,
 	KNOWN_BROWSER_SECONDS,
 	MAX_EMAIL_LENGTH,
+	attemptKeys,
 	countAttempt,
-	forgetFailures,
+	forgetAttempts,
 	isAttempt,
-	newKnownBrowser,
 } from "./sign-in-limit.ts";
 
 /**
@@ -131,6 +131,17 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 	const db = mongoose.connection.db;
 	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
 
+	const keys = attemptKeys(secret);
+	// They go by themselves after a day
+	const logForgetting = (err: unknown) =>
+		logger.error({ err, component: "better-auth" }, "Forgetting the attempts failed");
+	const knownBrowserCookie = {
+		httpOnly: true,
+		sameSite: "lax",
+		secure: appOrigin.startsWith("https:"),
+		path: "/api/auth",
+	} as const;
+
 	return betterAuth({
 		appName: "Protocool",
 		baseURL: appOrigin,
@@ -150,6 +161,9 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				beforeDelete: async (user) => {
 					await deleteAccount(user.id);
 					forgetFirstPages();
+					const { id, email } = user;
+					const gone = [keys.address(email), keys.knownBrowser(id), keys.deletion(id)];
+					await forgetAttempts(...gone).catch(logForgetting);
 				},
 			},
 		},
@@ -201,14 +215,13 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			// Signing out and deleting act only on the account the request names (#222). Deleting an account always asks for
 			// the password (ADR 0024): Better Auth would otherwise accept a fresh session alone.
 			before: createAuthMiddleware(async (ctx) => {
-				const countOrRefuse = async (email: string) => {
-					const cookie = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
-					if (!(await countAttempt(email, secret, cookie || null)))
+				const countOrRefuse = async (key: string) => {
+					if (!(await countAttempt(key)))
 						throw new APIError("TOO_MANY_REQUESTS", {
-							message: "Too many attempts for this email address. Please try again in a minute.",
+							message: "Too many attempts for this account. Please try again in a minute.",
 						});
 				};
-				let sessionEmail: string | undefined;
+				let sessionUserId: string | undefined;
 				// Without a session there is no account to mix up: Better Auth gives its own answer. Looked up directly:
 				// getSessionFromCtx answers "no session" when the database fails too, and that would skip the check.
 				if (ACCOUNT_BOUND_PATHS.includes(ctx.path)) {
@@ -223,7 +236,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
 						});
-					sessionEmail = found?.user.email;
+					sessionUserId = found?.session.userId;
 				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
@@ -232,7 +245,7 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 							message: "Password is required to delete the account",
 						});
 					}
-					if (sessionEmail) await countOrRefuse(sessionEmail);
+					if (sessionUserId) await countOrRefuse(keys.deletion(sessionUserId));
 				}
 				// Better Auth checks a name only as a string (and reports a missing one itself); ours is shown to everyone as a
 				// published protocol's author, so its length and characters are bounded too. app.ts doesn't forward
@@ -247,24 +260,26 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					if (problem) throw new APIError("BAD_REQUEST", { message: problem });
 				}
 				const { email, password }: Record<string, unknown> = ctx.body ?? {};
-				if (ctx.path === "/sign-in/email" && isAttempt(email, password)) await countOrRefuse(email);
+				if (ctx.path === "/sign-in/email" && isAttempt(email, password)) {
+					// The cookie can be another account's, or one's with this address that was deleted since
+					const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
+					const found = known ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+					const isKnown = !!found && found.user.id === known;
+					await countOrRefuse(isKnown ? keys.knownBrowser(known) : keys.address(email));
+				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
+				if (ctx.context.returned instanceof APIError) return;
+				if (ctx.path === "/delete-user")
+					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
+				const user = ctx.context.newSession?.user;
+				if (!user || !["/sign-in/email", "/sign-up/email"].includes(ctx.path)) return;
 				// A right password, or a new account: from now on this browser's attempts count apart from everyone else's
-				const isSignIn = ctx.path === "/sign-in/email";
-				if (!ctx.context.newSession || !(isSignIn || ctx.path === "/sign-up/email")) return;
-				const { email } = ctx.context.newSession.user;
-				const cookie = (await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret)) || null;
-				if (isSignIn)
-					// The session is stored already, and the count goes by itself after a day
-					await forgetFailures(email, secret, cookie).catch((err: unknown) =>
-						logger.error({ err, component: "better-auth" }, "Resetting the attempts failed")
-					);
-				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, newKnownBrowser(email, secret), secret, {
-					httpOnly: true,
-					sameSite: "lax",
-					secure: appOrigin.startsWith("https:"),
-					path: "/api/auth",
+				const known = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
+				const counted = known === user.id ? keys.knownBrowser(user.id) : keys.address(user.email);
+				await forgetAttempts(counted).catch(logForgetting);
+				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, user.id, secret, {
+					...knownBrowserCookie,
 					maxAge: KNOWN_BROWSER_SECONDS,
 				});
 			}),

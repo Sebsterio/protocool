@@ -2,10 +2,10 @@
 // in a row, each further attempt has to wait, longer each time, up to a minute.
 //
 // The delay alone would let a stranger keep the owner waiting. So a browser that has signed in to the account gets a cookie,
-// and its attempts are counted apart from everyone else's. Only on a new device can the owner have to wait for a stranger.
-// Devices that are signed in don't notice any of it.
+// and the attempts of such browsers are counted apart from everyone else's. Only on a new device can the owner have to wait
+// for a stranger. A browser remembers the last account only. Devices that are signed in don't notice any of it.
 import mongoose from "mongoose";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 
 import { FREE_SIGN_IN_ATTEMPTS, SIGN_IN_DELAY_MAX_MS, SIGN_IN_DELAY_MS } from "./limits.ts";
 import SignInFailure from "./models/sign-in-failure.ts";
@@ -13,8 +13,9 @@ import SignInFailure from "./models/sign-in-failure.ts";
 const DUPLICATE_KEY = 11000;
 
 export const MAX_EMAIL_LENGTH = 254; // the longest that mail can be sent to (RFC 5321)
+const MAX_PASSWORD_LENGTH = 128; // Better Auth's
 
-/** The cookie of a browser that has signed in: signed, and good for one address. Signing out leaves it. */
+/** The cookie of a browser that has signed in: the account's id, signed. Signing out leaves it. */
 export const KNOWN_BROWSER_COOKIE = "protocool.known-browser";
 export const KNOWN_BROWSER_SECONDS = 400 * 24 * 60 * 60; // the longest that browsers keep one
 
@@ -22,9 +23,10 @@ export const KNOWN_BROWSER_SECONDS = 400 * 24 * 60 * 60; // the longest that bro
 export const isAttempt = (email: unknown, password: unknown): email is string =>
 	typeof email === "string" &&
 	email.length <= MAX_EMAIL_LENGTH &&
-	/^[^\s@]+@[^\s@]+$/.test(email) &&
+	/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
 	typeof password === "string" &&
-	password.length > 0;
+	password.length > 0 &&
+	password.length <= MAX_PASSWORD_LENGTH;
 
 /** The prefix keeps these apart from the signatures of cookies, which use the same secret. */
 const hash = (secret: string, ...parts: string[]) =>
@@ -32,29 +34,21 @@ const hash = (secret: string, ...parts: string[]) =>
 		.update(["sign-in", ...parts].join(":"))
 		.digest("hex");
 
-/** Better Auth compares addresses in lower case too. */
-const addressOf = (email: string, secret: string) => hash(secret, email.toLowerCase());
-
-/** The value of a new cookie for a browser that has just signed in with this address. */
-export const newKnownBrowser = (email: string, secret: string) =>
-	`${addressOf(email, secret)}.${randomUUID()}`;
-
-/** Under what an attempt counts: the address, or this browser if it has signed in with it. `cookie`: its verified value. */
-function keyOf(email: string, secret: string, cookie: string | null | undefined) {
-	const address = addressOf(email, secret);
-	return cookie?.startsWith(`${address}.`) ? hash(secret, "browser", cookie) : address;
-}
+/** Under what an attempt counts. */
+export const attemptKeys = (secret: string) => ({
+	/** Better Auth compares addresses in lower case too. */
+	address: (email: string) => hash(secret, "address", email.toLowerCase()),
+	/** All the browsers that have signed in to this account: one count, so more cookies give no more attempts. */
+	knownBrowser: (userId: string) => hash(secret, "known", userId),
+	/** The deletion of the account, which needs a session. */
+	deletion: (userId: string) => hash(secret, "deletion", userId),
+});
 
 /**
  * Counts an attempt before its password is checked, so that attempts at the same moment can't get past the limit. Returns
  * false when it comes too early; that one isn't counted.
  */
-export async function countAttempt(
-	email: string,
-	secret: string,
-	cookie?: string | null
-): Promise<boolean> {
-	const _id = keyOf(email, secret, cookie);
+export async function countAttempt(_id: string): Promise<boolean> {
 	const now = new Date();
 	const count = { $add: [{ $ifNull: ["$count", 0] }, 1] };
 	const beyond = { $subtract: ["$count", FREE_SIGN_IN_ATTEMPTS] };
@@ -86,6 +80,6 @@ export async function countAttempt(
 		}
 }
 
-/** The password was right: the next wrong one is the first again. */
-export const forgetFailures = (email: string, secret: string, cookie?: string | null) =>
-	SignInFailure.deleteOne({ _id: keyOf(email, secret, cookie) });
+/** The password was right, or the account is gone. */
+export const forgetAttempts = (...keys: string[]) =>
+	SignInFailure.deleteMany({ _id: { $in: keys } });
