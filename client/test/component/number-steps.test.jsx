@@ -103,7 +103,7 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveValue(102);
 		await user.click(box(0, "kg"));
 		await user.tab(); // Done
-		expect(rows()).toHaveLength(0);
+		await waitFor(() => expect(rows()).toHaveLength(0));
 		await user.tab({ shift: true });
 		expect(rows()).toHaveLength(1);
 		await user.click(step("+1 kg"));
@@ -114,7 +114,7 @@ describe("The step buttons for numbers", () => {
 		expect(screen.queryByText(/^kg \d/)).toBeNull(); // only what a button made
 	});
 
-	it("M-31: a click that no pointer made, as from a screen reader, opens the keyboard at once", async () => {
+	it("#390: a click that no pointer made, as from a screen reader, opens the keyboard at once", async () => {
 		const { box } = await openLines([LINE]);
 		act(() => box(0, "reps").focus());
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");

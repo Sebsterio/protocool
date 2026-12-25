@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, MouseEvent, PointerEvent } from "react";
 import { flushSync } from "react-dom";
 
-import { holdPlace } from "./keep-in-place";
+import { holdPlace, releasePlace } from "./keep-in-place";
 
 /** The attribute that marks a number box, with its id (`Input` renders it from `data`). */
 const MARK = "number";
@@ -40,31 +40,37 @@ export function useNumberSteps() {
 
 	const leave = () => {
 		cancelLeave.current?.();
-		if (!isMouseDown.current) return setActive(null);
-		// The row goes after the click: what the user presses under it would move away otherwise
+		// By then the next element has the focus. If it is another line's box, that one stays where it is
+		const end = () => {
+			const box = document.activeElement;
+			if (!isBox(box)) {
+				releasePlace();
+				return setActive(null);
+			}
+			const restore = holdPlace(box);
+			flushSync(() => setActive(null));
+			restore();
+		};
 		let timer: ReturnType<typeof setTimeout>;
 		const onUp = () => {
-			timer = setTimeout(() => setActive(null));
+			timer = setTimeout(end);
 		};
-		window.addEventListener("mouseup", onUp, { once: true });
+		// The row goes after the click: what the user presses under it would move away otherwise
+		if (!isMouseDown.current) onUp();
+		else window.addEventListener("mouseup", onUp, { once: true });
 		cancelLeave.current = () => {
 			window.removeEventListener("mouseup", onUp);
 			clearTimeout(timer);
 		};
 	};
 
-	// The row that comes or goes moves the box that has the focus, in this group or in the next one
+	// The row that comes moves the box that brought it
 	const activeId = active?.id ?? null;
 	const restorePlace = useRef<() => void>(undefined);
 	useLayoutEffect(() => {
 		if (activeId === null) return;
 		restorePlace.current?.();
 		restorePlace.current = undefined;
-		return () => {
-			// Runs before the row is removed, and the microtask after it, still before the next paint
-			const box = document.activeElement;
-			if (isBox(box)) queueMicrotask(holdPlace(box));
-		};
 	}, [activeId]);
 
 	return {

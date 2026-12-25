@@ -442,3 +442,34 @@ for (const lines of [1, 2])
 		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
 		await context.close();
 	});
+
+test("M-31: the entry's dialog and lines stay in place as the step buttons come and go", async ({
+	page,
+}) => {
+	const modal = new EntryModal(page);
+	await page.setViewportSize({ width: 390, height: 760 });
+	await openAsGuest(page);
+	await new TrackerDays(page).open("chest", 0);
+	await modal.addPlan();
+	const plus = modal.stepButton("+1 reps");
+	const { y } = await modal.dialog.boundingBox();
+	for (let i = 0; i < 3; i++) {
+		await modal.metric(0, "reps").click();
+		await expect(plus).toBeVisible();
+		await modal.notes.click();
+		await expect(plus).toHaveCount(0);
+	}
+	expect((await modal.dialog.boundingBox()).y).toBeCloseTo(y, 0);
+
+	// From a line to a lower one, which the row above it leaves in place while the lines have room to scroll
+	for (let i = 0; i < 12; i++) await modal.addPlan();
+	await modal.metric(9, "reps").scrollIntoViewIfNeeded();
+	await modal.metric(6, "reps").click();
+	await expect(plus).toBeVisible();
+	const next = modal.metric(7, "reps");
+	const before = await next.boundingBox();
+	await next.click();
+	await page.waitForTimeout(100); // the row of the line above has gone
+	await expect(plus).toHaveCount(1);
+	expect((await next.boundingBox()).y).toBeCloseTo(before.y, 0);
+});

@@ -30,7 +30,12 @@ export const NumberSteps = ({ label, value, max, onStep }: NumberStepsProps) => 
 	useEffect(() => {
 		shownAt.current = performance.now();
 		// In a dialog that scrolls, the row can be out of view. Not during the tap that brought it
-		const timer = setTimeout(() => row.current?.scrollIntoView?.({ block: "nearest" }), 300);
+		const timer = setTimeout(() => {
+			const top = row.current?.getBoundingClientRect().top;
+			row.current?.scrollIntoView?.({ block: "nearest" });
+			// It has come in under the finger again
+			if (row.current?.getBoundingClientRect().top !== top) shownAt.current = performance.now();
+		}, 300);
 		return () => clearTimeout(timer);
 	}, []);
 

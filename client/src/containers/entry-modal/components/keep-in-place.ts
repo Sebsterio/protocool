@@ -3,10 +3,14 @@ const MARGIN = 0.02;
 
 const topOf = (element: Element) => element.getBoundingClientRect().top;
 
-/** Gives the dialog back to its stylesheet once the window changes, as when a phone is turned. */
-let release: (() => void) | undefined;
+let reset: (() => void) | undefined;
 
-const onResize = () => release?.();
+/** Gives the dialog back to its stylesheet: once nothing needs its place, or when the window changes. */
+export const releasePlace = () => {
+	reset?.();
+	reset = undefined;
+	window.removeEventListener("resize", releasePlace);
+};
 
 /**
  * Remembers where a box in a dialog is on the screen. Call the result once the content around it has changed: the
@@ -20,16 +24,17 @@ export function holdPlace(box: Element): () => void {
 	if (!card || !menu || !content) return () => {};
 	const [cardTop, boxTop] = [topOf(card), topOf(box)];
 	return () => {
-		release = () => {
+		releasePlace();
+		reset = () => {
 			menu.style.maxHeight = "";
 			card.style.top = "";
 		};
-		release();
-		window.removeEventListener("resize", onResize);
-		window.addEventListener("resize", onResize, { once: true });
-		card.style.top = `${cardTop - topOf(card)}px`;
-		const excess = card.getBoundingClientRect().bottom - window.innerHeight * (1 - MARGIN);
+		window.addEventListener("resize", releasePlace);
+		// The height first, because it moves the centred dialog's top
+		const room = window.innerHeight * (1 - MARGIN) - cardTop;
+		const excess = card.getBoundingClientRect().height - room;
 		if (excess > 0) menu.style.maxHeight = `${menu.getBoundingClientRect().height - excess}px`;
+		card.style.top = `${cardTop - topOf(card)}px`;
 		content.scrollTop += topOf(box) - boxTop;
 	};
 }
