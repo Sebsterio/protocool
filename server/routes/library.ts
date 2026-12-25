@@ -7,12 +7,14 @@ import {
 import mongoose from "mongoose";
 import type { ClientSession } from "mongoose";
 import { randomUUID } from "node:crypto";
+import type { Logger } from "pino";
 
 import { LIBRARY_CACHE_MS, MAX_PUBLISHED, MAX_PUBLISHED_PER_DAY } from "../limits.ts";
 import { HttpError } from "../middleware/errors.ts";
 import PublicProtocol from "../models/public-protocol.ts";
 import { lockOwner } from "../owner.ts";
-import type { Route } from "../route.ts";
+import type { Handler, Route } from "../route.ts";
+import { requireOn } from "../switches.ts";
 
 const READ_AT_ONCE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -89,7 +91,7 @@ const firstPages = new Map<number, { page: Promise<PublicProtocolBody[]>; until:
 /** After a publication, and after an account's deletion, which takes its copies with it. */
 export const forgetFirstPages = () => firstPages.clear();
 
-export function register(route: Route): void {
+export function register(route: Route, logger: Logger): void {
 	route(endpoints.listLibrary, ({ query: { limit, before, beforeId } }) => {
 		if (before !== undefined) return readPage(limit, { before: new Date(before), beforeId });
 		const kept = firstPages.get(limit);
@@ -101,7 +103,7 @@ export function register(route: Route): void {
 		return page;
 	});
 
-	route(endpoints.publishToLibrary, async ({ user, body }) => {
+	const publish: Handler<typeof endpoints.publishToLibrary> = async ({ user, body }) => {
 		const id = randomUUID();
 		const { protocol, allowRepublish } = body;
 		if (!isReadableName(protocol.name))
@@ -137,5 +139,6 @@ export function register(route: Route): void {
 		});
 		forgetFirstPages();
 		return { id };
-	});
+	};
+	route(endpoints.publishToLibrary, publish, () => requireOn("publishing", logger));
 }

@@ -47,6 +47,7 @@
 #        db.publicProtocols.deleteMany({ authorId: userId });
 #        db.user.deleteOne({ _id: userId });
 #    - Take down again the published protocols that you have taken down since the backup (docs/RUNBOOK.md).
+#    - Look at the switches, which are as they were at the backup: `db.switches.find()` (docs/RUNBOOK.md).
 #    - `db.syncEpochs.drop()`, last. That tells every device that the server was restored, so that it sends all its data
 #      again and fetches everything (#338). Without this step, devices miss changes, and what they sent after the backup
 #      stays lost.

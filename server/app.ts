@@ -36,6 +36,7 @@ import { createRoute, hasOtherBody } from "./route.ts";
 import * as health from "./routes/health.ts";
 import * as library from "./routes/library.ts";
 import * as syncRoute from "./routes/sync.ts";
+import { requireOn } from "./switches.ts";
 
 const CLIENT_DIST = path.join(import.meta.dirname, "..", "client", "dist");
 
@@ -157,7 +158,7 @@ export function createApp({
 	const authPaths = AUTH_PATHS.map((p) => `/api/auth${p}`);
 	const authJson = express.json({ limit: JSON_BODY_LIMIT });
 	let authHandler: ReturnType<typeof toNodeHandler> | undefined;
-	app.all(authPaths, (req, res, next) => {
+	app.all(authPaths, async (req, res, next) => {
 		// Express matches paths case-insensitively and with a trailing slash; Better Auth gets the exact paths only.
 		if (!authPaths.includes(req.path)) return next();
 		// A wrong method (e.g. GET /api/auth/sign-in/email) never reaches Better Auth: it would write a rate-limit row.
@@ -169,6 +170,10 @@ export function createApp({
 		if (hasOtherBody(req))
 			return next(new HttpError(415, "unsupported_media_type", "Unsupported media type"));
 		if (!hasUsableUrl(req)) return next(new HttpError(400, "bad_request", "Bad request"));
+		if (req.path === "/api/auth/sign-up/email") {
+			await requireOn("signUp", logger);
+			if (res.headersSent) return; // as below
+		}
 		authJson(req, res, (err?: unknown) => {
 			if (err) return next(err);
 			if (res.headersSent) return; // it took too long (limitTime), and the client may try again
@@ -204,7 +209,8 @@ export function createApp({
 		checkResponses: process.env.NODE_ENV !== "production",
 	});
 	health.register(route, createIndexCheck(getAuth, logger));
-	for (const area of [library, syncRoute]) area.register(route);
+	library.register(route, logger);
+	syncRoute.register(route);
 	routes?.(app);
 	app.use("/api", notFound);
 
