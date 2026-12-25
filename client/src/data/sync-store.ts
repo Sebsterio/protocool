@@ -7,6 +7,7 @@ import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/sh
 import { db, outboxKey } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
+import { settleGuestStarterIn } from "./guest-starter.ts";
 import { startOverIn } from "./local-data.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
 import type { Position } from "./meta.ts";
@@ -113,6 +114,9 @@ export async function applyResponse(
 			answered.set(key, ref);
 		}
 
+		// Before the clock is read: it writes records of its own
+		const isPulledAgain = await settleGuestStarterIn(db, response.changes, !response.more);
+
 		const node = await nodeIn(db);
 		let clock = (await getMeta("clock", db)) ?? null;
 		for (const change of response.changes) {
@@ -128,7 +132,7 @@ export async function applyResponse(
 		if (clock) await setMeta("clock", clock, db);
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
-		await setMeta("cursor", response.cursor, db);
+		await setMeta("cursor", isPulledAgain ? 0 : response.cursor, db);
 		return false;
 	});
 	// Outside the transaction, which an error would undo

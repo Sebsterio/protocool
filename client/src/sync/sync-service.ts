@@ -13,6 +13,7 @@ import { readDevice } from "@/data/device.ts";
 import type { Device } from "@/data/device.ts";
 import { resetDevice, resetGuestDevice } from "@/data/empty-tables.ts";
 import type { ClearResult } from "@/data/empty-tables.ts";
+import { hasGuestStarter } from "@/data/guest-starter.ts";
 import { getMode, getPosition, hasUnsent, usePendingCount, useRejectedCount } from "@/data/meta.ts";
 import type { Unsent } from "@/data/meta.ts";
 import {
@@ -308,6 +309,8 @@ const MAX_RESTARTS = 2;
 
 async function pushAndPull(run: Run, withHeld: boolean, restarts = 0): Promise<void> {
 	try {
+		// The account's own starter protocol first, or the guest's would replace it
+		if (await hasGuestStarter()) await pull(run);
 		await push(run, withHeld ? new Set() : await heldEntries());
 		await pull(run);
 	} catch (error) {

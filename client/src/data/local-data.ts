@@ -2,6 +2,7 @@ import { db, outboxKey } from "./db.ts";
 import type { AppDatabase, RecordType } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
+import { noteGuestStarterIn } from "./guest-starter.ts";
 import { OtherAccount, getMeta, setMeta, setMode } from "./meta.ts";
 
 /**
@@ -49,6 +50,7 @@ export const joinDevice = (userId: string, database: AppDatabase = db): Promise<
 	database.transaction("rw", database.allTables, async () => {
 		const owner = await getMeta("accountId", database);
 		if (owner && owner !== userId) return false;
+		if (!owner) await noteGuestStarterIn(database);
 		await enqueueAll(database);
 		await setMode("account", database);
 		await setMeta("accountId", userId, database);
