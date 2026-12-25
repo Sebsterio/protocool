@@ -91,5 +91,5 @@ export function useCommit(): Commit {
 		},
 		[showAlert, clearAlert]
 	);
-	return { isPending, commit };
+	return useMemo(() => ({ isPending, commit }), [isPending, commit]);
 }

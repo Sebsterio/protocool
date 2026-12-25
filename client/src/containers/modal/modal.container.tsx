@@ -25,6 +25,7 @@ const ModalContainer = () => {
 			toast={modal.toast}
 			undoToast={modal.undoToast}
 			isUndoing={modal.isUndoing}
+			isQuickWriting={modal.quickWrite.isPending}
 			dismissToast={modal.dismissToast}
 		/>
 	);

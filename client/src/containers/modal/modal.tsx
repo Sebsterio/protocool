@@ -41,10 +41,20 @@ export interface ModalProps {
 	toast: Toast | null;
 	undoToast: (toast: Toast) => void;
 	isUndoing: boolean;
+	/** The Tracker is writing without the dialog, and its toast will replace this one (#422). */
+	isQuickWriting: boolean;
 	dismissToast: (toast: Toast) => void;
 }
 
-const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: ModalProps) => {
+const Modal = ({
+	view,
+	closeMenu,
+	toast,
+	undoToast,
+	isUndoing,
+	isQuickWriting,
+	dismissToast,
+}: ModalProps) => {
 	const titleId = useId();
 	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
 	const { isPending: isSaving, commit } = useCommit();
@@ -116,7 +126,7 @@ const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: M
 						toast={toast}
 						onUndo={() => undoToast(toast)}
 						onDismiss={dismissToast}
-						isPending={isPending}
+						isPending={isPending || isQuickWriting}
 						isUndoing={isUndoing}
 					/>
 				)}

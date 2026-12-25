@@ -17,7 +17,7 @@ interface UndoToastProps {
 	onUndo: () => void;
 	/** A stable function: a new one restarts the timer. */
 	onDismiss: (toast: Toast) => void;
-	/** A write is under way, here or in the dialog under the toast: the buttons are blocked. */
+	/** A write is under way, here, in the dialog under the toast or in the quick bar: the buttons are blocked. */
 	isPending: boolean;
 	/** The write is this toast's Undo. */
 	isUndoing: boolean;
