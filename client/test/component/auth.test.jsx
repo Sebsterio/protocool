@@ -19,7 +19,7 @@ import Account from "@/containers/account";
 
 import { flushIo } from "../unit/support/async.ts";
 import { clearDevice } from "../unit/support/clear-device.ts";
-import { scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
+import { page, scriptedSync, storedFrom } from "../unit/support/fake-sync-server.ts";
 import { saveProtocol } from "../unit/support/save-protocol.ts";
 
 import { renderAt, renderShell } from "./render.jsx";
@@ -712,7 +712,8 @@ describe("Clear this device", () => {
 
 describe("Sign up", () => {
 	it("pushes the device's own data, in account mode, and keeps the starter when the account is new", async () => {
-		// Only the device's own protocol: joining writes the starter after this first sync
+		// What the account has first (#423), then only the device's own protocol: joining writes the starter after this sync
+		fake.pull(0, page([], 0));
 		fake.push(0, storedFrom(1));
 		fake.nothingNewAfter(1);
 		routeSync();
@@ -1566,7 +1567,8 @@ describe("data never crosses accounts", () => {
 
 	it("a sync trigger between the sign-in and the clear pushes nothing of the previous account", async () => {
 		await deviceOfU1();
-		// Bob's account takes the starter and the settings that the clear wrote
+		// Bob's account takes the starter and the settings that the clear wrote, once the device knows that it has none
+		fake.pull(0, page([], 0));
 		fake.push(0, storedFrom(1));
 		fake.nothingNewAfter(2);
 		routeSync();
