@@ -724,3 +724,22 @@ test("M-27: one column on a phone; on a wide screen Details is on the left, Note
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await modal.expectLevelsSlideWhole();
 });
+
+test("#423: on a very low screen, as with a 200% font size on a phone, the whole modal scrolls", async ({
+	page,
+}) => {
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await new TrackerDays(page).open(TARGET, -1);
+	await modal.expectOpen("Add entry");
+	await page.setViewportSize({ width: 320, height: 332 });
+	await modal.notes.scrollIntoViewIfNeeded();
+	await modal.notes.fill("Easy");
+	await expect(modal.notes).toBeInViewport({ ratio: 1 });
+	await modal.doneButton.scrollIntoViewIfNeeded();
+	await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+	await modal.duplicateButton.scrollIntoViewIfNeeded();
+	await expect(modal.duplicateButton).toBeInViewport({ ratio: 1 });
+	await modal.doneButton.click();
+	await modal.expectClosed();
+});

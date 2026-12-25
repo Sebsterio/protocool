@@ -52,20 +52,27 @@ for (const viewport of [
 	});
 }
 
-test("T-16, Q-6: a cell in the last row scrolls clear of the bar", async ({ page }) => {
-	const tracker = new TrackerPage(page);
-	await page.setViewportSize({ width: 360, height: 500 });
-	await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
-	await openAsGuest(page);
-	await tracker.selectToday("calves");
-	const { bar } = await tracker.bottomBoxes();
-	const pillBottom = async () => {
-		const pill = await tracker.selectedPill.boundingBox();
-		return pill.y + pill.height;
-	};
-	await expect.poll(pillBottom).toBeLessThanOrEqual(bar.top);
-	await tracker.expectSelectedInView();
-});
+for (const [width, height, cellHeight] of [
+	[360, 500, 3],
+	[667, 375, 3], // a phone on its side (#423)
+	[844, 390, 3],
+])
+	test(`T-16, Q-6: a cell in the last row scrolls clear of the bar (${width} x ${height})`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height });
+		await new Appearance(page).saveBeforeLoad({ cellHeight });
+		await openAsGuest(page);
+		await tracker.selectToday("calves");
+		const { bar } = await tracker.bottomBoxes();
+		const pillBottom = async () => {
+			const pill = await tracker.selectedPill.boundingBox();
+			return pill.y + pill.height;
+		};
+		await expect.poll(pillBottom).toBeLessThanOrEqual(bar.top);
+		await tracker.expectSelectedInView();
+	});
 
 test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) => {
 	const tracker = new TrackerPage(page);
@@ -480,3 +487,77 @@ test("M-31: the entry's dialog and lines stay in place as the step buttons come 
 	await expect(plus).toHaveCount(1);
 	expect((await next.boundingBox()).y).toBeCloseTo(before.y, 0);
 });
+
+test("T-16, #423: on a phone on its side, the selected cell stays clear of the bar as the bar gets higher", async ({
+	page,
+}) => {
+	const tracker = new TrackerPage(page);
+	await page.setViewportSize({ width: 844, height: 390 });
+	await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
+	await openAsGuest(page);
+	await tracker.selectToday("calves");
+	const room = async () => {
+		const { bar } = await tracker.bottomBoxes();
+		const pill = await tracker.selectedPill.boundingBox();
+		return bar.top - pill.y - pill.height;
+	};
+	await expect.poll(room).toBeGreaterThanOrEqual(0);
+	await page.waitForTimeout(700); // the bar takes presses
+	for (const [view, back] of [
+		["Level", "Back"],
+		["Note", "Discard changes to the note"],
+	]) {
+		await tracker.quickButton(view).click();
+		await expect(tracker.quickButton("Edit")).toHaveCount(0);
+		await expect.poll(room).toBeGreaterThanOrEqual(0);
+		await page.waitForTimeout(700);
+		await tracker.quickButton(back).click();
+		await page.waitForTimeout(700);
+	}
+});
+
+test("#423: on a phone on its side the form scrolls inside the entry's dialog, and Done stays in sight", async ({
+	page,
+}) => {
+	const modal = new EntryModal(page);
+	await page.setViewportSize({ width: 667, height: 331 });
+	await openAsGuest(page);
+	await new TrackerDays(page).open("chest", 0);
+	await modal.addPlan();
+	await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
+});
+
+for (const [width, height] of [
+	[667, 331], // a phone on its side
+	[320, 332], // as with a 200% font size, where the whole dialog scrolls
+])
+	test(`M-31, #423: a box in the entry stays under the finger on a low screen (${width} x ${height})`, async ({
+		browser,
+		baseURL,
+		watch,
+	}) => {
+		const context = await browser.newContext({
+			baseURL,
+			hasTouch: true,
+			isMobile: true,
+			viewport: { width, height },
+		});
+		const page = await context.newPage();
+		watch(page);
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await new TrackerDays(page).open("chest", 0);
+		for (let i = 0; i < 3; i++) await modal.addPlan();
+		await modal.metric(0, "reps").tap();
+		await expect(modal.stepButton("+1 reps")).toBeVisible();
+		await page.waitForTimeout(700); // the row takes presses
+		const box = modal.metric(1, "reps");
+		await box.scrollIntoViewIfNeeded();
+		const { x, y, width: w, height: h } = await box.boundingBox();
+		const point = [x + w / 2, y + h * 0.7];
+		await page.touchscreen.tap(...point);
+		await page.waitForTimeout(700); // it can have moved a little, where there is no room to scroll
+		await page.touchscreen.tap(...point);
+		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await context.close();
+	});

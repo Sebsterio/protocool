@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components";
 import EntryModal from "@/containers/entry-modal";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
+import { ANNOUNCER_ID } from "@/utils/announce";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
 import { BrokenMenu, Dialog, TOAST_ID, UndoToast } from "./components";
@@ -41,10 +42,20 @@ export interface ModalProps {
 	toast: Toast | null;
 	undoToast: (toast: Toast) => void;
 	isUndoing: boolean;
+	/** The Tracker is writing without the dialog, and its toast will replace this one (#422). */
+	isQuickWriting: boolean;
 	dismissToast: (toast: Toast) => void;
 }
 
-const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: ModalProps) => {
+const Modal = ({
+	view,
+	closeMenu,
+	toast,
+	undoToast,
+	isUndoing,
+	isQuickWriting,
+	dismissToast,
+}: ModalProps) => {
 	const titleId = useId();
 	// The save of the menu in the dialog. It's here because a click outside the dialog is blocked while it runs
 	const { isPending: isSaving, commit } = useCommit();
@@ -110,13 +121,14 @@ const Modal = ({ view, closeMenu, toast, undoToast, isUndoing, dismissToast }: M
 
 			{/* Always there, because the open dialog's `aria-owns` points at it */}
 			<div id={TOAST_ID}>
+				<p id={ANNOUNCER_ID} className="sr-only" aria-live="polite" />
 				{toast && (
 					<UndoToast
 						key={`${toast.date}:${toast.targetId}`}
 						toast={toast}
 						onUndo={() => undoToast(toast)}
 						onDismiss={dismissToast}
-						isPending={isPending}
+						isPending={isPending || isQuickWriting}
 						isUndoing={isUndoing}
 					/>
 				)}

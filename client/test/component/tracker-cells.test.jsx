@@ -288,7 +288,7 @@ describe("Tracker cells: text", () => {
 			expect(signOf(cellWrapper(container, NOW, ROW.stretch))).toBeNull();
 			// The name doesn't depend on the height (T-10)
 			expect(cellButton(container, NOW, ROW.squats)).toHaveAccessibleName(
-				"squats, Thu Dec 10 2026, log 1·10·20, plan 2·10·20, log 3·10·20, 2 more lines"
+				"squats, Thu Dec 10 2026, today, log 1·10·20, plan 2·10·20, log 3·10·20, 2 more lines"
 			);
 		}
 	);
@@ -302,6 +302,18 @@ describe("Tracker cells: text", () => {
 		expect(hasSign(ROW.yoga)).toBe(true);
 		expect(hasSign(ROW.squats)).toBe(false);
 		expect(hasSign(ROW.plain)).toBe(false);
+	});
+
+	it("T-10, #423: a cell's name says that a tail shades it, and that its day is today", async () => {
+		const { container } = await setupTracker([
+			[PAST, SQUATS.id, { level: entryLevel({ intensity: 3, recovery: 2, done: true }) }],
+			[NOW, STRETCH.id, { level: entryLevel({ intensity: 2, recovery: 1, done: false }) }],
+		]);
+		const nameOf = (date, row) => cellButton(container, date, row).textContent;
+		expect(nameOf(NOW, ROW.squats)).toMatch(/2026, today, empty, recovering$/);
+		expect(nameOf(FUTURE, ROW.squats)).toMatch(/2026, empty, recovering$/);
+		expect(nameOf(FUTURE, ROW.stretch)).toMatch(/2026, empty, planned recovery$/);
+		expect(nameOf(PAST, ROW.yoga)).toMatch(/2026, empty$/);
 	});
 
 	it("T-8: an entry with no lines shows no text", async () => {
@@ -320,7 +332,7 @@ describe("Tracker cells: text", () => {
 		expect(attrOf(empty, "data-level")).toBe("done"); // the entry is there
 		expect(lines(empty)).toHaveLength(0);
 		expect(cellButton(container, NOW, ROW.yoga)).toHaveAccessibleName(
-			"yoga, Thu Dec 10 2026, done level, intensity 1, note"
+			"yoga, Thu Dec 10 2026, today, done level, intensity 1, note"
 		);
 		// ... and a cell with a line does show text
 		expect(lines(cellWrapper(container, NOW, ROW.squats))).toHaveLength(1);

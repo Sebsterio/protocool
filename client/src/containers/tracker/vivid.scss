@@ -360,6 +360,17 @@
 		);
 	}
 
+	// The lines' border would hide the tail's (pill.scss)
+	@media (forced-colors: active) {
+		.pill--recovery[data-lines] {
+			border-bottom: 3px solid;
+		}
+
+		.pill--recovery-planned[data-lines] {
+			border-bottom-style: dashed;
+		}
+	}
+
 	// Hovered, it grows over the gaps
 	@media (hover: hover) {
 		.pill--recovery[data-lines]:hover::before {

@@ -339,3 +339,49 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	await protocols.preview().saveButton.waitFor();
 	expect(await violatedRules(page, "protocol-preview")).toEqual([]);
 });
+
+test("#423: in forced colours a done level, a tail, the selected cell and today still show", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active" });
+	const account = new AccountPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await days.open("chest", 0);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.expectTail("chest", 1, "done");
+	await days.open("chest", 2); // a tail on a cell with lines
+	await modal.addPlan();
+	await modal.close();
+
+	for (const trackerSkin of ["vivid", "classic"]) {
+		await new Appearance(page).changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
+		await days.press("core", 0);
+		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
+		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 2], selected: ["core", 0] });
+		await days.press("core", 0);
+	}
+});
+
+test("A-28, #423: a page opened from the navigation has its title read out, the first one doesn't", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const app = new App(page);
+	await account.goto();
+	await app.expectAnnounced("");
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await app.goTo("Statistics");
+	await app.expectAnnounced("Statistics");
+	await app.goTo("Tracker");
+	await app.expectAnnounced("Tracker");
+	await app.goTo("Account");
+	await account.openRegisterForm();
+	await app.expectAnnounced("Create account"); // the title changes on the same page
+	await app.expectAnnounced(""); // it doesn't stay for a user who reads through the page
+});

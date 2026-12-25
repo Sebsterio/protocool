@@ -65,6 +65,7 @@ const Day = ({
 					<Pill
 						key={target.id}
 						date={date}
+						isToday={isToday}
 						target={target}
 						entry={entry}
 						pressCell={pressCell}

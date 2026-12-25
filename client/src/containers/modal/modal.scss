@@ -30,6 +30,12 @@
 			overflow: hidden auto;
 		}
 
+		// As in menu.scss
+		@media (max-height: 22rem) and (max-width: 30rem) {
+			overflow: hidden auto;
+			overflow-anchor: none; // `holdPlace` does it
+		}
+
 		@include min-width("xs") {
 			max-width: 21.5rem;
 			padding: $spacing-l $spacing-m;

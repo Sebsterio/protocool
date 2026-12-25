@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 
 import { errorMessage, useAlert, useCommit } from "./alert";
+import type { Commit } from "./alert";
 
 /** A tracker cell: what it is, never what it seemed to hold when it was drawn (ADR 0034). */
 export interface CellRef {
@@ -103,6 +104,11 @@ interface ModalState {
 interface ModalValue extends ModalState {
 	/** Undo is writing: the toast stays, blocked, until that has committed (M-17). */
 	isUndoing: boolean;
+	/**
+	 * The writes of the Tracker's quick bar and presses. They are here because the toast's Undo is blocked while one runs:
+	 * the toast is about to be replaced, and the user means the later change (#422).
+	 */
+	quickWrite: Commit;
 	openModal: (menu: PageMenu) => void;
 	/**
 	 * Reads the cell, then opens the Entry modal on it, or hands it to `onRead`; ignored once the modal is open. A failed
@@ -162,6 +168,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const opening = openingOf(state.view);
 	const { showAlert } = useAlert();
 	const { isPending: isUndoing, commit: commitUndo } = useCommit();
+	const quickWrite = useCommit();
 
 	// Reads the clicked cell. Only the read of the current `opening` counts: another click replaces it, and whatever opens
 	// or closes the modal clears it, so a late result does nothing. The updaters check it too, for a result that arrives between such a
@@ -247,6 +254,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			// Already while the cell is read: an Undo there would make the result stale. A failed read brings the toast back.
 			toast: opening ? toastAfterOpening(state.toast, opening) : state.toast,
 			isUndoing,
+			quickWrite,
 			openModal,
 			openCell,
 			cancelOpening,
@@ -262,6 +270,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			state,
 			opening,
 			isUndoing,
+			quickWrite,
 			openModal,
 			openCell,
 			cancelOpening,

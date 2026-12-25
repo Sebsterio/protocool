@@ -1,4 +1,3 @@
-import { useCommit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
 import { useAppearance } from "@/data/appearance";
@@ -30,9 +29,8 @@ const TrackerPageContainer = () => {
 		[trackerScale, cellHeight, trackerSkin, isWide]
 	);
 	const selectedLines = useSelectedLines(sizes);
-	const { cancelOpening, isUndoing } = useModal();
-	// The quick bar's writes. While one runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
-	const quickWrite = useCommit();
+	// While a quick write runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
+	const { cancelOpening, isUndoing, quickWrite } = useModal();
 	const {
 		selected,
 		isSelected,

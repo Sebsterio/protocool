@@ -20,6 +20,13 @@
 	scroll-padding-bottom: calc(4.5rem + var(--quick-bar-height));
 	background: inherit;
 
+	// A phone on its side: the room for the sync status is needed for the selected cell (T-16)
+	@media (max-height: 30rem) {
+		body:has(.quick-bar, .pill--selected) & {
+			scroll-padding-bottom: calc(var(--quick-bar-height) + #{$spacing-xxs});
+		}
+	}
+
 	// The quick bar has just gone: the second tap of a double tap on Duplicate must not pick the cell that was under it.
 	// As long as `quick-bar-open` in quick-bar.scss
 	&--picking {

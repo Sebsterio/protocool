@@ -115,6 +115,25 @@
 		}
 	}
 
+	// Forced colours drop the fills and shadows above. A planned level keeps its dashed border
+	@media (forced-colors: active) {
+		&--done {
+			border: 2px solid;
+		}
+
+		&--recovery {
+			border-bottom: 3px solid;
+		}
+
+		&--recovery-planned {
+			border-bottom-style: dashed;
+		}
+
+		&--selected {
+			outline: 3px solid Highlight;
+		}
+	}
+
 	// ---------------- Exercise ---------------
 
 	&__exercise {

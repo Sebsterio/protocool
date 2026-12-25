@@ -44,6 +44,11 @@ const button = (name) => within(bar()).getByRole("button", { name });
 /** Its name depends on the day (Q-9). */
 const INPUT = /^(Log|Plan|Log\/Plan)$/;
 const isDisabled = (name) => button(name).getAttribute("aria-disabled") === "true";
+/** Done takes no press until the cell's entry has been read. */
+const pressDone = async (user) => {
+	await waitFor(() => expect(isDisabled("Done")).toBe(false));
+	await user.click(button("Done"));
+};
 const select = async (user, container, offset, row) => {
 	await user.click(cellButton(container, offset, row));
 	await settleIo();
@@ -478,6 +483,30 @@ describe("The quick bar", () => {
 		await user.click(button(INPUT));
 		await user.click(button("OK"));
 		await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+	});
+
+	it("Q-11, #422: Undo of another cell's toast waits for a quick action that is being stored", async () => {
+		const { container, user } = await setup([
+			[NOW, SQUATS.id, { details: [PLAN] }],
+			[NOW, STRETCH.id, { details: [line({ "m-mins": 5 }, false)] }],
+		]);
+		await pressDone(user);
+		await screen.findByRole("button", { name: "Undo" });
+		await select(user, container, NOW, ROW.stretch);
+		await waitFor(() => expect(isDisabled("Done")).toBe(false));
+
+		const release = await holdWrites();
+		await user.click(button("Done"));
+		expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+		await user.keyboard("{Control>}z{/Control}");
+		await release();
+
+		// The second action's toast, whose Undo takes back that action only
+		await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("stretch"));
+		await waitFor(() => expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled());
+		await user.keyboard("{Control>}z{/Control}");
+		await waitFor(async () => expect((await stored(NOW, STRETCH.id)).details[0].done).toBe(false));
+		expect((await stored(NOW, SQUATS.id)).details[0].done).toBe(true);
 	});
 
 	it("ADR 0034: a failed write shows the alert and keeps the line", async () => {

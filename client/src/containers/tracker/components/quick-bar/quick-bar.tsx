@@ -18,6 +18,7 @@ import { scrollDistance } from "@/utils/tracker-cell";
 
 import { hasPlans } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
+import { useRevealAboveBar } from "../../use-reveal-selected";
 import type { QuickView } from "../../use-selection";
 import { cellContent } from "../pill/pill.utils";
 
@@ -222,6 +223,7 @@ const QuickBar = ({
 	// Another view replaces the control that was pressed. The focus goes to the first one of the new view, and back to the
 	// action that opened it. Not before a write has ended, because the controls are blocked until then
 	const root = useRef<HTMLElement>(null);
+	useRevealAboveBar(root);
 	const lastView = useRef<QuickView>("actions");
 	const lastCell = useRef(cellName);
 	const toFocus = useRef<string | null>(null);
