@@ -60,10 +60,10 @@ const dropPressesIn = (area: DOMRect) => {
 		e.preventDefault();
 		e.stopPropagation();
 	};
-	for (const type of ["mousedown", "click"] as const) {
-		window.addEventListener(type, drop, true);
-		setTimeout(() => window.removeEventListener(type, drop, true), DOUBLE_PRESS_MS);
-	}
+	const over = new AbortController();
+	for (const type of ["mousedown", "click"] as const)
+		window.addEventListener(type, drop, { capture: true, signal: over.signal });
+	setTimeout(() => over.abort(), DOUBLE_PRESS_MS);
 };
 
 /** Matches nothing in the bar. */
