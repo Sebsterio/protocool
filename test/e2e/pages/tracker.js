@@ -361,8 +361,34 @@ export class TrackerPage {
 				pill: size(".pill--selected"),
 				header: size(".tracker-target--selected"),
 				date: size(".tracker-column--selected .tracker-column__head"),
+				icon: size(".tracker-target--selected .tracker-target__icon"),
 			};
 		});
+	}
+
+	/** The selected row's header holds its icon and its whole name, clear of its edges (T-17). */
+	async expectHeaderFits() {
+		const gaps = await this.table.evaluate(async (table) => {
+			const header = table.querySelector(".tracker-target--selected");
+			const moves = header.getAnimations({ subtree: true });
+			await Promise.all(moves.map((animation) => animation.finished));
+			const outer = header.getBoundingClientRect();
+			const [icon, name] = ["icon", "name"].map((part) =>
+				header.querySelector(".tracker-target__" + part).getBoundingClientRect()
+			);
+			return {
+				top: icon.top - outer.top,
+				left: icon.left - outer.left,
+				between: name.top - icon.bottom,
+				bottom: outer.bottom - name.bottom,
+				name: name.height,
+			};
+		});
+		expect(gaps.top).toBeGreaterThanOrEqual(1);
+		expect(gaps.left).toBeGreaterThanOrEqual(1);
+		expect(gaps.between).toBeGreaterThanOrEqual(-0.5);
+		expect(gaps.bottom).toBeGreaterThanOrEqual(1);
+		expect(gaps.name).toBeGreaterThan(8);
 	}
 
 	async expectSelectedInView() {

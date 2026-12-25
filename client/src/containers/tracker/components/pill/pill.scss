@@ -94,12 +94,12 @@
 		position: absolute;
 		left: 50%;
 		translate: -50%;
-		top: calc((1 - var(--selected-growth)) / 2 * 100%);
+		top: calc((1 - var(--selected-height)) / 2 * 100%);
 		width: max-content;
-		min-width: calc(var(--selected-growth) * var(--cell-width));
+		min-width: calc(var(--selected-width) * var(--cell-width));
 		max-width: var(--selected-max-width);
 		height: auto;
-		min-height: calc(var(--selected-growth) * var(--cell-height));
+		min-height: calc(var(--selected-height) * var(--cell-height));
 		box-shadow:
 			0 0 0 2px var(--color-accent),
 			0 4px 14px 2px var(--color-cell-hover-shadow);

@@ -128,6 +128,11 @@
 		border-style: dashed;
 	}
 
+	// Its border is part of the height, or three lines would grow the pill (T-16)
+	.pill--selected[data-lines] .pill__details {
+		padding-block: calc(9px * var(--tracker-scale) - 1px);
+	}
+
 	.pill--done {
 		background: var(--color-vivid-done);
 		color: var(--color-on-vivid-done);
@@ -297,8 +302,8 @@
 	}
 
 	// The gradient runs across all the days, each as wide as a cell. Each day draws its part, from this far into the day
-	@mixin tail($from) {
-		background: linear-gradient(to right, var(--color-vivid-tail), var(--color-background))
+	@mixin tail($from, $end: var(--color-background)) {
+		background: linear-gradient(to right, var(--color-vivid-tail), $end)
 			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$lead} - #{$from}) 0 /
 			calc(var(--background-width-multiplier) * var(--cell-width) + #{$lead}) 100% no-repeat
 			border-box;
@@ -316,6 +321,19 @@
 		inset-block: calc(50% - 1px);
 		background: linear-gradient(to right, var(--color-on-vivid-planned) 55%, transparent 55%) 0 0 /
 			calc(11px * var(--tracker-scale)) 100% round;
+	}
+
+	// While the user picks a day, every empty cell shows a tile (T-23), with its tail on it
+	.pill--picking:not([data-level], [data-lines], .pill--disabled) {
+		background: var(--color-accent-soft);
+
+		&.pill--recovery-done {
+			@include tail(calc($gap / 2), var(--color-accent-soft));
+
+			&::before {
+				content: none;
+			}
+		}
 	}
 
 	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill

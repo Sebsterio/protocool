@@ -28,8 +28,19 @@ export function useSelection(isBusy: boolean) {
 		latestView.current = next;
 		setView(next);
 	}, []);
+	// A write or a toast's Undo can end after the user left the Tracker, and must not touch the next one
+	const isGone = useRef(false);
+	useEffect(() => {
+		isGone.current = false;
+		return () => {
+			isGone.current = true;
+			latest.current = null;
+		};
+	}, []);
+
 	const select = useCallback(
 		(cell: CellRef | null) => {
+			if (isGone.current) return;
 			// The last press's cell may still be being read, and would open over the new selection
 			cancelOpening();
 			latest.current = cell;
