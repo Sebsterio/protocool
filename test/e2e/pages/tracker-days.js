@@ -69,6 +69,15 @@ export class TrackerDays {
 		await modal.expectPicking(false);
 	}
 
+	/** What forced colours leave of a done level, a tail, the selected cell and today's date: lines. Each is [target, offset]. */
+	async expectOutlines({ done, tail, selected }) {
+		await expect(this.cell(...done)).toHaveCSS("border-top-style", "solid");
+		await expect(this.cell(...tail)).toHaveCSS("border-bottom-style", "solid");
+		await expect(this.cell(...selected)).toHaveCSS("outline-style", "solid");
+		const date = this.today.locator(".tracker-column__head-item").last();
+		await expect(date).toHaveCSS("border-top-style", "solid");
+	}
+
 	/** How the cell is drawn, once nothing moves: a hovered one differs. */
 	async look(target, offset) {
 		return this.cell(target, offset).evaluate(async (cell) => {

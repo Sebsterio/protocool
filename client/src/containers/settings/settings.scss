@@ -33,6 +33,7 @@
 		var(--color-done) 50% 75%,
 		var(--color-planned) 75% 100%
 	);
+	forced-color-adjust: none; // it shows the theme's own colours
 }
 
 .settings-size {

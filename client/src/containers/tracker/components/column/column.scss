@@ -74,6 +74,14 @@ $gap: 4px; // $spacing-xxs;
 		color: var(--color-text-strong);
 	}
 
+	// The mark for today is a fill or a colour, which forced colours drop
+	@media (forced-colors: active) {
+		&--today &__head-item:last-child {
+			border: 2px solid;
+			border-radius: $radius-1;
+		}
+	}
+
 	// --- The selected cell's Col (T-17) ---
 
 	&--selected &__head {

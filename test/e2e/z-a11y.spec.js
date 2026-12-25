@@ -339,3 +339,26 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	await protocols.preview().saveButton.waitFor();
 	expect(await violatedRules(page, "protocol-preview")).toEqual([]);
 });
+
+test("#423: in forced colours a done level, a tail, the selected cell and today still show", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active" });
+	const account = new AccountPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new TrackerPage(page).expectVisible();
+	await days.open("chest", 0);
+	await modal.tapLevel("Hard");
+	await modal.expectClosed();
+	await days.expectTail("chest", 1, "done");
+
+	for (const trackerSkin of ["vivid", "classic"]) {
+		await new Appearance(page).changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
+		await days.press("core", 0);
+		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
+		await days.press("core", 0);
+	}
+});

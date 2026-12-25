@@ -187,6 +187,10 @@ $small-text: 0.8125rem;
 			color: var(--color-accent);
 			border-color: var(--color-accent);
 			background: var(--color-accent-soft);
+
+			@media (forced-colors: active) {
+				border: 3px solid Highlight;
+			}
 		}
 	}
 }

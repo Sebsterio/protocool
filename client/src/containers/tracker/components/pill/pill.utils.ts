@@ -37,8 +37,20 @@ export function cellContent(target: Target, entry?: EntryData) {
 	return parts.join(", ");
 }
 
-export const cellName = (target: Target, date: string, entry?: EntryData) =>
-	[target.name, fromLocalDate(date).toDateString(), cellContent(target, entry)].join(", ");
+/** The cell's name: its target and day, and what it shows (T-10), the recovery tail and today's mark included. */
+export const cellName = (
+	target: Target,
+	date: string,
+	entry?: EntryData,
+	{ isToday, tail }: { isToday?: boolean; tail?: RecoveryLevel | null } = {}
+) =>
+	[
+		target.name,
+		fromLocalDate(date).toDateString(),
+		...(isToday ? ["today"] : []),
+		cellContent(target, entry),
+		...(tail ? [tail.done ? "recovering" : "planned recovery"] : []),
+	].join(", ");
 
 /** Whether every line of an entry is done, those there is no room for included. */
 export const linesStateOf = (entry: EntryData) =>

@@ -25,6 +25,7 @@ import "./pill.scss";
 export interface PillProps {
 	/** Local date, `YYYY-MM-DD`. */
 	date: string;
+	isToday: boolean;
 	target: Target;
 	/** The entry to draw. None means none was loaded for this cell, not that the cell is empty. */
 	entry?: EntryData;
@@ -50,6 +51,7 @@ export interface PillProps {
 // planned while any of its lines isn't done, also a hidden one (T-23). Everything is drawn from the entry's own snapshot, never from the protocol (M-21).
 const Pill = ({
 	date,
+	isToday,
 	target,
 	entry,
 	recoveryLevel,
@@ -111,7 +113,7 @@ const Pill = ({
 			data-lines={linesState}
 			data-tail={tail ? (tail.done ? "done" : "planned") : undefined}
 		>
-			<span className="sr-only">{cellName(target, date, entry)}</span>
+			<span className="sr-only">{cellName(target, date, entry, { isToday, tail })}</span>
 
 			{/* Intensity marker */}
 			{level && (
