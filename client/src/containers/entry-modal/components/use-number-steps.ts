@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { isKeyboardOpen } from "@/utils/on-screen-keyboard";
+
 import { holdPlace, releasePlace } from "./keep-in-place";
 
 /** The attribute that marks a number box, with its id (`Input` renders it from `data`). */
@@ -37,7 +39,8 @@ const hold = (box: HTMLInputElement) => {
  * and the row, `box(id)` on each box.
  *
  * Only a tap's own focus reliably opens the on-screen keyboard on an iPhone: Safari can ignore the focus that a script
- * gives. So the first tap leaves the box itself without the focus, and the second one is left to the browser.
+ * gives. So the first tap leaves the box itself without the focus, and the second one is left to the browser. So is the
+ * first one while the keyboard is open for another field.
  */
 export function useNumberSteps() {
 	const [activeId, setActiveId] = useState<string | null>(null);
@@ -117,6 +120,12 @@ export function useNumberSteps() {
 				// Not at the pointerdown: for a finger beside the box, the browser can still send the mouse's events to it
 				press.current.isFirst = boxOf(document.activeElement) !== box;
 				if (!press.current.isFirst) return;
+				if (isKeyboardOpen()) {
+					press.current.isFirst = false;
+					// A label takes the focus from the last field at once, but gives it to its box only at the click
+					if (!isBox(e.target)) e.preventDefault();
+					return; // the browser moves the focus, and the keyboard stays
+				}
 				e.preventDefault(); // the browser would focus the box, and open the keyboard
 				hold(box);
 			},

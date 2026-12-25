@@ -220,8 +220,9 @@ Details:
 - **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. A second tap
   on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it. The number
   boxes of a new line in the quick bar (Q-9) work in the same way. (user, 2026-12-24) The Custom level's inputs have
-  arrows beside them instead (M-15) (user, 2026-12-25). *(everything below is derived)* One row serves all boxes and is
-  for the one tapped last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above
+  arrows beside them instead (M-15). While the on-screen keyboard is open, a tap on another input keeps it open (user,
+  2026-12-25). *(everything below is derived)* On another number box, that one tap shows the box's row and types in it.
+  One row serves all boxes and is for the one tapped last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above
   the inputs, and the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row.
   The buttons stop at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box (M-30).
   A physical keyboard types in the box at once, and with a mouse one click is enough to type. Each button's name says
