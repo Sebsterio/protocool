@@ -66,7 +66,11 @@ export const startGuest = (device: Device, database: AppDatabase = db): Promise<
 	});
 
 /** Removes the keys the old redux-persist store left in localStorage (ADR 0013: no data migration). */
-export function removeLegacyStorage(storage: Pick<Storage, "removeItem"> = localStorage): void {
-	storage.removeItem("persist:root");
-	storage.removeItem("persist:programs");
+export function removeLegacyStorage(): void {
+	try {
+		localStorage.removeItem("persist:root");
+		localStorage.removeItem("persist:programs");
+	} catch {
+		// The browser stores nothing for this site, so there is nothing to remove. The start says so (`isStorageBlocked`)
+	}
 }

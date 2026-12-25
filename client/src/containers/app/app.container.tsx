@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { preloadPages } from "@/containers/pages";
 
 import App from "./app";
+import StorageBlocked from "./storage-blocked";
 
 // Startup: drop what the old (Redux) app left in localStorage, make sure there is a protocol, start the sync service,
 // which stays idle until the user is signed in, and load the other pages. What the user sees starts over when the
@@ -31,7 +32,7 @@ const AppContainer = () => {
 	}, [isLoading]);
 
 	return (
-		<DeviceBoundary>
+		<DeviceBoundary blocked={<StorageBlocked />}>
 			<ModalProvider>
 				<App />
 			</ModalProvider>

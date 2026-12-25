@@ -59,6 +59,15 @@ export interface SeenDevice {
 	owner: string | null;
 }
 
+/**
+ * Whether a read failed because the browser lets this site store nothing: Lockdown Mode, or blocked site data. Dexie
+ * keeps the browser's own error in `inner`.
+ */
+export const isStorageBlocked = (error: unknown): boolean =>
+	typeof indexedDB === "undefined" ||
+	(error instanceof Error &&
+		(error.name === "SecurityError" || ("inner" in error && isStorageBlocked(error.inner))));
+
 /** How long `watchDevice` waits before it reads again after a failure. */
 export const WATCH_RETRY_MS = 2000;
 
@@ -71,6 +80,11 @@ export function watchDevice(
 	onError: (error: unknown) => void,
 	database: AppDatabase = db
 ): () => void {
+	// A live query then neither gives a value nor fails
+	if (typeof indexedDB === "undefined") {
+		onError(new Error("This browser has no IndexedDB"));
+		return () => {};
+	}
 	let stop = () => {};
 	const start = () => {
 		// The failure is a value here: a live query says nothing about a database that couldn't be opened, and after any

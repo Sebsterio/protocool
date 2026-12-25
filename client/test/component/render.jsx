@@ -54,7 +54,7 @@ const wrap = (url, children, loaded, { bare = false, Startup = () => null } = {}
 				<AuthProvider>
 					<MemoryRouter useTransitions={false} initialEntries={Array.isArray(url) ? url : [url]}>
 						<Startup />
-						<DeviceBoundary>
+						<DeviceBoundary blocked={null}>
 							<ModalProvider>
 								{!bare && <Alert />}
 								{children}

@@ -348,4 +348,12 @@ describe("removeLegacyStorage", () => {
 	it("works when the keys are not there", () => {
 		expect(() => removeLegacyStorage()).not.toThrow();
 	});
+
+	it("A-4: works when the browser refuses its storage", () => {
+		const storage = vi.spyOn(globalThis, "localStorage", "get").mockImplementation(() => {
+			throw new DOMException("Access is denied", "SecurityError");
+		});
+		expect(() => removeLegacyStorage()).not.toThrow();
+		storage.mockRestore();
+	});
 });

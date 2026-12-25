@@ -18,6 +18,16 @@
 	<body>
 		<noscript>You need to enable JavaScript to run this app.</noscript>
 		<div id="root"></div>
+		<!-- Shows when the app has put nothing in #root for a while: its code didn't load, the browser is too old, or the
+		database doesn't answer (A-4). style/global/_start-problem.scss waits and hides it. -->
+		<div class="start-problem start-problem--late" role="alert">
+			<h1>Protocool hasn't started yet</h1>
+			<p>On a slow connection, give it a moment. Otherwise, close Protocool's other tabs and try again.</p>
+			<p>
+				It needs a browser from 2023 or later (iOS 16.4 on an iPhone) that may store data on this device.
+			</p>
+			<a href="/">Try again</a>
+		</div>
 		<script type="module" src="/src/index.tsx"></script>
 	</body>
 </html>
