@@ -214,6 +214,7 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 			today: 2,
 			initial: 2,
 			done: true,
+			afterLevel: true,
 		});
 	});
 
@@ -230,6 +231,7 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 			today: 2,
 			initial: 2,
 			done: true,
+			afterLevel: true,
 		});
 	});
 
@@ -237,7 +239,12 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 		const custom = entryOf(DAY, TARGET_X, { level: { intensity: 7, recovery: 4, done: false } });
 		await saveEntry(DAY, TARGET_X, custom, db);
 		expect(await getEntry(DAY, TARGET_X, db)).toEqual(custom);
-		expect(getRecoveryLevel(NEXT_DAY, [custom], 14)).toEqual({ today: 4, initial: 4, done: false });
+		expect(getRecoveryLevel(NEXT_DAY, [custom], 14)).toEqual({
+			today: 4,
+			initial: 4,
+			done: false,
+			afterLevel: true,
+		});
 	});
 
 	it("M-21: a line keeps the values of a removed metric", async () => {
@@ -274,38 +281,51 @@ describe("T-7 and T-9: the recovery tail", () => {
 	const tail = (entries: EntryData[]) => getRecoveryLevel(TODAY, entries, 14);
 
 	it("T-7: a level's recovery of N days leaves N - i + 1 days i back", () => {
-		expect(tail([cast(1, 3, true)])).toEqual({ today: 3, initial: 3, done: true });
-		expect(tail([cast(2, 3, false)])).toEqual({ today: 2, initial: 3, done: false });
-		expect(tail([cast(3, 3, true)])).toEqual({ today: 1, initial: 3, done: true });
+		expect(tail([cast(1, 3, true)])).toMatchObject({ today: 3, initial: 3, done: true });
+		expect(tail([cast(2, 3, false)])).toMatchObject({ today: 2, initial: 3, done: false });
+		expect(tail([cast(3, 3, true)])).toMatchObject({ today: 1, initial: 3, done: true });
 		expect(tail([cast(4, 3, true)])).toBeNull();
+	});
+
+	it("T-7: says whether the day before has a level, at whose pill the tail starts or goes on", () => {
+		expect(tail([cast(1, 3, true)])?.afterLevel).toBe(true);
+		expect(tail([cast(2, 3, true)])?.afterLevel).toBe(false);
+		expect(tail([cast(2, 3, true), cast(1, 3, true, { level: null })])?.afterLevel).toBe(false);
+		// The day before has no recovery itself: the older tail goes on after its pill
+		expect(tail([cast(2, 3, true), cast(1, 0, true)])).toEqual({
+			today: 2,
+			initial: 3,
+			done: true,
+			afterLevel: true,
+		});
 	});
 
 	it("T-9: a done tail beats a planned one, even with less recovery left", () => {
 		const planned = cast(1, 10, false); // 10 days left, planned
 		const done = cast(3, 4, true); // 2 days left, done
-		expect(tail([planned, done])).toEqual({ today: 2, initial: 4, done: true });
-		expect(tail([done, planned])).toEqual({ today: 2, initial: 4, done: true });
+		expect(tail([planned, done])).toMatchObject({ today: 2, initial: 4, done: true });
+		expect(tail([done, planned])).toMatchObject({ today: 2, initial: 4, done: true });
 	});
 
 	it("T-9: between tails in the same state, the most recovery left wins", () => {
 		const near = cast(1, 3, true); // 3 days left
 		const far = cast(2, 6, true); // 5 days left
-		expect(tail([near, far])).toEqual({ today: 5, initial: 6, done: true });
+		expect(tail([near, far])).toMatchObject({ today: 5, initial: 6, done: true });
 		const nearPlanned = cast(1, 3, false);
 		const farPlanned = cast(2, 6, false);
-		expect(tail([nearPlanned, farPlanned])).toEqual({ today: 5, initial: 6, done: false });
+		expect(tail([nearPlanned, farPlanned])).toMatchObject({ today: 5, initial: 6, done: false });
 	});
 
 	it("T-9: a tail with no recovery left doesn't beat one that has some", () => {
 		const spent = cast(3, 2, true); // 0 days left
 		const planned = cast(1, 1, false); // 1 day left
-		expect(tail([spent, planned])).toEqual({ today: 1, initial: 1, done: false });
+		expect(tail([spent, planned])).toMatchObject({ today: 1, initial: 1, done: false });
 	});
 
 	it("T-9: a cell with its own level shows no tail", () => {
 		const earlier = cast(2, 6, true); // would leave 5 days
 		// The control: without an entry on the day, the earlier one casts its tail
-		expect(tail([earlier])).toEqual({ today: 5, initial: 6, done: true });
+		expect(tail([earlier])).toMatchObject({ today: 5, initial: 6, done: true });
 		const own = entryOf(TODAY, TARGET_X, {
 			details: [],
 			level: { intensity: 1, recovery: 0, done: false },
@@ -321,15 +341,19 @@ describe("T-7 and T-9: the recovery tail", () => {
 	it("T-9: an entry on the day without a level doesn't hide a tail", () => {
 		const earlier = cast(2, 6, true);
 		const noLevel = entryOf(TODAY, TARGET_X, { details: [line()], level: null });
-		expect(tail([earlier, noLevel])).toEqual({ today: 5, initial: 6, done: true });
+		expect(tail([earlier, noLevel])).toMatchObject({ today: 5, initial: 6, done: true });
 	});
 
 	it("T-7: an entry with level null casts no tail", () => {
 		const plain = (n: number) => entryOf(back(n), TARGET_X, { details: [line()], level: null });
 		const casting = cast(3, 4, false); // 2 days left, planned
-		expect(tail([casting])).toEqual({ today: 2, initial: 4, done: false });
+		expect(tail([casting])).toMatchObject({ today: 2, initial: 4, done: false });
 		expect(tail([plain(1), plain(2)])).toBeNull();
-		expect(tail([plain(1), casting, plain(2)])).toEqual({ today: 2, initial: 4, done: false });
+		expect(tail([plain(1), casting, plain(2)])).toMatchObject({
+			today: 2,
+			initial: 4,
+			done: false,
+		});
 	});
 });
 

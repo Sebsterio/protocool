@@ -139,7 +139,7 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
-		expect(container.querySelector('[data-line="log"]')).toHaveTextContent("3-10-20");
+		expect(container.querySelector('[data-line="log"]')).toHaveTextContent("3·10·20");
 	});
 
 	it("T-7: shows the recovery an entry leaves on the following days", async () => {

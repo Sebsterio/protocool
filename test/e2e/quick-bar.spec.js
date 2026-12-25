@@ -28,7 +28,7 @@ for (const viewport of [
 		await days.press("chest", 0);
 		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 		await tracker.pressQuick(tracker.quickButton("OK"));
-		await days.expectLines("chest", 0, [["plan", "1-10-20"]]);
+		await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
 
 		const { bar, sync } = await tracker.bottomBoxes();
 		expect(bar.bottom).toBeCloseTo(viewport.height, 0);
@@ -37,7 +37,7 @@ for (const viewport of [
 		expect(sync.bottom).toBeLessThan(bar.top);
 
 		await tracker.pressQuick(tracker.quickButton("Done"));
-		await days.expectLines("chest", 0, [["log", "1-10-20"]]);
+		await days.expectLines("chest", 0, [["log", "1·10·20"]]);
 		await expect(tracker.undoButton).toBeVisible();
 		const { toast } = await tracker.bottomBoxes();
 		expect(toast.bottom).toBeLessThan(bar.top);
@@ -47,7 +47,7 @@ for (const viewport of [
 		expect(toast.bottom).toBeGreaterThanOrEqual(sync.bottom);
 
 		await tracker.undoButton.click();
-		await days.expectLines("chest", 0, [["plan", "1-10-20"]]);
+		await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
 		await tracker.expectSelected("chest");
 	});
 }
@@ -98,7 +98,7 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await tracker.tabTo(tracker.quickInput("reps"));
 	await page.keyboard.type("12");
 	await page.keyboard.press("Enter");
-	await days.expectLines("arms", 0, [["plan", "1-12-20"]]);
+	await days.expectLines("arms", 0, [["plan", "1·12·20"]]);
 	await expect(tracker.quickButton("Log/Plan")).toBeFocused();
 
 	// Escape leaves the new line first, and then the selection

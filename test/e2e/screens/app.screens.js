@@ -214,8 +214,8 @@ test.describe("Guest", () => {
 			await modal.expectClosed();
 			await modal.dismiss();
 			await days.expectLines(target, 0, [
-				["log", "3-10-20"],
-				["plan", "1-10-20"],
+				["log", "3·10·20"],
+				["plan", "1·10·20"],
 			]);
 			await days.expectLevel(target, 0, null);
 			await days.expectTail(target, 0, tail);

@@ -16,10 +16,10 @@ const levels = (name: string, recoveries: [number, number, number]): Target["lev
 		recovery: recoveries[i] ?? 0,
 	}));
 
-const strengthTarget = (name: string, description?: string): Target => ({
+const strengthTarget = (name: string, description: string): Target => ({
 	id: `standard-${name}`,
 	name,
-	...(description ? { description } : {}),
+	description,
 	icon: name,
 	levels: levels(name, [0, 1, 2]),
 	metrics: [
@@ -31,11 +31,15 @@ const strengthTarget = (name: string, description?: string): Target => ({
 
 export const starterProtocol: ProtocolData = {
 	name: "Standard protocol",
-	description: "Some description bla bla bla...",
+	description:
+		"A simple start for the whole body. Each time you train a target, choose how hard it was: Light, Medium or Hard. " +
+		"The Tracker then shows how long that target may need to recover. Change the targets, levels and metrics to fit " +
+		"your own training.",
 	targets: [
 		{
 			id: "standard-cardio",
 			name: "cardio",
+			description: "Running, cycling, rowing or brisk walking.",
 			icon: "cardio",
 			levels: levels("cardio", [0, 0, 1]),
 			metrics: [
@@ -43,13 +47,13 @@ export const starterProtocol: ProtocolData = {
 				{ id: "cardio-km", label: "km", type: "number", default: 2 },
 			],
 		},
-		strengthTarget("arms", "Exercise description here..."),
-		strengthTarget("chest", "Exercise description here..."),
-		strengthTarget("core"),
-		strengthTarget("back"),
-		strengthTarget("glutes"),
-		strengthTarget("quads"),
-		strengthTarget("calves"),
+		strengthTarget("arms", "Biceps curls, triceps extensions, dips."),
+		strengthTarget("chest", "Push-ups, bench press, chest flyes."),
+		strengthTarget("core", "Planks, crunches, leg raises."),
+		strengthTarget("back", "Rows, pull-ups, lat pulldowns."),
+		strengthTarget("glutes", "Hip thrusts, glute bridges, lunges."),
+		strengthTarget("quads", "Squats, leg press, step-ups."),
+		strengthTarget("calves", "Standing and seated calf raises."),
 	],
 	sources: [],
 };
