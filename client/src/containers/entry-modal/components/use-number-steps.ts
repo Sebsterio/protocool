@@ -16,6 +16,8 @@ const isBox = (element: unknown): element is HTMLInputElement =>
  */
 export function useNumberSteps() {
 	const [active, setActive] = useState<{ id: string; hasKeyboard: boolean } | null>(null);
+	/** How often each box has opened the keyboard: a new number makes a new element. */
+	const [openings, setOpenings] = useState<Record<string, number>>({});
 	/**
 	 * The press under way: whether its box had the focus before, and whether a finger or a pen makes it. Null for a click
 	 * that no pointer made, such as a screen reader's.
@@ -86,6 +88,7 @@ export function useNumberSteps() {
 			data: mark(id),
 			// "none" keeps the on-screen keyboard away until the second tap. A physical keyboard types in the box anyway
 			inputMode: active?.id === id && active.hasKeyboard ? ("numeric" as const) : ("none" as const),
+			elementKey: openings[id] ?? 0,
 		}),
 		group: {
 			onPointerDown: (e: PointerEvent) => {
@@ -109,17 +112,26 @@ export function useNumberSteps() {
 					(isBox(relatedTarget) || !!relatedTarget.closest(".number-steps"));
 				if (!isKept) leave();
 			},
-			onClick: ({ target }: MouseEvent) => {
+			onClick: ({ target, currentTarget }: MouseEvent) => {
 				const { isSecond, isTouch } = press.current ?? { isSecond: true, isTouch: true };
 				// A label's own click comes before the one it makes on its box, which is of the same press
 				if (!(target instanceof Element && target.closest("label"))) press.current = null;
 				if (!isBox(target)) return;
 				if (!isSecond || !isTouch || active?.hasKeyboard) return;
-				// The browser looks at the mode only as the box gets the focus, and opens the keyboard only during a tap
-				flushSync(() => setActive({ id: target.dataset[MARK] ?? "", hasKeyboard: true }));
+				const id = target.dataset[MARK] ?? "";
+				const { selectionStart, selectionEnd } = target;
 				isRefocusing.current = true;
-				target.blur();
-				target.focus();
+				// The browser opens the keyboard only during a tap, as an element gets the focus. Safari on iOS ignores the
+				// focus, and the new mode with it, when the element is the one that had the focus last. So a new one takes over
+				flushSync(() => {
+					setActive({ id, hasKeyboard: true });
+					setOpenings((last) => ({ ...last, [id]: (last[id] ?? 0) + 1 }));
+				});
+				const box = [...currentTarget.querySelectorAll("input")].find(
+					(el) => el.dataset[MARK] === id
+				);
+				box?.focus();
+				box?.setSelectionRange(selectionStart, selectionEnd);
 				isRefocusing.current = false;
 			},
 		},

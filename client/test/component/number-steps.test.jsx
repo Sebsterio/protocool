@@ -103,6 +103,27 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 	});
 
+	it("M-31: the second tap focuses a new element, which Safari on iOS needs to open the keyboard", async () => {
+		const { user, box } = await openLines();
+		await tap(user, box(0, "reps"));
+		await user.keyboard("{Backspace}.");
+		const first = box(0, "reps");
+		first.setSelectionRange(1, 1);
+		// With the mode that opens the keyboard, from the moment it gets the focus
+		const modes = [];
+		const onFocusIn = ({ target }) => modes.push([target === first, target.inputMode]);
+		first.ownerDocument.addEventListener("focusin", onFocusIn);
+		fireEvent.pointerDown(first, { pointerType: "touch" });
+		fireEvent.click(first);
+		first.ownerDocument.removeEventListener("focusin", onFocusIn);
+		expect(modes).toEqual([[false, "numeric"]]);
+		expect(box(0, "reps")).toHaveFocus();
+		// What was typed and the caret stay
+		expect(box(0, "reps")).toHaveValue("1.");
+		expect(box(0, "reps").selectionStart).toBe(1);
+		expect(rows()).toHaveLength(1);
+	});
+
 	it("M-31: a physical keyboard types at once, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await user.click(box(0, "reps"));
