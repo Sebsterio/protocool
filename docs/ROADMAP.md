@@ -111,7 +111,7 @@ v1.0.0 is tagged.
 - **M9: Monetization.** Ads or paid sync, decided from usage data. The `can(user, feature)`
   check ([PRODUCT.md](PRODUCT.md#monetization-readiness-constraints-not-features)) is built with the first paid feature.
 - **Performance, measure first:** React Compiler or list virtualisation only if profiling shows a need; real-user Web
-  Vitals through the M5 error tracker if its free tier covers it; build-time prerendering of public pages only if M7
+  Vitals only with an error tracker, which doesn't exist (M5 delivered alerts from the server's log); build-time prerendering of public pages only if M7
   adds a landing page (no SSR, [ADR 0031](decisions/0031-performance-no-ssr.md)).
 - **Ongoing:** a weekly scheduled cloud task that produces a dependency and security digest, and Dependabot
-  version updates after M4.
+  version updates (`.github/dependabot.yml`, monthly).

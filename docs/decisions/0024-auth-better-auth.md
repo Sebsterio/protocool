@@ -185,3 +185,23 @@ domain is verified. Until then, a forgotten password can't be reset. The user ex
 
 The privacy policy moves to M7 too (user, 2026-12-24), because it names the email provider. The feature check
 `can(user, feature)` waits for the first paid feature: until then nothing would use it (proposed by Claude).
+
+## Addendum: passwords, sign-in and sessions (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
+Claude's provisional choices, from the audit of 2026-12-25. Code: `server/auth.ts`, `server/sign-in-limit.ts`.
+- **After 10 wrong passwords in a row** for one address, each further attempt has to wait, from 5 seconds up to a minute.
+  The wait is short on purpose, so that nobody can lock an owner out.
+- **A browser that has signed in is counted apart** from everyone else, so a stranger's attempts don't keep the owner
+  waiting there. It has the cookie `protocool.known-browser`: the account's id and a hash that depends on the password,
+  signed. It stays for 400 days, also after a log out. A new password or the deletion of the account ends it. M7's privacy
+  policy must name it.
+- **Refused at sign-up and as a new password:** the most common ones (`server/common-passwords.ts`) and the user's email
+  address. Existing passwords aren't checked. Sign-up also refuses an image, and an address over 254 characters.
+- **A name** must have visible characters, and none that turn the text around. Names that exist already stay.
+- **Renewal:** "refreshed once a day while in use" (above) holds only when the client looks the session up. It does so at
+  each start, and after 12 hours of syncing in an app that stays open. A sync itself doesn't renew the session.
+- **`/change-password` and `/revoke-other-sessions`** are forwarded too, and bound to the account like the deletion. A
+  new password needs the old one, and wrong ones count together with those for the deletion. It always ends every other
+  session; the browser that sent it gets a new one.
+- **A sign-in at the same time** with the old password loses its session. It looks at the password again once its session is
+  stored, and the change removes the other sessions again after its transaction. Of two changes at once, the last wins.
+- **When the answer to a change is lost,** the app says that the password may be changed, as with a deletion.

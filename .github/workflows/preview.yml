@@ -62,7 +62,7 @@ jobs:
           docker build --cache-from "$IMAGE:cache" --cache-to type=inline -t "$IMAGE:pr-$PR" -t "$IMAGE:cache" .
           docker push "$IMAGE:pr-$PR"
           docker push "$IMAGE:cache"
-      # The probe makes a preview that can't reach its database fail here. The server gives up after 30 seconds. Cloud Run
+      # The probe makes a preview that can't reach its database fail here. The server gives up after 15 seconds. Cloud Run
       # refuses a deploy, and creates nothing, when another pull request's changes the service at the same moment.
       - name: Deploy
         run: |

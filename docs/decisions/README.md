@@ -27,9 +27,9 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0019](0019-test-stack.md) | Test stack | Accepted |
 | [0020](0020-sync-per-record.md) | Sync: our own per-record sync | Accepted (superseded in part by 0032; amended 2026-12-24, 2026-12-25) |
 | [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted (superseded in part by 0032 and 0033) |
-| [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted (superseded in part by 0032; amended 2026-12-24) |
-| [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
-| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22, 2026-12-23) |
+| [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted (superseded in part by 0032; amended 2026-12-24, 2026-12-25) |
+| [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted (amended 2026-12-25) |
+| [0024](0024-auth-better-auth.md) | Auth: Better Auth with cookie sessions, and password reset by email | Accepted (amended 2026-12-22, 2026-12-23, 2026-12-25) |
 | [0025](0025-react-router-8.md) | Router: React Router 8 in declarative mode | Accepted |
 | [0026](0026-pwa-vite-plugin-pwa.md) | PWA: vite-plugin-pwa for the app shell | Accepted (amended 2026-12-24) |
 | [0027](0027-styling-plain-css-tokens-after-m4.md) | Styling: plain CSS custom properties, with the token work after M4 | Accepted |
@@ -39,10 +39,10 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted (amended 2026-12-25) |
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033) |
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
-| [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13) |
+| [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13, 2026-12-25) |
 | [0035](0035-codex-delegation.md) | Claude delegates bounded work to Codex | Accepted (note for M4b, 2026-12-14) |
 | [0036](0036-theming-tokens-and-first-paint.md) | Design tokens, themes and modes, and how they reach the first paint | Accepted (amended 2026-12-14, 2026-12-22, 2026-12-24) |
 | [0037](0037-rename-to-protocool.md) | The app is named Protocool; workspace packages use the neutral `@app` scope | Accepted |
-| [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional) |
+| [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional; amended 2026-12-25) |
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |
 | [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted |

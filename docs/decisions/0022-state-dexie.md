@@ -127,3 +127,7 @@ Code: `client/src/data/db.ts`, `client/src/contexts/auth.tsx`.
   guest mode, asks again until the server answers (#225, #297).
 - **Guest mode wins over a session that is still there,** at every start. Only a log in or a sign-up joins the data to an
   account. Leave guest mode ends such a session first (A-6, A-9).
+
+## Addendum: a guest's start doesn't wait (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
+The start waits for the session, at most 3 seconds, only when the device isn't in guest mode. Guest mode wins over a
+session anyway, so a guest's start has nothing to wait for.

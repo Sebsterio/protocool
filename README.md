@@ -111,7 +111,8 @@ that it works. Its header says how to restore for real.
 
 ### Alerts
 `scripts/setup-gcp.sh` also creates two alerts for production, sent by email at most once an hour each: the app has an
-error, and a backup failed. Nothing notices a backup schedule that is paused or deleted. To test an alert, run the backup
+error, and a backup failed. The workflow `Backup watch` fails when there has been no backup for two days, also when the
+schedule is paused or deleted; GitHub emails about that. To test an alert, run the backup
 without its bucket, which fails and stores nothing:
 `gcloud run jobs execute backup --project=<production project id> --region=europe-west1 --update-env-vars=BUCKET=`
 
@@ -180,6 +181,8 @@ Claude still falls back to subagents when Codex runs out of quota.
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones
 - [docs/STATUS.md](docs/STATUS.md): the current milestone and its epic (live progress is on GitHub)
 - [docs/LOG.md](docs/LOG.md): project history through M4a (frozen; later milestones live in their epics)
+- [docs/spec/](docs/spec/README.md): what the app does, by area
+- [docs/RUNBOOK.md](docs/RUNBOOK.md): what to do when something happens in production
 - [docs/decisions/](docs/decisions/README.md): architecture decision records
 
 ## License

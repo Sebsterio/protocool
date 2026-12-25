@@ -208,3 +208,18 @@ device no longer has it in its outbox.
 - **The request is unchanged,** and a client takes an answer without an epoch, so older and newer versions work together. A
   device that knows no epoch yet takes the first one it gets, and sends nothing again.
 - Rejected: raising every counter in the restore script. It brings the missed changes, but not those the server lost.
+
+## Amendment (2026-12-25): a guest logs in to an account with data
+Decided by the user on [#423](https://github.com/Sebsterio/protocool/issues/423): keep both versions of a protocol that both have. Before, the guest's starter protocol could
+replace the account's. The rules are Claude's provisional choices. Code: `client/src/data/guest-data.ts`.
+- **The first sync reads everything the account has before it stores or sends anything.** One transaction then joins the
+  two. If a page fails, the download starts over at the next sync. It waits while an entry is being edited (M-29).
+- **A protocol that both have** stays as the account has it. The guest's gets new ids and becomes a protocol of its own if
+  the guest changed it, or if entries of theirs wouldn't show otherwise. When nobody has edited the account's starter, the
+  guest's replaces it, unless entries of the account wouldn't show in it.
+- **The current protocol:** when both chose one, the account's choice wins if the guest's was a protocol that the account
+  deleted, or one that both have and that stays as the account has it. Otherwise the latest choice wins.
+- **Entries and archived targets** join the account's target when the target, its metrics and the levels they use mean the
+  same there. Otherwise they go with the guest's copy.
+- **A deletion on one side** doesn't delete anything of the other's.
+- **Two entries on the same day and target,** one of each side, still follow "the latest change wins".
