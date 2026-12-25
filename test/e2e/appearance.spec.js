@@ -250,7 +250,8 @@ for (const trackerSkin of ["vivid", "classic"])
 				if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
 				await expect(settings.trackerScale).toHaveValue(String(scale));
 				await new App(page).goTo("Tracker");
-				await new TrackerPage(page).expectVisible();
+				if (trackerSkin === "classic") await new TrackerPage(page).expectCenteredToday(scale * 0.9);
+				else await new TrackerPage(page).expectVisible();
 				await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
 				await days.expectHidden("chest", 0, 4 - lines);
 				await days.expectTextFits("chest", 0);
