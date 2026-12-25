@@ -124,6 +124,9 @@ export async function applyResponse(
 
 		let { changes } = response;
 		if (await isJoining(db)) {
+			// A record that changed between two pages comes twice, the last time as it is now
+			const latest = new Map(changes.map((change) => [outboxKey(change.type, change.id), change]));
+			changes = [...latest.values()];
 			await settleGuestDataIn(db, changes);
 			await setMeta("isJoining", false, db);
 			changes = await storeNewRecords(changes);
@@ -149,14 +152,12 @@ export async function applyResponse(
  * would keep the database busy for many seconds. Returns the others. Inside a transaction.
  */
 async function storeNewRecords(changes: PulledChange[]): Promise<PulledChange[]> {
-	// A record that changed between two pages comes twice, the last time as it is now
-	const latest = new Map(changes.map((change) => [outboxKey(change.type, change.id), change]));
 	const others: PulledChange[] = [];
 	for (const type of ["protocol", "entry", "settings", "archivedTarget"] as const) {
 		const table = db.recordTables[type];
 		const known = new Set(await table.toCollection().primaryKeys());
 		const [ours, news]: [PulledChange[], PulledChange[]] = [[], []];
-		for (const change of latest.values())
+		for (const change of changes)
 			if (change.type === type) (known.has(change.id) ? ours : news).push(change);
 		await table.bulkPut(news.map((change) => rowOf(change)));
 		others.push(...ours);

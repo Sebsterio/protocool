@@ -219,6 +219,26 @@ describe("#423: a guest logs in to an account with a starter protocol of its own
 		expect(sentIds()).toContain(`${DAY}:standard-back`);
 	});
 
+	it("an entry that the account deleted and wrote again between two pages counts as it is on the later one", async () => {
+		await log("standard-back", { "back-reps": 6 });
+		const deletion: PulledChange = {
+			type: "entry",
+			id: `${DAY}:standard-back`,
+			hlc: remoteStamp(1000),
+			deleted: true,
+			rev: 1,
+		};
+		accountHas(
+			deletion,
+			{ ...pulledStarter(accounts), rev: 2 },
+			pulledEntry("standard-back", 3, 2000)
+		);
+		await saveProtocol(ID_A, protocolData("Mine"));
+		await logIn();
+		expect((await db.entries.get(`${DAY}:standard-back`))?.data?.notes).toBe("the account's");
+		expect(sentIds()).not.toContain(`${DAY}:standard-back`);
+	});
+
 	it("a target that the guest archived goes with the copy, unless the account uses it", async () => {
 		await saveProtocol(STARTER, { ...starterProtocol, name: "Guest's plan" });
 		for (const id of ["standard-arms", "standard-chest"]) await deleteTargetFrom(STARTER, id);

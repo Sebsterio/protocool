@@ -70,9 +70,8 @@ function fits(entries: EntryData[], from: Target, to: Target | undefined): boole
 function indexOf(account: PulledChange[]) {
 	const protocols = new Map<string, { data?: ProtocolData; isDefault: boolean }>();
 	const archived = new Map<string, Target | undefined>();
-	const entries = new Map<string, EntryData>();
+	const entries: EntryData[] = [];
 	let hasSettings = false;
-	// By revision, so a record that changed between two pages counts as it is on the later one
 	for (const change of account) {
 		const { id } = change;
 		if (change.type === "protocol")
@@ -83,13 +82,12 @@ function indexOf(account: PulledChange[]) {
 		else if (change.type === "archivedTarget")
 			archived.set(id, change.deleted ? undefined : change.data.target);
 		else if (change.type === "settings") hasSettings = !change.deleted;
-		else if (change.deleted) entries.delete(id);
-		else entries.set(id, change.data);
+		else if (!change.deleted) entries.push(change.data);
 	}
 	const targets = new Map(archived);
 	for (const { data } of protocols.values())
 		for (const target of data?.targets ?? []) targets.set(target.id, target);
-	return { protocols, targets, entries: [...entries.values()], hasSettings };
+	return { protocols, targets, entries, hasSettings };
 }
 
 const entriesOf = async (database: AppDatabase, targetId: string): Promise<EntryData[]> =>
@@ -106,7 +104,7 @@ async function moveEntries(database: AppDatabase, entries: EntryData[], targetId
 }
 
 /**
- * Makes the guest's data ready to merge with `account`, everything the account has. Inside a transaction over all
+ * Makes the guest's data ready to merge with `account`, everything the account has, each record once. Inside a transaction over all
  * tables, before any of the account's data is stored, and with the clock past all of the account's stamps.
  */
 export async function settleGuestDataIn(database: AppDatabase, account: PulledChange[]) {
