@@ -8,6 +8,20 @@ import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
+test("#374: the focus stays in the page when the button that had it gets disabled", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const protocols = new ProtocolsPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new App(page).goTo("Protocols");
+	await protocols.duplicate("Standard protocol");
+	await protocols.activateByKeyboard("Standard protocol (copy)");
+	await protocols.expectActivated("Standard protocol (copy)");
+	await new App(page).expectFocusInPage();
+});
+
 test("A-8: Tab can't reach the page behind a dialog, and Escape gives the focus back", async ({
 	page,
 }) => {

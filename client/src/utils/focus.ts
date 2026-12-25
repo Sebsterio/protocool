@@ -21,8 +21,10 @@ export const focusFirst = (trail: HTMLElement[]) => {
 };
 
 /**
- * When the focused element is removed (a row that was deleted, or hidden in another tab), the browser drops the focus on
- * `<body>` and a keyboard user starts over. This moves it to the nearest focusable ancestor instead. Returns the cleanup.
+ * When the focused element is removed (a row that was deleted, or hidden in another tab) or disabled (Activate, once the
+ * protocol is active), the browser drops the focus on `<body>` and a keyboard user starts over. This moves it to the
+ * nearest focusable ancestor instead. Not when a whole fieldset is disabled: that one gives the focus back. Returns the
+ * cleanup.
  */
 export const watchLostFocus = () => {
 	let trail: HTMLElement[] = [];
@@ -30,12 +32,18 @@ export const watchLostFocus = () => {
 		trail = focusTrail(e.target instanceof Element ? e.target : null);
 	};
 	const observer = new MutationObserver(() => {
-		if (!trail.length || trail[0].isConnected) return;
-		if (document.activeElement === document.body) focusFirst(trail);
+		if (!trail.length || (trail[0].isConnected && !trail[0].hasAttribute("disabled"))) return;
+		// The browser takes the focus off a disabled element only when it draws the next frame
+		const { activeElement } = document;
+		if (activeElement === document.body || activeElement === trail[0]) focusFirst(trail.slice(1));
 		trail = focusTrail(document.activeElement);
 	});
 	document.addEventListener("focusin", remember);
-	observer.observe(document.body, { childList: true, subtree: true });
+	observer.observe(document.body, {
+		childList: true,
+		subtree: true,
+		attributeFilter: ["disabled"],
+	});
 	return () => {
 		document.removeEventListener("focusin", remember);
 		observer.disconnect();

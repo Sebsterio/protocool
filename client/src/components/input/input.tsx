@@ -30,6 +30,8 @@ export interface InputProps {
 	min?: number | string;
 	max?: number | string;
 	placeholder?: string;
+	/** What the browser can fill in: a token of the HTML autocomplete attribute. */
+	autoComplete?: string;
 	disabled?: boolean;
 	checked?: boolean;
 	cols?: number;
@@ -68,6 +70,7 @@ export const Input = (props: InputProps) => {
 			"min",
 			"max",
 			"placeholder",
+			"autoComplete",
 			"disabled",
 			["checked", type === "checkbox"],
 			["type", type !== "textarea"],

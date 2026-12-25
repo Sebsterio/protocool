@@ -123,7 +123,7 @@ const ProtocolTargetMenu = ({
 						key={tab.title}
 						handler={(e) => switchTabs(e, tab)}
 						text={tab.title}
-						active={isTabActive(tab)}
+						pressed={isTabActive(tab)}
 					/>
 				))}
 			</Row>

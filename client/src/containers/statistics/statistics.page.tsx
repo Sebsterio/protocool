@@ -1,7 +1,7 @@
 import type { StatisticsData } from "@/data/statistics";
 import { useMemo } from "react";
 
-import { Heading, Page } from "@/components";
+import { Heading, Page, PageTitle } from "@/components";
 
 import { ByTarget } from "./components/by-target";
 import { PlansCompleted } from "./components/plans-completed";
@@ -23,6 +23,7 @@ const StatisticsPage = ({ data, today }: StatisticsPageProps) => {
 
 	return (
 		<Page wide>
+			<PageTitle text="Statistics" />
 			<Heading>Statistics</Heading>
 			<div className="statistics__row">
 				<Streak streak={streak} today={today} />

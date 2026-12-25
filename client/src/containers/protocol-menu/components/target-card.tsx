@@ -17,7 +17,7 @@ interface CardFrameProps {
 const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => {
 	const { targetIcons } = useAppearance();
 	return (
-		<Card>
+		<Card label={name}>
 			<div className="target-card">
 				<IconTile large icon={icon ? getTargetIcon(icon, targetIcons) : undefined} name={name} />
 				<h4 className="target-card__name">{name}</h4>

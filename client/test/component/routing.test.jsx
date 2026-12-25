@@ -1,7 +1,8 @@
 // Routing: the route table (client/src/routes), the not-found view, the error boundary and the two guards.
 import { useAuth } from "@/contexts/auth";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -9,6 +10,7 @@ import { Guarded, RequireAccount, RequireStart, RouteErrorBoundary } from "@/con
 
 import { getPath, renderApp, renderAt } from "./render.jsx";
 import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
+import { server } from "./server.js";
 
 const notFound = () => screen.getByRole("heading", { name: "Page not found" });
 
@@ -30,6 +32,23 @@ describe("Route table", () => {
 		await renderApp("/protocols/does-not-exist/edit");
 		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
 		expect(screen.queryByRole("heading", { name: "Edit protocol" })).toBeNull();
+	});
+
+	it.each([
+		["/", "Tracker"],
+		["/protocols/private", "Private protocols"],
+		["/protocols/public", "Public protocols"],
+		["/protocols/nowhere", "Page not found"],
+		["/protocols/p1/edit", "Edit My protocol"],
+		["/statistics", "Statistics"],
+		["/account", "Account"],
+		["/settings", "Settings"],
+		["/nowhere", "Page not found"],
+	])("A-28: the title of %s is %s", async (url, title) => {
+		server.use(http.get("*/api/library", () => HttpResponse.json([])));
+		await withMyProtocol();
+		await renderApp(url);
+		await waitFor(() => expect(globalThis.document.title).toBe(`${title} · Protocool`));
 	});
 
 	it("A-3: opens the editor for a saved protocol id", async () => {
