@@ -10,6 +10,8 @@ import { HttpError } from "./middleware/errors.ts";
 
 /** How long an answer is remembered, so a change takes at most this long to work. */
 export const SWITCHES_CACHE_MS = 30_000;
+/** A dead connection can take far longer to fail than a request may take, so a look at the switches gives up before. */
+export const SWITCHES_TIMEOUT_MS = 2500;
 
 const PAUSED = {
 	publishing: "Publishing is paused at the moment. Please try again later.",
@@ -24,7 +26,12 @@ const ALL_ON: Switches = { publishing: true, signUp: true };
 /** Only `true` is on, so that a mistake in a value turns the feature off. A field that isn't there is on. */
 const isOn = (value: unknown) => value === undefined || value === true;
 
-let last: { switches: Switches; until: number; unknown: string } | undefined;
+interface Found {
+	switches: Switches;
+	/** The names of fields that do nothing, such as a misspelt one. */
+	unknown: string;
+}
+let last: (Found & { until: number }) | undefined;
 let reading: Promise<Switches> | undefined;
 
 /** For tests, which empty the database. */
@@ -33,7 +40,7 @@ export const forgetSwitches = () => {
 	reading = undefined;
 };
 
-async function read(logger: Logger): Promise<Switches> {
+async function find(logger: Logger): Promise<Found> {
 	if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected)
 		throw new HttpError(503, "unavailable", "Database unavailable");
 	const collection = mongoose.connection.collection<{ _id: string } & Record<string, unknown>>(
@@ -46,8 +53,24 @@ async function read(logger: Logger): Promise<Switches> {
 			.updateOne({ _id: ID }, { $setOnInsert: ALL_ON }, { upsert: true })
 			.catch((err: unknown) => logger.warn({ err }, "The switches couldn't be created"));
 	const { _id, publishing, signUp, ...others } = found ?? { _id: ID };
-	const switches = { publishing: isOn(publishing), signUp: isOn(signUp) };
-	const unknown = Object.keys(others).sort().join(", ");
+	return {
+		switches: { publishing: isOn(publishing), signUp: isOn(signUp) },
+		unknown: Object.keys(others).sort().join(", "),
+	};
+}
+
+/** Rejects when there is no answer in time. An answer that comes later is ignored: it can be older than the next one. */
+async function read(logger: Logger): Promise<Switches> {
+	let timer: NodeJS.Timeout | undefined;
+	const tooLate = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new HttpError(503, "unavailable", "Database unavailable")),
+			SWITCHES_TIMEOUT_MS
+		);
+	});
+	const { switches, unknown } = await Promise.race([find(logger), tooLate]).finally(() =>
+		clearTimeout(timer)
+	);
 	// Once for each change, not at each look
 	if (unknown && unknown !== last?.unknown)
 		logger.warn({ unknown }, "The switches have fields that do nothing");

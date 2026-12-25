@@ -13,7 +13,7 @@ floods the library or makes accounts by the hundred ([#479](https://github.com/S
   edits it in Atlas ([RUNBOOK](../RUNBOOK.md)). The server makes it when it isn't there. Code: `server/switches.ts`.
 - **Only `true` is on,** so a mistake in a value turns the feature off. Without the document or a field, it is on.
 - **Off is a 503** `unavailable` with a message of ours, which the app shows. It raises no alert. Everything else goes on.
-- **The server remembers the values for 30 seconds,** and keeps the last ones when it can't read them.
+- **The server remembers the values for 30 seconds,** and keeps the last ones when it can't read them within 2.5 seconds.
 - **For on and off only.** The numbers stay in `server/limits.ts`.
 
 Not chosen: environment variables (a change in Google's console starts a new version of the service, and the next release

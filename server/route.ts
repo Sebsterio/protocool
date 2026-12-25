@@ -8,7 +8,8 @@
 //      reader who is signed in), except for the health check, which the platform must always get;
 //   5. a body that isn't JSON (415 `unsupported_media_type`), then Zod parsing of params, query and body (400
 //      `bad_request` with `fields`);
-//   6. the handler, which gets only the parsed values and the session's user id, and returns the response body.
+//   6. the endpoint's own guard, if it has one (the switch for publishing);
+//   7. the handler, which gets only the parsed values and the session's user id, and returns the response body.
 // Outside production, the answer is checked against the contract's response schema before it is sent.
 import {
 	ACCOUNT_HEADER,
@@ -45,7 +46,12 @@ export type Handler<E extends Endpoint> = (
 /** An endpoint whose answer is empty (or may be) lets its handler return nothing. */
 type NoBody<E extends Endpoint> = undefined extends ResponseOf<E> ? void : never;
 
-export type Route = <const E extends Endpoint>(endpoint: E, handler: Handler<E>) => void;
+/** `guard` throws to refuse a request that is fine otherwise. What has to wait before the work starts belongs there. */
+export type Route = <const E extends Endpoint>(
+	endpoint: E,
+	handler: Handler<E>,
+	guard?: () => Promise<void>
+) => void;
 
 export interface RouteOptions {
 	/** The app's own origin (`new URL(APP_URL).origin`): the only `Origin` accepted on unsafe methods. */
@@ -76,7 +82,7 @@ export function createRoute(
 	app: Express,
 	{ appOrigin, checkResponses, getAuth, limitRate, limitAnonymous }: RouteOptions
 ): Route {
-	return (endpoint, handler) => {
+	return (endpoint, handler, guard) => {
 		const { method, path, auth, request, response } = endpoint;
 
 		const run = async (req: Request, res: Response) => {
@@ -108,10 +114,13 @@ export function createRoute(
 			else if (!isEmpty(req.body)) issues.push("body");
 			if (issues.length) throw badRequest(issues);
 
+			// 6. Before the next check, because it can wait for the database
+			await guard?.();
+
 			// It took too long, and the client has its answer (limitTime): what it may try again mustn't happen twice
 			if (res.headersSent) return;
 
-			// 6. The handler.
+			// 7. The handler.
 			// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the parsed parts are `unknown` per endpoint; the schemas just validated them as this endpoint's input
 			const result = await handler({ params, query, body, userId: user?.id, user } as RouteInput<
 				typeof endpoint

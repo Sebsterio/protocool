@@ -1,10 +1,11 @@
 // #479 (ADR 0041): the owner's switches for publishing and sign-ups, the document `current` in `switches`.
+import { ACCOUNT_HEADER } from "@app/shared";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { createLogger } from "../../server/logger.ts";
-import { SWITCHES_CACHE_MS, forgetSwitches } from "../../server/switches.ts";
+import { SWITCHES_CACHE_MS, SWITCHES_TIMEOUT_MS, forgetSwitches } from "../../server/switches.ts";
 
 import { ORIGIN, api, authed, mongoose, registerUser, uniqueIp, useDatabase } from "./helpers.js";
 import { LIBRARY, post, publishBody } from "./sync-helpers.js";
@@ -19,6 +20,13 @@ const setSwitches = async (values) => {
 	forgetSwitches();
 };
 const publish = (user) => authed("post", LIBRARY, user.token).send(publishBody());
+/** From now on, looks at the switches in the database go through `look`. */
+const intercept = (look) => {
+	const collection = mongoose.connection.collection.bind(mongoose.connection);
+	vi.spyOn(mongoose.connection, "collection").mockImplementation((name, ...rest) =>
+		name === "switches" ? { findOne: look } : collection(name, ...rest)
+	);
+};
 const newUser = () => ({
 	name: "New",
 	email: `new-${Math.random().toString(36).slice(2)}@example.test`,
@@ -89,20 +97,44 @@ describe("#479: the switches", () => {
 		expect((await publish(user)).status).toBe(503);
 	});
 
-	it("keep their last values while they can't be read", async () => {
+	it.each([
+		["fail", () => Promise.reject(new Error("no answer"))],
+		["hang", () => new Promise(() => undefined)],
+	])("keep their last values while looks at them %s", async (_how, answer) => {
 		const user = await registerUser();
 		await setSwitches({ publishing: false });
 		expect((await publish(user)).status).toBe(503);
 		const now = performance.now();
 		vi.spyOn(performance, "now").mockImplementation(() => now + SWITCHES_CACHE_MS + 1);
-		const collection = mongoose.connection.collection.bind(mongoose.connection);
-		const look = vi.fn(() => Promise.reject(new Error("no answer")));
-		vi.spyOn(mongoose.connection, "collection").mockImplementation((name, ...rest) =>
-			name === "switches" ? { findOne: look } : collection(name, ...rest)
+		const look = vi.fn(answer);
+		intercept(look);
+		expect((await publish(user)).body).toEqual(paused("Publishing"));
+		// The next request looks again, and doesn't wait for the last look
+		expect((await publish(user)).body).toEqual(paused("Publishing"));
+		expect(look).toHaveBeenCalledTimes(2);
+	});
+
+	it("#423: nothing is published after the 503 for a request that took too long", async () => {
+		const user = await registerUser();
+		forgetSwitches();
+		let answered;
+		const done = new Promise((resolve) => (answered = resolve));
+		intercept(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			setTimeout(answered, 300); // longer than publishing takes
+			return { _id: "current", publishing: true, signUp: true };
+		});
+		const app = request(
+			createApp({ logger: createLogger({ level: "silent" }), answerTimeoutMs: 300 })
 		);
-		const res = await publish(user);
-		expect(look).toHaveBeenCalled();
-		expect(res.body).toEqual(paused("Publishing"));
+		const res = await app
+			.post(LIBRARY)
+			.set({ Origin: ORIGIN, Cookie: user.token, [ACCOUNT_HEADER]: user.id })
+			.send(publishBody());
+		expect(res.status).toBe(503);
+		expect(600).toBeLessThan(SWITCHES_TIMEOUT_MS);
+		await done;
+		expect(await mongoose.connection.db.collection("publicProtocols").countDocuments()).toBe(0);
 	});
 
 	it("log a change and an unknown field once, and a paused request raises no alert", async () => {

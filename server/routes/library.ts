@@ -13,7 +13,7 @@ import { LIBRARY_CACHE_MS, MAX_PUBLISHED, MAX_PUBLISHED_PER_DAY } from "../limit
 import { HttpError } from "../middleware/errors.ts";
 import PublicProtocol from "../models/public-protocol.ts";
 import { lockOwner } from "../owner.ts";
-import type { Route } from "../route.ts";
+import type { Handler, Route } from "../route.ts";
 import { requireOn } from "../switches.ts";
 
 const READ_AT_ONCE = 3;
@@ -103,8 +103,7 @@ export function register(route: Route, logger: Logger): void {
 		return page;
 	});
 
-	route(endpoints.publishToLibrary, async ({ user, body }) => {
-		await requireOn("publishing", logger);
+	const publish: Handler<typeof endpoints.publishToLibrary> = async ({ user, body }) => {
 		const id = randomUUID();
 		const { protocol, allowRepublish } = body;
 		if (!isReadableName(protocol.name))
@@ -140,5 +139,6 @@ export function register(route: Route, logger: Logger): void {
 		});
 		forgetFirstPages();
 		return { id };
-	});
+	};
+	route(endpoints.publishToLibrary, publish, () => requireOn("publishing", logger));
 }
