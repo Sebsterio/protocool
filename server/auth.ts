@@ -61,6 +61,18 @@ const DisplayName = cleanString()
 const REFUSAL =
 	/^(Invalid (origin|callbackURL|redirectURL|errorCallbackURL|newUserCallbackURL): |Blocked cross-site navigation)/;
 
+/** MongoDB's codes for losing to another write: a duplicate key, and a conflict with a transaction under way. */
+const LOST_WRITE = [11000, 112];
+
+/**
+ * Whether Better Auth reports a sign-up that lost to another one with the same email at the same moment (#329). The user
+ * gets a 422, as for any email that is taken. Better Auth has the same message for a failing database, so its error decides.
+ */
+const isDuplicateSignUp = (message: string, error: unknown) =>
+	message === "Failed to create user" &&
+	error instanceof mongoose.mongo.MongoServerError &&
+	LOST_WRITE.includes(Number(error.code));
+
 export interface AuthOptions {
 	/** The app's own origin: Better Auth's base URL and its only trusted origin. */
 	appOrigin: string;
@@ -203,8 +215,10 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		// Through pino (JSON lines, redaction) at the same levels. Messages only: arguments can hold request data.
 		logger: {
 			level: "warn",
-			log: (level, message) =>
-				logger[REFUSAL.test(message) ? "warn" : level]({ component: "better-auth" }, message),
+			log: (level, message, ...args: unknown[]) => {
+				const isHarmless = REFUSAL.test(message) || isDuplicateSignUp(message, args[0]);
+				logger[isHarmless ? "warn" : level]({ component: "better-auth" }, message);
+			},
 		},
 	});
 }

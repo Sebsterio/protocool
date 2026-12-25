@@ -451,6 +451,47 @@ describe("request logging", () => {
 			]);
 		});
 
+		describe("#329: a sign-up that fails while its account is stored", () => {
+			const signUps = async (count) => {
+				const cap = capturedLogger();
+				const app = createApp({ logger: cap.logger });
+				const signUp = () =>
+					request(app)
+						.post("/api/auth/sign-up/email")
+						.set("Origin", ORIGIN)
+						.set("X-Forwarded-For", uniqueIp())
+						.send({ name: "Ann", email: "ann@example.com", password: "password12" });
+				const answers = await Promise.all(Array.from({ length: count }, signUp));
+				const logged = cap.lines().filter(({ message }) => message === "Failed to create user");
+				return {
+					statuses: answers.map(({ status }) => status).sort(),
+					severities: logged.map(({ severity }) => severity),
+				};
+			};
+
+			it("is a warning when another one with the same email was first", async () => {
+				expect(await signUps(2)).toEqual({ statuses: [200, 422], severities: ["WARNING"] });
+			});
+
+			it.each([
+				["a duplicate key", { code: 11000 }, "WARNING"],
+				["any other error of the database", { code: 8000 }, "ERROR"],
+			])("%s: %o is logged as %s", async (_, error, severity) => {
+				const { insertOne } = mongoose.mongo.Collection.prototype;
+				const spy = vi
+					.spyOn(mongoose.mongo.Collection.prototype, "insertOne")
+					.mockImplementation(function (...args) {
+						if (this.collectionName !== "user") return insertOne.apply(this, args);
+						return Promise.reject(new mongoose.mongo.MongoServerError(error));
+					});
+				try {
+					expect(await signUps(1)).toEqual({ statuses: [422], severities: [severity] });
+				} finally {
+					spy.mockRestore();
+				}
+			});
+		});
+
 		it("a sign-in that Better Auth refuses is a warning, so that nobody can make the app send alerts", async () => {
 			const cap = capturedLogger();
 			const app = createApp({ logger: cap.logger });
