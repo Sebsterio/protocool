@@ -219,3 +219,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   sync, and Back from the Tracker doesn't return to the Account page. The start page at another page's address (A-1),
   such as a link to the Public list, opens that page instead. A user who has closed the form or gone to another page by
   the time the server answers stays where they are, and so does one who cancels A-27's question.
+- **A-31** The app shows its version, such as 0.9.14, immediately beneath the logo, tiny and greyer than the logo, and at
+  the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
+  [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).

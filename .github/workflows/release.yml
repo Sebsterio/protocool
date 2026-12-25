@@ -36,6 +36,7 @@ jobs:
       actions: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
+      version: ${{ steps.commit.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,9 +74,13 @@ jobs:
             sleep 15
           done
           git fetch --quiet origin main # for the count below: there may have been a merge meanwhile
+          # Commits from before the versions have none
+          version=""
+          if git cat-file -e "$commit:scripts/version.sh" 2>/dev/null; then version=$(bash scripts/version.sh "$commit"); fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           {
-            echo "### To release: $(git rev-parse --short "$commit")"
+            echo "### To release: ${version:+$version, commit }$(git rev-parse --short "$commit")"
             echo '```'
             git log -1 --format='%s%n%cd' "$commit"
             echo '```'
@@ -83,7 +88,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
-    name: release
+    # With the version, so that whoever approves it sees what it is
+    name: release ${{ needs.check.outputs.version || needs.check.outputs.commit }}
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -94,6 +100,7 @@ jobs:
       id-token: write # to sign in to Google
     env:
       COMMIT: ${{ needs.check.outputs.commit }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
@@ -152,7 +159,9 @@ jobs:
           live=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json |
             jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | join(", ")')
           {
-            echo "### Live now: ${live:-unknown}"
+            # The version only if it is the one that is live, and not after going back
+            if [ -n "$VERSION" ] && [ "$live" = "${REVISION:-}" ]; then echo "### Live now: $VERSION, $live"
+            else echo "### Live now: ${live:-unknown}"; fi
             echo "Before this release: ${BEFORE:-unknown}"
             echo
             echo "A revision's name is \`$SERVICE-<commit>-<run>-<attempt>\`. To go back, run this workflow with the earlier commit."
@@ -160,3 +169,28 @@ jobs:
             echo
             echo "$URL"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Marks the commit as released. Its failure changes nothing for the visitors, so it only warns.
+  tag:
+    name: tag
+    needs: [check, release]
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the tag
+    steps:
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          # After going back to an earlier release, the tag is there already
+          if tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null); then
+            if [ "$tagged" = "$COMMIT" ]; then echo "$TAG exists"
+            else echo "::warning::$TAG is on another commit, $tagged. The release itself is live."; fi
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" --silent ||
+              echo "::warning::$TAG wasn't created. The release itself is live. By hand: git tag $TAG $COMMIT && git push origin $TAG"
+          fi

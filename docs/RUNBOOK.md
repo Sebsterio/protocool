@@ -25,6 +25,14 @@ Scheduler's job `backup` isn't paused. Backups are deleted after 30 days, so don
 up, log in or sync; what people enter stays on their devices. See in Atlas (Collections) which collection grows. The
 accounts that hold the most: `db.syncCounters.find().sort({ bytes: -1 }).limit(10)`. If the growth is real use, the way out is a larger cluster, which costs money.
 
+## Take down a published protocol
+v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
+```js
+db.publicProtocols.find({ name: "<name>" }, { name: 1, author: 1, authorId: 1 })
+db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })
+```
+The list can show it for up to a minute more. Copies that people have saved stay on their devices.
+
 ## Give an account another tier
 A tier sets what an account may store and publish (`TIERS` in `server/limits.ts`). Accounts without one are `standard`. In
 Atlas (Browse Collections), open `protocool`, then `user`, find the account by its email address and add the field `tier`
@@ -34,14 +42,6 @@ db.user.updateOne({ email: "<address>" }, { $set: { tier: "unlimited" } })
 ```
 It holds from the next request. A misspelt name gives the standard limits. To undo it, remove the field: what the account has
 stays, but it can't add more while it is over a limit. Never write in the repo or on GitHub which accounts have a tier.
-
-## Take down a published protocol
-v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
-```js
-db.publicProtocols.find({ name: "<name>" }, { name: 1, author: 1, authorId: 1 })
-db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })
-```
-The list can show it for up to a minute more. Copies that people have saved stay on their devices.
 
 ## A secret has leaked
 - **`better-auth-secret`:** add a new version, then release the current commit again, so that the server reads it. Everyone
