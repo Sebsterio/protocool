@@ -3,6 +3,7 @@
 // `logEntries`), and #161 keeps that declaration, so a version-1 device that skips version 2 still loses them (version 3
 // empties the tables again). The device then starts as a fresh install. (An ADR rule, so the titles carry no spec ID.)
 import { openDatabase } from "@/data/db.ts";
+import { countRejected } from "@/data/meta.ts";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +23,7 @@ const NODE = "0123456789abcdef";
 const CLOCK = `000001780000000:00007:${NODE}`;
 
 describe("the Dexie upgrades", () => {
-	it("ADR 0032: upgrading from version 1 (through 2 to 4) deletes the old tables and keeps only meta's node and clock", async () => {
+	it("ADR 0032: upgrading from version 1 (through 2 to 5) deletes the old tables and keeps only meta's node and clock", async () => {
 		const name = uniqueName();
 
 		// Version 1, declared exactly as db.ts did before the rename.
@@ -59,7 +60,7 @@ describe("the Dexie upgrades", () => {
 		try {
 			await upgraded.open();
 
-			expect(upgraded.verno).toBe(4);
+			expect(upgraded.verno).toBe(5);
 			expect(upgraded.tables.map((t) => t.name).sort()).toEqual([
 				"archivedTargets",
 				"entries",
@@ -90,7 +91,7 @@ describe("the Dexie upgrades", () => {
 		}
 	});
 
-	it("ADR 0032: upgrading from version 2 (through 3 to 4) empties every table and keeps only meta's node and clock", async () => {
+	it("ADR 0032: upgrading from version 2 (through 3 to 5) empties every table and keeps only meta's node and clock", async () => {
 		const name = uniqueName();
 
 		// Version 2, declared exactly as db.ts did for #159.
@@ -130,7 +131,7 @@ describe("the Dexie upgrades", () => {
 		try {
 			await upgraded.open();
 
-			expect(upgraded.verno).toBe(4);
+			expect(upgraded.verno).toBe(5);
 			expect(await upgraded.protocols.toArray()).toEqual([]);
 			expect(await upgraded.entries.toArray()).toEqual([]);
 			expect(await upgraded.settings.toArray()).toEqual([]);
@@ -175,10 +176,35 @@ describe("the Dexie upgrades", () => {
 		const upgraded = openDatabase(name);
 		try {
 			await upgraded.open();
-			expect(upgraded.verno).toBe(4);
+			expect(upgraded.verno).toBe(5);
 			for (const [table, row] of Object.entries(rows))
 				expect(await upgraded.table(table).toArray()).toEqual([row]);
 			expect(await upgraded.archivedTargets.toArray()).toEqual([]);
+		} finally {
+			upgraded.close();
+		}
+	});
+
+	it("#423: upgrading from version 4 keeps the unsent changes, and refused ones get another try", async () => {
+		const name = uniqueName();
+		const v4 = new Dexie(name);
+		v4.version(4).stores({ outbox: "key", meta: "key" });
+		await v4.open();
+		const row = { type: "protocol", id: "p1", hlc: CLOCK };
+		const rows = [
+			{ ...row, key: "protocol:p1" },
+			{ ...row, key: "protocol:p2", rejected: true },
+		];
+		await v4.table("outbox").bulkPut(rows);
+		v4.close();
+
+		const upgraded = openDatabase(name);
+		try {
+			await upgraded.open();
+			expect(await upgraded.outbox.toArray()).toEqual(rows);
+			expect(await countRejected(upgraded)).toBe(0);
+			await upgraded.outbox.update("protocol:p2", { rejected: 1 });
+			expect(await countRejected(upgraded)).toBe(1);
 		} finally {
 			upgraded.close();
 		}
@@ -191,7 +217,7 @@ describe("the Dexie upgrades", () => {
 		const later = new Dexie(name);
 		try {
 			await old.table("meta").put({ key: "cursor", value: 1 });
-			later.version(5).stores({
+			later.version(6).stores({
 				protocols: "id",
 				entries: "id, date, targetId, [targetId+date]",
 				settings: "id",
@@ -214,13 +240,13 @@ describe("the Dexie upgrades", () => {
 		}
 	});
 
-	it("ADR 0032, ADR 0039: a fresh database is at version 4 with the new tables and entry indexes", async () => {
+	it("ADR 0032, ADR 0039: a fresh database is at version 5 with the new tables and entry indexes", async () => {
 		const name = uniqueName();
 		const fresh = openDatabase(name);
 		try {
 			await fresh.open();
 
-			expect(fresh.verno).toBe(4);
+			expect(fresh.verno).toBe(5);
 			expect(fresh.tables.map((t) => t.name).sort()).toEqual([
 				"archivedTargets",
 				"entries",

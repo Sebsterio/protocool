@@ -53,7 +53,7 @@ describe("Sync status", () => {
 	it("T-11: says how many changes the server refused", async () => {
 		await startAccount();
 		await db.outbox.clear();
-		await db.outbox.put({ key: "protocol:standard", hlc: "x", rejected: true });
+		await db.outbox.put({ key: "protocol:standard", hlc: "x", rejected: 1 });
 		await renderTracker(user);
 		expect(await status("1 change couldn't be sent")).toBeVisible();
 	});

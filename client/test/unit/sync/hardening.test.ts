@@ -89,7 +89,7 @@ describe("one refused record doesn't stop the sync", () => {
 		expect(pushedIds()).toEqual([[ENTRY, ID_A], [ID_A]]);
 		expect((await getProtocol(ID_B))?.name).toBe("Remote");
 		// The refused row stays in the outbox, marked, and the record stays
-		expect(await db.outbox.get(`entry:${ENTRY}`)).toMatchObject({ rejected: true });
+		expect(await db.outbox.get(`entry:${ENTRY}`)).toMatchObject({ rejected: 1 });
 		expect(await db.outbox.get(`protocol:${ID_A}`)).toBeUndefined();
 		expect(await countPending()).toBe(1); // still counted as unsent
 		expect(await db.entries.get(ENTRY)).toBeDefined();
@@ -110,13 +110,13 @@ describe("one refused record doesn't stop the sync", () => {
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
 		expect(await countPending()).toBe(2);
-		expect(await db.outbox.filter((e) => e.rejected === true).count()).toBe(0);
+		expect(await db.outbox.filter((e) => e.rejected === 1).count()).toBe(0);
 
 		fake.push(0, { status: 400, body: "Bad Request" });
 		await syncNow();
 		expect(getSyncStatus()).toBe("error");
 		expect(await countPending()).toBe(2);
-		expect(await db.outbox.filter((e) => e.rejected === true).count()).toBe(0);
+		expect(await db.outbox.filter((e) => e.rejected === 1).count()).toBe(0);
 	});
 
 	it("the mark is stored: a later run skips the row, and a new service instance tries it once more", async () => {
@@ -126,7 +126,7 @@ describe("one refused record doesn't stop the sync", () => {
 		harness.start();
 		await syncNow();
 		expect(pushedIds()).toEqual([[ENTRY]]);
-		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(true);
+		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(1);
 		await syncNow();
 		expect(pushedIds()).toEqual([[ENTRY]]); // skipped: only the pull ran, not another push
 
@@ -135,7 +135,7 @@ describe("one refused record doesn't stop the sync", () => {
 		harness.start();
 		await syncNow();
 		expect(pushedIds()).toEqual([[ENTRY], [ENTRY]]);
-		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(true);
+		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(1);
 	});
 
 	it("after a restart a row the server now accepts is sent", async () => {
@@ -144,7 +144,7 @@ describe("one refused record doesn't stop the sync", () => {
 		fake.nothingNewAfter(0);
 		harness.start();
 		await syncNow();
-		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(true);
+		expect((await db.outbox.get(`entry:${ENTRY}`))?.rejected).toBe(1);
 
 		fake.push(0, storedFrom(1)); // a fixed server
 		fake.nothingNewAfter(1);

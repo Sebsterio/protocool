@@ -358,12 +358,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// another account's data joins the account like a sign-in. When the server can't be reached, the app opens with the
 	// device's data, and the lookup is made again until there is an answer, so that the sync starts without a reload
 	// (#225). The same when the server is slow: the data is on the device, so the app doesn't wait for long. A guest has
-	// nothing to sync.
+	// nothing to sync, so the app doesn't ask at all.
 	useEffect(() => {
 		let cancelled = false;
 		let hasSession = false;
 		(async () => {
 			try {
+				// Whatever the session is, the choice holds: the device's data goes to an account only when they log in (A-6)
+				// A mode that can't be read shows below, once the session is known
+				const isGuest = (await getMode().catch(() => undefined)) === "guest";
+				if (cancelled) return;
+				if (isGuest) return setIsLoading(false);
 				const session = await briefly(authApi.getSession()).catch(() => undefined);
 				if (cancelled) return;
 				hasSession = !!session;
@@ -382,8 +387,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 					setIsLoading(false);
 					if (mode === "account") showAlert(SESSION_EXPIRED);
 				} else if (mode === "guest") {
-					// They chose guest mode while the session went on (the server hadn't answered in time). The choice holds: the
-					// device's data goes to an account only when they log in (A-6)
+					// They chose it in another tab meanwhile
 					setIsLoading(false);
 				} else if (mode === "account" && (await getMeta("accountId")) === session.id) {
 					setSessionUser(session);

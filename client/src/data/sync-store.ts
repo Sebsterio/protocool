@@ -5,6 +5,7 @@ import { isNewer, mergeHlc, parseHlc } from "@app/shared";
 import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/shared";
 
 import { db, outboxKey } from "./db.ts";
+import type { AnyRecord, OutboxEntry, RecordType } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
 import { isJoining, settleGuestDataIn } from "./guest-data.ts";
@@ -23,26 +24,37 @@ export class ServerRestored extends Error {}
 
 /**
  * The outbox as changes, built from the current records: the outbox holds only keys and stamps. An entry whose record
- * is gone is dropped. One transaction, which first checks that the device still holds the data the sync runs for.
+ * is gone is dropped. Read in one transaction, which first checks that the device still holds the data the sync runs for.
  * The entries with the ids in `held` are left out: the user is editing them (M-29).
  */
-export const pendingChanges = (
+export async function pendingChanges(
 	device: Device,
 	held: ReadonlySet<string> = new Set()
-): Promise<Change[]> =>
-	db.transaction("rw", db.allTables, async () => {
+): Promise<Change[]> {
+	const { changes, gone } = await db.transaction("r", db.allTables, async () => {
 		if (!(await isStill(device, db))) throw new AccountChanged();
 		return changesIn(held);
 	});
+	for (const { key, type, id } of gone)
+		await db.transaction("rw", db.allTables, async () => {
+			if (!(await db.recordTables[type].get(id))) await db.outbox.delete(key);
+		});
+	return changes;
+}
 
-async function changesIn(held: ReadonlySet<string>): Promise<Change[]> {
+async function changesIn(held: ReadonlySet<string>) {
+	const pending = (await db.outbox.orderBy("key").toArray()).filter(
+		(entry) =>
+			entry.rejected !== 1 && // refused by the server; tried again at the next start
+			!(entry.type === "entry" && held.has(entry.id))
+	);
+	const records = await recordsOf(pending);
 	const changes: Change[] = [];
-	for (const entry of await db.outbox.orderBy("key").toArray()) {
-		if (entry.rejected) continue; // refused by the server; tried again at the next start
-		if (entry.type === "entry" && held.has(entry.id)) continue;
-		const record = await db.recordTables[entry.type].get(entry.id);
+	const gone: OutboxEntry[] = [];
+	for (const entry of pending) {
+		const record = records.get(entry.key);
 		if (!record) {
-			await db.outbox.delete(entry.key);
+			gone.push(entry);
 			continue;
 		}
 		const { id, hlc, deleted, data } = record;
@@ -50,7 +62,21 @@ async function changesIn(held: ReadonlySet<string>): Promise<Change[]> {
 		// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a discriminated union that TypeScript cannot build from a runtime type
 		changes.push({ type: entry.type, id, hlc, deleted, ...(deleted ? {} : { data }) } as Change);
 	}
-	return changes;
+	return { changes, gone };
+}
+
+const TYPES = ["protocol", "entry", "settings", "archivedTarget"] as const satisfies RecordType[];
+
+/** The device's records with these types and ids, by outbox key. One read per type: one per record takes far longer. */
+async function recordsOf(refs: readonly { type: RecordType; id: string }[]) {
+	const records = new Map<string, AnyRecord>();
+	for (const type of TYPES) {
+		const ids = refs.flatMap((ref) => (ref.type === type ? [ref.id] : []));
+		if (ids.length === 0) continue;
+		for (const record of await db.recordTables[type].bulkGet(ids))
+			if (record) records.set(outboxKey(type, record.id), record);
+	}
+	return records;
 }
 
 /** Marks refused changes in the outbox (only while the entry still holds the refused stamp). */
@@ -59,16 +85,19 @@ export async function markRejected(changes: Change[]) {
 		for (const change of changes) {
 			const key = outboxKey(change.type, change.id);
 			const entry = await db.outbox.get(key);
-			if (entry?.hlc === change.hlc) await db.outbox.put({ ...entry, rejected: true });
+			if (entry?.hlc === change.hlc) await db.outbox.put({ ...entry, rejected: 1 });
 		}
 	});
 }
 
 /** Gives every refused change another try. */
 export async function clearRejectedMarks() {
-	await db.outbox.toCollection().modify((entry) => {
-		if (entry.rejected) delete entry.rejected;
-	});
+	await db.outbox
+		.where("rejected")
+		.equals(1)
+		.modify((entry) => {
+			delete entry.rejected;
+		});
 }
 
 /**
@@ -106,15 +135,14 @@ export async function applyResponse(
 
 		// The changes that the server has now answered for, by outbox key
 		const answered = new Map<string, ChangeRef>();
+		const sent = await pendingOf(pushed);
 		for (const ref of pushed) {
-			const { type, id, hlc } = ref;
 			// Only if the entry still holds the stamp that was pushed. An edit made during the push replaced the entry
 			// with a newer stamp, and that change hasn't been sent.
-			const key = outboxKey(type, id);
-			if ((await db.outbox.get(key))?.hlc !== hlc) continue;
-			await db.outbox.delete(key);
-			answered.set(key, ref);
+			const key = outboxKey(ref.type, ref.id);
+			if (sent.get(key)?.hlc === ref.hlc) answered.set(key, ref);
 		}
+		await db.outbox.bulkDelete([...answered.keys()]);
 
 		const node = await nodeIn(db);
 		let clock = (await getMeta("clock", db)) ?? null;
@@ -129,10 +157,10 @@ export async function applyResponse(
 			changes = [...latest.values()];
 			await settleGuestDataIn(db, changes);
 			await setMeta("isJoining", false, db);
-			changes = await storeNewRecords(changes);
 		}
-		for (const change of changes)
-			await applyPulledChange(change, answered.delete(outboxKey(change.type, change.id)));
+		const isAnswered = new Set(answered.keys());
+		await applyPulledChanges(changes, isAnswered);
+		for (const { type, id } of changes) answered.delete(outboxKey(type, id));
 		// Pages go by revision, so what is missing here comes after this cursor. Without a later page there is nothing to
 		// wait for: the device has the server's version already
 		if (response.more)
@@ -147,26 +175,14 @@ export async function applyResponse(
 	if (isRestored) throw new ServerRestored();
 }
 
-/**
- * Stores the records that the device has no version of, all at once: an account can have thousands, and one by one they
- * would keep the database busy for many seconds. Returns the others. Inside a transaction.
- */
-async function storeNewRecords(changes: PulledChange[]): Promise<PulledChange[]> {
-	const others: PulledChange[] = [];
-	for (const type of ["protocol", "entry", "settings", "archivedTarget"] as const) {
-		const table = db.recordTables[type];
-		const known = new Set(await table.toCollection().primaryKeys());
-		const [ours, news]: [PulledChange[], PulledChange[]] = [[], []];
-		for (const change of changes)
-			if (change.type === type) (known.has(change.id) ? ours : news).push(change);
-		await table.bulkPut(news.map((change) => rowOf(change)));
-		others.push(...ours);
-	}
-	return others;
+/** The unsent changes of these records, by outbox key. */
+async function pendingOf(refs: readonly { type: RecordType; id: string }[]) {
+	const rows = await db.outbox.bulkGet(refs.map(({ type, id }) => outboxKey(type, id)));
+	return new Map(rows.flatMap((row) => (row ? [[row.key, row]] : [])));
 }
 
 /** The pulled change as the device stores it. */
-function rowOf(change: PulledChange) {
+function rowOf(change: PulledChange): AnyRecord {
 	const { id, hlc, deleted } = change;
 	// A tombstone keeps no data.
 	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };
@@ -182,32 +198,56 @@ function isCut(stored: Hlc, sent: Hlc): boolean {
 }
 
 /**
- * Last write wins by stamp, except that a pending local change beats an older pulled one. Inside a transaction.
+ * Last write wins by stamp, except that a pending local change beats an older pulled one. Inside a transaction, with one
+ * read and one write per table: one by one, a long history would keep the database busy for a minute.
  *
- * `isAnswered`: the server has compared this device's version with its own, and this is the winner. It replaces the local
- * version whatever the stamps say: the server may have stored ours under an earlier stamp, which another device's change
- * can beat although it looks older than ours here (#135).
+ * `answered`: the server has compared this device's version of these with its own, and what comes is the winner. It replaces
+ * the local version whatever the stamps say: the server may have stored ours under an earlier stamp, which another device's
+ * change can beat although it looks older than ours here (#135).
  */
-async function applyPulledChange(change: PulledChange, isAnswered: boolean) {
-	const pending = await db.outbox.get(outboxKey(change.type, change.id));
-	if (pending && pending.hlc >= change.hlc) return; // ours is newer and will be pushed
-	const table = db.recordTables[change.type];
-	const local = await table.get(change.id);
+async function applyPulledChanges(changes: PulledChange[], answered: ReadonlySet<string>) {
+	const pendings = await pendingOf(changes);
+	const records = await recordsOf(changes);
+	const changed = new Map<string, { type: RecordType; row: AnyRecord }>();
+	const obsolete: string[] = [];
+	for (const change of changes) {
+		const key = outboxKey(change.type, change.id);
+		const pending = pendings.get(key);
+		if (pending && pending.hlc >= change.hlc) continue; // ours is newer and will be pushed
+		const local = records.get(key);
+		const row = winnerOf(change, local, answered.has(key));
+		if (!row) continue;
+		// The pulled change replaces the record, so a pending (older) local change of it is obsolete
+		if (pending && row.hlc !== local?.hlc) obsolete.push(key);
+		records.set(key, row);
+		changed.set(key, { type: change.type, row });
+	}
+	await db.outbox.bulkDelete(obsolete);
+	for (const type of TYPES) {
+		const rows = [...changed.values()].flatMap((one) => (one.type === type ? [one.row] : []));
+		if (rows.length > 0) await db.recordTables[type].bulkPut(rows);
+	}
+}
+
+/** The row to store for a pulled change, or undefined when the device's version stays as it is. */
+function winnerOf(
+	change: PulledChange,
+	local: AnyRecord | undefined,
+	isAnswered: boolean
+): AnyRecord | undefined {
 	// Another tab may bring a page that was read before the push. Its revisions are earlier, and mostly at or below this
 	// one; a later one can bring the older version back until the record itself comes
 	const isWinner =
 		isAnswered || (local?.answeredAfter !== undefined && change.rev > local.answeredAfter);
 	if (local?.hlc === change.hlc) {
-		if (isWinner) await table.update(change.id, { answeredAfter: undefined });
-		return;
+		if (!isWinner || local.answeredAfter === undefined) return undefined;
+		const { answeredAfter: _answeredAfter, ...row } = local;
+		return row;
 	}
-	if (!isWinner && !isNewer(change.hlc, local?.hlc)) return;
-
-	// The pulled change replaces the record, so a pending (older) local change of it is obsolete
-	await db.outbox.delete(outboxKey(change.type, change.id));
-	await table.put({
+	if (!isWinner && !isNewer(change.hlc, local?.hlc)) return undefined;
+	return {
 		...rowOf(change),
 		// Our own version, back under an earlier stamp
 		...(isWinner && local && isCut(change.hlc, local.hlc) ? { stampedAs: local.hlc } : {}),
-	});
+	};
 }

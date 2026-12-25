@@ -95,7 +95,9 @@ const answerSession = (user, isUnreachable) => {
 // rendered app. The start guard's read of the mode gets time to finish; the page's own reads are the test's to wait for
 // (findBy...).
 const settle = async (answered, loaded) => {
-	await answered;
+	// A guest's start asks for no session
+	const mode = await getMode().catch(() => undefined);
+	if (mode !== "guest") await answered;
 	await loaded;
 	await act(async () => {});
 };

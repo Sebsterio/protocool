@@ -52,10 +52,11 @@ export interface OutboxEntry {
 	id: string;
 	hlc: Hlc;
 	/**
-	 * Set when the server refused this change (a 400 naming it). Push skips it, it still counts as unsent, and a new
-	 * write to the record replaces the row, which clears the mark. Cleared on every app start for one more try.
+	 * 1 when the server refused this change (a 400 naming it). Push skips it, it still counts as unsent, and a new
+	 * write to the record replaces the row, which clears the mark. Cleared on every app start for one more try. A number,
+	 * because IndexedDB can't index booleans; a `true` from before version 5 counts as no mark, so it gets another try.
 	 */
-	rejected?: boolean;
+	rejected?: 1;
 }
 
 /** What `meta` holds: the device's node id, the last stamp, the sync cursor, the mode and a one-time flag. */
@@ -134,6 +135,8 @@ export class AppDatabase extends Dexie {
 		// version that adds a table needs a mark in `meta`, which every version clears: without it, those tables are
 		// emptied before anything is written or joined to an account. Not done for this version: no users before v1.
 		this.version(4).stores({ archivedTargets: "id" });
+		// Version 5 (#423): an index on the refused changes, so that counting them doesn't read the whole outbox
+		this.version(5).stores({ outbox: "key, rejected" });
 	}
 
 	/**
