@@ -458,6 +458,7 @@ describe("POST /api/library: what a synced protocol may hold, it may publish", (
 		const ids = Array.from({ length: COUNT }, () => randomUUID());
 		const withText = (perTarget, rest) =>
 			protocolData({
+				sources: largestProtocol().sources,
 				description: "あ".repeat(rest),
 				targets: [
 					...largestProtocol().targets.slice(0, 2),
