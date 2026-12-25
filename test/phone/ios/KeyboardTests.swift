@@ -7,8 +7,10 @@ final class KeyboardTests: XCTestCase {
 
 	override func setUp() {
 		continueAfterFailure = false
-		safari.launch()
+		safari.terminate()
 		safari.open(URL(string: "http://localhost:5055/")!)
+		// The simulator can take minutes over the first page, right after it started
+		XCTAssertTrue(safari.webViews.buttons.firstMatch.waitForExistence(timeout: 240), "The app didn't load")
 	}
 
 	override func tearDown() {
