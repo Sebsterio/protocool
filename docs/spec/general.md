@@ -185,8 +185,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   M6a3. A skin changes only how the grid looks: both show the same entries and work in the same way, in every theme and
   mode, except that Vivid adds a month title and a Today button. [T-6](tracker.md), [T-7](tracker.md) and
   [T-23](tracker.md) say how they differ. (user, 2026-12-24; *the names are derived*) Classic will be retired soon: it
-  stays only to keep the design system open to several skins, and is no longer tested on its own (user, 2026-12-25). Skins for the rest of the app are
-  *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*. When the default of a device setting (A-13)
+  stays only to keep the design system open to several skins, and is no longer tested on its own (user, 2026-12-25).
+  Skins for the rest of the app are *(later: v2, [#376](https://github.com/Sebsterio/protocool/issues/376))*. When the default of a device setting (A-13)
   changes, a device that has saved any setting keeps all the values stored with it, also those that the user never
   chose. *(derived)*
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the

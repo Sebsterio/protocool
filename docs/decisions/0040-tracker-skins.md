@@ -43,7 +43,7 @@ T-23](../spec/tracker.md).
 The user will retire Classic soon. Until then it shows that the design system supports more than one skin, while other
 changes go on and before a new skin comes.
 - No test is only about how Classic looks. The end-to-end tests and the accessibility scans use Vivid. What stays: the
-  setting and the switch between the skins, and the contrast of the tokens. Some tests of
+  setting and the switch between the skins, the unit tests of the sizes, and the contrast of the tokens. Some tests of
   behaviour still use Classic for its narrower columns or lower rows.
 - Classic's done pills get a thin border, and its planned tails a dashed line, because the fills alone were too close to an
   empty cell's (A-14).

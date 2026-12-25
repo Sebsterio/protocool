@@ -239,6 +239,16 @@
 		bottom: var(--sign-inset);
 	}
 
+	// Clear of its signs, which are further in than Classic's
+	.pill--done:not(.pill--selected) .pill__details--signed {
+		padding-right: calc((4px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+	}
+
+	// As near the pill's edge as Classic's, border included: 12·10·100 just fits beside them in a phone's narrow days
+	.pill[data-lines]:not(.pill--selected) :is(.pill__note, .pill__more) {
+		right: calc(2.5px * var(--tracker-scale) - 1px);
+	}
+
 	// Clear of the dashed border
 	.pill--planned {
 		--sign-inset: calc(8px * var(--tracker-scale));

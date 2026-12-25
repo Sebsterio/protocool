@@ -216,68 +216,71 @@ test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scr
 	await tracker.expectCenteredToday(219);
 });
 
-test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", async ({ page }) => {
-	const account = new AccountPage(page);
-	const settings = new SettingsPage(page);
-	const days = new TrackerDays(page);
-	const modal = new EntryModal(page);
-	await new Appearance(page).startWith(LOW_CELLS);
-	await account.goto();
-	await account.continueAsGuest();
-	await new TrackerPage(page).expectVisible();
-	await days.open("chest", 0);
-	for (let i = 0; i < 4; i++) {
-		await modal.addLog();
-		for (const [label, value] of [
-			["sets", 12],
-			["reps", 10],
-			["kg", 100],
-		])
-			await modal.fillMetric(i, label, value);
-	}
-	await modal.close();
-	await modal.expectClosed();
-	for (const lines of [1, 2, 3]) {
-		await settings.open();
-		await settings.setCellHeight(lines);
-		await settings.trackerScale.press("Home");
-		for (let scale = 70; scale <= 150; scale += 20) {
-			await settings.open();
-			if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
-			await expect(settings.trackerScale).toHaveValue(String(scale));
-			await new App(page).goTo("Tracker");
-			await new TrackerPage(page).expectVisible();
-			await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
-			await days.expectHidden("chest", 0, 4 - lines);
-			await days.expectTextFits("chest", 0);
-			await days.expectSignsClear("chest", 0);
+for (const width of [1280, 360]) {
+	test(`T-8, A-19, A-20: the pill's text fits at every scale and cell height, ${width} px wide`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 740 });
+		const account = new AccountPage(page);
+		const settings = new SettingsPage(page);
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await new Appearance(page).startWith(LOW_CELLS);
+		await account.goto();
+		await account.continueAsGuest();
+		await new TrackerPage(page).expectVisible();
+		await days.open("chest", 0);
+		for (let i = 0; i < 4; i++) {
+			await modal.addLog();
+			for (const [label, value] of [
+				["sets", 12],
+				["reps", 10],
+				["kg", 100],
+			])
+				await modal.fillMetric(i, label, value);
 		}
-	}
+		await modal.close();
+		await modal.expectClosed();
+		for (const lines of [1, 2, 3]) {
+			await settings.open();
+			await settings.setCellHeight(lines);
+			await settings.trackerScale.press("Home");
+			for (let scale = 70; scale <= 150; scale += 20) {
+				await settings.open();
+				if (scale > 70) for (let i = 0; i < 2; i++) await settings.trackerScale.press("ArrowRight");
+				await expect(settings.trackerScale).toHaveValue(String(scale));
+				await new App(page).goTo("Tracker");
+				await new TrackerPage(page).expectVisible();
+				await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
+				await days.expectHidden("chest", 0, 4 - lines);
+				await days.expectTextFits("chest", 0);
+				await days.expectSignsClear("chest", 0);
+			}
+		}
 
-	await days.open("chest", 0);
-	for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
-	await modal.close();
-	await modal.expectClosed();
-	await settings.open();
-	await settings.trackerScale.press("Home");
-	await new App(page).goTo("Tracker");
-	await new TrackerPage(page).expectVisible();
-	await days.expectTextFits("chest", 0);
-	await days.expectSignsClear("chest", 0);
-	// Only a phone's narrower days are too narrow for it
-	await page.setViewportSize({ width: 360, height: 740 });
-	await days.expectCutAtEnd("chest", 0, "999·999·999");
-	await days.expectSignsClear("chest", 0);
+		await days.open("chest", 0);
+		for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
+		await modal.close();
+		await modal.expectClosed();
+		await settings.open();
+		await settings.trackerScale.press("Home");
+		await new App(page).goTo("Tracker");
+		await new TrackerPage(page).expectVisible();
+		// Only a phone's narrower days are too narrow for it
+		if (width === 360) await days.expectCutAtEnd("chest", 0, "999·999·999");
+		else await days.expectTextFits("chest", 0);
+		await days.expectSignsClear("chest", 0);
 
-	// A count of two digits, and a note
-	await days.open("chest", 0);
-	for (let i = 0; i < 10; i++) await modal.addLog();
-	await modal.notes.fill("A note");
-	await modal.close();
-	await modal.expectClosed();
-	await days.expectHidden("chest", 0, 11);
-	await days.expectSignsClear("chest", 0);
-});
+		// A count of two digits, and a note
+		await days.open("chest", 0);
+		for (let i = 0; i < 10; i++) await modal.addLog();
+		await modal.notes.fill("A note");
+		await modal.close();
+		await modal.expectClosed();
+		await days.expectHidden("chest", 0, 11);
+		await days.expectSignsClear("chest", 0);
+	});
+}
 
 test("A-19: on a phone the days reach both edges while scrolling, at the largest scale", async ({
 	page,
