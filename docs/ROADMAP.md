@@ -81,6 +81,8 @@ v1.0.0 is tagged.
 - **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
   protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
 - **Unpublish and update a published protocol** (P-36), in v2 (user, 2026-12-24).
+- **Tiers with different limits per account,** in v2 (user, 2026-12-25,
+  [ADR 0038](decisions/0038-account-limits.md)). Whether a tier is paid is M9's decision.
 - **Skins for the whole app** ([#376](https://github.com/Sebsterio/protocool/issues/376)), in v2 (user, 2026-12-24). Today
   there are two, for the tracker's grid only ([ADR 0040](decisions/0040-tracker-skins.md)), and Classic goes.
 - **M9: Monetization.** Ads or paid sync, decided from usage data. The `can(user, feature)`
