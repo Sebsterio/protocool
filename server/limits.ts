@@ -2,14 +2,8 @@
 // account can't fill the database or the public library (#134). To change a limit, change it here: it goes live with the
 // next release. There are no environment variables or admin page for them, on purpose.
 //
-<<<<<<< HEAD
 // What an account may store and publish depends on its tier (TIERS). V2 brings more of them: add them here. The other
 // limits protect the service, so they are the same for everyone.
-=======
-// Today every account has the same limits. V2 brings several tiers. Then what an account may store and publish
-// (MAX_SYNC_BYTES, MAX_PUBLISHED_PER_DAY, MAX_PUBLISHED) depends on its tier, and the tiers' numbers are in this file.
-// The other limits protect the service, so they stay the same for everyone.
->>>>>>> origin/main
 //
 // Not here: the sizes that the client checks too (shared/src: SYNC_LIMITS and the schemas), and Better Auth's limits per
 // IP address (auth.ts).
