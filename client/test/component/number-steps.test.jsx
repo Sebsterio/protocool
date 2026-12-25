@@ -130,6 +130,22 @@ describe("The step buttons for numbers", () => {
 		expect(around).not.toHaveAttribute("tabindex");
 	});
 
+	it("M-31: a finger just beside the box, whose tap the browser gives to the box, counts as one on it", async () => {
+		const { box } = await openLines([LINE]);
+		const reps = box(0, "reps");
+		// Whether the browser may focus the box
+		const press = () => {
+			fireEvent.pointerDown(reps.parentElement, { pointerType: "touch" });
+			const isLeft = fireEvent.mouseDown(reps);
+			fireEvent.click(reps);
+			return isLeft;
+		};
+		expect(press()).toBe(false);
+		expect(rows()).toHaveLength(1);
+		expect(reps).not.toHaveFocus();
+		expect(press()).toBe(true);
+	});
+
 	it("M-31: after the first tap a physical keyboard types in the box, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await tap(user, box(0, "reps"));

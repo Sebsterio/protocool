@@ -108,15 +108,15 @@ export function useNumberSteps() {
 		box: (id: string) => ({ data: mark(id) }),
 		group: {
 			onPointerDown: (e: PointerEvent) => {
-				press.current = {
-					isTouch: e.pointerType !== "mouse",
-					isFirst: boxOf(document.activeElement) !== pressedBox(e.target),
-				};
+				press.current = { isTouch: e.pointerType !== "mouse", isFirst: false };
 			},
 			onPointerCancel: () => (press.current = null), // it became a scroll, and no click follows
 			onMouseDown: (e: MouseEvent) => {
 				const box = pressedBox(e.target);
-				if (!box || !press.current?.isTouch || !press.current.isFirst) return;
+				if (!box || !press.current?.isTouch) return;
+				// Not at the pointerdown: for a finger beside the box, the browser can still send the mouse's events to it
+				press.current.isFirst = boxOf(document.activeElement) !== box;
+				if (!press.current.isFirst) return;
 				e.preventDefault(); // the browser would focus the box, and open the keyboard
 				hold(box);
 			},
