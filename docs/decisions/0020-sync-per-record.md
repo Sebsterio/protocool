@@ -177,3 +177,17 @@ From M6's sync steps (#30). The wire format is unchanged.
 Note, 2026-12-24: while the Entry modal is open, sync doesn't send its entry (M-29 in
 [tracker.md](../spec/tracker.md)); everything else, and all receiving, goes on. The change stays in the outbox, so it is
 sent after the hold, or at the next start.
+
+## Amendment (2026-12-25): a restored server
+From [#338](https://github.com/Sebsterio/protocool/issues/338). A cursor beyond the counter shows a restore only until
+other pushes have raised the counter past it. And what a device had sent after the backup is lost on the server, while the
+device no longer has it in its outbox.
+- **The answer has a new field, `epoch`:** a random id for the server's data, the same for every account. It is one
+  document (`syncEpochs`), which the server makes when there is none. Whoever restores a backup deletes it
+  (`scripts/restore-test.sh`, step 5).
+- **A device that gets another epoch than it knows** applies nothing of that answer. It queues all its records again, as at
+  a sign-in, and starts again from cursor 0. Last write wins, so the newest version of each record ends up on the server.
+- **The catch** (user, 2026-12-25): a restore can't undo a change that a device still has, a deletion included.
+- **The request is unchanged,** and a client takes an answer without an epoch, so older and newer versions work together. A
+  device that knows no epoch yet takes the first one it gets, and sends nothing again.
+- Rejected: raising every counter in the restore script. It brings the missed changes, but not those the server lost.

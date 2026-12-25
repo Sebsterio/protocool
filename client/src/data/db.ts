@@ -63,6 +63,8 @@ export interface MetaValues {
 	node: string;
 	clock: Hlc;
 	cursor: number;
+	/** The server's data that `cursor` belongs to (`SyncResponse.epoch`); absent until a server has named it. */
+	epoch: string;
 	mode: "guest" | "account";
 	/** The account whose data this device holds (set when joining an account; absent for a guest device). */
 	accountId: string;

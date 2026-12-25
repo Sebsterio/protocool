@@ -51,6 +51,7 @@ const view = (device) =>
 		.map(({ type, id, hlc, deleted, data }) => ({ type, id, hlc, deleted, ...(data && { data }) }))
 		.sort((x, y) => `${x.type}:${x.id}`.localeCompare(`${y.type}:${y.id}`));
 const TARGET = "standard-arms";
+const EPOCH = expect.stringMatching(/^[0-9a-f-]{36}$/);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Spike A's scenarios (ADR 0020)
@@ -599,7 +600,14 @@ describe("POST /api/sync: push and pull", () => {
 		const user = await registerUser();
 		const res = await post(user, { cursor: 0, changes: [] });
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 0, more: false });
+		expect(res.body).toEqual({
+			accepted: [],
+			ignored: [],
+			changes: [],
+			cursor: 0,
+			more: false,
+			epoch: EPOCH,
+		});
 		expect(await raw("syncCounters").countDocuments()).toBe(0);
 	});
 
@@ -608,7 +616,36 @@ describe("POST /api/sync: push and pull", () => {
 		const d = createDevice(user, { now: at(0) });
 		await pushOnly(user, [entryChange(day(0), TARGET, d.stamp())]);
 		const res = await post(user, { cursor: 1, changes: [] });
-		expect(res.body).toEqual({ accepted: [], ignored: [], changes: [], cursor: 1, more: false });
+		expect(res.body).toEqual({
+			accepted: [],
+			ignored: [],
+			changes: [],
+			cursor: 1,
+			more: false,
+			epoch: EPOCH,
+		});
+	});
+
+	describe("#338: the name of the server's data", () => {
+		const epochOf = async (user) => (await post(user, { cursor: 0, changes: [] })).body.epoch;
+
+		it("is one for all accounts, also when the first requests come at once", async () => {
+			const users = [await registerUser(), await registerUser()];
+			const epochs = await Promise.all([...users, ...users, ...users].map(epochOf));
+			expect(epochs[0]).toEqual(EPOCH);
+			expect(new Set(epochs).size).toBe(1);
+			expect(await epochOf(users[0])).toBe(epochs[0]);
+			expect(await raw("syncEpochs").countDocuments()).toBe(1);
+		});
+
+		it("is a new one after a restore, which deletes it", async () => {
+			const user = await registerUser();
+			const before = await epochOf(user);
+			await raw("syncEpochs").drop();
+			const after = await epochOf(user);
+			expect(after).toEqual(EPOCH);
+			expect(after).not.toBe(before);
+		});
 	});
 
 	// ADR 0020: a pull reads the counter. A cursor beyond it (another account's, or from before a restore) would
@@ -621,6 +658,7 @@ describe("POST /api/sync: push and pull", () => {
 			changes: [],
 			cursor: 0,
 			more: false,
+			epoch: EPOCH,
 		});
 		const d = createDevice(user, { now: at(0) });
 		const change = entryChange(day(0), TARGET, d.stamp());

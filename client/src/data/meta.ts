@@ -49,6 +49,16 @@ export const getClock = async (database: AppDatabase = db) =>
 	(await getMeta("clock", database)) ?? null;
 export const getCursor = async (database: AppDatabase = db) =>
 	(await getMeta("cursor", database)) ?? 0;
+/** What a request goes by: the cursor, and the server's data that it belongs to. Read together. */
+export interface Position {
+	cursor: number;
+	epoch: string | undefined;
+}
+export const getPosition = (database: AppDatabase = db): Promise<Position> =>
+	database.transaction("r", database.meta, async () => ({
+		cursor: await getCursor(database),
+		epoch: await getMeta("epoch", database),
+	}));
 export const setCursor = (cursor: number, database: AppDatabase = db) =>
 	setMeta("cursor", cursor, database);
 export const getMode = (database: AppDatabase = db) => getMeta("mode", database);

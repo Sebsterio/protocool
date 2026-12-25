@@ -21,6 +21,7 @@ import EntryRecord from "../models/entry-record.ts";
 import ProtocolRecord from "../models/protocol-record.ts";
 import SettingsRecord from "../models/settings-record.ts";
 import SyncCounter from "../models/sync-counter.ts";
+import { currentEpoch } from "../models/sync-epoch.ts";
 import { lockOwner } from "../owner.ts";
 
 import { type Clamped, forgetPassed, isReplay, rememberClamped } from "./replay.ts";
@@ -72,7 +73,8 @@ export async function sync(
 			: { accepted: [], ignored: [], revBefore: Infinity };
 	// The push raises the counter, which could hide that the cursor was beyond it (#225)
 	const page = await pull(user, cursor > revBefore ? 0 : cursor);
-	return { accepted, ignored, ...page };
+	// After the push: what it stored is in the data that this names, or a restore has removed both since
+	return { accepted, ignored, ...page, epoch: await currentEpoch() };
 }
 
 /** A record as it is now, changes from this request included. */

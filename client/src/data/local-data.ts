@@ -26,6 +26,21 @@ export const enqueueAll = (database: AppDatabase = db): Promise<void> =>
 	});
 
 /**
+ * The server was restored from a backup (#338): it may have lost anything this device has sent. So everything is queued
+ * again, and the next pull starts from the beginning. The marks that name a revision are from before, so they go.
+ */
+export async function startOverIn(epoch: string, database: AppDatabase): Promise<void> {
+	await enqueueAll(database);
+	for (const table of Object.values(database.recordTables))
+		await table
+			.filter((record) => record.answeredAfter !== undefined)
+			.modify((record) => {
+				delete record.answeredAfter;
+			});
+	await setMeta("epoch", epoch, database);
+}
+
+/**
  * Joins the device's data to this account: queues all of it (`enqueueAll`) and records the owner. Returns false, and
  * changes nothing, when it is another account's by now. One transaction, so two tabs that sign in at once can't both
  * take a guest's data (#222).
