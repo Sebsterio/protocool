@@ -14,7 +14,9 @@
 # `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again.
 #
 # It also creates the alerts, which go to the email address of the account that runs it. Use the same account each time.
-# And it builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that.
+# And it builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that. An
+# image that is still current isn't built again. To build it anyway, to pick up newer Node and Debian packages or because
+# the image is gone, put `REBUILD_BACKUP=1` in front of the command.
 #
 # Not here: the spend caps (Google Cloud console) and GitHub's `production` environment (#29, step 8).
 set -euo pipefail
@@ -32,6 +34,7 @@ fi
 REGION=europe-west1
 SERVICE=protocool
 REPOSITORY=app # in Artifact Registry
+BACKUP=$(dirname "$0")/../backup # what the backup's image is built from
 RUNTIME=app-runtime # the service account that the app runs as; Google wants 6 to 30 characters
 # The numeric id of Sebsterio/protocool on GitHub: it survives a rename, and nobody else can ever get it
 GITHUB_REPO_ID=270023622
@@ -213,18 +216,39 @@ create_service() { # project, the service account that deploys
 		--member="serviceAccount:$(account "$1" "$2")" --role=roles/iam.serviceAccountUser
 }
 
+# Whether the job's image was built from backup/ as it is now. Its tag ends with a hash of those files. An older tag has
+# only the time (UTC) when it was built, which is compared with the last commit that changed the files.
+is_current() { # image, hash of backup/
+	local changed
+	[ -z "${REBUILD_BACKUP:-}" ] || return 1
+	[[ $1 != *-"$2" ]] || return 0
+	[[ $1 =~ :([0-9]{8}-[0-9]{6})$ ]] || return 1
+	changed=$(git -C "$BACKUP" status --porcelain -- .) && [ -z "$changed" ] || return 1
+	changed=$(TZ=UTC git -C "$BACKUP" log -1 --date=format-local:%Y%m%d-%H%M%S --format=%cd -- .) || return 1
+	[[ -n $changed && ${BASH_REMATCH[1]} > $changed ]]
+}
+
 # The daily backup: a job that runs as `backup`, and a schedule that starts it. Cloud Shell has Docker.
 create_backup() { # project
-	local job=backup account image uri action=create
+	local job=backup account image images hash uri action=create
 	account=$(account "$1" backup)
 	if ! has_value "$1" mongo-uri-backup; then
 		echo "Skipped: the job needs mongo-uri-backup, which has no value yet"
 		return
 	fi
-	image="$REGION-docker.pkg.dev/$1/$REPOSITORY/$job:$(date -u +%Y%m%d-%H%M%S)"
-	docker build --pull --tag="$image" "$(dirname "$0")/../backup"
-	retry gcloud auth configure-docker "$REGION-docker.pkg.dev"
-	retry docker push "$image"
+	images=$(query gcloud run jobs list --project="$1" --region="$REGION" \
+		--format="value(metadata.name,spec.template.spec.template.spec.containers[0].image)")
+	image=$(awk -v job="$job" '$1 == job { print $2 }' <<<"$images")
+	hash=$(find "$BACKUP" -type f -print0 | LC_ALL=C sort -z | xargs -0 cat | sha256sum | cut -c1-12)
+	# The build downloads its base from Docker Hub, which can take an hour in Cloud Shell
+	if [ -n "$image" ] && is_current "$image" "$hash"; then
+		echo "The image is current: $image"
+	else
+		image="$REGION-docker.pkg.dev/$1/$REPOSITORY/$job:$(date -u +%Y%m%d-%H%M%S)-$hash"
+		docker build --pull --tag="$image" "$BACKUP"
+		retry gcloud auth configure-docker "$REGION-docker.pkg.dev"
+		retry docker push "$image"
+	fi
 	retry gcloud run jobs deploy "$job" --project="$1" --region="$REGION" --image="$image" \
 		--service-account="$account" --set-env-vars="BUCKET=$1-backups" \
 		--set-secrets="MONGO_URI=mongo-uri-backup:latest" \
