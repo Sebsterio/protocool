@@ -2,6 +2,8 @@
 
 Exercise Tracker PWA: an Express + MongoDB API and a React single-page app.
 
+It runs in browsers from 2023 or later (on an iPhone, iOS 16.4) that let a site store data on the device.
+
 ## Getting started (Windows)
 
 The commands below are for PowerShell. Git Bash, macOS and Linux work the same way, except for setting `NODE_ENV`.

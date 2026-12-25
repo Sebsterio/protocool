@@ -83,7 +83,13 @@ const useNumberText = ({ value, max, emptyIsZero, inputMode, handler }: InputPro
 		value: text !== null && !isStale ? text : current,
 		// Refused before it is in the box, so that the caret and the browser's own undo stay right
 		onBeforeInput: (e: InputEvent<HTMLInputElement>) => {
-			if (e.data && !cleanNumberText(e.data)) e.preventDefault();
+			const { value, selectionStart, selectionEnd } = e.currentTarget;
+			const rest = value.slice(0, selectionStart ?? 0) + value.slice(selectionEnd ?? 0);
+			const isSecondSeparator = /^[.,]$/.test(e.data ?? "") && /[.,]/.test(rest);
+			// Enter comes here too in some browsers, as a line break. It has to go on, to submit the form
+			const isLineBreak = /^[\r\n]+$/.test(e.data ?? "");
+			if (isSecondSeparator || (e.data && !isLineBreak && !cleanNumberText(e.data)))
+				e.preventDefault();
 		},
 		onChange: ({ target, nativeEvent }: ChangeEvent<InputTarget>) => {
 			// An input method (Japanese, or a phone's keyboard) goes on from the text that it finds
