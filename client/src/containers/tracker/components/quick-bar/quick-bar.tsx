@@ -46,16 +46,18 @@ const revealAction = (e: FocusEvent<HTMLButtonElement>) => {
 	row.scrollLeft += scrollDistance(box.left, box.right, view.left, end);
 };
 
-/** After a tap that closes the bar, the second tap of a double tap would press the cell or the sync status under it. */
-const dropClicksIn = (area: DOMRect) => {
+/** After a tap that closes the bar, the second tap of a double tap would press or focus what was under it. */
+const dropPressesIn = (area: DOMRect) => {
 	const drop = (e: globalThis.MouseEvent) => {
 		const { clientX: x, clientY: y } = e;
 		if (!e.detail || x < area.left || x >= area.right || y < area.top || y >= area.bottom) return;
 		e.preventDefault();
 		e.stopPropagation();
 	};
-	window.addEventListener("click", drop, true);
-	setTimeout(() => window.removeEventListener("click", drop, true), DOUBLE_PRESS_MS);
+	for (const type of ["mousedown", "click"] as const) {
+		window.addEventListener(type, drop, true);
+		setTimeout(() => window.removeEventListener(type, drop, true), DOUBLE_PRESS_MS);
+	}
 };
 
 /** Matches nothing in the bar. */
@@ -267,11 +269,16 @@ const QuickBar = ({
 	const style: CSSProperties & Record<`--${string}`, string> = {
 		"--keyboard-offset": `${keyboardOffset}px`,
 	};
+	/** For an action that closes the bar at once. */
+	const closing = (action: () => void) => (e: MouseEvent) => {
+		if (e.detail && root.current) dropPressesIn(root.current.getBoundingClientRect());
+		action();
+	};
 	const entryActions = (
 		<>
 			<Action icon="clear" label="Clear" isDisabled={!entry} onPress={clear} />
-			<Action icon="move" label="Move" isDisabled={!entry} onPress={move} />
-			<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={duplicate} />
+			<Action icon="move" label="Move" isDisabled={!entry} onPress={closing(move)} />
+			<Action icon="duplicate" label="Duplicate" isDisabled={!entry} onPress={closing(duplicate)} />
 		</>
 	);
 	return (
@@ -320,11 +327,10 @@ const QuickBar = ({
 								icon="close"
 								label="Close"
 								isPinned
-								onPress={(e) => {
-									if (e.detail && root.current) dropClicksIn(root.current.getBoundingClientRect());
+								onPress={closing(() => {
 									focusCell();
 									close();
-								}}
+								})}
 							/>
 						</>
 					)}

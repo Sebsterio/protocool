@@ -178,6 +178,7 @@ test("D-7: a double tap on Duplicate only starts the pick, also with a cell unde
 	await expect(tracker.pickBanner).toBeVisible();
 	await page.waitForTimeout(500);
 	await expect(tracker.pickBanner).toBeVisible();
+	await expect(tracker.syncPanel).toBeHidden(); // its button comes down into the bar's place
 	await expect(tracker.activityCount()).toHaveCount(1);
 });
 
@@ -254,7 +255,7 @@ for (const [width, name, fromRight] of [
 	[390, "the sync status", 42],
 	[1280, "a cell", 0],
 ])
-	test(`Q-14: the second tap of a double tap on Close doesn't press ${name} under it, ${width} px wide`, async ({
+	test(`#390: the second tap of a double tap on Close doesn't press ${name} under it, ${width} px wide`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
@@ -272,6 +273,7 @@ for (const [width, name, fromRight] of [
 		await expect(tracker.quickBar).toHaveCount(0);
 		await tracker.expectNoneSelected();
 		await expect(tracker.syncPanel).toBeHidden();
+		await expect(tracker.todayCell("chest")).toBeFocused();
 		// It is only for a moment
 		await page.mouse.click(x, y);
 		await expect(fromRight ? tracker.syncPanel : tracker.quickBar).toBeVisible();
