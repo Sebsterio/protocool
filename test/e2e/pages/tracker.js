@@ -413,6 +413,7 @@ export class TrackerPage {
 
 	/** Touches the cell for longer than a press. */
 	async longTouch(cell) {
+		await cell.scrollIntoViewIfNeeded();
 		const { x, y, width, height } = await cell.boundingBox();
 		const point = { x: x + width / 2, y: y + height / 2 };
 		const client = await this.page.context().newCDPSession(this.page);

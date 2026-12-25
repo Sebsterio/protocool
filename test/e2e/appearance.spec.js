@@ -16,6 +16,9 @@ const BACKGROUNDS = {
 	ember: { light: "rgb(254, 248, 243)", dark: "rgb(24, 18, 15)" },
 };
 
+// The days are 90 px wide at 100% on every screen
+const CLASSIC = { trackerSkin: "classic", cellHeight: 1 };
+
 // Holds back every request that matches, until release() is called
 async function hold(page, url) {
 	const held = Promise.withResolvers();
@@ -174,6 +177,7 @@ test("A-19, A-13, T-2: the tracker scale survives reload and today opens centere
 	const account = new AccountPage(page);
 	const settings = new SettingsPage(page);
 	const tracker = new TrackerPage(page);
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	for (const [scale, width, keys] of [
@@ -200,6 +204,7 @@ test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scr
 }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectCenteredToday(90);
@@ -217,6 +222,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 	const settings = new SettingsPage(page);
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	await new TrackerPage(page).expectVisible();
@@ -277,6 +283,7 @@ test("A-19: on a phone the days reach both edges while scrolling, at the largest
 	const settings = new SettingsPage(page);
 	const tracker = new TrackerPage(page);
 	await page.setViewportSize({ width: 360, height: 740 });
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	await settings.open();
@@ -294,6 +301,7 @@ for (const width of [1280, 360]) {
 		const account = new AccountPage(page);
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 740 });
+		await new Appearance(page).startWith(CLASSIC);
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectCenteredToday(90);
@@ -348,6 +356,7 @@ test("T-3, T-4: the target column's width correction doesn't stop a scroll in pr
 }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectCenteredToday(90);
@@ -361,6 +370,7 @@ test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await page.clock.setFixedTime(new Date("2026-03-12T12:00:00Z"));
+	await new Appearance(page).startWith(CLASSIC);
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();

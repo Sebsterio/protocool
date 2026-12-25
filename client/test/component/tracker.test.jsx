@@ -100,6 +100,7 @@ describe("Tracker page", () => {
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 		await screen.findByText("arms");
+		act(() => saveAppearance({ trackerSkin: "classic" }));
 		expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
 		act(() => saveAppearance({ trackerSkin: "vivid" }));
 		expect(screen.getByRole("heading", { name: "December" })).toBeVisible();
