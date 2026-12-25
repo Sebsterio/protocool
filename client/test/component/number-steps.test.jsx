@@ -1,6 +1,6 @@
 // The step buttons for number boxes (spec: tracker.md, M-31). The bar's height and real taps: test/e2e/quick-bar.spec.js.
 import { saveAppearance } from "@/data/appearance.ts";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -81,47 +81,82 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "kg")).toHaveValue("5");
 	});
 
-	it("M-31: the first tap opens no keyboard, the second does, and the next box starts anew", async () => {
+	// The browser opens the on-screen keyboard when a tap gives a box the focus. On an iPhone, only its own focus does
+	it("M-31: the first tap doesn't focus the box, the second leaves that to the browser, and the next box starts anew", async () => {
 		const { user, box } = await openLines();
-		await tap(user, box(0, "reps"));
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
+		const reps = box(0, "reps");
+		await tap(user, reps);
+		expect(rows()).toHaveLength(1);
+		expect(reps).not.toHaveFocus();
 		await tap(user, step("+1 reps"));
-		expect(box(0, "reps")).toHaveValue("11");
-		await tap(user, box(0, "reps"));
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "numeric");
-		expect(box(0, "reps")).toHaveFocus();
+		expect(reps).toHaveValue("11");
+		expect(reps).not.toHaveFocus();
+		// Without the browser's part, nothing gives the box the focus
+		fireEvent.pointerDown(reps, { pointerType: "touch" });
+		expect(fireEvent.mouseDown(reps)).toBe(true); // not prevented
+		fireEvent.click(reps);
+		expect(reps).not.toHaveFocus();
+		await tap(user, reps);
+		expect(reps).toHaveFocus();
 		expect(rows()).toHaveLength(1);
+		await tap(user, step("+1 reps"));
+		expect(reps).toHaveFocus(); // the keyboard stays
+
 		await tap(user, box(0, "sets"));
-		expect(box(0, "sets")).toHaveAttribute("inputmode", "none");
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
+		expect(reps).not.toHaveFocus();
+		expect(box(0, "sets")).not.toHaveFocus();
+		expect(step("+1 sets")).toBeVisible();
 	});
 
-	it("M-31: a tap on a box's label counts as the first tap", async () => {
+	it("M-31: a tap on a box's label counts as the first tap, and the next one as the second", async () => {
 		const { user, box } = await openLines([LINE]);
-		await tap(user, screen.getAllByText("reps", { selector: "label" })[0]);
+		const label = screen.getAllByText("reps", { selector: "label" })[0];
+		await tap(user, label);
+		expect(step("+1 reps")).toBeVisible();
+		expect(box(0, "reps")).not.toHaveFocus();
+		await tap(user, label);
 		expect(box(0, "reps")).toHaveFocus();
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 	});
 
-	it("M-31: the second tap focuses a new element, which Safari on iOS needs to open the keyboard", async () => {
-		const { user, box } = await openLines();
+	it("M-31: a tap beside a box is no first tap, and nothing but the box can have the focus afterwards", async () => {
+		const { user, box } = await openLines([LINE]);
+		const around = box(0, "reps").parentElement;
+		await tap(user, around);
+		expect(rows()).toHaveLength(0);
 		await tap(user, box(0, "reps"));
-		await user.keyboard("{Backspace}.");
-		const first = box(0, "reps");
-		first.setSelectionRange(1, 1);
-		// With the mode that opens the keyboard, from the moment it gets the focus
-		const modes = [];
-		const onFocusIn = ({ target }) => modes.push([target === first, target.inputMode]);
-		first.ownerDocument.addEventListener("focusin", onFocusIn);
-		fireEvent.pointerDown(first, { pointerType: "touch" });
-		fireEvent.click(first);
-		first.ownerDocument.removeEventListener("focusin", onFocusIn);
-		expect(modes).toEqual([[false, "numeric"]]);
+		expect(around).toHaveFocus();
+		await tap(user, box(0, "reps"));
 		expect(box(0, "reps")).toHaveFocus();
-		// What was typed and the caret stay
-		expect(box(0, "reps")).toHaveValue("1.");
-		expect(box(0, "reps").selectionStart).toBe(1);
+		expect(around).not.toHaveAttribute("tabindex");
+	});
+
+	it("M-31: a finger just beside the box, whose tap the browser gives to the box, counts as one on it", async () => {
+		const { box } = await openLines([LINE]);
+		const reps = box(0, "reps");
+		// Whether the browser may focus the box
+		const press = () => {
+			fireEvent.pointerDown(reps.parentElement, { pointerType: "touch" });
+			const isLeft = fireEvent.mouseDown(reps);
+			fireEvent.click(reps);
+			return isLeft;
+		};
+		expect(press()).toBe(false);
 		expect(rows()).toHaveLength(1);
+		expect(reps).not.toHaveFocus();
+		expect(press()).toBe(true);
+	});
+
+	it("M-31: after the first tap a physical keyboard types in the box, and leaving takes the row away", async () => {
+		const { user, box } = await openLines([LINE]);
+		await tap(user, box(0, "reps"));
+		await user.keyboard("2");
+		expect(box(0, "reps")).toHaveValue("102");
+		await tap(user, box(0, "sets"));
+		await user.keyboard("{ArrowUp}");
+		expect(box(0, "sets")).toHaveValue("4");
+		await tap(user, box(0, "kg"));
+		await tap(user, screen.getByRole("textbox", { name: "Notes" }));
+		await waitFor(() => expect(rows()).toHaveLength(0));
 	});
 
 	it("M-31: a physical keyboard types at once, and leaving takes the row away", async () => {
@@ -146,10 +181,7 @@ describe("The step buttons for numbers", () => {
 		const { user, box } = await openLines([LINE]);
 		await tap(user, box(0, "kg"));
 		await tap(user, step("−1 kg")); // an earlier finger's press doesn't count for it
-		act(() => box(0, "reps").focus());
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 		fireEvent.click(box(0, "reps"));
-		expect(box(0, "reps")).toHaveAttribute("inputmode", "numeric");
 		expect(box(0, "reps")).toHaveFocus();
 	});
 

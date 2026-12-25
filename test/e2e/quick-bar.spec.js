@@ -392,7 +392,7 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	await reps.tap();
 	const plus = tracker.quickButton("+5 reps");
 	await expect(plus).toBeVisible();
-	await expect(reps).toHaveAttribute("inputmode", "none");
+	await expect(reps).not.toBeFocused(); // or the on-screen keyboard would open
 	expect(await reps.boundingBox()).toEqual(before);
 	const { bar, sync } = await tracker.bottomBoxes();
 	const button = await plus.boundingBox();
@@ -403,15 +403,30 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	await page.waitForTimeout(550);
 	await plus.tap();
 	await expect(reps).toHaveValue("15");
-	await expect(reps).toBeFocused();
+	await expect(reps).not.toBeFocused();
 	await reps.tap();
-	await expect(reps).toHaveAttribute("inputmode", "numeric");
 	await expect(reps).toBeFocused();
 
 	// OK takes the first tap, although the row goes
 	await tracker.quickButton("OK").tap();
 	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(1);
 	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
+
+	// After the first tap, Enter stores the line too, and Escape goes back
+	await page.waitForTimeout(450);
+	await tracker.quickButton("Log/Plan").tap();
+	await page.waitForTimeout(450);
+	await reps.tap();
+	await expect(plus).toBeVisible();
+	await page.keyboard.press("Enter");
+	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(2);
+	await page.waitForTimeout(450);
+	await tracker.quickButton("Log/Plan").tap();
+	await page.waitForTimeout(450);
+	await reps.tap();
+	await expect(plus).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(tracker.quickButton("Edit")).toBeVisible();
 	await context.close();
 });
 
@@ -442,7 +457,7 @@ for (const lines of [1, 2])
 		expect((await box.boundingBox()).y).toBeCloseTo(y, 0);
 		await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
 		await page.touchscreen.tap(...point);
-		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await expect(box).toBeFocused();
 		await expect(box).toHaveValue("10");
 
 		await page.setViewportSize({ width: 660, height: 360 }); // the phone is turned
@@ -571,6 +586,6 @@ for (const [width, height] of [
 		await page.touchscreen.tap(...point);
 		await page.waitForTimeout(700); // it can have moved a little, where there is no room to scroll
 		await page.touchscreen.tap(...point);
-		await expect(box).toHaveAttribute("inputmode", "numeric");
+		await expect(box).toBeFocused();
 		await context.close();
 	});

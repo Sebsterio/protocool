@@ -8,6 +8,15 @@
 	gap: 2px;
 	padding: 2px;
 
+	// It can hold the focus for its number box (`useNumberSteps`, M-31), which looks focused then
+	&:focus {
+		outline: none;
+	}
+
+	&:focus &__input {
+		outline: 2px solid var(--color-focus);
+	}
+
 	&--column {
 		justify-items: center;
 	}
