@@ -460,6 +460,13 @@ test("M-31: the entry's dialog and lines stay in place as the step buttons come 
 		await expect(plus).toHaveCount(0);
 	}
 	expect((await modal.dialog.boundingBox()).y).toBeCloseTo(y, 0);
+	// Also when the line goes with its row
+	await modal.addPlan();
+	await modal.metric(1, "reps").click();
+	await expect(plus).toBeVisible();
+	await modal.removeButton(1).click();
+	await expect(plus).toHaveCount(0);
+	expect((await modal.dialog.boundingBox()).y).toBeCloseTo(y, 0);
 
 	// From a line to a lower one, which the row above it leaves in place while the lines have room to scroll
 	for (let i = 0; i < 12; i++) await modal.addPlan();

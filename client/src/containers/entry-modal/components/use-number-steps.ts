@@ -23,7 +23,14 @@ export function useNumberSteps() {
 	const press = useRef<{ isSecond: boolean; isTouch: boolean } | null>(null);
 	const isRefocusing = useRef(false);
 	const cancelLeave = useRef<() => void>(undefined);
-	useEffect(() => () => cancelLeave.current?.(), []);
+	useEffect(
+		() => () => {
+			cancelLeave.current?.();
+			// The line can go before its row does, by its ×
+			if (!isBox(document.activeElement)) releasePlace();
+		},
+		[]
+	);
 
 	// Whether the mouse button is down, which a tap presses too, just before it moves the focus
 	const isMouseDown = useRef(false);
@@ -44,8 +51,8 @@ export function useNumberSteps() {
 		const end = () => {
 			const box = document.activeElement;
 			if (!isBox(box)) {
-				releasePlace();
-				return setActive(null);
+				flushSync(() => setActive(null));
+				return releasePlace();
 			}
 			const restore = holdPlace(box);
 			flushSync(() => setActive(null));
