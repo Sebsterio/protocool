@@ -64,10 +64,16 @@ test("#466: a suspended tab in the background lets a new version upgrade the dat
 			(await globalThis.indexedDB.databases()).some(({ name }) => name === "protocool")
 		);
 	await expect.poll(hasDatabase).toBe(true);
-	const next = await tabs.open(`${URL}/robots.txt`);
+	await old.run(() =>
+		globalThis.document.addEventListener("freeze", () =>
+			globalThis.localStorage.setItem("frozen", "yes")
+		)
+	);
+	const next = await tabs.open(`${URL}/api/health`); // not the app, which the service worker gives for other addresses
 	await expect.poll(() => old.run(() => globalThis.document.visibilityState)).toBe("hidden");
 	await new Promise((resolve) => setTimeout(resolve, 5000)); // a phone doesn't suspend it at once
 	await old.suspend();
+	await expect.poll(() => next.run(() => globalThis.localStorage.getItem("frozen"))).toBe("yes");
 
 	// What a new version of the app does at its start
 	const upgrade = await next.run(async () => {
@@ -80,5 +86,7 @@ test("#466: a suspended tab in the background lets a new version upgrade the dat
 			setTimeout(() => resolve("blocked"), 10_000);
 		});
 	});
+	old.close();
+	next.close();
 	expect(upgrade).toBe("done");
 });

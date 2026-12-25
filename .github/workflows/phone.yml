@@ -29,10 +29,10 @@ env:
 jobs:
   iphone:
     name: iphone ${{ matrix.app }}
-    strategy: # trial: today's app, and the one before #467
+    strategy: # trial: today's app and earlier ones
       fail-fast: false
       matrix:
-        app: ["", 0a88887eecfb52c65d73220ae370534f3b83f557]
+        app: ["", 0a88887eecfb52c65d73220ae370534f3b83f557, 67134623b69be21c12286a8beea9648a06d26b9d]
     # The newest iOS. `macos-latest` still has iOS 26
     runs-on: xcode-27
     timeout-minutes: 45
@@ -71,12 +71,13 @@ jobs:
           nohup node test/e2e/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
           curl -sSf --retry 90 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:5055/ || { cat "$RUNNER_TEMP/server.log"; exit 1; }
       - name: Test
+        id: test
         run: |
           set -o pipefail
           xcodebuild test -project test/phone/ios/Phone.xcodeproj -scheme PhoneTests \
             -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/phone.xcresult"
       - name: Export the screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone.xcresult" --output-path "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -86,7 +87,11 @@ jobs:
           retention-days: 7
 
   android:
-    name: android
+    name: android ${{ matrix.app }}
+    strategy: # trial: today's app and earlier ones
+      fail-fast: false
+      matrix:
+        app: ["", 1a290091d748f0e8528aa18dac610b5b33c4ac81]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -94,7 +99,7 @@ jobs:
       # The app to test, on its own: it can be another version than the tests
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.app || github.sha }}
+          ref: ${{ matrix.app || github.sha }}
           path: app
       - uses: actions/setup-node@v7
         with:
@@ -133,6 +138,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: android
+          name: android-${{ matrix.app }}
           path: test-results/
           retention-days: 7

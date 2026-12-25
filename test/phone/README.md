@@ -24,4 +24,5 @@ because they are slow.
 
 ## What they can't show
 A simulator isn't a phone. Try a change to taps or the keyboard on a real iPhone too. The Android test tells Chrome to
-suspend the tab, where a phone does that by itself. Whether Safari suspends a tab in the simulator is untested.
+suspend the tab, where a phone does that by itself. Its Chrome is the one in the emulator's image (133 on Android 16), not
+today's. Whether Safari suspends a tab in the simulator is untested.
