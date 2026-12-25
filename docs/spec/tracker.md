@@ -215,18 +215,19 @@ Details:
 - **M-7** Each line can be removed, with a button at the left end of its row (user, 2026-12-24). *(that it can is
   derived from the 2020 app)* Each Remove button is named for its line ("Remove line 2"), so assistive technology can
   tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14).
-- **M-31** A tap on a number box, of a line or of the Custom level (M-15), shows one row of buttons for it: **−5**,
-  **−1**, **+1** and **+5**. A second tap on the box opens the on-screen keyboard. No arrows above or below a number,
-  and no swiping to change it. The quick bar's number boxes work in the same way. (user, 2026-12-24) *(everything below
-  is derived)* One row serves all boxes and is for the one tapped last. In the modal it shows under the line, or under
-  the Custom inputs, that the box belongs to. In the quick bar it shows above the inputs, and the bar gets higher, as
-  for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop at the box's limits, and
-  an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
-  once, and with a mouse one click is enough to type. Each button's name says the number that it changes, for assistive
-  technology. The protocol editor's number boxes stay as they are. When the row comes, the box stays where it is on the
-  screen, so that the second tap finds it, and a double tap on the box presses no button. The box can still move when
-  the row above it goes and the lines have no room to scroll, or when its line is at the bottom edge and the row has to
-  scroll into view. A click by assistive technology, without a finger or a mouse, opens the on-screen keyboard at once.
+- **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. A second tap
+  on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it. The number
+  boxes of a new line in the quick bar (Q-9) work in the same way. (user, 2026-12-24) The Custom level's inputs have
+  arrows beside them instead (M-15) (user, 2026-12-25). *(everything below is derived)* One row serves all boxes and is
+  for the one tapped last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above
+  the inputs, and the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row.
+  The buttons stop at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box (M-30).
+  A physical keyboard types in the box at once, and with a mouse one click is enough to type. Each button's name says
+  the number that it changes, for assistive technology. The protocol editor's number boxes stay as they are. When the
+  row comes, the box stays where it is on the screen, so that the second tap finds it, and a double tap on the box
+  presses no button. The box can still move when the row above it goes and the lines have no room to scroll, or when its
+  line is at the bottom edge and the row has to scroll into view. A click by assistive technology, without a finger or a
+  mouse, opens the on-screen keyboard at once.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
   (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
@@ -234,8 +235,8 @@ Details:
 
 Level:
 - **M-10** The section lists the target's levels, each with its label and its recovery, and a Custom button. A target
-  with no levels shows no level buttons. *(derived)* They form one row: Clear level (M-14) on the left (user,
-  2026-12-24), then Custom, then the levels. When the row doesn't fit, all of it scrolls sideways (user, 2026-12-14).
+  with no levels shows only Custom and None. *(derived)* They form one row: Custom on the left, then None (M-14), then
+  the levels (user, 2026-12-25). When the row doesn't fit, all of it scrolls sideways (user, 2026-12-14).
 - **M-21** An entry's level records which of the target's levels it is (its identity) and a copy of its intensity and
   recovery. Editing or deleting that level later doesn't change past entries, their cells or their tails. The modal
   marks the selected level by its identity, so two levels with the same intensity can't both look selected. A custom
@@ -265,21 +266,23 @@ Level:
   button to tap, see M-23.
 - **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
   modal opens. *(the starting position is derived)*
-- **M-14** A **Clear level** button, shown as "×" (user, 2026-12-14), removes the entry's level, saves and closes the
-  modal. If the entry then holds nothing (no lines, no notes), it is deleted. Without a level the button is disabled and
-  keeps its place, so that the row doesn't move. *(the last two sentences are derived)*
-- **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of the level buttons, in
-  the same row. Tapping Custom again saves them, like a level tap (M-12): it saves the entry, with any other edits, and
-  closes the modal. Closing the modal while the inputs show saves them too. (user, 2026-12-14, for Save; *derived* for
-  closing) If the inputs are as they opened, the tap writes nothing and only brings the level buttons back. *(derived)*
-  An "×" discards what was typed there and brings the level buttons back; the modal stays open (user, 2026-12-14). It is
-  at the left end of the row (user, 2026-12-24), where it takes the place of Clear level's while the inputs show, and
-  its accessible name says what it does. *(the place and the name are derived)* The change slides: the levels move out
-  to and in from the right, the inputs to and from the left, and the Custom button doesn't move (user, 2026-12-14).
-  Nothing slides when the device asks for reduced motion. *(derived)* Their state follows M-12: past done, future
-  planned, today as the switch says. *(derived)* If one of the two inputs is left empty, it is saved as 0 (user,
-  2026-12-12); with both empty, the stored level stays. *(the second part is today)* Clear level (M-14) is how to remove
-  a level.
+- **M-14** A **None** button removes the entry's level, saves and closes the modal. It is selected while the entry has
+  no level, and a tap then only closes the modal. (user, 2026-12-25; it replaces Clear level, the "×") If the entry then
+  holds nothing (no lines, no notes), it is deleted. *(the last sentence is derived)*
+- **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of None and the level
+  buttons, in the same row. Tapping Custom again saves them and brings the level buttons back, and the modal stays open
+  (user, 2026-12-25). Closing the modal while the inputs show saves them too. *(derived)* If the inputs are as they
+  opened, the tap writes nothing and only brings the level buttons back. *(derived)* There is no button that discards
+  what was typed there (user, 2026-12-25). Each input has an arrow on its left and on its right, for −1 and +1 (user,
+  2026-12-25). *(the rest of this paragraph is derived)* The arrows stop at the input's limits, an empty input counts as
+  0, and each arrow's name says the number that it changes. One tap on an input opens the on-screen keyboard: no row of
+  buttons needs room there, unlike in M-31.
+
+  The change slides: None and the levels move out to and in from the right, the inputs to and from the left, and the
+  Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* The
+  state of a level set here follows M-12: past done, future planned, today as the switch says. *(derived)* If one of the
+  two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays. *(the second
+  part is today)* None (M-14) is how to remove a level.
 - **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
   *(derived from the WCAG 2.2 AA target)*
 
@@ -298,9 +301,10 @@ Buttons:
 - **M-18** **Duplicate** and **Move** copy or move the entry to another cell (see Duplicate and Move). They are disabled
   while the modal holds nothing. (user, 2026-12-24; *the last part is derived*)
 - **M-19** *(retired: with M-30 there is nothing to cancel; M-28's Undo takes its place)* Cancel (user, 2026-12-24).
-- **M-20** **Done** closes the modal, and so do Escape, a press outside and Back (A-22). Next to it, a small "Saved"
-  shows once an edit is stored. (user, 2026-12-24) *(everything below is derived)* Closing first stores what isn't stored
-  yet (M-30). "Saved" goes away while an edit waits to be stored, and assistive technology hears it once per opening.
+- **M-20** **Done** closes the modal, and so do Escape, a press outside and Back (A-22). At the other end of its row, on
+  the left (user, 2026-12-25), a small "Saved" shows once an edit is stored. (user, 2026-12-24) *(everything below is
+  derived)* Closing first stores what isn't stored yet (M-30). "Saved" goes away while an edit waits to be stored, and
+  assistive technology hears it once per opening.
 - **M-24** When the entry changes elsewhere (on another device or in another tab) while the modal is open, the modal
   shows the change, except in a part that the user is editing. The app warns only when the change touches that part.
   (user, 2026-12-24) *(everything below is derived)* A part (M-30) is being edited from its first edit until the modal
@@ -312,7 +316,7 @@ Buttons:
   - **Use the newer one** drops the edit, shows the other version, and then goes on as usual too.
   - **Cancel** stores nothing and returns to the modal, with the edit kept. The next edit, or closing, asks again.
 
-  The level never warns: a tap, Clear level (M-14), Mark done (M-23) and the Custom inputs set it whatever it was. It is
+  The level never warns: a tap, None (M-14), Mark done (M-23) and the Custom inputs set it whatever it was. It is
   stored first, so Cancel in a warning about the lines or the notes doesn't take it back. In the background the app
   can't ask: the edit stays in the modal, and the warning comes when the user returns. A change from elsewhere that is
   older than what this device stored last is lost (M-26), so the modal doesn't show it.
@@ -374,10 +378,12 @@ A bar with quick actions for the selected cell.
 - **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
   a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) It is also
   disabled when there is nothing left to set. *(derived)*
-- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-15, M-23), without the Planning
-  / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one saves it
-  and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*) Lines and
-  notes stay as they are, and a back button on the left, before Clear level's "×", returns without a change. *(derived)*
+- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15, M-23), without the
+  Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
+  saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
+  *(everything below is derived)* Lines and notes stay as they are, and a back button on the left, before Custom,
+  returns without a change. None without a level does the same. A second tap on Custom that has something to save counts
+  as setting a level, so it brings the quick actions back; otherwise it brings the level buttons back.
 - **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
   far left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
   actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a

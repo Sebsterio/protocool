@@ -214,3 +214,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-29** The Account page offers a signed-in user **Change password** and **Log out other devices**. A new password
   needs the old one, and logs the user out on every other device too. Those devices keep their copy of the data, as after
   an expired session. *(derived)*
+- **A-30** Logging in, creating an account and Continue as guest on the Account page lead to the Tracker (user,
+  2026-12-25). *(everything below is derived)* It happens as soon as there is a user, without waiting for the first sync,
+  and Back from the Tracker doesn't return to the Account page. The start page at another page's address (A-1), such as a
+  link to the Public list, opens that page instead. A user who has closed the form, gone to another page, or cancelled
+  A-27's question by the time the server answers stays where they are.
