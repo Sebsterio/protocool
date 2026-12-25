@@ -5,7 +5,6 @@ const PORT = 9333;
 export class ChromeTabs {
 	static async start(device) {
 		const shell = async (command) => String(await device.shell(command));
-		await shell("pm clear com.android.chrome");
 		await shell("am set-debug-app --persistent com.android.chrome"); // for the flags to count
 		await shell('echo "chrome --disable-fre --no-first-run" > /data/local/tmp/chrome-command-line');
 		const tabs = new ChromeTabs();
