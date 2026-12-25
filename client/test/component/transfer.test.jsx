@@ -165,6 +165,17 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
 	});
 
+	it("D-7: Undo selects no cell when the source's day isn't drawn any more", async () => {
+		const { container, pick, user } = await start("Duplicate");
+		await pick(PAST);
+		const button = await undo();
+		// jsdom has no layout and draws every day: without its id, the cell is as good as gone
+		cellButton(container, NOW, ROW.squats).removeAttribute("id");
+		await user.click(button);
+		await waitFor(() => expectSelected(null));
+		expect(await stored(PAST, SQUATS.id)).toBeFalsy();
+	});
+
 	it("D-7: Undo leaves a cell alone that the user has selected since, and selects none by itself", async () => {
 		const { container, user, pick } = await start("Move");
 		await pick(PAST);
