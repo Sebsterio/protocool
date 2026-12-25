@@ -13,6 +13,7 @@ import ArchivedTargetRecord from "./models/archived-target-record.ts";
 import EntryRecord from "./models/entry-record.ts";
 import ProtocolRecord from "./models/protocol-record.ts";
 import PublicProtocol from "./models/public-protocol.ts";
+import PublishCounter from "./models/publish-counter.ts";
 import SettingsRecord from "./models/settings-record.ts";
 import SyncCounter from "./models/sync-counter.ts";
 
@@ -54,6 +55,14 @@ export async function lockOwner(
 	return limitsOf(user.tier);
 }
 
+/** What the account may use, for showing it. A write takes its limits from `lockOwner`. */
+export async function accountLimits(userId: mongoose.Types.ObjectId): Promise<AccountLimits> {
+	const user = await mongoose.connection
+		.collection(USERS)
+		.findOne({ _id: userId }, { projection: { tier: 1 } });
+	return limitsOf(user?.tier);
+}
+
 /**
  * Deletes the account and everything it owns, in one transaction (#39): all of it is gone, or none of it, so there is
  * never a half-deleted account to resume. When this throws, everything is still there and deleting again starts over. A
@@ -69,6 +78,7 @@ export async function deleteAccount(userId: string): Promise<void> {
 		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, ArchivedTargetRecord])
 			await Model.deleteMany({ userId: id }, { session });
 		await SyncCounter.deleteMany({ userId: id }, { session });
+		await PublishCounter.deleteMany({ userId: id }, { session });
 		// Published copies are deleted with their author's account (#122)
 		await PublicProtocol.deleteMany({ authorId: id }, { session });
 	});

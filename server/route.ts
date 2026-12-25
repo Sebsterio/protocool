@@ -139,6 +139,7 @@ export function createRoute(
 			if (checkResponses) checkResponse(response.body, result, `${method} ${path}`);
 			if (response.maxAgeSeconds !== undefined)
 				res.set("Cache-Control", `public, max-age=${response.maxAgeSeconds}`);
+			else if (auth === "required") res.set("Cache-Control", "no-store"); // what is the account's stays out of the browser
 			res.status(response.status).json(result);
 		};
 

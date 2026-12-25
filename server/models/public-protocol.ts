@@ -5,6 +5,9 @@ const schema = new mongoose.Schema(
 	{
 		id: { type: String, required: true },
 		authorId: { type: mongoose.Schema.Types.ObjectId, required: true },
+		// The author's own protocol that it was made from: publishing that one again updates this copy. Missing on copies from
+		// before #481, and on those of apps that haven't updated since. Only its author gets it.
+		protocolId: { type: String },
 		author: { type: String, required: true },
 		name: { type: String, required: true },
 		// `required` would refuse "", which the contract allows.
@@ -15,6 +18,7 @@ const schema = new mongoose.Schema(
 		// The publisher's choice (P-32).
 		allowRepublish: { type: Boolean, required: true },
 		publishedAt: { type: Date, required: true },
+		updatedAt: { type: Date },
 	},
 	{ strict: "throw", versionKey: false }
 );

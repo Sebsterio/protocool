@@ -1,6 +1,6 @@
 import { publishToLibrary } from "@/api/library";
 import { queryClient } from "@/api/query-client";
-import { errorMessage, useAlert, useReport } from "@/contexts/alert";
+import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
 import {
@@ -19,6 +19,7 @@ import { useParams } from "react-router";
 
 import Spinner from "@/components/spinner";
 import NotFound from "@/containers/not-found";
+import { refreshLibrary, useOwnPublished, useUnpublish } from "@/containers/own-published";
 
 import ProtocolMenu from "./protocol-menu";
 
@@ -31,23 +32,31 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	const { openModal } = useModal();
 	const { user, forAccount } = useAuth();
 	const { showAlert, clearAlert } = useAlert();
+	const unpublish = useUnpublish();
+	const unpublication = useCommit();
+	const { own, updatedAt, load } = useOwnPublished();
+	const question = useCommit();
+	const published = own?.published.find((copy) => copy.protocolId === protocolId);
 
-	// Publishing sends a copy of the protocol to the public library (it needs a session). The server leaves out the
-	// hidden targets (P-31).
+	// Publishing sends a copy of the protocol to the public library, or updates the one that is there (it needs a session).
+	// The server knows which by the protocol's id, and leaves out the hidden targets (P-31, P-36).
 	const publication = useMutation(
 		{
 			// Offline it fails at once. By default it would wait, then publish whatever the protocol is on reconnecting
 			networkMode: "always",
-			// Reads the protocol as it is now, not as last rendered: a library copy can't be withdrawn (P-31). Only the signed-in
-			// user's own protocol goes out, and only under their name (#222)
+			// Reads the protocol as it is now, not as last rendered. Only the signed-in user's own protocol goes out, and only
+			// under their name (#222)
 			mutationFn: ({ id, allowRepublish }: { id: string; allowRepublish: boolean }) =>
 				forAccount(async (account) => {
 					const current = await getProtocolOf(account, id);
 					if (!current)
 						throw new Error("This protocol no longer exists, so it can't be published.");
 					const { id: _id, ...data } = current;
-					return publishToLibrary(account, { protocol: data, allowRepublish });
+					await publishToLibrary(account, { protocol: data, protocolId: id, allowRepublish });
+					return { sent: JSON.stringify(current), at: Date.now() };
 				}),
+			// Also after a failure: without an answer, it may be published
+			onSettled: () => void refreshLibrary(),
 			onError: (error) => showAlert(errorMessage(error)),
 		},
 		queryClient
@@ -57,6 +66,10 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 	// An id that isn't a saved protocol (a stale link, cleared storage)
 	const shown = protocol ?? lastSeen;
 	if (!shown) return <NotFound />;
+	// Until the protocol changes, or the copy turns out to be gone again
+	const isPublished =
+		publication.data?.sent === JSON.stringify(shown) &&
+		(!!published || !own || updatedAt <= publication.data.at);
 	return (
 		<ProtocolMenu
 			protocol={shown}
@@ -71,10 +84,31 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			openModal={openModal}
 			canPublish={!!user && protocol !== null}
 			// Asking again takes the last failure away: it covers the question, and no longer holds after a success
-			onAskToPublish={() => publication.error && clearAlert(errorMessage(publication.error))}
+			// Whether it is a publication or an update, and what the copy allows, is asked each time
+			askToPublish={(ask) => {
+				if (publication.error) clearAlert(errorMessage(publication.error));
+				void question.commit(async () => {
+					await load();
+					ask();
+				});
+			}}
+			isPreparing={question.isPending}
 			publish={(allowRepublish) => publication.mutate({ id: protocolId, allowRepublish })}
 			isPublishing={publication.isPending}
-			isPublished={publication.isSuccess}
+			isPublished={isPublished}
+			published={published}
+			isLibraryFull={!published && !!own?.max && own.published.length >= own.max}
+			isUnpublishing={unpublication.isPending}
+			unpublish={(id, onDone) =>
+				unpublication.commit(async () => {
+					try {
+						await unpublish(id);
+						onDone();
+					} finally {
+						publication.reset(); // without an answer, it may be gone
+					}
+				})
+			}
 		/>
 	);
 };

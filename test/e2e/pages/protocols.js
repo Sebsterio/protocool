@@ -86,6 +86,22 @@ export class ProtocolsPage {
 		await expect(this.row(name).getByRole("button", { name: "Active" })).toBeDisabled();
 	}
 
+	/** Opens or closes the Public list's section for what the user has published (P-36). */
+	async toggleOwn() {
+		await this.page.getByRole("button", { name: /^Published by you \(\d of 5\)$/ }).click();
+	}
+
+	async unpublish(name) {
+		await this.toggleOwn();
+		await this.page
+			.getByRole("group", { name: `${name}, published by you` })
+			.getByRole("button", { name: "Unpublish" })
+			.click();
+		const dialog = this.page.getByRole("alertdialog", { name: `Unpublish ${name}?` });
+		await dialog.getByRole("button", { name: "Unpublish" }).click();
+		await expect(dialog).toHaveCount(0);
+	}
+
 	// Public list: the author is shown beside the name
 	async expectPublicRow(name, author) {
 		const row = this.row(name);

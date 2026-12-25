@@ -7,6 +7,8 @@ import type { ProtocolSummary } from "@app/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { refreshLibrary } from "@/containers/own-published";
+
 import ProtocolsListFetched from "./protocols-list-fetched";
 
 // The page after the ones shown so far. It asks for one more than the list shows, which tells whether any are left (P-9)
@@ -23,7 +25,7 @@ const NONE: ProtocolSummary[] = [];
 // The public library: one request when the list opens; "More" asks for the next page.
 const ProtocolsListFetchedContainer = () => {
 	const { openModal } = useModal();
-	const { data, error, isFetching, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery(
+	const { data, error, isFetching, hasNextPage, fetchNextPage } = useInfiniteQuery(
 		{
 			queryKey: ["library"],
 			// Offline it fails at once, with an error (P-11). By default it would wait without a word
@@ -39,7 +41,7 @@ const ProtocolsListFetchedContainer = () => {
 	const [isRetried, setRetried] = useState(false);
 	const tryAgain = () => {
 		setRetried(true);
-		void refetch();
+		void refreshLibrary(); // also what the user has published, which failed with it
 	};
 
 	// Not the error of an earlier visit, which stays until this visit's request has ended

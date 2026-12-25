@@ -1,6 +1,8 @@
 // The Protocols page (routes "/protocols" -> redirect, "/protocols/private", "/protocols/public"; main container:
 // containers/protocols).
+import { setMeta } from "@/data/meta.ts";
 import { deleteProtocol, getProtocol, listSavedProtocols } from "@/data/protocols.ts";
+import { ACCOUNT_HEADER } from "@app/shared";
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +12,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { flushIo } from "../unit/support/async.ts";
 
 import { getPath, renderApp } from "./render.jsx";
-import { startGuest, target, withProtocol } from "./seed.js";
+import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
 import { server } from "./server.js";
 
 // What the API returns for a library protocol
@@ -409,5 +411,110 @@ describe("Protocols page, public list", () => {
 		await screen.findByRole("button", { name: "Try again" });
 		await userEvent.click(screen.getByRole("button", { name: "Activate" }));
 		await waitFor(async () => expect((await listSavedProtocols())[0].id).toBe(saved.id));
+	});
+});
+
+describe("Protocols page, the user's own published protocols (P-36)", () => {
+	const own = (id, name) => ({
+		...summaryOf(libraryProtocol(id, name, "Ann")),
+		allowRepublish: true,
+	});
+	const OTHER_ID = "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5";
+	const useLibrary = (max = 5) => {
+		const library = { published: [own(LIB_ID, "Strength"), own(OTHER_ID, "Running")] };
+		server.use(
+			http.get("*/api/library/summaries", () =>
+				HttpResponse.json(library.published.map(({ allowRepublish: _, ...summary }) => summary))
+			),
+			http.get("*/api/library/mine", () =>
+				HttpResponse.json({ published: library.published, max })
+			),
+			http.delete("*/api/library/:id", ({ params }) => {
+				library.published = library.published.filter(({ id }) => id !== params.id);
+				return new HttpResponse(null, { status: 204 });
+			})
+		);
+		return library;
+	};
+
+	it("P-11, P-36: Try again asks for them again too", async () => {
+		await startAccount();
+		useLibrary();
+		server.use(
+			http.get("*/api/library/summaries", () => HttpResponse.error(), { once: true }),
+			http.get("*/api/library/mine", () => HttpResponse.error(), { once: true })
+		);
+		await renderApp("/protocols/public", { user });
+		await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+		expect(await screen.findByRole("button", { name: "Published by you (2 of 5)" })).toBeVisible();
+	});
+
+	it("#222: when another account takes over the browser, nothing of the first one's shows", async () => {
+		await startAccount();
+		useLibrary();
+		await renderApp("/protocols/public", { user });
+		await screen.findByRole("button", { name: "Published by you (2 of 5)" });
+
+		const asked = [];
+		server.use(
+			http.get("*/api/auth/get-session", () =>
+				HttpResponse.json({ user: { ...user, id: "u2", name: "Bob" }, session: { id: "s2" } })
+			),
+			http.get("*/api/library/mine", ({ request }) => {
+				asked.push(request.headers.get(ACCOUNT_HEADER));
+				return new Promise(() => {}); // Bob's answer takes its time
+			})
+		);
+		await act(() => setMeta("accountId", "u2"));
+		await waitFor(() => expect(asked).toEqual(["u2"]));
+		expect(screen.queryByRole("button", { name: /Published by you/ })).toBeNull();
+	});
+
+	it("P-36: the preview says when a protocol was updated", async () => {
+		await startGuest();
+		const library = useLibrary();
+		library.published[0].updatedAt = "2024-06-02T12:00:00.000Z";
+		server.use(
+			http.get(`*/api/library/${LIB_ID}`, () =>
+				HttpResponse.json(libraryProtocol(LIB_ID, "Strength", "Ann"))
+			)
+		);
+		await renderApp("/protocols/public");
+		const card = within(await screen.findByRole("group", { name: "Strength" }));
+		await userEvent.click(card.getByRole("button", { name: "View" }));
+		expect(
+			await screen.findByText(/^By Ann, published .* 2024, updated Sun Jun 02 2024$/)
+		).toBeVisible();
+	});
+
+	it("P-36: lists them on request, and Unpublish takes one out of both lists", async () => {
+		await startAccount();
+		useLibrary();
+		await renderApp("/protocols/public", { user });
+		await screen.findByRole("group", { name: "Strength" });
+		const toggle = await screen.findByRole("button", { name: "Published by you (2 of 5)" });
+		expect(screen.queryByRole("button", { name: "Unpublish" })).toBeNull();
+		await userEvent.click(toggle);
+		const card = within(screen.getByRole("group", { name: "Strength, published by you" }));
+		await userEvent.click(card.getByRole("button", { name: "Unpublish" }));
+		const ask = within(await screen.findByRole("alertdialog", { name: "Unpublish Strength?" }));
+		await userEvent.click(ask.getByRole("button", { name: "Unpublish" }));
+
+		await screen.findByRole("button", { name: "Published by you (1 of 5)" });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await waitFor(() => expect(screen.queryByRole("group", { name: "Strength" })).toBeNull());
+		expect(screen.getByRole("group", { name: "Running" })).toBeVisible();
+	});
+
+	it("P-36: shows no number to reach for an account without a limit, and nothing to a guest", async () => {
+		await startAccount();
+		useLibrary(null);
+		const { unmount } = await renderApp("/protocols/public", { user });
+		expect(await screen.findByRole("button", { name: "Published by you (2)" })).toBeVisible();
+		unmount();
+		await startGuest();
+		await renderApp("/protocols/public");
+		await screen.findByRole("group", { name: "Strength" });
+		expect(screen.queryByRole("button", { name: /Published by you/ })).toBeNull();
 	});
 });

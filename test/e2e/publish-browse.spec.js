@@ -5,7 +5,7 @@ import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 
-// These two tests share the server's database and the first one needs it to hold no public protocol yet, so they run
+// These tests share the server's database and the first one needs it to hold no public protocol yet, so they run
 // in this order and nothing else in the suite publishes. Every run starts a fresh server with an empty database
 // (playwright.config.mjs doesn't reuse one).
 test.describe.configure({ mode: "serial" });
@@ -89,4 +89,34 @@ test("P-9, P-12, P-13, P-31: publish a protocol, find it under Public with its a
 	await expect(protocols.privateTab).toHaveAttribute("aria-pressed", "true");
 	await page.goBack();
 	await expect(protocols.heading).toHaveCount(0);
+});
+
+test("P-36: update a published protocol, see the new version in the library, and unpublish it", async ({
+	page,
+}) => {
+	const name = `Mine ${Date.now()}`;
+	const account = new AccountPage(page);
+	const app = new App(page);
+	const protocols = new ProtocolsPage(page);
+	const editor = new ProtocolEditor(page);
+
+	const user = await account.signUp("Author");
+	await app.goTo("Protocols");
+	await protocols.edit("Standard protocol");
+	await editor.rename(name);
+	await editor.save();
+	await editor.publish();
+	await editor.expectPublished();
+	await editor.rename(`${name} v2`);
+	await editor.save();
+	await editor.update();
+
+	await editor.done();
+	await protocols.openPublic();
+	await protocols.expectPublicRow(`${name} v2`, user.name);
+	await protocols.expectListed(name, 0);
+	await protocols.unpublish(`${name} v2`);
+	await protocols.expectListed(`${name} v2`, 0);
+	await protocols.openPrivate();
+	await protocols.expectListed(`${name} v2`);
 });

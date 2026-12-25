@@ -80,7 +80,6 @@ v1.0.0 is tagged.
 - **M8: Theme editor and user themes.** Salvage from `archive/theme-js-2024` (see PRODUCT.md, Theming).
 - **Linking targets across protocols** (P-34): tags or categories, so that statistics can combine targets from several
   protocols, which are separate since [ADR 0033](decisions/0033-targets-per-protocol.md).
-- **Unpublish and update a published protocol** (P-36), in v2 (user, 2026-12-24).
 - **More tiers with different limits per account,** in v2 (user, 2026-12-25,
   [ADR 0038](decisions/0038-account-limits.md)). Whether a tier is paid is M9's decision.
 - **Skins for the whole app** ([#376](https://github.com/Sebsterio/protocool/issues/376)), in v2 (user, 2026-12-24). Today

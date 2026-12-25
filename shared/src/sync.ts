@@ -234,6 +234,8 @@ export const PublicProtocol = z
 		id: Uuid,
 		author: cleanString().min(1).max(DATA_LIMITS.author),
 		publishedAt: z.iso.datetime(),
+		/** The last update (P-36); absent when there was none. */
+		updatedAt: z.iso.datetime().optional(),
 		allowRepublish: z.boolean(),
 	})
 	.refine(hasUniqueTargets, uniqueTargets);
@@ -245,9 +247,18 @@ export const ProtocolSummary = z.strictObject({
 	name: PublicProtocol.shape.name,
 	author: PublicProtocol.shape.author,
 	publishedAt: PublicProtocol.shape.publishedAt,
+	updatedAt: PublicProtocol.shape.updatedAt,
 	targets: z.array(z.strictObject({ name: targetFields.name, icon: targetFields.icon })),
 });
 export type ProtocolSummary = z.infer<typeof ProtocolSummary>;
+
+/** A protocol in the library, as its author sees it (P-36). */
+export const OwnPublished = ProtocolSummary.extend({
+	/** The author's protocol that it was made from. Unknown for copies from before v1's updates. */
+	protocolId: ProtocolId.optional(),
+	allowRepublish: z.boolean(),
+});
+export type OwnPublished = z.infer<typeof OwnPublished>;
 
 // ------------------------------------------------------------------------------------------------------------------
 // The entry (ADR 0032)

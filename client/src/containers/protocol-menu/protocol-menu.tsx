@@ -6,6 +6,7 @@ import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
 import { DATA_LIMITS, isTooLargeToPublish } from "@app/shared";
+import type { OwnPublished } from "@app/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -23,6 +24,7 @@ import {
 } from "@/components";
 import { AskDialog, afterDialogStep } from "@/containers/modal/components";
 import NotFound from "@/containers/not-found";
+import { UnpublishDialog } from "@/containers/own-published";
 import { ProtocolSources } from "@/containers/protocol-sources";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
@@ -38,16 +40,20 @@ interface Edit {
 	from: string;
 }
 
-/** Why the server would refuse to publish the protocol (P-31, P-32); null when it wouldn't. */
-const publishProblem = (protocol: SavedProtocol) => {
+/** Why the server would refuse to publish or update the protocol (P-31, P-32, P-36); null when it wouldn't. */
+const publishProblem = (protocol: SavedProtocol, isUpdate: boolean, isLibraryFull: boolean) => {
 	const { targets, sources } = protocol;
+	const refusal = isUpdate
+		? "You can't update the published protocol"
+		: "You can't publish this protocol";
 	const closed = sources.find((source) => !source.allowRepublish);
 	if (closed)
-		return `You can't publish this protocol: ${closed.author} doesn't allow others to republish "${closed.name}".`;
-	if (targets.every((target) => target.hidden))
-		return "You can't publish this protocol: it has no visible target.";
+		return `${refusal}: ${closed.author} doesn't allow others to republish "${closed.name}".`;
+	if (targets.every((target) => target.hidden)) return `${refusal}: it has no visible target.`;
 	if (isTooLargeToPublish(protocol))
-		return "You can't publish this protocol: it is too large. Shorten its descriptions, or hide or delete some targets.";
+		return `${refusal}: it is too large. Shorten its descriptions, or hide or delete some targets.`;
+	if (isLibraryFull)
+		return `${refusal}: you have as many in the library as you can. Unpublish one of them first, in the public list.`;
 	return null;
 };
 
@@ -64,10 +70,19 @@ interface ProtocolMenuProps {
 	showTarget: (targetId: string) => void;
 	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
-	onAskToPublish: () => void;
+	/** Calls `ask` once it is known whether the protocol is in the library. */
+	askToPublish: (ask: () => void) => void;
+	isPreparing: boolean;
 	publish: (allowRepublish: boolean) => void;
 	isPublishing: boolean;
+	/** This page has just published the protocol as it is. */
 	isPublished: boolean;
+	/** The protocol's copy in the library; undefined without one, or when that isn't known. */
+	published: OwnPublished | undefined;
+	/** No room for another one. */
+	isLibraryFull: boolean;
+	unpublish: (publishedId: string, onDone: () => void) => void;
+	isUnpublishing: boolean;
 }
 
 const ProtocolMenu = ({
@@ -81,10 +96,15 @@ const ProtocolMenu = ({
 	showTarget,
 	openModal,
 	canPublish,
-	onAskToPublish,
+	askToPublish,
+	isPreparing,
 	publish,
 	isPublishing,
 	isPublished,
+	published,
+	isLibraryFull,
+	unpublish,
+	isUnpublishing,
 }: ProtocolMenuProps) => {
 	const navigate = useNavigate();
 	const { showAlert } = useAlert();
@@ -112,15 +132,20 @@ const ProtocolMenu = ({
 	const [showHidden, setShowHidden] = useState(false);
 
 	const [isAskingToPublish, setAskingToPublish] = useState(false);
-	// Ticked in each new question (P-32), but a publish that failed is asked again as it was
-	const [allowRepublish, setAllowRepublish] = useState(true);
+	// The user's choice: a publish that failed is asked again as it was. Each new question starts with what holds for the
+	// published copy, or ticked (P-32)
+	const [choice, setChoice] = useState<boolean | null>(null);
+	const allowRepublish = choice ?? published?.allowRepublish ?? true;
 	const stopAsking = () => {
 		setAskingToPublish(false);
-		setAllowRepublish(true);
+		setChoice(null);
 	};
-	const problem = canPublish && !isPublished ? publishProblem(protocol) : null;
+	const problem =
+		canPublish && !isPublished ? publishProblem(protocol, !!published, isLibraryFull) : null;
 	// Something changed elsewhere while the dialog was open, so there is nothing to ask any more
 	if (isAskingToPublish && (!canPublish || problem)) stopAsking();
+	const [isAskingToUnpublish, setAskingToUnpublish] = useState(false);
+	if (isAskingToUnpublish && !published) setAskingToUnpublish(false);
 
 	const visible = targets.filter((t) => !t.hidden);
 	const hidden = targets.filter((t) => t.hidden);
@@ -187,13 +212,18 @@ const ProtocolMenu = ({
 					{canPublish && (
 						<Button
 							outlined
-							text={isPublishing ? "Publishing" : isPublished ? "Published" : "Publish"}
-							handler={() => {
-								onAskToPublish();
-								setAskingToPublish(true);
-							}}
+							text={
+								isPublishing
+									? "Publishing"
+									: isPublished
+										? "Published"
+										: published
+											? "Update"
+											: "Publish"
+							}
+							handler={() => askToPublish(() => setAskingToPublish(true))}
 							disabled={!!problem}
-							busy={isPublishing || isPublished}
+							busy={isPreparing || isPublishing || isPublished}
 						/>
 					)}
 				</div>
@@ -201,6 +231,21 @@ const ProtocolMenu = ({
 				<div className="protocol-menu__body">
 					<div className="protocol-menu__column">
 						{problem && <Text>{problem}</Text>}
+						{published && (
+							<div className="protocol-menu__published">
+								<Text>
+									In the library since {new Date(published.publishedAt).toDateString()}
+									{published.updatedAt &&
+										`, updated ${new Date(published.updatedAt).toDateString()}`}
+								</Text>
+								<Button
+									outlined
+									text="Unpublish"
+									handler={() => setAskingToUnpublish(true)}
+									disabled={isPreparing || isPublishing}
+								/>
+							</div>
+						)}
 						<Card label="Protocol">
 							<TextInput
 								name="name"
@@ -280,17 +325,28 @@ const ProtocolMenu = ({
 				</div>
 			</Fieldset>
 
-			{isAskingToPublish && (
+			{isAskingToPublish && !deleting && (
 				<PublishDialog
 					name={saved.name}
+					isUpdate={!!published}
 					isDirty={isDirty}
 					allowRepublish={allowRepublish}
-					onAllowRepublish={setAllowRepublish}
+					onAllowRepublish={setChoice}
 					onCancel={stopAsking}
 					publish={() => {
 						setAskingToPublish(false);
+						setChoice(allowRepublish);
 						publish(allowRepublish);
 					}}
+				/>
+			)}
+
+			{isAskingToUnpublish && published && (
+				<UnpublishDialog
+					name={published.name}
+					isPending={isUnpublishing}
+					onCancel={() => setAskingToUnpublish(false)}
+					unpublish={() => unpublish(published.id, () => setChoice(null))}
 				/>
 			)}
 

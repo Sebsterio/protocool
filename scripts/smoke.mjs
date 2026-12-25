@@ -1,5 +1,5 @@
 // Smoke test for a running API: sign up and in (Better Auth, cookie session), push a protocol and an entry through
-// POST /api/sync and pull them back, publish the protocol to the library and list it, sign out (the session must stop
+// POST /api/sync and pull them back, publish the protocol to the library, list it, update it and unpublish it, sign out (the session must stop
 // working), then sign in again and delete the account with its password (the server removes its data with it, the
 // published copy included). Plain Node (global fetch), no dependencies.
 //
@@ -180,7 +180,7 @@ try {
 	console.log("ok   sync returned the protocol and the entry");
 
 	const published = await step("POST /api/library (publish)", () =>
-		call("POST", "/api/library", { protocol: protocolData, allowRepublish: true }, 201)
+		call("POST", "/api/library", { protocol: protocolData, protocolId, allowRepublish: true }, 201)
 	);
 	const library = await step("GET /api/library", () => call("GET", "/api/library", undefined, 200));
 	const listed = library.find((p) => p.id === published.id);
@@ -205,6 +205,22 @@ try {
 		call("GET", `/api/library/${published.id}`, undefined, 200)
 	);
 	if (whole.name !== protocolData.name) throw new Error("library: not the published protocol");
+
+	const updated = await step("POST /api/library (update)", () =>
+		call("POST", "/api/library", { protocol: protocolData, protocolId, allowRepublish: false }, 201)
+	);
+	const own = await step("GET /api/library/mine", () =>
+		call("GET", "/api/library/mine", undefined, 200)
+	);
+	if (own.published.length !== 1 || own.published[0].id !== updated.id)
+		throw new Error("library: the update should replace the published copy");
+	await step("DELETE /api/library/:id (unpublish)", () =>
+		call("DELETE", `/api/library/${updated.id}`, undefined, 204)
+	);
+	// For the deletion of the account to take with it
+	await step("POST /api/library (publish again)", () =>
+		call("POST", "/api/library", { protocol: protocolData, protocolId, allowRepublish: true }, 201)
+	);
 
 	const session = await step("get session", () =>
 		call("GET", "/api/auth/get-session", undefined, 200)

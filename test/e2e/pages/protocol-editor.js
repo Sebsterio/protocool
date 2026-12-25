@@ -22,8 +22,10 @@ export class ProtocolEditor {
 		this.saveButton = page.getByRole("button", { name: "Save", exact: true });
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
-		this.publishButton = page.getByRole("button", { name: /^(Publish|Publishing|Published)$/ });
-		this.publishDialog = page.getByRole("alertdialog", { name: /^Publish / });
+		this.publishButton = page.getByRole("button", {
+			name: /^(Publish|Publishing|Published|Update)$/,
+		});
+		this.publishDialog = page.getByRole("alertdialog", { name: /^(Publish|Update) / });
 		// Inside the "Edit Target" modal
 		this.targetSaveButton = page
 			.locator(".modal")
@@ -76,6 +78,13 @@ export class ProtocolEditor {
 	async expectPublished() {
 		await expect(this.publishButton).toHaveText("Published");
 		await expect(this.publishButton).toBeDisabled();
+	}
+
+	async update() {
+		await expect(this.publishButton).toHaveText("Update");
+		await this.openPublish();
+		await this.publishDialog.getByRole("button", { name: "Update", exact: true }).click();
+		await this.expectPublished();
 	}
 
 	async done() {

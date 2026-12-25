@@ -45,7 +45,7 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-10** Protocols the user has already saved are greyed out. *(today)*
 - **P-11** Browsing and saving need the network, not an account. An empty library shows an empty list; a failed load
   shows an error. *(today)* When nothing could be loaded, **Try again** loads the list again. *(derived)*
-- **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and the
+- **P-12** View opens a preview: the name, "By <author>, published <date>" (and "updated <date>", P-36), the description, the sources (P-14) and the
   targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
   protocol current and goes to the Private list. The name, the author and the date show at once, and the rest once it has
   loaded; Save and Activate wait for it, except that a saved
@@ -133,22 +133,35 @@ publishing. Everything here works in guest mode except publishing (P-31).
 ## Publishing
 - **P-31** The protocol editor shows **Publish** to signed-in users only. Publishing copies the name, the description,
   the visible targets (not hidden ones) and the sources to the library, as a new copy with the user's name as author.
-  The copy can't be changed afterwards: each Publish makes another copy, and v1 has no update and no unpublish. The
-  button reads "Published" until the user leaves the editor. *(today; leaving out hidden targets is P-22's, and the
-  sources are P-14's)* The app asks for confirmation first, because publishing can't be taken back, and says when
+  The author can update or unpublish the copy later (P-36). The button reads "Published" until the protocol changes or the
+  user leaves the editor. *(today; leaving out hidden targets is P-22's, and the
+  sources are P-14's)* The app asks for confirmation first, because others can save what is published, and says when
   unsaved edits won't be in the copy. *(derived)* The description may be empty. *(today)* A protocol with no visible
   target can't be published: the server refuses it (user, 2026-12-12), and the editor disables Publish, with the reason.
   A published protocol takes at most 40,000 characters, counted as JSON without its hidden targets (user, 2026-12-25).
   Beyond that, Publish is disabled too, with the reason.
   When publishing fails, the editor shows the server's message as an alert and offers Publish again. *(today)* An
-  account can publish 10 copies in 24 hours and 50 in total. *(derived; the numbers are provisional)* When the server
-  doesn't answer, the app says that the copy may or may not be published. The protocol's name must have visible characters,
+  account can have 5 protocols in the library at the same time. It can publish and update 10 times in 24 hours, both
+  together, and unpublishing gives none of those back (user, 2026-12-25). With 5, Publish is disabled, with the reason.
+  When the server
+  doesn't answer, the app says that the copy may or may not be published; trying again makes no second one. The protocol's name must have visible characters,
   and none that turn the text around. *(derived)*
 - **P-32** On Publish, the publisher chooses **Allow others to republish**, ticked by default. *(asking it in P-31's
   confirmation is derived)* When it's off, a copy imported from it (and that copy's duplicates) can be edited, but its
   Publish button is disabled, with the reason.
-- **P-36** *(later: v2)* The author can unpublish or update a published protocol. Copies that others saved are theirs:
-  they stay, and they don't follow the original. (user, 2026-12-24)
+- **P-36** The author can update or unpublish a published protocol. Copies that others saved are theirs: they stay, and
+  they don't follow the original (user, 2026-12-24; moved from v2 into v1, user, 2026-12-25).
+  - **Update** replaces Publish in the editor while the protocol is in the library. It asks first, as Publish does, and
+    *Allow others to republish* starts as it is for the published copy. Before it asks, the app finds out whether the
+    protocol is in the library now, and an alert says so when it can't. *(derived)* The protocol keeps its place in the list, and the
+    preview adds "updated <date>". Sending what is published already changes nothing and doesn't count.
+  - **Unpublish** is in the editor, below the date of publication, and asks first. The Public list also has it, in
+    **Published by you (n of 5)**, which lists everything the user has published, also when the private protocol is gone.
+    It works while Update is disabled, too.
+  - An update gives the published protocol a new id. So someone who saved the old version can save the new one as another
+    protocol (P-13), and P-10 greys out only the version they have. *(derived)*
+  - Copies published before there were updates don't say which protocol they came from. They can be unpublished in the
+    Public list, but not updated: Publish makes a new one. *(derived)*
 - **P-33** *(later)* Sending a protocol to a specific person (G-6).
 
 ## Linking targets

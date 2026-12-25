@@ -11,9 +11,9 @@
 export interface AccountLimits {
 	/** Synced data, tombstones included. */
 	maxSyncBytes: number;
-	/** Published copies in any 24 hours. */
+	/** Publications and updates together in any 24 hours. Unpublishing gives nothing back. */
 	maxPublishedPerDay: number;
-	/** Published copies in total (v1 has no unpublish, P-31). */
+	/** Protocols in the library at the same time (P-31). */
 	maxPublished: number;
 }
 
@@ -23,7 +23,7 @@ export interface AccountLimits {
  */
 export const TIERS = {
 	/** Every account without a tier. Ten entries a day for five years take about half of the storage. */
-	standard: { maxSyncBytes: 20_000_000, maxPublishedPerDay: 10, maxPublished: 50 },
+	standard: { maxSyncBytes: 20_000_000, maxPublishedPerDay: 10, maxPublished: 5 },
 	/** For the owner's own accounts. The whole database still has only 512 MB. */
 	unlimited: { maxSyncBytes: Infinity, maxPublishedPerDay: Infinity, maxPublished: Infinity },
 } satisfies Record<string, AccountLimits>;

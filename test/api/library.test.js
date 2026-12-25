@@ -276,7 +276,7 @@ describe("GET /api/library/summaries and /:id", () => {
 	it("P-12: 404 for one that isn't there, which isn't kept, and 400 for what isn't an id", async () => {
 		const gone = await api().get(`${LIBRARY}/${randomUUID()}`);
 		expect(gone.status).toBe(404);
-		expect(gone.body.error.message).toMatch(/no longer in the library/);
+		expect(gone.body.error.message).toMatch(/changed or removed/);
 		expect(gone.headers["cache-control"]).toBe("no-store");
 		expect((await api().get(`${LIBRARY}/standard`)).status).toBe(400);
 	});
@@ -364,7 +364,7 @@ describe("POST /api/library", () => {
 		expect((await api().get(LIBRARY)).body[0].author).toBe("Ann Author");
 	});
 
-	it("P-31: each publish makes a new copy with a new id, even for the same protocol", async () => {
+	it("P-31: from an app that hasn't updated, each publish makes a new copy with a new id, even for the same protocol", async () => {
 		const user = await registerUser();
 		const body = publishBody();
 		const first = await publish(user, body);
@@ -500,6 +500,101 @@ describe("POST /api/library", () => {
 		const res = await publish(user, publishBody());
 		expect(res.status).toBe(shared.endpoints.publishToLibrary.response.status);
 		expect(shared.endpoints.publishToLibrary.response.body.safeParse(res.body).success).toBe(true);
+	});
+});
+
+describe("P-36: updating and unpublishing", () => {
+	const P = randomUUID();
+	const send = (user, changes, protocolId = P, allowRepublish = true) =>
+		publish(user, { ...publishBody(protocolData(changes), allowRepublish), protocolId });
+	const mine = async (user) => (await authed("get", `${LIBRARY}/mine`, user.token)).body;
+	const remove = (user, id) => authed("delete", `${LIBRARY}/${id}`, user.token);
+
+	authGuardTests("get", `${LIBRARY}/mine`);
+	authGuardTests("delete", `${LIBRARY}/${P}`);
+
+	it("P-36: publishing a protocol again updates its copy, which gets a new id and keeps its place", async () => {
+		const user = await registerUser();
+		const targets = [targetData(randomUUID())];
+		const { body: first } = await send(user, { name: "One", targets });
+		await send(user, { name: "Other", targets }, "standard");
+		const [, before] = (await api().get(LIBRARY)).body;
+		expect(before.updatedAt).toBeUndefined();
+
+		const res = await send(user, { name: "Two", targets }, P, false);
+		expect(res.status).toBe(201);
+		expect(res.body.id).not.toBe(first.id);
+		const list = (await api().get(LIBRARY)).body;
+		expect(list.map(({ name }) => name)).toEqual(["Other", "Two"]);
+		expect(list[1]).toEqual({
+			...before,
+			id: res.body.id,
+			name: "Two",
+			allowRepublish: false,
+			updatedAt: expect.any(String),
+		});
+		expect((await api().get(`${LIBRARY}/${first.id}`)).status).toBe(404);
+		const [, summary] = (await api().get(`${LIBRARY}/summaries`)).body;
+		expect(summary).toMatchObject({ id: res.body.id, name: "Two", updatedAt: list[1].updatedAt });
+	});
+
+	it("P-36: the same protocol sent again, as after a lost answer, changes nothing and doesn't count", async () => {
+		const user = await registerUser();
+		const changes = {
+			name: "One",
+			targets: [targetData(randomUUID(), { hidden: true }), targetData()],
+		};
+		const { body: first } = await send(user, changes);
+		const again = await send(user, changes);
+		expect(again.status).toBe(201);
+		expect(again.body).toEqual(first);
+		const { published: own } = await mine(user);
+		expect(own).toHaveLength(1);
+		expect(own[0].updatedAt).toBeUndefined();
+		const counter = await mongoose.connection.db.collection("publishCounters").findOne({});
+		expect(counter.changes).toHaveLength(1);
+	});
+
+	it("P-36: two requests at the same moment make one copy", async () => {
+		const user = await registerUser();
+		const changes = { name: "One", targets: [targetData()] };
+		const answers = await Promise.all([send(user, changes), send(user, changes)]);
+		expect(answers.map(({ status }) => status)).toEqual([201, 201]);
+		expect(await published().countDocuments()).toBe(1);
+	});
+
+	it("P-36: two accounts with the same protocol id, such as the starter's, have a copy each", async () => {
+		const [ann, bob] = [await registerUser(), await registerUser()];
+		await send(ann, { name: "Ann's" }, "standard");
+		await send(bob, { name: "Bob's" }, "standard");
+		expect((await mine(ann)).published.map(({ name }) => name)).toEqual(["Ann's"]);
+		expect((await mine(bob)).published.map(({ name }) => name)).toEqual(["Bob's"]);
+	});
+
+	it("P-36: lists the account's own, with the protocol each came from, which nobody else gets", async () => {
+		const user = await registerUser();
+		await publish(user, publishBody(protocolData({ name: "From an old app" })));
+		const { body } = await send(user, { name: "One" }, P, false);
+		const { published: own, max } = await mine(user);
+		expect(max).toBe(5);
+		expect(own.map(({ name }) => name)).toEqual(["One", "From an old app"]);
+		expect(own[0]).toMatchObject({ id: body.id, protocolId: P, allowRepublish: false });
+		expect(own[1].protocolId).toBeUndefined();
+		for (const path of ["", "/summaries", `/${body.id}`])
+			expect(JSON.stringify((await api().get(LIBRARY + path)).body)).not.toContain(P);
+		const res = await authed("get", `${LIBRARY}/mine`, user.token);
+		expect(res.headers["cache-control"]).toBe("no-store");
+	});
+
+	it("P-36: unpublishing takes it out of the library at once, and only its author can", async () => {
+		const [ann, bob] = [await registerUser(), await registerUser()];
+		const { body } = await send(ann, {});
+		expect((await api().get(LIBRARY)).body).toHaveLength(1);
+		expect((await remove(bob, body.id)).status).toBe(404);
+		expect((await mine(ann)).published).toHaveLength(1);
+		expect((await remove(ann, body.id)).status).toBe(204);
+		expect((await api().get(LIBRARY)).body).toEqual([]);
+		expect((await remove(ann, body.id)).status).toBe(404);
 	});
 });
 
