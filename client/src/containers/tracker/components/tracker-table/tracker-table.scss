@@ -42,6 +42,7 @@
 
 	&__content {
 		flex: 0 0 auto;
+		height: max-content; // as high as its rows, or the dates would scroll away with the last of them
 		display: flex;
 		flex-flow: row nowrap;
 		background: inherit;
