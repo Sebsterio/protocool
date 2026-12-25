@@ -100,8 +100,9 @@ Checked with a failpoint that fails one insert with the `TransientTransactionErr
 ### B3-07 · When the free database is full, every write fails with a plain 500, and nothing warns before that
 **Low · Answer simulated, Atlas's behaviour read only · S**
 
-ADR 0038 limits what one account stores, not the total. A write that Atlas refuses because the database is full gives a 500 with "Something went wrong", for sign-ups and syncs alike. No document
-or script mentions a warning before that point.
+ADR 0038 limits what one account stores, not the total. A write that Atlas refuses because the database is full gives a
+500 with "Something went wrong", for sign-ups and syncs alike. No document or script mentions a warning before that
+point.
 
 Checked by failing one write with code 8000, which is assumed to be Atlas's code for this.
 
