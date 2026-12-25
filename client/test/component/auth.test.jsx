@@ -12,7 +12,7 @@ import { ACCOUNT_HEADER } from "@app/shared";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Account from "@/containers/account";
@@ -28,9 +28,16 @@ import { server } from "./server.js";
 import { failWrites, holdWrites } from "./writes.js";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
-// A sign-in or sign-up runs on after its visible effect (the sync, the starter protocol); a test must not end before the
-// form closes, or the flow hits the next test's closed database and shows an alert after the environment is gone.
 const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
+// A sign-in or sign-up runs on after the form has closed (the sync, the starter protocol); a test must not end before it
+// does, or the flow hits the next test's closed database and shows an alert after the environment is gone.
+const signInEnded = async () => {
+	await formClosed();
+	await act(async () => {
+		await syncNow(); // ends after the sign-in's own
+		await flushIo();
+	});
+};
 
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 
@@ -729,7 +736,7 @@ describe("Sign up", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
 		await waitFor(() => expect(sentIds()).toEqual([P1]));
-		await formClosed();
+		await signInEnded();
 		expect(await getMode()).toBe("account");
 	});
 });
@@ -1200,7 +1207,7 @@ describe("An expired session, and signing in as another user", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Login" }));
 
 		await waitFor(() => expect(sentIds()).toContain(P1));
-		await formClosed();
+		await signInEnded();
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
 	});
@@ -1211,7 +1218,7 @@ describe("An expired session, and signing in as another user", () => {
 		await signInAs("u2", "Bob");
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
-		await formClosed();
+		await signInEnded();
 		expect(confirm).toHaveBeenCalledTimes(1);
 		expect(confirm.mock.calls[0][0]).toMatch(
 			/all entries and protocols on this device will be deleted/
@@ -1281,11 +1288,18 @@ describe("An expired session, and signing in as another user", () => {
 			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
 			await userEvent.click(screen.getByRole("button", { name: "Login" }));
-			await waitFor(async () => expect(await getMeta("accountId")).toBe(user.id));
-			await userEvent.click(screen.getByRole("button", { name: "Back" }));
-			await userEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+			await screen.findByRole("heading", { name: /^Welcome/ });
 			return firstSync;
 		};
+
+		it("#374: closes the log in form as soon as there is a user, before the first sync has ended", async () => {
+			const firstSync = await signInSlowly();
+			expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
+			expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
+			firstSync.resolve();
+			await signInEnded();
+			expect(screen.getByRole("heading", { name: /^Welcome/ })).toBeVisible();
+		});
 
 		it("#321: closes another signed-out form that was opened before the answer", async () => {
 			const answer = Promise.withResolvers();
@@ -1306,10 +1320,45 @@ describe("An expired session, and signing in as another user", () => {
 			answer.resolve();
 			expect(await screen.findByRole("heading", { name: /^Welcome/ })).toBeVisible();
 			expect(screen.queryByRole("button", { name: "Register" })).toBeNull();
+			await signInEnded();
+		});
+
+		it("#374: closes the log in form opened after leaving the page and coming back", async () => {
+			const answer = Promise.withResolvers();
+			server.use(
+				http.post("*/api/auth/sign-in/email", async () => {
+					await answer.promise;
+					answerSession(user);
+					return HttpResponse.json({ user: { ...user, email: "a@example.com" }, token: "t" });
+				})
+			);
+			const Pages = () => {
+				const [isAway, setIsAway] = useState(false);
+				return (
+					<>
+						<button onClick={() => setIsAway(!isAway)}>{isAway ? "Return" : "Leave"}</button>
+						{!isAway && <Account />}
+					</>
+				);
+			};
+			await renderAt(Pages, { url: "/account" });
+			await userEvent.click(await screen.findByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+			await userEvent.click(screen.getByRole("button", { name: "Return" }));
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			expect(screen.getByRole("button", { name: "Login" })).toBeVisible();
+			answer.resolve();
+			expect(await screen.findByRole("heading", { name: /^Welcome/ })).toBeVisible();
+			expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
+			await signInEnded();
 		});
 
 		it("#321: leaves the form open and the newer alert there", async () => {
 			const firstSync = await signInSlowly();
+			await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
 			await userEvent.type(screen.getByLabelText("Password"), "wrong");
 			await userEvent.click(screen.getByRole("button", { name: "CLOSE ACCOUNT" }));
 			expect(await screen.findByText("Invalid password")).toBeVisible();
@@ -1342,7 +1391,7 @@ describe("An expired session, and signing in as another user", () => {
 		await signInAs("u2", "Bob");
 
 		await waitFor(async () => expect(await getMeta("accountId")).toBe("u2"));
-		await formClosed();
+		await signInEnded();
 		expect(await db.protocols.get(P1)).toBeUndefined();
 	});
 });
@@ -1791,7 +1840,7 @@ describe("another tab changes the device's data", () => {
 		expect(screen.queryByText(/session has expired/)).toBeNull();
 	});
 
-	it("#222: when a guest signed in there, this tab is signed in too and nothing open is closed", async () => {
+	it("#222: when a guest signed in there, this tab is signed in too, its log in form closes (#374), and no alert says the data was cleared", async () => {
 		await startGuest();
 		await renderAt(Account, { url: "/account" });
 		await userEvent.click(screen.getByRole("button", { name: "Leave guest mode" }));
@@ -1800,9 +1849,9 @@ describe("another tab changes the device's data", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 		answerSession(u2);
 		await joinDevice("u2");
-		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 
 		expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
 		expect(screen.queryByText(CLEARED)).toBeNull();
 	});
 
@@ -1867,7 +1916,6 @@ describe("another tab changes the device's data", () => {
 		expect(await screen.findByText(/Nothing was done/)).toBeVisible();
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMeta("accountId")).toBe("u1");
-		await userEvent.click(screen.getByRole("button", { name: "Back" }));
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 

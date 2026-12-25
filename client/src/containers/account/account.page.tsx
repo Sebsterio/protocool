@@ -52,9 +52,10 @@ const AccountPage = ({
 	const [opened, setOpened] = useState<{ mode: AuthFormMode; userId: string | undefined } | null>(
 		null
 	);
-	// A signed-in user's form is for their account only. When the tab becomes another user's, it closes: a second click on
-	// a refused Delete account would delete that user's account (#222). For good: it doesn't open again when they return
-	const isStale = !!opened?.userId && opened.userId !== user?.id;
+	// A form is for whoever was here when it opened. When the tab becomes another user's, it closes: a second click on a
+	// refused Delete account would delete that user's account (#222), and a signed-in user has no use for a log in form
+	// (#374). For good: it doesn't open again when they return
+	const isStale = !!opened && opened.userId !== user?.id;
 	if (isStale) setOpened(null);
 	const form = opened && !isStale ? opened.mode : null;
 
@@ -68,7 +69,8 @@ const AccountPage = ({
 		setOpened(null);
 	};
 
-	// A sign-in has ended. The user can have opened a form of their account since, and that one stays (#321)
+	// A sign-in has ended, maybe without a user (#348). The user can have opened a form of their account since, and
+	// that one stays (#321)
 	const closeSignedOutForm = () => setOpened((now) => (now?.userId ? now : null));
 
 	const installButton = canInstall && <Button text="Install" handler={install} />;

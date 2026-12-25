@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 
 import Account from "@/containers/account";
 
+import { flushIo } from "../unit/support/async.ts";
+
 import { renderAt } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
@@ -190,5 +192,6 @@ describe("Account page", () => {
 
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 		expect(await getMode()).toBe("account");
+		await act(flushIo); // the sign-in ends after the form has closed
 	});
 });
