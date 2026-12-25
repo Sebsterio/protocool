@@ -116,25 +116,25 @@ export async function applyResponse(
 			answered.set(key, ref);
 		}
 
-		// Before the clock is read: it writes records of its own
-		if (await isJoining(db)) {
-			await settleGuestDataIn(db, response.changes);
-			await setMeta("isJoining", false, db);
-		}
-
 		const node = await nodeIn(db);
 		let clock = (await getMeta("clock", db)) ?? null;
-		for (const change of response.changes) {
-			// Every pulled stamp goes into the clock, so the next local stamp is newer than all of them.
-			clock = mergeHlc(clock, change.hlc, node, Date.now());
-			await applyPulledChange(change, answered.delete(outboxKey(change.type, change.id)));
+		// Every pulled stamp goes into the clock, so the next local stamp is newer than all of them.
+		for (const { hlc } of response.changes) clock = mergeHlc(clock, hlc, node, Date.now());
+		if (clock) await setMeta("clock", clock, db);
+
+		let { changes } = response;
+		if (await isJoining(db)) {
+			await settleGuestDataIn(db, changes);
+			await setMeta("isJoining", false, db);
+			changes = await storeNewRecords(changes);
 		}
+		for (const change of changes)
+			await applyPulledChange(change, answered.delete(outboxKey(change.type, change.id)));
 		// Pages go by revision, so what is missing here comes after this cursor. Without a later page there is nothing to
 		// wait for: the device has the server's version already
 		if (response.more)
 			for (const { type, id } of answered.values())
 				await db.recordTables[type].update(id, { answeredAfter: response.cursor });
-		if (clock) await setMeta("clock", clock, db);
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
 		await setMeta("cursor", response.cursor, db);
@@ -142,6 +142,36 @@ export async function applyResponse(
 	});
 	// Outside the transaction, which an error would undo
 	if (isRestored) throw new ServerRestored();
+}
+
+/**
+ * Stores the records that the device has no version of, all at once: an account can have thousands, and one by one they
+ * would keep the database busy for many seconds. Returns the others. Inside a transaction.
+ */
+async function storeNewRecords(changes: PulledChange[]): Promise<PulledChange[]> {
+	// A record that changed between two pages comes twice, the last time as it is now
+	const latest = new Map(changes.map((change) => [outboxKey(change.type, change.id), change]));
+	const others: PulledChange[] = [];
+	for (const type of ["protocol", "entry", "settings", "archivedTarget"] as const) {
+		const table = db.recordTables[type];
+		const known = new Set(await table.toCollection().primaryKeys());
+		const [ours, news]: [PulledChange[], PulledChange[]] = [[], []];
+		for (const change of latest.values())
+			if (change.type === type) (known.has(change.id) ? ours : news).push(change);
+		await table.bulkPut(news.map((change) => rowOf(change)));
+		others.push(...ours);
+	}
+	return others;
+}
+
+/** The pulled change as the device stores it. */
+function rowOf(change: PulledChange) {
+	const { id, hlc, deleted } = change;
+	// A tombstone keeps no data.
+	const row = { id, hlc, deleted, ...(change.deleted ? {} : { data: change.data }) };
+	if (change.type !== "entry") return row;
+	const separator = id.indexOf(":");
+	return { ...row, date: id.slice(0, separator), targetId: id.slice(separator + 1) };
 }
 
 /** Whether the server's stamp is this one with an earlier time: it cuts the time of a fast clock (`clampHlc`). */
@@ -174,20 +204,9 @@ async function applyPulledChange(change: PulledChange, isAnswered: boolean) {
 
 	// The pulled change replaces the record, so a pending (older) local change of it is obsolete
 	await db.outbox.delete(outboxKey(change.type, change.id));
-	const { id, hlc, deleted } = change;
-	// A tombstone keeps no data.
-	const row = {
-		id,
-		hlc,
-		deleted,
-		...(change.deleted ? {} : { data: change.data }),
+	await table.put({
+		...rowOf(change),
 		// Our own version, back under an earlier stamp
-		...(isWinner && local && isCut(hlc, local.hlc) ? { stampedAs: local.hlc } : {}),
-	};
-	if (change.type === "entry") {
-		const separator = id.indexOf(":");
-		await table.put({ ...row, date: id.slice(0, separator), targetId: id.slice(separator + 1) });
-	} else {
-		await table.put(row);
-	}
+		...(isWinner && local && isCut(change.hlc, local.hlc) ? { stampedAs: local.hlc } : {}),
+	});
 }

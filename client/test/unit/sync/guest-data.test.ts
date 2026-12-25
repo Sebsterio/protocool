@@ -5,9 +5,10 @@ import { isJoining } from "@/data/guest-data.ts";
 import { joinDevice } from "@/data/local-data.ts";
 import { countPending, getMeta, setMeta, setMode } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
+import type { Target } from "@/data/protocol-targets.ts";
 import { deleteProtocol, ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
 import { starterProtocol } from "@/data/starter-protocol.ts";
-import { getSyncStatus, syncNow } from "@/sync/sync-service.ts";
+import { getSyncStatus, holdEntry, syncNow } from "@/sync/sync-service.ts";
 import { formatHlc } from "@app/shared";
 import type { Hlc, ProtocolData, PulledChange } from "@app/shared";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -15,6 +16,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { until } from "../support/async.ts";
 import {
 	ID_A,
+	ID_B,
 	REMOTE_NODE,
 	entryData,
 	line,
@@ -39,20 +41,28 @@ const FLOOR = formatHlc({ wall: 0, counter: 0, node: REMOTE_NODE });
 const without = (...names: string[]) =>
 	starterProtocol.targets.filter(({ name }) => !names.includes(name));
 
+const chestLike = target("dddddddd-dddd-4ddd-8ddd-dddddddddddd", "Grip");
+const relabel = (t: Target, from: string, to: string): Target => ({
+	...t,
+	metrics: t.metrics.map((m) => (m.label === from ? { ...m, label: to } : m)),
+});
+
 /** The account's starter, edited long before the guest's. */
 const accounts: ProtocolData = {
 	...starterProtocol,
 	name: "My training",
 	targets: [...without("arms"), target(CLIMBING, "Climbing")],
 };
-const pulledStarter = (data: ProtocolData, hlc: Hlc = remoteStamp(-86_400_000)): PulledChange => ({
+const pulledProtocol = (id: string, data: ProtocolData, hlc: Hlc, rev: number): PulledChange => ({
 	type: "protocol",
-	id: STARTER,
+	id,
 	hlc,
 	deleted: false,
 	data,
-	rev: 1,
+	rev,
 });
+const pulledStarter = (data: ProtocolData, hlc: Hlc = remoteStamp(-86_400_000)) =>
+	pulledProtocol(STARTER, data, hlc, 1);
 
 /** An entry of the account, made `ms` from now. */
 const pulledEntry = (id: string, rev: number, ms = -86_400_000): PulledChange => ({
@@ -233,11 +243,129 @@ describe("#423: a guest logs in to an account with a starter protocol of its own
 		expect(sentIds()).toContain(STARTER);
 	});
 
-	it("an unedited account's starter also stays when the guest's lacks one of its targets", async () => {
+	it("an unedited account's starter also stays when the guest's lacks a target that it has entries on", async () => {
 		await saveProtocol(STARTER, { ...starterProtocol, name: "Mine", targets: without("arms") });
-		accountHas(own, pulledStarter(starterProtocol, FLOOR));
+		accountHas(pulledEntry("standard-arms", 1), pulledStarter(starterProtocol, FLOOR));
 		await logIn();
 		expect(await names()).toEqual(["Mine", "Standard protocol"]);
+	});
+
+	it.each([
+		["the target", (t: Target): Target => ({ ...t, name: "Swimming" })],
+		["a metric", (t: Target): Target => relabel(t, "kg", "lbs")],
+		["the target in the account", (t: Target): Target => t],
+	])("an entry doesn't join another exercise after a rename of %s", async (which, rename) => {
+		const chest = without().find(({ name }) => name === "chest");
+		if (!chest) throw new Error("no chest");
+		const guests = { ...starterProtocol, targets: [rename(chest), ...without("chest")] };
+		if (rename(chest) !== chest) await saveProtocol(STARTER, guests);
+		await log("standard-chest", { "chest-kg": 40 });
+		const isAccounts = which === "the target in the account";
+		const theirs = isAccounts ? [{ ...chest, name: "Rowing" }, ...without("chest")] : without();
+		accountHas(pulledEntry("standard-chest", 1), pulledStarter({ ...accounts, targets: theirs }));
+		await logIn();
+		expect((await db.entries.get(`${DAY}:standard-chest`))?.data?.notes).toBe("the account's");
+		const moved = await copysTarget(rename(chest).name);
+		expect((await db.entries.get(`${DAY}:${moved}`))?.data?.details).toEqual([
+			line(true, { "chest-kg": 40 }),
+		]);
+	});
+
+	it("entries don't join a target that the account has hidden", async () => {
+		await log("standard-chest", { "chest-reps": 5 });
+		const targets = starterProtocol.targets.map((t) =>
+			t.name === "chest" ? { ...t, hidden: true as const } : t
+		);
+		accountHas(own, pulledStarter({ ...accounts, targets }));
+		await logIn();
+		expect(await entryIds()).toContain(`${DAY}:${await copysTarget("chest")}`);
+	});
+
+	it("the account's version of a library protocol stays, and the guest's becomes another protocol", async () => {
+		const library = protocolData("Climbing plan", [target(CLIMBING, "Climbing")]);
+		await saveProtocol(ID_A, library);
+		const customised = { ...library, targets: [target(CLIMBING, "Climbing"), chestLike] };
+		accountHas(own, pulledProtocol(ID_A, customised, remoteStamp(-86_400_000), 2));
+		await logIn();
+		expect((await db.protocols.get(ID_A))?.data).toEqual(customised);
+		expect(await names()).toEqual(["Climbing plan", "Climbing plan (guest)", "Standard protocol"]);
+		expect(sentIds()).not.toContain(ID_A);
+	});
+
+	it("the same library protocol on both sides is one protocol", async () => {
+		const library = protocolData("Climbing plan", [target(CLIMBING, "Climbing")]);
+		await saveProtocol(ID_A, library);
+		accountHas(own, pulledProtocol(ID_A, library, remoteStamp(-86_400_000), 2));
+		await logIn();
+		expect(await names()).toEqual(["Climbing plan", "Standard protocol"]);
+	});
+
+	describe("a target that both have archived, or one has archived and the other uses", () => {
+		const arms = starterProtocol.targets.find(({ name }) => name === "arms");
+		if (!arms) throw new Error("no arms");
+		const band = { id: "arms-band", label: "band", type: "number" as const, default: 5 };
+		const withBand = { ...arms, metrics: [...arms.metrics.slice(0, 2), band] };
+		const archivedArms = (of: Target): PulledChange => ({
+			type: "archivedTarget",
+			id: arms.id,
+			hlc: remoteStamp(-86_400_000),
+			deleted: false,
+			data: { target: of, protocolId: STARTER, protocolName: "My training" },
+			rev: 1,
+		});
+
+		it("the account's own definition stays, and the guest's matching entries join it", async () => {
+			await log(arms.id, { "arms-reps": 6 });
+			await deleteTargetFrom(STARTER, arms.id);
+			accountHas(archivedArms(withBand), { ...pulledStarter(accounts), rev: 2 });
+			await logIn();
+			const archived = (await db.archivedTargets.toArray()).map(({ id, data }) => [
+				id,
+				data?.target.metrics,
+			]);
+			expect(archived).toEqual([[arms.id, withBand.metrics]]);
+			expect(await entryIds()).toEqual([`${DAY}:${arms.id}`]);
+		});
+
+		it.each([
+			["deletes the target", () => deleteTargetFrom(STARTER, arms.id)],
+			["deletes the protocol and keeps its data", () => deleteProtocol(STARTER)],
+		])("entries with a metric of the guest's own keep it: the guest %s", async (_how, remove) => {
+			await saveProtocol(ID_B, protocolData("Mine"));
+			await saveProtocol(STARTER, { ...starterProtocol, targets: [withBand, ...without("arms")] });
+			await log(arms.id, { "arms-band": 7 });
+			await remove();
+			accountHas(own, pulledStarter({ ...accounts, targets: without() }));
+			await logIn();
+			const moved = (await db.archivedTargets.toArray()).find(
+				({ data }) => data?.target.name === "arms"
+			);
+			expect(moved?.id).not.toBe(arms.id);
+			expect(moved?.data?.target).toEqual({ ...withBand, id: moved?.id });
+			expect(await entryIds()).toContain(`${DAY}:${moved?.id}`);
+			expect(await entryIds()).not.toContain(`${DAY}:${arms.id}`);
+		});
+	});
+
+	it("a server restored between two pages starts it over", async () => {
+		fake.pull(0, { ...page([own], 1, true), epoch: ID_A });
+		fake.pull(1, { ...page([], 1), epoch: ID_B });
+		await saveProtocol(STARTER, { ...starterProtocol, name: "Guest's plan" });
+		accountHas(own, pulledStarter(accounts));
+		await logIn();
+		expect(await names()).toEqual(["Guest's plan", "My training"]);
+	});
+
+	it("waits while an entry is being edited, which could move under the user's hands", async () => {
+		await log("standard-arms", { "arms-reps": 6 });
+		const hold = holdEntry(DAY, "standard-arms");
+		await logIn();
+		expect(await isJoining()).toBe(true);
+		expect(await entryIds()).toEqual([`${DAY}:standard-arms`]);
+		accountHas(own, pulledStarter(accounts));
+		hold.release();
+		await until(async () => !(await isJoining()));
+		expect(await entryIds()).toContain(`${DAY}:${await copysTarget("arms")}`);
 	});
 
 	it("nothing is stored or sent until all of the account's data has come, and edits meanwhile count", async () => {
