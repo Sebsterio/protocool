@@ -24,8 +24,8 @@ T-23](../spec/tracker.md).
 - **Colours are tokens in `tokens.css`,** as for everything else. Each theme sets Vivid's done and planned colours and
   the colour of the text on them, so the contrast test checks them with the rest.
 - **Checks:** the contrast unit test covers both skins in all 6 combinations of theme and mode: the text, and the
-  planned pill's dashed border against its fill (3:1). axe scans the tracker in Vivid too, but no other page, because
-  nothing else changes with the skin.
+  planned pill's dashed border against its fill (3:1). axe scans every core page in Vivid, the default, and the tracker
+  with entries in Classic too, because nothing else changes with the skin.
 
 | Option | Cost | Why not |
 |---|---|---|
@@ -36,5 +36,5 @@ T-23](../spec/tracker.md).
 
 ## Consequences
 - A change to a cell's markup or states has to be looked at in both skins.
-- The screenshot baselines, local on Windows, grow by the tracker's in Vivid.
+- The screenshot baselines, local on Windows, show the default skin: Vivid, since #390. Classic has none.
 - Two skins are a cost to end, not to keep: choosing one before the v1 release is proposed on #362.
