@@ -19,13 +19,15 @@ const COVERED = [
 	"GET /api/library", // library.test.js
 	"GET /api/library/summaries",
 	"GET /api/library/:id",
+	"GET /api/library/mine",
+	"DELETE /api/library/:id",
 	"POST /api/library",
 ];
 
 describe("route inventory", () => {
-	it("has exactly the 6 contract endpoints (health, sync, library) and Better Auth's 7 paths", () => {
+	it("has exactly the 8 contract endpoints (health, sync, library) and Better Auth's 7 paths", () => {
 		const routes = listRoutes();
-		expect(routes).toHaveLength(13);
+		expect(routes).toHaveLength(15);
 		expect([...routes].sort()).toEqual([...COVERED].sort());
 	});
 });

@@ -4,7 +4,7 @@
 //
 // Request objects use z.object (unknown keys are stripped) or z.strictObject (unknown keys are a 400).
 import { LIBRARY_PAGE, Uuid, endpoint } from "./contract.ts";
-import { ProtocolData, ProtocolSummary, PublicProtocol } from "./sync.ts";
+import { OwnPublished, ProtocolData, ProtocolId, ProtocolSummary, PublicProtocol } from "./sync.ts";
 import { z } from "./zod.ts";
 
 export const health = endpoint({
@@ -47,7 +47,7 @@ export const listSummaries = endpoint({
 	response: { status: 200, body: z.array(ProtocolSummary), maxAgeSeconds: 60 },
 });
 
-/** One published protocol, whole. Its author's account can be deleted, and then it is a 404 (after a minute at most). */
+/** One published protocol, whole. An update gives it another id (P-36), so after that, or once it is gone, this is a 404. */
 export const getPublished = endpoint({
 	method: "GET",
 	path: "/api/library/:id",
@@ -68,10 +68,40 @@ export const listLibrary = endpoint({
 	response: { status: 200, body: z.array(PublicProtocol), maxAgeSeconds: 60 },
 });
 
+/** The account's own protocols in the library, newest first (P-36). */
+export const listOwnPublished = endpoint({
+	method: "GET",
+	path: "/api/library/mine",
+	auth: "required",
+	request: {},
+	response: {
+		status: 200,
+		body: z.strictObject({
+			published: z.array(OwnPublished),
+			/** How many there can be at the same time; null without a limit. */
+			max: z.int().nullable(),
+		}),
+	},
+});
+
+/** Takes one of the account's own protocols out of the library (P-36); 404 for any other. */
+export const unpublish = endpoint({
+	method: "DELETE",
+	path: "/api/library/:id",
+	auth: "required",
+	request: { params: z.object({ id: Uuid }) },
+	response: { status: 204, body: null },
+});
+
 /**
  * The published copy gets a new id (target ids are kept); the author is the session user's name. The server publishes
  * only the visible targets (P-31) and the sources as sent. A protocol with no visible target (P-31) or with a source
- * that disallows republishing (P-32) is refused (400), and so is one that is too large (P-31), by the handler, whose message the user sees.
+ * that disallows republishing (P-32) is refused (400), and so is one that is too large (P-31), by
+ * the handler, whose message the user sees.
+ *
+ * With `protocolId`, publishing the same protocol again updates its copy (P-36). The copy gets a new id then too: what others
+ * saved under the old one is theirs, and the update is something they can save. So trying again after a lost answer makes
+ * no second copy, and sending what is published already changes nothing.
  */
 export const publishToLibrary = endpoint({
 	method: "POST",
@@ -90,6 +120,8 @@ export const publishToLibrary = endpoint({
 				path: ["targets"],
 			}),
 			allowRepublish: z.boolean(),
+			/** Missing from apps from before #481: each of their publications is another copy. */
+			protocolId: ProtocolId.optional(),
 		}),
 	},
 	response: { status: 201, body: z.strictObject({ id: Uuid }) },

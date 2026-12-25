@@ -9,12 +9,13 @@ import { RECORD_OVERHEAD_BYTES, TIERS, limitsOf } from "../../server/limits.ts";
 import { createLogger } from "../../server/logger.ts";
 import { createRateLimiter, networkOf } from "../../server/rate-limit.ts";
 
-import { ORIGIN, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
+import { ORIGIN, api, authed, mongoose, registerUser, useDatabase } from "./helpers.js";
 import {
 	LIBRARY,
 	day,
 	entryChange,
 	post,
+	protocolData,
 	publishBody,
 	refOf,
 	stampAt,
@@ -225,15 +226,46 @@ describe("#134: the limits on publishing", () => {
 		);
 	};
 
-	it("answers 429 beyond the daily limit, and only copies of the last 24 hours count", async () => {
+	/** This account made its last changes to the library this many hours ago. */
+	const setChanges = async (user, count, hoursAgo) => {
+		const { _id: userId } = await raw("user").findOne({ email: user.email });
+		const changes = Array.from(
+			{ length: count },
+			() => new Date(Date.now() - hoursAgo * 3_600_000)
+		);
+		await raw("publishCounters").updateOne({ userId }, { $set: { changes } }, { upsert: true });
+	};
+
+	it("#481: answers 429 beyond the daily limit, also for updates, and only the last 24 hours count", async () => {
 		const user = await registerUser();
-		await addPublished(user, MAX_PUBLISHED_PER_DAY, 25);
-		await addPublished(user, MAX_PUBLISHED_PER_DAY - 1, 23);
-		expect((await publish(user)).status).toBe(201);
-		const res = await publish(user);
+		const send = (name) =>
+			authed("post", LIBRARY, user.token).send({
+				...publishBody(protocolData({ name })),
+				protocolId: "standard",
+			});
+		await setChanges(user, MAX_PUBLISHED_PER_DAY, 25);
+		expect((await send("First")).status).toBe(201);
+		await setChanges(user, MAX_PUBLISHED_PER_DAY - 1, 23);
+		expect((await send("Second")).status).toBe(201);
+		const res = await send("Third");
 		expect(res.status).toBe(429);
 		expect(res.body.error.code).toBe("too_many_requests");
-		expect(await raw("publicProtocols").countDocuments()).toBe(2 * MAX_PUBLISHED_PER_DAY);
+		expect((await api().get(LIBRARY)).body.map(({ name }) => name)).toEqual(["Second"]);
+	});
+
+	it("#481: unpublishing makes room, but gives nothing back of the daily limit", async () => {
+		const user = await registerUser();
+		await addPublished(user, MAX_PUBLISHED, 48);
+		await setChanges(user, MAX_PUBLISHED_PER_DAY - 1, 1);
+		expect((await publish(user)).status).toBe(403);
+		const unpublish = async () => {
+			const { id } = await raw("publicProtocols").findOne({});
+			expect((await authed("delete", `${LIBRARY}/${id}`, user.token)).status).toBe(204);
+		};
+		await unpublish();
+		expect((await publish(user)).status).toBe(201);
+		await unpublish();
+		expect((await publish(user)).status).toBe(429);
 	});
 
 	it("answers 403 beyond the total, and another account can still publish", async () => {
@@ -249,15 +281,16 @@ describe("#134: the limits on publishing", () => {
 	it("ADR 0038: don't hold for the unlimited tier", async () => {
 		const user = await registerUser();
 		await addPublished(user, MAX_PUBLISHED, 1);
+		await setChanges(user, MAX_PUBLISHED_PER_DAY, 1);
 		await setTier(user, "unlimited");
 		expect((await publish(user)).status).toBe(201);
 	});
 
 	it("lets only one of several requests at once take the last place", async () => {
 		const user = await registerUser();
-		await addPublished(user, MAX_PUBLISHED_PER_DAY - 1, 1);
+		await addPublished(user, MAX_PUBLISHED - 1, 1);
 		const answers = await Promise.all([publish(user), publish(user), publish(user)]);
-		expect(answers.map((res) => res.status).sort()).toEqual([201, 429, 429]);
+		expect(answers.map((res) => res.status).sort()).toEqual([201, 403, 403]);
 	});
 });
 

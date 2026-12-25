@@ -42,7 +42,7 @@
 #          --project=<production project id> --format="value(jsonPayload.userId)"
 #      Then, for each id:
 #        const userId = ObjectId("<id>");
-#        for (const name of ["protocols", "entries", "settings", "archivedTargets", "syncCounters", "session", "account"])
+#        for (const name of ["protocols", "entries", "settings", "archivedTargets", "syncCounters", "publishCounters", "session", "account"])
 #          db[name].deleteMany({ userId });
 #        db.publicProtocols.deleteMany({ authorId: userId });
 #        db.user.deleteOne({ _id: userId });

@@ -48,6 +48,7 @@ const FULL = {
 	settings: 1,
 	archivedTargets: 1,
 	syncCounters: 1,
+	publishCounters: 1,
 	publicProtocols: 1,
 };
 const GONE = {
@@ -59,6 +60,7 @@ const GONE = {
 	settings: 0,
 	archivedTargets: 0,
 	syncCounters: 0,
+	publishCounters: 0,
 	publicProtocols: 0,
 };
 const oid = (id) => new mongoose.Types.ObjectId(id);
@@ -122,6 +124,7 @@ async function syncHoldings(user) {
 		settings: await collection("settings").countDocuments({ userId: id }),
 		archivedTargets: await collection("archivedTargets").countDocuments({ userId: id }),
 		syncCounters: await collection("syncCounters").countDocuments({ userId: id }),
+		publishCounters: await collection("publishCounters").countDocuments({ userId: id }),
 		publicProtocols: await collection("publicProtocols").countDocuments({ authorId: id }),
 	};
 }
@@ -260,6 +263,7 @@ describe("POST /api/auth/delete-user", () => {
 			"entries",
 			"protocols",
 			"publicProtocols",
+			"publishCounters",
 			"session",
 			"settings",
 			"syncCounters",
@@ -285,6 +289,7 @@ describe("POST /api/auth/delete-user", () => {
 				"archivedTargets",
 				"syncCounters",
 				"publicProtocols",
+				"publishCounters",
 			])
 		);
 		expect(await leftovers(user)).toEqual({});
@@ -313,6 +318,7 @@ describe("POST /api/auth/delete-user", () => {
 			settings: 1,
 			archivedTargets: 1,
 			syncCounters: 1,
+			publishCounters: 1,
 			publicProtocols: 1,
 		});
 
@@ -325,6 +331,7 @@ describe("POST /api/auth/delete-user", () => {
 			settings: 0,
 			archivedTargets: 0,
 			syncCounters: 0,
+			publishCounters: 0,
 			publicProtocols: 0,
 		});
 		expect(await syncHoldings(other)).toEqual({
@@ -333,6 +340,7 @@ describe("POST /api/auth/delete-user", () => {
 			settings: 1,
 			archivedTargets: 1,
 			syncCounters: 1,
+			publishCounters: 1,
 			publicProtocols: 1,
 		});
 
