@@ -87,6 +87,8 @@ interface Current {
 	size: number;
 }
 
+const keyOf = ({ type, id }: Pick<Change, "type" | "id">) => `${type}:${id}`;
+
 const byteLength = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /** What a change's record counts for in the storage limit, without its memory of clamped stamps. */
@@ -113,6 +115,32 @@ const storeClamped = (clamped: Clamped) =>
 		? { $set: { clamped }, $unset: {} }
 		: { $set: {}, $unset: { clamped: 1 } };
 
+type Write = Parameters<typeof ProtocolRecord.bulkWrite>[0][number];
+
+/** What the database holds for the records of these changes, with one query per type (#423). */
+async function readRecords(
+	user: mongoose.Types.ObjectId,
+	changes: Change[],
+	session: ClientSession
+): Promise<Map<string, Current>> {
+	const records = new Map(
+		changes.map((change): [string, Current] => [
+			keyOf(change),
+			{ hlc: undefined, clamped: {}, size: 0 },
+		])
+	);
+	for (const type of TYPES) {
+		const ids = changes.filter((change) => change.type === type).map(({ id }) => id);
+		if (ids.length === 0) continue;
+		const found = await MODELS[type]
+			.find({ userId: user, id: { $in: ids } }, { id: 1, hlc: 1, clamped: 1, size: 1 }, { session })
+			.lean<(Partial<Current> & { id: string })[]>();
+		for (const { id, hlc, clamped = {}, size = 0 } of found)
+			records.set(keyOf({ type, id }), { hlc, clamped, size });
+	}
+	return records;
+}
+
 async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 	const accepted: ChangeRef[] = [];
 	const ignored: ChangeRef[] = [];
@@ -132,7 +160,14 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 		revBefore = counter.rev - changes.length;
 		const firstRev = revBefore + 1;
 		const now = Date.now();
-		const records = new Map<string, Current>();
+		const records = await readRecords(user, changes, session);
+		/** Sent at the end, with one command per type and in this order: Atlas counts a free cluster's commands (#423). */
+		const writes: Record<Change["type"], Write[]> = {
+			protocol: [],
+			entry: [],
+			settings: [],
+			archivedTarget: [],
+		};
 		// The stamp the client sent for the records already written by this request.
 		const written = new Map<string, Hlc>();
 		let bytes = counter.bytes ?? 0;
@@ -149,29 +184,19 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 
 		for (const [i, change] of deletionsFirst(changes)) {
 			const ref: ChangeRef = { type: change.type, id: change.id, hlc: change.hlc };
-			const Record = MODELS[change.type];
 			const filter = { userId: user, id: change.id };
-			const key = `${change.type}:${change.id}`;
-
-			let record = records.get(key);
-			if (!record) {
-				const found = await Record.findOne(
-					filter,
-					{ hlc: 1, clamped: 1, size: 1 },
-					{ session }
-				).lean<Partial<Current> | null>();
-				record = { hlc: found?.hlc, clamped: found?.clamped ?? {}, size: found?.size ?? 0 };
-				records.set(key, record);
-			}
+			const key = keyOf(change);
+			const record = records.get(key)!;
+			const write = (update: mongoose.UpdateQuery<object>, upsert = false) =>
+				writes[change.type].push({ updateOne: { filter, update, upsert } });
 			const rev = firstRev + i;
 			// The device believes that its change won when the stamp it sent is later than the stored one, and it may have
 			// pulled the stored record before, and skipped it. A new revision sends it that record again (#135).
-			const sendAgain = async () => {
-				if (record.hlc !== undefined && change.hlc > record.hlc)
-					await Record.updateOne(filter, { $set: { rev } }, { session });
+			const sendAgain = () => {
+				if (record.hlc !== undefined && change.hlc > record.hlc) write({ $set: { rev } });
 			};
 			if (isReplay(record.clamped, change.hlc)) {
-				await sendAgain();
+				sendAgain();
 				ignored.push(ref);
 				continue;
 			}
@@ -194,9 +219,9 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 						continue;
 					}
 					record.clamped = remembered;
-					await Record.updateOne(filter, { $set: { clamped: remembered, size } }, { session });
+					write({ $set: { clamped: remembered, size } });
 				}
-				await sendAgain();
+				sendAgain();
 				ignored.push(ref);
 				continue;
 			}
@@ -215,8 +240,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 			written.set(key, change.hlc);
 
 			const memory = storeClamped(record.clamped);
-			await Record.updateOne(
-				filter,
+			write(
 				change.deleted
 					? {
 							$set: { hlc, rev, size, deleted: true, ...memory.$set },
@@ -226,7 +250,7 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 							$set: { hlc, rev, size, deleted: false, data: change.data, ...memory.$set },
 							$unset: memory.$unset,
 						},
-				{ upsert: true, session }
+				true
 			);
 			accepted.push(ref);
 		}
@@ -239,6 +263,8 @@ async function push(user: mongoose.Types.ObjectId, changes: Change[]) {
 				"Your account's storage is full",
 				tooMuch.slice(0, MAX_FIELDS).map((i) => `changes.${i}`)
 			);
+		for (const type of TYPES)
+			if (writes[type].length > 0) await MODELS[type].bulkWrite(writes[type], { session });
 		await SyncCounter.updateOne({ userId: user }, { $set: { bytes } }, { session });
 	});
 	return { accepted, ignored, revBefore };
