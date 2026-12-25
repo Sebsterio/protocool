@@ -8,6 +8,7 @@
 	overflow: hidden;
 	display: flex;
 	flex-flow: column nowrap;
+	position: relative;
 
 	main {
 		flex: 1 1 0;
@@ -17,6 +18,15 @@
 		// It only takes the focus that something else lost
 		&:focus {
 			outline: none;
+		}
+
+		// While a page loads there is only the spinner. Without a box, `main` doesn't jump down when the header appears
+		&:has(> [role="status"]:only-child) {
+			display: contents;
+
+			[role="status"] {
+				pointer-events: none; // it reaches over the header
+			}
 		}
 	}
 }

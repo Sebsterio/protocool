@@ -2,7 +2,7 @@ import type { CellRef } from "@/contexts/modal";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
@@ -15,6 +15,7 @@ import {
 	cellName,
 	getIntensity,
 	getRecoveryLevelStyles,
+	isSamePill,
 	linesStateOf,
 	shownLines,
 } from "./pill.utils";
@@ -146,4 +147,5 @@ const Pill = ({
 	);
 };
 
-export default Pill;
+// By what it shows: a read of the entries makes new objects for all of them, also when one entry or one day is new (#153)
+export default memo(Pill, isSamePill);

@@ -1,4 +1,4 @@
-import { formatLine } from "@/data/entry-utils";
+import { ENTRY_PARTS, formatLine, isSamePart, partsOf } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
@@ -6,6 +6,8 @@ import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
+
+import type { PillProps } from "./pill.tsx";
 
 /** A cell's name says at most this many lines, and how many more there are (T-10), whatever the pill has room for. */
 const MAX_NAMED_LINES = 3;
@@ -51,3 +53,31 @@ export const getRecoveryLevelStyles = (
 	"--background-width-multiplier": recoveryLevel.initial,
 	"--background-pos-x-multiplier": recoveryLevel.initial - recoveryLevel.today,
 });
+
+const isSameEntry = (a: EntryData | undefined, b: EntryData | undefined) => {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	const [partsA, partsB] = [partsOf(a), partsOf(b)];
+	return ENTRY_PARTS.every((part) => isSamePart(part, partsA, partsB));
+};
+
+const isSameTail = (a: RecoveryLevel | null, b: RecoveryLevel | null) =>
+	a === b ||
+	(!!a &&
+		!!b &&
+		a.today === b.today &&
+		a.initial === b.initial &&
+		a.done === b.done &&
+		a.afterLevel === b.afterLevel);
+
+const hasSameValues = <T extends object>(a: T, b: T) => {
+	for (const key in b) if (a[key] !== b[key]) return false;
+	return true;
+};
+
+/** Whether a pill with these props looks and works the same: the entry and the tail by their contents, the rest by identity. */
+export const isSamePill = (a: PillProps, b: PillProps): boolean => {
+	const { entry: entryA, recoveryLevel: tailA, ...restA } = a;
+	const { entry: entryB, recoveryLevel: tailB, ...restB } = b;
+	return hasSameValues(restA, restB) && isSameTail(tailA, tailB) && isSameEntry(entryA, entryB);
+};
