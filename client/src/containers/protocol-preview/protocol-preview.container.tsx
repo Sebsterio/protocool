@@ -6,6 +6,7 @@ import { useModal } from "@/contexts/modal";
 import {
 	activateLibraryProtocol,
 	saveLibraryProtocol,
+	setCurrentProtocol,
 	useCurrentProtocol,
 	useProtocol,
 } from "@/data/protocols";
@@ -45,7 +46,6 @@ const ProtocolPreviewContainer = ({
 			queryFn: () => getPublished(summary.id),
 			// Offline it fails at once, with an error (P-11). By default it would wait without a word
 			networkMode: "always",
-			staleTime: Infinity, // a published copy never changes (P-31)
 		},
 		queryClient
 	);
@@ -57,9 +57,10 @@ const ProtocolPreviewContainer = ({
 			closeModal();
 		});
 
-	const activate = (protocol: PublicProtocol) =>
+	const activate = (protocol: PublicProtocol | undefined) =>
 		commit(async () => {
-			await activateLibraryProtocol(protocol);
+			// Without it, only a protocol that is saved already can be activated
+			await (protocol ? activateLibraryProtocol(protocol) : setCurrentProtocol(summary.id));
 			closeModal();
 			afterDialogStep(() => navigate(PRIVATE_PROTOCOLS_PATH, { replace: true }));
 		});

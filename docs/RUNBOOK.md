@@ -31,7 +31,7 @@ v1 has no unpublish (P-36). Find it by its name, look at what comes back, then d
 db.publicProtocols.find({ name: "<name>" }, { name: 1, author: 1, authorId: 1 })
 db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })
 ```
-The list can show it for up to a minute more. Copies that people have saved stay on their devices.
+The list can show it for up to two minutes more, and someone who has just opened it can see it for a minute. Copies that people have saved stay on their devices.
 
 ## A secret has leaked
 - **`better-auth-secret`:** add a new version, then release the current commit again, so that the server reads it. Everyone

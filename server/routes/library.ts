@@ -5,6 +5,7 @@ import {
 	endpoints,
 	isFullLibraryPage,
 	isReadableName,
+	isTooLargeToPublish,
 	publishedPart,
 } from "@app/shared";
 import mongoose from "mongoose";
@@ -162,6 +163,13 @@ export function register(route: Route): void {
 				400,
 				"bad_request",
 				"The protocol's name must have visible characters, and none that turn the text around"
+			);
+		// Here and not in the contract, whose refusals have no message of their own: an app from before the limit shows it
+		if (isTooLargeToPublish(protocol))
+			throw new HttpError(
+				400,
+				"bad_request",
+				"This protocol is too large to publish. Shorten its descriptions, or hide or delete some targets."
 			);
 		const authorId = new mongoose.Types.ObjectId(user.id);
 		await mongoose.connection.transaction(async (session) => {

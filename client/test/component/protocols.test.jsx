@@ -381,7 +381,33 @@ describe("Protocols page, public list", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 		expect(await screen.findByText("Gone description")).toBeVisible();
+		expect(screen.getByRole("region", { name: "Protocol details" })).toHaveFocus();
 		expect(screen.queryByText("It is no longer in the library.")).toBeNull();
 		expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+	});
+
+	it("P-11, P-12: offline, the preview fails at once, and a protocol that is saved already can still be activated", async () => {
+		onTestFinished(() => onlineManager.setOnline(true));
+		const [saved, other] = ["6", "7"].map((end) =>
+			libraryProtocol(`5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c${end}`, `Protocol ${end}`, "Bob")
+		);
+		server.use(
+			http.get("*/api/library/summaries", () => HttpResponse.json([saved, other].map(summaryOf))),
+			http.get("*/api/library/:id", () => HttpResponse.error())
+		);
+		await startGuest();
+		await withProtocol(saved.id, { name: saved.name, targets: saved.targets });
+		await renderApp("/protocols/public");
+		const [viewSaved, viewOther] = await screen.findAllByRole("button", { name: "View" });
+		onlineManager.setOnline(false);
+		await userEvent.click(viewOther);
+		expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Activate" })).toBeDisabled();
+		await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+		await userEvent.click(viewSaved);
+		await screen.findByRole("button", { name: "Try again" });
+		await userEvent.click(screen.getByRole("button", { name: "Activate" }));
+		await waitFor(async () => expect((await listSavedProtocols())[0].id).toBe(saved.id));
 	});
 });

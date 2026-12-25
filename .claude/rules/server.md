@@ -9,6 +9,9 @@ paths:
   (`route.ts`) mounts `routes/`; also `sync/`, `models/`, `auth.ts` (Better Auth, `/api/auth/*`), `owner.ts`.
 - **Every write for an account** runs in a transaction that starts with `lockOwner` (`owner.ts`, #223). Otherwise it can
   outlive the account's deletion.
+- **Limits** (storage, publishing, request rates, sign-in delays) are numbers in `limits.ts` only: no environment variables
+  and no literals elsewhere. V2 brings several tiers, so read a limit per account where it is enforced, and don't assume that
+  all accounts share it ([ADR 0038](../../docs/decisions/0038-account-limits.md)).
 - Root `.env` needs `MONGO_URI`, `BETTER_AUTH_SECRET` (32+ characters) and `APP_URL` (optional: `PORT`, `NODE_ENV`,
   `LOG_LEVEL`, `TRUST_PROXY_HOPS`, `MONGO_DB_NAME`,
   `GOOGLE_CLOUD_PROJECT`). Never read or print its values.

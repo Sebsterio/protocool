@@ -196,6 +196,16 @@ try {
 		);
 	console.log("ok   library lists the published protocol, without its hidden target");
 
+	const summaries = await step("GET /api/library/summaries", () =>
+		call("GET", "/api/library/summaries", undefined, 200)
+	);
+	if (!summaries.some((p) => p.id === published.id && p.targets.length === 1))
+		throw new Error("library: the published protocol is not in the summaries");
+	const whole = await step("GET /api/library/:id", () =>
+		call("GET", `/api/library/${published.id}`, undefined, 200)
+	);
+	if (whole.name !== protocolData.name) throw new Error("library: not the published protocol");
+
 	const session = await step("get session", () =>
 		call("GET", "/api/auth/get-session", undefined, 200)
 	);

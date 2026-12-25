@@ -48,7 +48,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-12** View opens a preview: the name, "By <author>, published <date>", the description, the sources (P-14) and the
   targets. Its buttons are Back, Save (it reads "Saved" once saved), and Activate, which saves if needed, makes the
   protocol current and goes to the Private list. The name, the author and the date show at once, and the rest once it has
-  loaded; Save and Activate wait for it. When it can't be loaded, an alert says why, and **Try again** loads it again.
+  loaded; Save and Activate wait for it, except that a saved
+  protocol can be activated at once. When it can't be loaded, an alert says why, and **Try again** loads it again.
   *(the loading is derived)* *(today; showing the sources is P-14's)*
 - **P-13** Save imports the protocol as an ordinary private protocol, edited in place like any other. It keeps the
   published copy's id, so saving it again adds nothing. *(today; the 2024 app made a "(custom)" copy on the first edit,

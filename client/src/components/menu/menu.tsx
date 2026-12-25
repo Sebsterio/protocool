@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import "./menu.scss";
 
@@ -15,15 +15,17 @@ interface MenuProps {
 	header?: ReactNode;
 	footer?: ReactNode;
 	contentLabel?: string;
+	contentRef?: Ref<HTMLDivElement>;
 	children?: ReactNode;
 }
 
-export const Menu = ({ header, footer, contentLabel, children }: MenuProps) => {
+export const Menu = ({ header, footer, contentLabel, contentRef, children }: MenuProps) => {
 	return (
 		<div className="menu">
 			{header && <div className="menu__header">{header}</div>}
 
 			<div
+				ref={contentRef}
 				className="menu__content"
 				{...(contentLabel && { role: "region", "aria-label": contentLabel, tabIndex: 0 })}
 			>

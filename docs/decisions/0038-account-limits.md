@@ -52,4 +52,17 @@ Provisional numbers, in `server/limits.ts`.
 - **Later that day ([#481](https://github.com/Sebsterio/protocool/issues/481)):** the list has only summaries (name, author, date, and
   each target's name and icon), and a protocol is loaded when it is opened. A page is about a tenth of the size, so the
   limit of 250,000 characters is only for apps that haven't updated and still ask for whole protocols. The first page is
-  kept for a minute now.
+  kept for a minute now, and a browser may keep an opened protocol for a minute.
+
+## Addendum: where the limits live, and tiers in v2 (2026-12-25)
+Decided by the user:
+- **The limits stay in one file in the repo,** `server/limits.ts`. A change is reviewed, tested and in git's history, and
+  goes live with a release. Considered and not chosen: environment variables (each release resets them to what
+  `release.yml` lists, and they can't differ per account), numbers in the database, and an admin dashboard (it needs an admin role,
+  stronger sign-in and a log of changes, for a few changes a year).
+- **V2 brings several tiers** with different limits.
+
+Claude's proposals for the tiers, provisional:
+- The tier sets what an account may store and publish. Request rates, sign-in delays and the sizes the client checks stay the same for everyone.
+- `limits.ts` has the numbers of each tier. The account has only the tier's name, which its user can't set.
+- When a limit drops, an account keeps what it has and can't add more.
