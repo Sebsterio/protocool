@@ -39,6 +39,24 @@ describe("GET /api/library", () => {
 		expect(anonymous.body).toHaveLength(1);
 	});
 
+	it("ADR 0031: may be kept for a minute, and answers 304 after that when nothing changed", async () => {
+		const res = await api().get(LIBRARY);
+		expect(res.headers["cache-control"]).toBe("public, max-age=60");
+		const same = await api().get(LIBRARY).set("If-None-Match", res.headers.etag);
+		expect(same.status).toBe(304);
+		expect(same.headers["cache-control"]).toBe("public, max-age=60");
+		await publish(await registerUser(), publishBody());
+		const changed = await api().get(LIBRARY).set("If-None-Match", res.headers.etag);
+		expect(changed.status).toBe(200);
+		expect(changed.body).toHaveLength(1);
+	});
+
+	it("ADR 0031: a refused request isn't kept", async () => {
+		const res = await api().get(`${LIBRARY}?limit=0`);
+		expect(res.status).toBe(400);
+		expect(res.headers["cache-control"]).toBe("no-store");
+	});
+
 	it("P-9: the 20 newest, newest first, with no authorId or _id in the answer", async () => {
 		const authorId = new mongoose.Types.ObjectId();
 		const base = Date.now();
