@@ -552,6 +552,23 @@ describe("Protocol editor, updating and unpublishing (P-36)", () => {
 		expect(question.getByRole("checkbox")).not.toBeChecked();
 	});
 
+	it("P-36: one question at a time: Unpublish waits while Update asks what is published", async () => {
+		useLibrary();
+		await renderEditor();
+		await button("Update");
+		const { promise, resolve } = Promise.withResolvers();
+		server.use(
+			http.get("*/api/library/mine", async () => {
+				await promise;
+				return HttpResponse.json({ published: [COPY], max: 5 });
+			})
+		);
+		await userEvent.click(await button("Update"));
+		expect(await button("Unpublish")).toBeDisabled();
+		resolve();
+		expect(await screen.findByRole("alertdialog", { name: /^Update/ })).toBeVisible();
+	});
+
 	it("P-36: when what is published can't be loaded, an alert says so on Publish, and nothing is asked or sent", async () => {
 		const library = useLibrary();
 		server.use(http.get("*/api/library/mine", () => HttpResponse.error()));

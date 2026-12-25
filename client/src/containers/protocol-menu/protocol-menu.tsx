@@ -242,7 +242,7 @@ const ProtocolMenu = ({
 									outlined
 									text="Unpublish"
 									handler={() => setAskingToUnpublish(true)}
-									disabled={isPublishing}
+									disabled={isPreparing || isPublishing}
 								/>
 							</div>
 						)}
@@ -325,7 +325,7 @@ const ProtocolMenu = ({
 				</div>
 			</Fieldset>
 
-			{isAskingToPublish && (
+			{isAskingToPublish && !deleting && (
 				<PublishDialog
 					name={saved.name}
 					isUpdate={!!published}
