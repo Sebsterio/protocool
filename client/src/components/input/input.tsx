@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
+import type { ChangeEvent, CompositionEvent, InputEvent, KeyboardEvent, ReactNode } from "react";
 
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 import { cleanNumberText, readNumberText } from "@/utils/number-text";
@@ -54,33 +54,51 @@ export interface InputProps {
  */
 const useNumberText = ({ value, max, emptyIsZero, inputMode, handler }: InputProps) => {
 	const [text, setText] = useState<string | null>(null);
-	const limit = max === undefined ? undefined : Number(max);
+	const limit = max === undefined ? Infinity : Number(max);
 	const numberIn = (typed: string) =>
 		String(readNumberText(typed, limit) ?? (emptyIsZero ? 0 : ""));
 	const current = String(value ?? "");
+	// A step button or another tab has changed the number since
+	const isStale = text !== null && numberIn(text) !== current;
+	if (isStale) setText(null);
+
+	/** The text as the box may keep it: only what it takes, and no more than the limit. */
+	const settled = (typed: string) => {
+		const cleaned = cleanNumberText(typed);
+		return Number(cleaned.replace(",", ".")) > limit ? numberIn(cleaned) : cleaned;
+	};
+	/** An ignored key is no edit: an edited line no longer takes changes from elsewhere (M-24). */
+	const tell = (number: string, target: InputTarget) => {
+		if (number !== current) handler(number, target);
+	};
+
 	return {
 		type: "text",
 		role: "spinbutton",
 		autoComplete: "off",
 		inputMode: inputMode ?? "numeric",
 		"aria-valuemin": 0,
-		"aria-valuemax": limit,
+		"aria-valuemax": max,
 		"aria-valuenow": current === "" ? undefined : Number(current),
-		// A step button or another tab can have changed the number since
-		value: text !== null && numberIn(text) === current ? text : current,
-		onChange: ({ target }: ChangeEvent<InputTarget>) => {
-			const typed = cleanNumberText(target.value);
-			const number = numberIn(typed);
-			setText(limit !== undefined && Number(typed.replace(",", ".")) > limit ? number : typed);
-			handler(number, target);
+		value: text !== null && !isStale ? text : current,
+		// Refused before it is in the box, so that the caret and the browser's own undo stay right
+		onBeforeInput: (e: InputEvent<HTMLInputElement>) => {
+			if (e.data && !cleanNumberText(e.data)) e.preventDefault();
 		},
+		onChange: ({ target, nativeEvent }: ChangeEvent<InputTarget>) => {
+			// An input method (Japanese, or a phone's keyboard) goes on from the text that it finds
+			const isComposing = "isComposing" in nativeEvent && nativeEvent.isComposing === true;
+			setText(isComposing ? target.value : settled(target.value));
+			tell(numberIn(target.value), target);
+		},
+		onCompositionEnd: ({ currentTarget }: CompositionEvent<HTMLInputElement>) =>
+			setText(settled(currentTarget.value)),
 		onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
 			const step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-			if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+			if (!step || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
 			e.preventDefault();
-			const next = String(Math.min(limit ?? Infinity, Math.max(0, Number(current) + step)));
 			setText(null);
-			handler(next, e.currentTarget);
+			tell(String(Math.min(limit, Math.max(0, Number(current) + step))), e.currentTarget);
 		},
 		onBlur: () => setText(null),
 	};

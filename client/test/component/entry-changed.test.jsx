@@ -114,6 +114,13 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		expect(sets()).toHaveFocus();
 	});
 
+	it("M-24: a key that a number box ignores is no edit, so changes from elsewhere still show", async () => {
+		const { user } = await open();
+		await user.type(sets(), "x-");
+		await changeElsewhere({ details: [THEIR_LINE] });
+		await waitFor(() => expect(sets()).toHaveValue("9"));
+	});
+
 	it("M-24: a custom level from elsewhere fills the Custom inputs, but not over what was typed", async () => {
 		const custom = { intensity: 4, recovery: 3, done: true };
 		const { dialog, user } = await open({ ...SEED, level: custom });

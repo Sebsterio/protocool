@@ -220,6 +220,9 @@ describe("Entry modal: details", () => {
 		expect(box).toHaveValue("12.25");
 		await user.keyboard("{ArrowUp}");
 		expect(box).toHaveValue("13");
+		// Back at the number that the old text stood for, the box doesn't show that text again
+		await user.keyboard("{ArrowDown}");
+		expect(box).toHaveValue("12");
 	});
 
 	it("M-4: an entry holds at most 20 lines", async () => {
