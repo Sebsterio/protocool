@@ -112,8 +112,9 @@ that it works. Its header says how to restore for real.
 ### Alerts
 `scripts/setup-gcp.sh` also creates two alerts for production, sent by email at most once an hour each: the app has an
 error, and a backup failed. The workflow `Backup watch` fails when there has been no backup for two days, also when the
-schedule is paused or deleted; GitHub emails about that. To test an alert, run the backup
-without its bucket, which fails and stores nothing:
+schedule is paused or deleted; GitHub emails about that. A third alert is set in Atlas, by hand and not by the script:
+"Logical Size", which warns before the free database is full (0.5 GB, data and indexes uncompressed). To test the
+script's alerts, run the backup without its bucket, which fails and stores nothing:
 `gcloud run jobs execute backup --project=<production project id> --region=europe-west1 --update-env-vars=BUCKET=`
 
 ### Checks
