@@ -109,7 +109,7 @@ EntryLevel = {
 ProtocolData = {
   name: string;              // 1 to 100 characters, trimmed (P-15)
   description: string;       // up to 2000
-  targets: Target[];         // at most 40, hidden ones included (P-19; 30 until 2026-12-25); ids unique
+  targets: Target[];         // at most 30, hidden ones included (P-19); ids unique
   sources: Source[];         // at most 20 (P-14)
 };
 Target = {
@@ -192,8 +192,7 @@ P-32 is a courtesy the app keeps, not a security boundary: a modified client can
 - The clamp, the cursor, paging and batching don't change. Sizes, measured in the review of this ADR:
   - The largest valid protocol (30 targets with 6 levels and 3 metrics, all hidden, and 20 sources) is about 76 kB in
     ASCII and about 167 kB in a 3-byte script, under the 256 kB body limit. ADR 0020's 215 kB was 72 kB × 3, an
-    overestimate. *(2026-12-25: with 40 targets, about 98 kB and 216 kB. A published one is limited further,
-    [ADR 0038](0038-account-limits.md).)*
+    overestimate.
   - With control characters or lone surrogates it would reach about 312 kB (today's schema: about 285 kB), get a 413
     and stay in the outbox. So the schemas refuse them (above).
   - The largest entry is about 7 kB: 20 lines of 3 values, and 1000 characters of notes in a 3-byte script.

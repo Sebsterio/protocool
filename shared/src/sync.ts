@@ -105,7 +105,7 @@ const hasUniqueIds = (items: readonly { id: string }[]) =>
 export const DATA_LIMITS = {
 	protocolName: 100,
 	protocolDescription: 2000,
-	targets: 40, // P-19, hidden ones included
+	targets: 30, // P-19, hidden ones included
 	sources: 20, // P-14
 	author: 100,
 	targetName: 50, // P-25
@@ -357,7 +357,7 @@ export const Cursor = z.int().min(0);
 export const SYNC_LIMITS = {
 	/**
 	 * The JSON body limit for POST /api/sync only; the rest of the API keeps step 6's 100 kb. The largest valid
-	 * protocol (ADR 0032) is about 98 kB in ASCII and about 216 kB in a 3-byte script. This keeps it pushable.
+	 * protocol (ADR 0032) is about 76 kB in ASCII and about 167 kB in a 3-byte script. This keeps it pushable.
 	 */
 	serverBodyLimitBytes: 256_000,
 	/** Push: at most this many changes per request… */

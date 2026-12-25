@@ -239,7 +239,7 @@ describe("Protocol editor, publishing (#121)", () => {
 	});
 
 	it("P-31: says why Publish is disabled when the protocol is too large", async () => {
-		const targets = Array.from({ length: 40 }, (_, i) => ({
+		const targets = Array.from({ length: 30 }, (_, i) => ({
 			...arms,
 			id: crypto.randomUUID(),
 			name: `t${i}`,

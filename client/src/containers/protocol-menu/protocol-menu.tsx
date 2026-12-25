@@ -224,7 +224,7 @@ const ProtocolMenu = ({
 					</div>
 
 					<div className="protocol-menu__column">
-						{/* A blank target at the end, saved only by its editor's Save (P-17); none past the limit (P-19) */}
+						{/* A blank target at the end, saved only by its editor's Save (P-17); none past 30 (P-19) */}
 						<div className="protocol-menu__title">
 							<h3>Targets</h3>
 							<Button

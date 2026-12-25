@@ -163,7 +163,7 @@ describe("GET /api/library", () => {
 	it("#423: a page of very large protocols holds fewer, and the pages together still hold all", async () => {
 		const authorId = new mongoose.Types.ObjectId();
 		const description = "x".repeat(1000);
-		const targets = Array.from({ length: 40 }, () => ({
+		const targets = Array.from({ length: 30 }, () => ({
 			...targetData(randomUUID()),
 			description,
 		}));
@@ -336,8 +336,8 @@ describe("POST /api/library", () => {
 			(b) => Object.assign(b.protocol.targets[0], { levels: [], metrics: [] }),
 		],
 		[
-			"more than 40 targets",
-			(b) => (b.protocol.targets = Array.from({ length: 41 }, () => targetData())),
+			"more than 30 targets",
+			(b) => (b.protocol.targets = Array.from({ length: 31 }, () => targetData())),
 		],
 		["a repeated target id", (b) => b.protocol.targets.push({ ...b.protocol.targets[0] })],
 		[
@@ -454,13 +454,13 @@ describe("POST /api/library: what a synced protocol may hold, it may publish", (
 
 	it("P-31: takes 40,000 characters without the hidden targets, in a body over the global 100 kB limit, and refuses one more", async () => {
 		const user = await registerUser();
-		const COUNT = 32;
+		const COUNT = 28;
 		const ids = Array.from({ length: COUNT }, () => randomUUID());
 		const withText = (perTarget, rest) =>
 			protocolData({
 				description: "あ".repeat(rest),
 				targets: [
-					...largestProtocol().targets.slice(0, 8),
+					...largestProtocol().targets.slice(0, 2),
 					...ids.map((id) => targetData(id, { description: "あ".repeat(perTarget) })),
 				],
 			});

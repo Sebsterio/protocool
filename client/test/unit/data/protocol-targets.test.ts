@@ -2,7 +2,7 @@
 // model. Targets are matched by id, not by object identity, and nothing is mutated (today's duplicate mutated its input).
 //
 // Contract these tests fix: @/data/protocol-targets.ts, all pure, all return a new array
-//   addTarget(targets, target)                        the new target goes last (P-17); none past 40 (P-19)
+//   addTarget(targets, target)                        the new target goes last (P-17); none past 30 (P-19)
 //   hideTarget / showTarget(targets, targetId)        hide in place; show moves it to the end (P-20, P-22)
 //   replaceTarget(targets, targetId, newTarget)        swaps the target with that id in place
 //   deleteTarget(targets, targetId)
@@ -40,12 +40,12 @@ describe("addTarget", () => {
 		expect(targets).toEqual([a, b, c]);
 	});
 
-	it("P-19: adds nothing at 40 targets, hidden ones included", () => {
-		const forty = Array.from({ length: 40 }, (_, i) => ({
+	it("P-19: adds nothing at 30 targets, hidden ones included", () => {
+		const thirty = Array.from({ length: 30 }, (_, i) => ({
 			...target(`t-${i}`, `t${i}`),
 			...(i % 2 ? { hidden: true as const } : {}),
 		}));
-		expect(addTarget(forty, target("t-new", "new"))).toHaveLength(40);
+		expect(addTarget(thirty, target("t-new", "new"))).toHaveLength(30);
 	});
 });
 
