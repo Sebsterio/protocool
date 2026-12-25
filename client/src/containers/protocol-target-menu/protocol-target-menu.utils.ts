@@ -34,26 +34,10 @@ export const getUniqueLabel = (arr: { label: string }[]) => {
 	return newLabel;
 };
 
-// Text drops control characters and lone surrogates, which the records' string rule refuses (ADR 0032)
+// `type` is the `Input`'s, whose number box tells a whole number within its limits (P-27, M-4). Text drops control
+// characters and lone surrogates, which the records' string rule refuses (ADR 0032)
 export const getValueFromInput = (type: string, checked: boolean, value: string): InputValue =>
-	type === "checkbox"
-		? checked
-		: type === "number"
-			? Number.isFinite(Number(value))
-				? Number(value)
-				: 0
-			: cleanInput(value);
-
-// A number metric's default is a whole number from 0 to 999, like the values in lines (P-27, M-4)
-export const clampMetricDefault = (value: InputValue): InputValue =>
-	typeof value === "number" ? Math.min(LIMITS.metricValue, Math.max(0, Math.round(value))) : value;
-
-// Level values are whole numbers in a range
-export const clampLevelValue = (name: string, value: InputValue): InputValue => {
-	const max =
-		name === "intensity" ? LIMITS.intensity : name === "recovery" ? LIMITS.recovery : null;
-	return max === null ? value : Math.min(max, Math.max(0, Math.round(Number(value))));
-};
+	type === "checkbox" ? checked : type === "number" ? Number(value) : cleanInput(value);
 
 export const getUpdatedArray = <T extends object>(
 	arr: T[],

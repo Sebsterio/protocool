@@ -1,7 +1,8 @@
-import { useId } from "react";
-import type { ChangeEvent, ReactNode } from "react";
+import { useId, useState } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
+import { cleanNumberText, readNumberText } from "@/utils/number-text";
 
 import "./input.scss";
 
@@ -10,10 +11,11 @@ import "./input.scss";
  *
  * HTML attributes and classNames passed as props
  * if type: select -> options: [['value', 'displayName']]
+ * if type: number -> whole numbers from 0 to `max`; the handler gets the number as text, "" when the box is empty
  *
  *****************************************************/
 
-type InputTarget = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+export type InputTarget = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 export interface InputProps {
 	type?: string;
@@ -29,6 +31,8 @@ export interface InputProps {
 	value?: string | number | boolean;
 	min?: number | string;
 	max?: number | string;
+	/** For a number box whose empty text stands for 0. */
+	emptyIsZero?: boolean;
 	/** Which on-screen keyboard the box opens; "none" for none. */
 	inputMode?: "none" | "numeric";
 	placeholder?: string;
@@ -43,8 +47,48 @@ export interface InputProps {
 	narrow?: boolean;
 }
 
+/**
+ * A number box. It keeps the text as typed until it loses the focus, and tells the number that the text stands for: to
+ * round the text itself at each key would turn 12.25 into 125. A native number box would drop a "," in some languages,
+ * and lets the mouse wheel change the number (M-31).
+ */
+const useNumberText = ({ value, max, emptyIsZero, inputMode, handler }: InputProps) => {
+	const [text, setText] = useState<string | null>(null);
+	const limit = max === undefined ? undefined : Number(max);
+	const numberIn = (typed: string) =>
+		String(readNumberText(typed, limit) ?? (emptyIsZero ? 0 : ""));
+	const current = String(value ?? "");
+	return {
+		type: "text",
+		role: "spinbutton",
+		autoComplete: "off",
+		inputMode: inputMode ?? "numeric",
+		"aria-valuemin": 0,
+		"aria-valuemax": limit,
+		"aria-valuenow": current === "" ? undefined : Number(current),
+		// A step button or another tab can have changed the number since
+		value: text !== null && numberIn(text) === current ? text : current,
+		onChange: ({ target }: ChangeEvent<InputTarget>) => {
+			const typed = cleanNumberText(target.value);
+			const number = numberIn(typed);
+			setText(limit !== undefined && Number(typed.replace(",", ".")) > limit ? number : typed);
+			handler(number, target);
+		},
+		onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+			const step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+			if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+			e.preventDefault();
+			const next = String(Math.min(limit ?? Infinity, Math.max(0, Number(current) + step)));
+			setText(null);
+			handler(next, e.currentTarget);
+		},
+		onBlur: () => setText(null),
+	};
+};
+
 export const Input = (props: InputProps) => {
 	const { type, label, handler, options, data } = props;
+	const numberText = useNumberText(props);
 
 	// A labelled input gets a stable unique id (or the one passed in) that its label's htmlFor points at
 	const generatedId = useId();
@@ -80,6 +124,7 @@ export const Input = (props: InputProps) => {
 			["cols", type === "textarea", String],
 			["rows", type === "textarea", String],
 		]),
+		...(type === "number" && numberText),
 	};
 	if (id !== undefined) attributes.id = id;
 	if (data) attributes[`data-${data[0]}`] = data[1];

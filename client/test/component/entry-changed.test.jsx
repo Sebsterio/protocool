@@ -89,7 +89,7 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 			notes: "theirs",
 		});
 		await waitFor(() => expect(notes()).toHaveValue("theirs"));
-		expect(sets(1)).toHaveValue(9);
+		expect(sets(1)).toHaveValue("9");
 		expect(levelButton(dialog, "Light")).toHaveAttribute("aria-pressed", "true");
 		const writes = countEntryWrites();
 		await pressDone(user, dialog);
@@ -110,7 +110,7 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		await open();
 		act(() => sets().focus());
 		await changeElsewhere({ details: [THEIR_LINE] });
-		await waitFor(() => expect(sets()).toHaveValue(9));
+		await waitFor(() => expect(sets()).toHaveValue("9"));
 		expect(sets()).toHaveFocus();
 	});
 
@@ -119,18 +119,18 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		const { dialog, user } = await open({ ...SEED, level: custom });
 		const intensity = () => within(dialog).getByRole("spinbutton", { name: "Intensity" });
 		await changeElsewhere({ level: { ...custom, intensity: 5 } });
-		await waitFor(() => expect(intensity()).toHaveValue(5));
+		await waitFor(() => expect(intensity()).toHaveValue("5"));
 		await user.clear(intensity());
 		await user.type(intensity(), "8");
 		await changeElsewhere({ level: { ...custom, intensity: 6 } });
 		await settleIo();
-		expect(intensity()).toHaveValue(8);
+		expect(intensity()).toHaveValue("8");
 	});
 
 	it("M-24, M-28: another part's change shows beside an edit, never warns, and Undo leaves it", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere({ details: [THEIR_LINE], notes: "before, mine" });
-		await waitFor(() => expect(sets()).toHaveValue(9));
+		await waitFor(() => expect(sets()).toHaveValue("9"));
 		await user.type(notes(), "!");
 		await pressDone(user, dialog);
 		noWarning();

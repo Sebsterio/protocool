@@ -214,7 +214,7 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelector(".pill__details")).not.toBeNull());
 
 		await openArms(container);
-		expect(screen.getByLabelText("kg")).toHaveValue(null);
+		expect(screen.getByLabelText("kg")).toHaveValue("");
 		await userEvent.click(screen.getByRole("button", { name: /^Medium Recovery:/ }));
 
 		await waitFor(async () =>

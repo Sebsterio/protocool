@@ -163,7 +163,7 @@ export const LevelsSection = ({
 								min={0}
 								max={max}
 								value={custom[id] ?? ""}
-								handler={(text) => setInput(id, toNumber(text, max))}
+								handler={(text) => setInput(id, toNumber(text))}
 								{...steps.box(id)}
 							/>
 						))}

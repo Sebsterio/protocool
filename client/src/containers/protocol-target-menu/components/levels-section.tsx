@@ -1,11 +1,10 @@
 import type { MouseEvent } from "react";
 
 import { Button, Input, Row, Stack, Table } from "@/components";
-import type { InputProps } from "@/components/input/input";
+import type { InputTarget } from "@/components/input/input";
 
 import {
 	LIMITS,
-	clampLevelValue,
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
@@ -34,27 +33,34 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 	};
 
 	// Modify level prop value if valid
-	const updateLevel: InputProps["handler"] = (value, target) => {
-		const { name, type, dataset } = target;
+	const updateLevel = (type: string, value: string, target: InputTarget) => {
+		const { name, dataset } = target;
 		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
-		const newValue = clampLevelValue(name, getValueFromInput(type, checked, value));
+		const newValue = getValueFromInput(type, checked, value);
 		// Labels are checked for repeats at Save (validateTarget), so a label can grow through another's prefix
 		setLevels(getUpdatedArray(levels, index, name, newValue));
 	};
 
 	// ---------------------- Render -----------------------
 
-	const LevelInput = (name: string, type: string, value: string | number, i: number) => (
+	const LevelInput = (
+		name: string,
+		type: string,
+		value: string | number,
+		i: number,
+		max?: number
+	) => (
 		<Input
 			key={name}
 			type={type}
 			name={name}
 			aria-label={`Level ${i + 1} ${name}`}
 			value={value}
-			min={0}
+			max={max}
+			emptyIsZero
 			data={["index", i]}
-			handler={updateLevel}
+			handler={(text, target) => updateLevel(type, text, target)}
 		/>
 	);
 
@@ -69,8 +75,8 @@ export const LevelsSection = ({ levels, setLevels }: LevelsSectionProps) => {
 				data={["index", i]}
 			/>,
 			LevelInput("label", "text", label, i),
-			LevelInput("intensity", "number", intensity, i),
-			LevelInput("recovery", "number", recovery, i),
+			LevelInput("intensity", "number", intensity, i, LIMITS.intensity),
+			LevelInput("recovery", "number", recovery, i, LIMITS.recovery),
 		];
 	};
 

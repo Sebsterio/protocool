@@ -104,12 +104,9 @@ export function lineOf(target: Pick<Target, "metrics">, row: Row): Line {
 	return { values, done: row.done };
 }
 
-/** A number box's text as a value: whole, from 0 to `max`; undefined when the box is empty (M-4, M-15). */
-export function toNumber(text: string, max: number): number | undefined {
-	if (text.trim() === "") return undefined;
-	const value = Math.round(Number(text));
-	return Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : undefined;
-}
+/** What a number box tells (`Input`), as a value: undefined when the box is empty (M-4, M-15). */
+export const toNumber = (text: string): number | undefined =>
+	text === "" ? undefined : Number(text);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Notes

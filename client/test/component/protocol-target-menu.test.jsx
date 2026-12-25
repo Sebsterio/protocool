@@ -184,10 +184,22 @@ describe("Edit Target modal: the spec's metric rules (#163)", () => {
 		const [setsDefault] = screen.getAllByRole("spinbutton");
 		await userEvent.clear(setsDefault);
 		await userEvent.type(setsDefault, "1500");
-		expect(setsDefault).toHaveValue(999);
+		expect(setsDefault).toHaveValue("999");
 		await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(async () => expect((await savedTarget()).metrics[0].default).toBe(999));
+	});
+
+	it("P-27: a decimal typed as a number default is rounded once, not at each key", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		const [setsDefault] = screen.getAllByRole("spinbutton");
+		await userEvent.clear(setsDefault);
+		expect(setsDefault).toHaveValue("");
+		await userEvent.type(setsDefault, "12.25");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(async () => expect((await savedTarget()).metrics[0].default).toBe(12));
 	});
 
 	it("P-25: a name can grow through another target's name; Save refuses a repeat", async () => {
