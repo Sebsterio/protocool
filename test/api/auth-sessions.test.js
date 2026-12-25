@@ -102,6 +102,22 @@ describe("POST /api/auth/change-password", () => {
 		expect(await syncStatus(user, cookieHeader(changed))).toBe(200);
 	});
 
+	it("#423: a sign-in that ends while the change is being stored loses its session", async () => {
+		const user = await registerUser();
+		const stored = Promise.withResolvers();
+		// The first session that is stored is the change's own, in its transaction
+		const reached = holdBack("session", "insertOne", "after", stored.promise);
+		const changing = change(user).then((res) => res);
+		await reached;
+		const signedIn = await signIn(user.email, user.password);
+		expect(signedIn.status).toBe(200);
+		stored.resolve();
+		const changed = await changing;
+		expect(changed.status).toBe(200);
+		expect(await syncStatus(user, cookieHeader(signedIn))).toBe(401);
+		expect(await syncStatus(user, cookieHeader(changed))).toBe(200);
+	});
+
 	it("#423: a browser that signed in with the old password isn't a known one any more", async () => {
 		const user = await registerUser();
 		const res = await change(user);

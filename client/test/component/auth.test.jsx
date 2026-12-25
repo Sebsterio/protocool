@@ -362,6 +362,50 @@ describe("Change password, and Log out other devices", () => {
 		answer.resolve();
 	});
 
+	it("#423: doesn't start while a log out runs, whose session it would replace", async () => {
+		await signedInAccountPage();
+		vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+		const answer = Promise.withResolvers();
+		const seen = record();
+		server.use(
+			http.post("*/api/auth/sign-out", async () => {
+				await answer.promise;
+				return HttpResponse.json({ success: true });
+			})
+		);
+		await logOut();
+		await waitFor(() => expect(seen).toContain("POST /api/auth/sign-out"));
+		await fillIn();
+		expect(
+			await screen.findByText(/wasn't changed: something else is still running/)
+		).toBeVisible();
+		expect(seen).not.toContain("POST /api/auth/change-password");
+		answer.resolve();
+		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
+	});
+
+	it("#423: a sync that finds the session gone after an unconfirmed change says so too", async () => {
+		await startAccount();
+		let refresh;
+		const Refresh = () => {
+			const auth = useAuth();
+			useEffect(() => void (refresh = auth.refresh), [auth.refresh]);
+			return null;
+		};
+		answerSession(user);
+		await renderAt(Account, { url: "/account", user, Startup: Refresh });
+		await screen.findByRole("heading", { name: "Welcome, Ann" });
+		server.use(
+			http.post(PATH, () => HttpResponse.error()),
+			http.get("*/api/auth/get-session", () => HttpResponse.error())
+		);
+		await fillIn();
+		await screen.findByText(/may or may not be changed/);
+		answerSession(null);
+		await act(refresh);
+		expect(await screen.findByText(/your password may be changed/)).toBeVisible();
+	});
+
 	it("#423: syncs again after the change, also when a sync was refused meanwhile", async () => {
 		await signedInAccountPage();
 		server.use(

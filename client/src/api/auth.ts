@@ -191,7 +191,7 @@ export async function changePassword(
 				currentPassword: password,
 				newPassword,
 				revokeOtherSessions: true,
-				fetchOptions: meantFor(userId),
+				fetchOptions: { ...meantFor(userId), signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) },
 			})
 		)
 	);

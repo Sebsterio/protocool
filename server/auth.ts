@@ -164,6 +164,16 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		const account = await internalAdapter.findCredentialAccount(userId);
 		return knownBrowser(secret, userId, account?.password ?? "");
 	};
+	/** Whether the password of this sign-in, which was right a moment ago, has been replaced since (#423). */
+	const isReplaced = async (
+		{ internalAdapter, password }: Pick<AuthContext, "internalAdapter" | "password">,
+		userId: string,
+		given: unknown
+	) => {
+		const account = await internalAdapter.findCredentialAccount(userId);
+		if (!account?.password || Date.now() - account.updatedAt.getTime() > RECENT_MS) return false;
+		return !(await password.verify({ hash: account.password, password: String(given) }));
+	};
 	const endOtherSessions = ({ userId, token }: { userId: string; token: string }) =>
 		mongoose.connection
 			.collection("session")
@@ -244,11 +254,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 						if (ctx?.path !== "/sign-in/email") return;
 						// The same for a new password (#423): one that was set since the check ends this session. One that is set
 						// after this look ends it itself, in the hook below
-						const { internalAdapter, password } = ctx.context;
-						const account = await internalAdapter.findCredentialAccount(session.userId);
-						if (!account?.password || Date.now() - account.updatedAt.getTime() > RECENT_MS) return;
-						const given = { hash: account.password, password: String(ctx.body?.password) };
-						if (!(await password.verify(given))) return refuse("Invalid email or password");
+						if (await isReplaced(ctx.context, session.userId, ctx.body?.password))
+							return refuse("Invalid email or password");
 					},
 				},
 			},
@@ -342,6 +349,12 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 					const sent = await ctx.getSignedCookie(KNOWN_BROWSER_COOKIE, secret);
 					const counted = sent === known ? keys.knownBrowser(user.id) : keys.address(user.email);
 					await forgetAttempts(counted).catch(logForgetting);
+					// The new password's cookie isn't for a browser that had the old one
+					if (
+						ctx.path === "/sign-in/email" &&
+						(await isReplaced(ctx.context, user.id, ctx.body?.password))
+					)
+						return;
 				} else return;
 				await ctx.setSignedCookie(KNOWN_BROWSER_COOKIE, known, secret, {
 					...knownBrowserCookie,

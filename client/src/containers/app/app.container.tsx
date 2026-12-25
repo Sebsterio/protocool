@@ -26,16 +26,25 @@ const AppContainer = () => {
 
 	useEffect(() => {
 		let restartedAt = -Infinity;
+		let restart: ReturnType<typeof setTimeout> | undefined;
 		const onUnauthorized = async () => {
 			const refused = userId();
 			await refresh();
-			// Still the same user: the request had an old cookie, from before a new password (#423). Once a minute, in case the
-			// server goes on refusing
-			if (!refused || userId() !== refused || performance.now() - restartedAt < 60_000) return;
-			restartedAt = performance.now();
-			void syncNow();
+			// Still the same user: the request had an old cookie, from before a new password (#423). At most once a minute, in
+			// case the server goes on refusing
+			clearTimeout(restart);
+			const wait = Math.max(0, restartedAt + 60_000 - performance.now());
+			restart = setTimeout(() => {
+				if (!refused || userId() !== refused) return;
+				restartedAt = performance.now();
+				void syncNow();
+			}, wait);
 		};
-		return startSync({ userId, onUnauthorized: () => void onUnauthorized() });
+		const stop = startSync({ userId, onUnauthorized: () => void onUnauthorized() });
+		return () => {
+			clearTimeout(restart);
+			stop();
+		};
 	}, [userId, refresh]);
 
 	// After the session lookup, which would otherwise wait for a free connection

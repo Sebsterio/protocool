@@ -102,6 +102,8 @@ const SESSION_REPLACED =
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
 const SIGNED_OUT = "You're signed out. Sign in again first.";
 const CHANGING_PASSWORD = "Your password is still being changed. Try again in a moment.";
+const ACCOUNT_BUSY =
+	"Your password wasn't changed: something else is still running for your account. Try again in a moment.";
 const PASSWORD_NOT_CONFIRMED =
 	"The server didn't confirm the new password, and you're still logged in. Try again in a moment.";
 const PASSWORD_UNKNOWN =
@@ -210,6 +212,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
 	const unconfirmedDeletion = useRef<string | null>(null);
+	/** The user whose new password the server may have set without this tab getting the answer. */
+	const unconfirmedPassword = useRef<string | null>(null);
 
 	// The start couldn't reach the server, and nothing has told since who the user is
 	const isUnanswered = useRef(false);
@@ -223,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const userId = useCallback(() => userRef.current?.id ?? null, []);
 	// What a lookup on the way to an action said about the session no longer matters once the action has succeeded
 	const clearSessionAlerts = useCallback(() => {
-		for (const old of [SESSION_EXPIRED, SESSION_REPLACED]) clearAlert(old);
+		for (const old of [SESSION_EXPIRED, SESSION_REPLACED, MAYBE_NEW_PASSWORD]) clearAlert(old);
 	}, [clearAlert]);
 
 	// The user kept the other account's data: end the new session and leave the data alone. If the sign-out fails the
@@ -275,7 +279,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 							? SESSION_REPLACED
 							: unconfirmedDeletion.current === owner
 								? `${MAYBE_DELETED} ${CLEAR_AGAIN}`
-								: SESSION_EXPIRED
+								: unconfirmedPassword.current === owner
+									? MAYBE_NEW_PASSWORD
+									: SESSION_EXPIRED
 					);
 				// A session of someone else than the account the device holds isn't ours to sync. In guest mode nothing syncs, so
 				// the tab mustn't look signed in
@@ -329,12 +335,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	);
 
 	const isChangingPassword = useRef(false);
+	const running = useRef(0); // requests for the account
 	const forAccount = useCallback<AuthValue["forAccount"]>(
 		async (request) => {
 			const id = userId();
 			if (id === null) throw new Error(SIGNED_OUT);
 			// This browser's session is being replaced: a request with the old one would fail, or its answer end the new one
 			if (isChangingPassword.current) throw new Error(CHANGING_PASSWORD);
+			running.current += 1;
 			try {
 				return await request(id);
 			} catch (error) {
@@ -342,6 +350,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				if (!isRefused && !(error instanceof OtherAccount)) throw error;
 				await refresh();
 				throw isRefused ? new OtherAccount({ cause: error }) : error;
+			} finally {
+				running.current -= 1;
 			}
 		},
 		[userId, refresh]
@@ -437,6 +447,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const join = useCallback(
 		async (user: SessionUser, isNew = false) => {
 			unconfirmedDeletion.current = null; // the account they signed in to exists
+			unconfirmedPassword.current = null; // and they know its password
 			try {
 				const activate = () => {
 					setSessionUser(user);
@@ -594,11 +605,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[clearEndedAlerts, dropUser, forAccount, refresh]
 	);
 
-	/** The user whose new password the server may have set without this tab getting the answer. */
-	const unconfirmedPassword = useRef<string | null>(null);
 	const changePassword = useCallback<AuthValue["changePassword"]>(
 		(passwords) =>
 			forAccount(async (id) => {
+				// The change starts a new session, which would outlive a log out under way
+				if (running.current > 1) throw new Error(ACCOUNT_BUSY);
 				isChangingPassword.current = true;
 				try {
 					await authApi.changePassword(passwords, id);
