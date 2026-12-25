@@ -72,6 +72,8 @@ export interface RecoveryLevel {
 	initial: number;
 	/** The casting level is done (true) or planned (false) (M-11). */
 	done: boolean;
+	/** The day before has a level of its own, so the tail starts, or goes on, at its pill. */
+	afterLevel: boolean;
 }
 
 /**
@@ -87,31 +89,33 @@ export function getRecoveryLevel(
 ): RecoveryLevel | null {
 	const levelByDate = new Map(entries.map((e) => [e.date, e.level]));
 	if (levelByDate.get(date)) return null;
-	let best: RecoveryLevel | null = null;
+	let best: Omit<RecoveryLevel, "afterLevel"> | null = null;
+	let afterLevel = false;
 	for (let daysBack = 1; daysBack <= lookbackDays; daysBack++) {
 		const day = fromLocalDate(date);
 		day.setDate(day.getDate() - daysBack);
 		const level = levelByDate.get(toLocalDate(day));
 		if (!level) continue;
+		if (daysBack === 1) afterLevel = true;
 		const today = level.recovery - daysBack + 1;
 		if (today <= 0) continue;
 		const wins =
 			!best || (level.done && !best.done) || (level.done === best.done && today > best.today);
 		if (wins) best = { today, initial: level.recovery, done: level.done };
 	}
-	return best;
+	return best && { ...best, afterLevel };
 }
 
 /** A value the line doesn't have shows as this (T-8). */
 export const MISSING_VALUE = "?";
 
 /**
- * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "-",
- * checkboxes as Y or N ("3-10-Y"), and a value the line doesn't have as "?" ("3-?-20"). A value of a removed metric
+ * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "·",
+ * checkboxes as Y or N ("3·10·Y"), and a value the line doesn't have as "?" ("3·?·20"). A value of a removed metric
  * isn't shown (M-21), so a target with no metrics shows no text.
  */
 export const formatLine = (line: Line, target: Pick<Target, "metrics">): string =>
-	target.metrics.map((m) => valueText(line.values[m.id])).join("-");
+	target.metrics.map((m) => valueText(line.values[m.id])).join("·");
 
 function valueText(value: Line["values"][string] | undefined): string {
 	if (value === undefined) return MISSING_VALUE;

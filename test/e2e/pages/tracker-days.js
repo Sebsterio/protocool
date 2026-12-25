@@ -62,16 +62,7 @@ export class TrackerDays {
 		await modal.expectPicking(false);
 	}
 
-	/** How the cell is drawn, once nothing moves: a hovered one differs. */
-	async look(target, offset) {
-		return this.cell(target, offset).evaluate(async (cell) => {
-			await Promise.all(cell.getAnimations().map((animation) => animation.finished));
-			const { background, boxShadow, transform } = globalThis.getComputedStyle(cell);
-			return { background, boxShadow, transform };
-		});
-	}
-
-	// The cell's text lines in order, e.g. ["3-10-20", "1-10-20"]
+	// The cell's text lines in order, e.g. ["3·10·20", "1·10·20"]
 	async lineTexts(target, offset) {
 		return this.cell(target, offset).locator("[data-line]").allTextContents();
 	}
@@ -158,6 +149,25 @@ export class TrackerDays {
 		const cell = this.cell(target, offset);
 		if (tail) await expect(cell).toHaveAttribute("data-tail", tail);
 		else await expect(cell).not.toHaveAttribute("data-tail", /.*/);
+	}
+
+	// The tail is a ::before of its day's cell. Neither pill is selected or hovered, which would make it larger
+	async expectTailAtPill(target, offset) {
+		await this.page.keyboard.press("Escape");
+		await this.page.mouse.move(0, 0);
+		const before = this.cell(target, offset - 1);
+		const tail = this.cell(target, offset);
+		await expect(before).not.toHaveClass(/pill--selected/);
+		await expect(tail).not.toHaveClass(/pill--selected/);
+		const gap = async () => {
+			const { x, width } = await before.boundingBox();
+			const start = await tail.evaluate((cell) => {
+				const { left } = globalThis.getComputedStyle(cell, "::before");
+				return cell.getBoundingClientRect().left + cell.clientLeft + parseFloat(left);
+			});
+			return start - (x + width);
+		};
+		await expect.poll(gap).toBeLessThan(0.5);
 	}
 
 	async expectEmpty(target, offset) {

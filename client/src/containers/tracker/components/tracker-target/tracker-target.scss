@@ -36,22 +36,12 @@ $icon-width: min(#{$icon-cell} * 0.75, var(--cell-height) * 0.84);
 		}
 	}
 
-	&:not(&--expanded, &--icon-only):focus-visible &__icon {
+	&:not(&--expanded, &--icon-only):is(:hover, :focus-visible) &__icon {
 		transform: scale(0.75);
 	}
 
-	&:not(&--expanded, &--icon-only):focus-visible &__name {
+	&:not(&--expanded, &--icon-only):is(:hover, :focus-visible) &__name {
 		max-height: calc($sizing-s * var(--tracker-scale));
-	}
-
-	@media (hover: hover) {
-		&:not(&--expanded, &--icon-only):hover &__icon {
-			transform: scale(0.75);
-		}
-
-		&:not(&--expanded, &--icon-only):hover &__name {
-			max-height: calc($sizing-s * var(--tracker-scale));
-		}
 	}
 
 	// The selected cell's row (T-17): larger than its cell, over the headers around it

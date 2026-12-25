@@ -61,8 +61,8 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, -2, [
-		["log", "3-10-20"],
-		["log", "4-8-25"],
+		["log", "3·10·20"],
+		["log", "4·8·25"],
 	]);
 	await days.expectLevel(TARGET, -2, "done");
 
@@ -70,8 +70,8 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 	await page.reload();
 	await new TrackerPage(page).expectVisible();
 	await days.expectLines(TARGET, -2, [
-		["log", "3-10-20"],
-		["log", "4-8-25"],
+		["log", "3·10·20"],
+		["log", "4·8·25"],
 	]);
 	await days.expectLevel(TARGET, -2, "done");
 	await days.open(TARGET, -2);
@@ -104,7 +104,7 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await modal.switchTo("Planning");
 	await modal.tapLevel("Medium");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
 	// Medium recovers for 1 day: tomorrow carries a planned tail, and the level's own cell carries none (T-7, T-9)
 	await days.expectTail(TARGET, 1, "planned");
@@ -123,8 +123,8 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, 0, [
-		["plan", "1-10-20"],
-		["log", "1-10-20"],
+		["plan", "1·10·20"],
+		["log", "1·10·20"],
 	]);
 	await days.expectLevel(TARGET, 0, "done");
 	await days.expectTail(TARGET, 1, "done");
@@ -138,8 +138,8 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await days.expectLevel(TARGET, 0, null);
 	await days.expectTail(TARGET, 1, null);
 	await days.expectLines(TARGET, 0, [
-		["plan", "1-10-20"],
-		["log", "1-10-20"],
+		["plan", "1·10·20"],
+		["log", "1·10·20"],
 	]);
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Edit entry");
@@ -166,13 +166,13 @@ test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock 
 	await modal.fillMetric(0, "sets", 5);
 	await modal.close();
 	await modal.expectClosed();
-	await days.expectLines(TARGET, 2, [["plan", "5-10-20"]]);
+	await days.expectLines(TARGET, 2, [["plan", "5·10·20"]]);
 
 	// Three days later that day is in the past: the plan is still a plan (M-9)
 	await page.clock.setSystemTime(new Date("2026-12-13T10:00:00Z"));
 	await page.reload();
 	await new TrackerPage(page).expectVisible();
-	await days.expectLines(TARGET, -1, [["plan", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["plan", "5·10·20"]]);
 
 	// and it can be ticked done on the past day
 	await days.open(TARGET, -1);
@@ -182,7 +182,7 @@ test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock 
 	await modal.done(0).check();
 	await modal.close();
 	await modal.expectClosed();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
 test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, and Cancel leaves the destination as it was", async ({
@@ -205,7 +205,7 @@ test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, an
 	await addLogWith(modal, 0, [9, 9, 9]);
 	await modal.tapLevel("Light");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+	await days.expectLines(TARGET, -2, [["log", "9·9·9"]]);
 
 	// The source: a different log and a Medium level yesterday
 	await days.open(TARGET, -1);
@@ -233,22 +233,22 @@ test("M-18, D-1, D-2, D-3, M-19: Duplicate onto a filled day asks to confirm, an
 	await modal.confirmCancelButton.click();
 	await expect(modal.confirm).toHaveCount(0);
 	await modal.expectPicking(true);
-	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+	await days.expectLines(TARGET, -2, [["log", "9·9·9"]]);
 
 	// Replace writes the copy at once (D-1, D-2), and its toast's Undo brings back what was there (D-7)
 	await days.press(TARGET, -2);
 	await modal.replace();
 	await modal.expectPicking(false);
 	await expect(modal.dialog).toHaveCount(0);
-	await days.expectLines(TARGET, -2, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -2, [["log", "5·10·20"]]);
 	await expect(modal.toast).toContainText("Copied");
 	await modal.undo();
-	await days.expectLines(TARGET, -2, [["log", "9-9-9"]]);
+	await days.expectLines(TARGET, -2, [["log", "9·9·9"]]);
 	await days.open(TARGET, -2);
 	await modal.expectLevelState("Light", "true");
 	await modal.expectLevelState("Medium", "false");
 	await modal.close();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
 test("M-18, D-8, D-7: Move in the modal takes the entry to another day, and Undo brings it back", async ({
@@ -261,10 +261,10 @@ test("M-18, D-8, D-7: Move in the modal takes the entry to another day, and Undo
 	await addLogWith(modal, 0, [5, 10, 20]);
 	await modal.moveButton.click(); // stores the line first
 	await days.press(TARGET, -2);
-	await days.expectLines(TARGET, -2, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -2, [["log", "5·10·20"]]);
 	await days.expectEmpty(TARGET, -1);
 	await modal.undo();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 	await days.expectEmpty(TARGET, -2);
 });
 
@@ -284,14 +284,14 @@ test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and it
 
 	// chest has the same metrics under ids of its own, so nothing is skipped
 	await days.duplicate(modal, TARGET, -1, "chest", -2);
-	await days.expectLines("chest", -2, [["log", "5-10-20"]]);
+	await days.expectLines("chest", -2, [["log", "5·10·20"]]);
 	await days.expectLevel("chest", -2, "done");
 	await expect(modal.toast).toContainText("Copied");
 	await expect(modal.toast).not.toContainText("Skipped");
 
 	// cardio (mins, km) has none of them
 	await days.duplicate(modal, TARGET, -1, "cardio", -2);
-	await days.expectLines("cardio", -2, [["log", "?-?"]]);
+	await days.expectLines("cardio", -2, [["log", "?·?"]]);
 	await days.expectLevel("cardio", -2, "done");
 	await expect(modal.toast).toContainText(
 		"Skipped sets (1 value), reps (1 value) and kg (1 value)"
@@ -299,7 +299,7 @@ test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and it
 	await modal.undo();
 	await expect(modal.toast).toHaveCount(0);
 	await days.expectEmpty("cardio", -2);
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
 test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after closing goes back to how it opened", async ({
@@ -311,7 +311,7 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after clo
 	await days.open(TARGET, -1);
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 	await modal.dismiss();
 
 	// Stored while the modal is open, after a pause in typing or on leaving the field: the cell behind it shows it
@@ -319,13 +319,13 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after clo
 	await modal.expectSaved(false);
 	await modal.fillMetric(0, "sets", 4);
 	await modal.expectSaved();
-	await days.expectLines(TARGET, -1, [["log", "4-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "4·10·20"]]);
 	await modal.fillMetric(0, "sets", 5);
 	await modal.notes.focus();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 	await page.reload();
 	await new TrackerPage(page).expectVisible();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 
 	// Escape closes it like Done does; Undo takes back all edits of this opening
 	await days.open(TARGET, -1);
@@ -334,10 +334,10 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and Undo after clo
 	await modal.notes.fill("Undone");
 	await page.keyboard.press("Escape");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, -1, [["log", "6-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
 	await expect(modal.toast).toContainText("Saved arms");
 	await modal.undo();
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 
 	// Opened and closed without a change: nothing to undo
 	await days.open(TARGET, -1);
@@ -360,7 +360,7 @@ test("M-17: Clear in the quick bar removes the entry at once, and Undo restores 
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 
 	// No confirmation: the cell is empty and a toast offers Undo and Dismiss
 	await days.clear(TARGET, -1);
@@ -370,13 +370,13 @@ test("M-17: Clear in the quick bar removes the entry at once, and Undo restores 
 
 	// Undo restores the lines and the level
 	await modal.undo();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 	await days.expectLevel(TARGET, -1, "done");
 
 	// The restored entry is stored again: it survives a reload
 	await page.reload();
 	await new TrackerPage(page).expectVisible();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 	await days.expectLevel(TARGET, -1, "done");
 
 	// Dismiss only closes the toast: the entry stays deleted
@@ -399,7 +399,7 @@ test("M-24: #219: an entry changed in another tab isn't overwritten unasked", as
 	await days.open(TARGET, -1);
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 
 	const page2 = await context.newPage();
 	watch(page2);
@@ -407,7 +407,7 @@ test("M-24: #219: an entry changed in another tab isn't overwritten unasked", as
 	const modal2 = new EntryModal(page2);
 	await page2.goto("/");
 	await new TrackerPage(page2).expectVisible();
-	await days2.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 
 	// Open here, saved there: the open modal shows it (M-24)
 	await days.open(TARGET, -1);
@@ -438,7 +438,7 @@ test("M-24: #219: an entry changed in another tab isn't overwritten unasked", as
 	await modal.cancelWarning();
 	await expect(modal.metric(0, "sets")).toHaveValue("5");
 	await page.clock.fastForward(1000); // for the grid's own timers
-	await days2.expectLines(TARGET, -1, [["log", "7-10-20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "7·10·20"]]);
 
 	// Saved there once more while the warning shows: Overwrite asks again
 	await modal.close();
@@ -455,12 +455,12 @@ test("M-24: #219: an entry changed in another tab isn't overwritten unasked", as
 	await expect(modal.metric(0, "sets")).toHaveValue("5");
 	await expect(modal.notes).toHaveValue("");
 	await page.clock.fastForward(1000);
-	await days2.expectLines(TARGET, -1, [["log", "8-10-20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "8·10·20"]]);
 	await modal.overwrite();
 	await modal.expectClosed();
 	await page.clock.fastForward(1000);
-	await days.expectLines(TARGET, -1, [["log", "5-10-20"]]);
-	await days2.expectLines(TARGET, -1, [["log", "5-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
 test("M-17: #219: Undo leaves an entry that was saved in another tab since, and says so", async ({
@@ -474,7 +474,7 @@ test("M-17: #219: Undo leaves an entry that was saved in another tab since, and 
 	await days.open(TARGET, -1);
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
-	await days.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 
 	const page2 = await context.newPage();
 	watch(page2);
@@ -482,7 +482,7 @@ test("M-17: #219: Undo leaves an entry that was saved in another tab since, and 
 	const modal2 = new EntryModal(page2);
 	await page2.goto("/");
 	await new TrackerPage(page2).expectVisible();
-	await days2.expectLines(TARGET, -1, [["log", "3-10-20"]]);
+	await days2.expectLines(TARGET, -1, [["log", "3·10·20"]]);
 
 	await days.clear(TARGET, -1);
 	await expect(modal.toast).toContainText("Deleted");
@@ -490,11 +490,11 @@ test("M-17: #219: Undo leaves an entry that was saved in another tab since, and 
 	await days2.open(TARGET, -1);
 	await addLogWith(modal2, 0, [9, 10, 20]);
 	await modal2.close();
-	await days.expectLines(TARGET, -1, [["log", "9-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "9·10·20"]]);
 	await modal.undo();
 	await expect(modal.overtakenToast).toBeVisible();
 	await expect(modal.overtakenDismissButton).toBeFocused();
-	await days.expectLines(TARGET, -1, [["log", "9-10-20"]]);
+	await days.expectLines(TARGET, -1, [["log", "9·10·20"]]);
 });
 
 test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across two browsers", async ({
@@ -535,7 +535,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	await modal.switchTo("Planning");
 	await modal.tapLevel("Medium");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
 	expect(
 		(
@@ -567,9 +567,9 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await accountB.expectSynced();
 		await pageB.reload();
 		await trackerB.expectVisible();
-		await daysB.expectLines(TARGET, -1, [["log", "4-6-30"]]);
+		await daysB.expectLines(TARGET, -1, [["log", "4·6·30"]]);
 		await daysB.expectLevel(TARGET, -1, "done");
-		await daysB.expectLines(TARGET, 0, [["plan", "1-10-20"]]);
+		await daysB.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 		await daysB.expectLevel(TARGET, 0, "planned");
 
 		// B logs today: ticks the plan done and taps Hard at Logging; the level becomes done
@@ -579,7 +579,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await modalB.done(0).check();
 		await modalB.tapLevel("Hard");
 		await modalB.expectClosed();
-		await daysB.expectLines(TARGET, 0, [["log", "1-10-20"]]);
+		await daysB.expectLines(TARGET, 0, [["log", "1·10·20"]]);
 		await daysB.expectLevel(TARGET, 0, "done");
 		expect(
 			(
@@ -596,9 +596,9 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 
 		// A picks it up when the browser comes back online, without a reload
 		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
-		await days.expectLines(TARGET, 0, [["log", "1-10-20"]]);
+		await days.expectLines(TARGET, 0, [["log", "1·10·20"]]);
 		await days.expectLevel(TARGET, 0, "done");
-		await days.expectLines(TARGET, -1, [["log", "4-6-30"]]);
+		await days.expectLines(TARGET, -1, [["log", "4·6·30"]]);
 	} finally {
 		await second.close();
 	}

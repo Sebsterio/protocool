@@ -29,14 +29,14 @@ describe("cellName", () => {
 				details: [log, plan],
 				notes: "private",
 			})
-		).toBe(prefix + "done level, intensity 2, log 3-10-20, plan 3-?-20, note");
+		).toBe(prefix + "done level, intensity 2, log 3·10·20, plan 3·?·20, note");
 		expect(name({ level: { done: false, intensity: 0, recovery: 1 } })).toBe(
 			prefix + "planned level, intensity 0"
 		);
 	});
 
 	it("T-10, T-8: counts lines beyond the first three", () => {
-		const shown = prefix + "log 3-10-20, plan 3-?-20, log 3-10-20";
+		const shown = prefix + "log 3·10·20, plan 3·?·20, log 3·10·20";
 		expect(name({ details: [log, plan, log] })).toBe(shown);
 		expect(name({ details: [log, plan, log, plan] })).toBe(shown + ", 1 more line");
 		expect(name({ details: [log, plan, log, plan, log] })).toBe(shown + ", 2 more lines");
@@ -60,9 +60,11 @@ describe("pill.utils", () => {
 	});
 
 	it("getRecoveryLevelStyles gives the CSS custom properties", () => {
-		expect(getRecoveryLevelStyles({ initial: 5, today: 2, done: true })).toEqual({
-			"--background-width-multiplier": 5,
-			"--background-pos-x-multiplier": 3,
-		});
+		expect(getRecoveryLevelStyles({ initial: 5, today: 2, done: true, afterLevel: false })).toEqual(
+			{
+				"--background-width-multiplier": 5,
+				"--background-pos-x-multiplier": 3,
+			}
+		);
 	});
 });

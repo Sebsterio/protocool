@@ -12,10 +12,8 @@
 	background: transparent;
 	cursor: pointer;
 
-	@media (hover: hover) {
-		&:hover {
-			color: var(--color-text-strong);
-		}
+	&:hover {
+		color: var(--color-text-strong);
 	}
 
 	&:focus-visible {

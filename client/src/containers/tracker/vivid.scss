@@ -112,11 +112,9 @@
 		}
 	}
 
-	@media (hover: hover) {
-		.pill:not([data-level], [data-lines], .pill--selected):hover {
-			transform: none;
-			background: var(--color-accent-soft);
-		}
+	.pill:not([data-level], [data-lines], .pill--selected):hover {
+		transform: none;
+		background: var(--color-accent-soft);
 	}
 
 	.pill[data-lines] {
@@ -148,13 +146,11 @@
 			background: var(--color-background);
 		}
 
-		@media (hover: hover) {
-			&:hover {
-				box-shadow:
-					0 0 0 2px var(--color-background),
-					0 0 0 4px var(--color-accent),
-					0 10px 26px 4px var(--color-cell-hover-shadow);
-			}
+		&:hover {
+			box-shadow:
+				0 0 0 2px var(--color-background),
+				0 0 0 4px var(--color-accent),
+				0 10px 26px 4px var(--color-cell-hover-shadow);
 		}
 	}
 
@@ -246,20 +242,45 @@
 
 	// ---------------- Recovery tails (T-7) ----------------
 
+	// How far a tail runs under a pill, to fill the notches at its rounded corners
+	$tuck: $pill-radius;
+	// From where a tail starts, under its entry's pill, to the edge of the first day's cell
+	$lead: calc($gap / 2 + $tuck);
+
+	.pill--recovery {
+		// How far the tail reaches beyond this day's pill: to the middle of the gap, where the next day's goes on
+		--tail-left: calc(#{$gap} / 2);
+		--tail-right: calc(#{$gap} / 2);
+	}
+
+	// After a pill with a level: up to that pill
+	.pill--recovery-joined {
+		--tail-left: #{$gap};
+	}
+
+	// Under the pills beside it. Not while this pill is drawn as a layer of its own, which its neighbours can't cover
+	.pill--recovery-done:not(:hover, .pill--picking, .pill--disabled) {
+		--tail-right: calc(#{$gap} + #{$tuck});
+
+		&.pill--recovery-joined {
+			--tail-left: calc(#{$gap} + #{$tuck});
+		}
+	}
+
 	// The gradient runs across all the days, each as wide as a cell. Each day draws its part, from this far into the day
 	@mixin tail($from) {
 		background: linear-gradient(to right, var(--color-vivid-tail), var(--color-background))
-			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$from}) 0 /
-			calc(var(--background-width-multiplier) * var(--cell-width)) 100% no-repeat border-box;
+			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$lead} - #{$from}) 0 /
+			calc(var(--background-width-multiplier) * var(--cell-width) + #{$lead}) 100% no-repeat
+			border-box;
 	}
 
-	// From the middle of one gap to the middle of the next
 	.pill--recovery:not(.pill--selected)::before {
 		content: "";
 		position: absolute;
 		z-index: -1;
-		inset: 0 calc($gap / -2);
-		@include tail(0px); // stylelint-disable-line length-zero-no-unit -- calc() needs the unit
+		inset: 0 calc(-1 * var(--tail-right)) 0 calc(-1 * var(--tail-left));
+		@include tail(calc(#{$gap} / 2 - var(--tail-left)));
 	}
 
 	.pill--recovery-planned:not(.pill--selected)::before {
@@ -268,19 +289,34 @@
 			calc(11px * var(--tracker-scale)) 100% round;
 	}
 
-	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill. The rest shows
-	// only beside the pill: hovered or in pick mode, the pill would be under it, with its border
+	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill
 	.pill--recovery-done[data-lines]:not(.pill--selected) {
 		@include tail(calc($gap / 2));
 	}
 
+	// The pill's border is outside of what the insets count from
 	.pill--recovery[data-lines]:not(.pill--selected)::before {
-		inset-inline: calc($gap / -2 - 1px);
+		inset-inline: calc(-1 * var(--tail-left) - 1px) calc(-1 * var(--tail-right) - 1px);
+	}
+
+	.pill--recovery-done[data-lines]:not(.pill--selected)::before {
+		inset-block: -1px;
+	}
+
+	// As a layer of its own, the pill would be under its tail, with its border: there the tail shows only beside it
+	.pill--recovery[data-lines]:is(.pill--picking, .pill--disabled)::before {
 		mask: linear-gradient(
 			to right,
-			currentcolor calc($gap / 2),
-			transparent 0 calc(100% - $gap / 2),
+			currentcolor var(--tail-left),
+			transparent 0 calc(100% - var(--tail-right)),
 			currentcolor 0
 		);
+	}
+
+	// Hovered, it grows over the gaps
+	@media (hover: hover) {
+		.pill--recovery[data-lines]:hover::before {
+			display: none;
+		}
 	}
 }

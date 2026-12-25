@@ -3,7 +3,7 @@
 // The cell's text: formatLine, one line's values in T-8's format (#162 shows each line, logs and plans apart).
 //
 // Contract these tests fix: @/data/entry-utils.ts, all pure
-//   getRecoveryLevel(date: "YYYY-MM-DD", entries: EntryData[], lookbackDays: number): { today, initial, done } | null
+//   getRecoveryLevel(date: "YYYY-MM-DD", entries: EntryData[], lookbackDays: number): { today, initial, done, afterLevel } | null
 //       `entries` are one target's entries (any dates). Looks at the days 1..lookbackDays before `date`; an entry `i` days
 //       back with a level of recovery r leaves r - i + 1 days of recovery today. Done beats planned, then the most days left,
 //       then the most recent entry; `initial` is that level's recovery. Null when the entry on `date` has a level, or when
@@ -24,7 +24,7 @@ describe("getRecoveryLevel", () => {
 	});
 
 	it("T-7: yesterday's entry with recovery 3 leaves 3 days of recovery today", () => {
-		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3)], 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3)], 3)).toMatchObject({
 			today: 3,
 			initial: 3,
 			done: true,
@@ -32,12 +32,12 @@ describe("getRecoveryLevel", () => {
 	});
 
 	it("T-7: the recovery shrinks by a day for every day back", () => {
-		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-02", 3)], 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-02", 3)], 3)).toMatchObject({
 			today: 2,
 			initial: 3,
 			done: true,
 		});
-		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-01", 3)], 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-01", 3)], 3)).toMatchObject({
 			today: 1,
 			initial: 3,
 			done: true,
@@ -66,7 +66,7 @@ describe("getRecoveryLevel", () => {
 				[sameDayNoLevel, entry("2026-12-05", 5), entry("2026-12-03", 2)],
 				5
 			)
-		).toEqual({ today: 2, initial: 2, done: true });
+		).toMatchObject({ today: 2, initial: 2, done: true });
 	});
 
 	it("T-9: a cell with its own level shows no tail", () => {
@@ -76,7 +76,7 @@ describe("getRecoveryLevel", () => {
 	});
 
 	it("T-7: a planned level casts a planned tail", () => {
-		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3, false)], 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", [entry("2026-12-03", 3, false)], 3)).toMatchObject({
 			today: 3,
 			initial: 3,
 			done: false,
@@ -88,7 +88,7 @@ describe("getRecoveryLevel", () => {
 			details: [],
 			level: entryLevel(2, 3, true, "l-deleted"),
 		});
-		expect(getRecoveryLevel("2026-12-04", [snapshot], 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", [snapshot], 3)).toMatchObject({
 			today: 3,
 			initial: 3,
 			done: true,
@@ -102,7 +102,7 @@ describe("getRecoveryLevel", () => {
 
 	it("T-9: takes the entry that leaves the most recovery", () => {
 		const entries = [entry("2026-12-03", 1), entry("2026-12-01", 5)]; // 1 left from yesterday, 3 left from 3 days ago
-		expect(getRecoveryLevel("2026-12-04", entries, 5)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", entries, 5)).toMatchObject({
 			today: 3,
 			initial: 5,
 			done: true,
@@ -111,7 +111,7 @@ describe("getRecoveryLevel", () => {
 
 	it("T-9: on a tie the most recent entry wins", () => {
 		const entries = [entry("2026-12-03", 2), entry("2026-12-02", 3)]; // both leave 2
-		expect(getRecoveryLevel("2026-12-04", entries, 3)).toEqual({
+		expect(getRecoveryLevel("2026-12-04", entries, 3)).toMatchObject({
 			today: 2,
 			initial: 2,
 			done: true,
@@ -119,7 +119,7 @@ describe("getRecoveryLevel", () => {
 	});
 
 	it("counts calendar days across a month boundary", () => {
-		expect(getRecoveryLevel("2026-03-02", [entry("2026-02-28", 3)], 3)).toEqual({
+		expect(getRecoveryLevel("2026-03-02", [entry("2026-02-28", 3)], 3)).toMatchObject({
 			today: 2,
 			initial: 3,
 			done: true,
@@ -159,7 +159,7 @@ describe("formatLine", () => {
 	it("T-8: joins the values with a dash", () => {
 		expect(
 			formatLine(line(true, { "m-sets": 3, "m-reps": 10 }), { metrics: metrics.slice(0, 2) })
-		).toBe("3-10");
+		).toBe("3·10");
 	});
 
 	it("T-8: shows checkboxes as Y or N", () => {
@@ -167,17 +167,17 @@ describe("formatLine", () => {
 			formatLine(line(true, { "m-sets": 3, "m-warm": true }), {
 				metrics: [metrics[0]!, metrics[2]!],
 			})
-		).toBe("3-Y");
+		).toBe("3·Y");
 		expect(
 			formatLine(line(true, { "m-sets": 3, "m-warm": false }), {
 				metrics: [metrics[0]!, metrics[2]!],
 			})
-		).toBe("3-N");
+		).toBe("3·N");
 	});
 
 	it("T-8: follows the metrics' order, not the order of the line's keys", () => {
 		expect(formatLine(line(true, { "m-warm": true, "m-reps": 8, "m-sets": 4 }), { metrics })).toBe(
-			"4-8-Y"
+			"4·8·Y"
 		);
 	});
 
@@ -186,20 +186,20 @@ describe("formatLine", () => {
 			formatLine(line(true, { "m-sets": 4, "m-gone": 99, "m-reps": 8 }), {
 				metrics: metrics.slice(0, 2),
 			})
-		).toBe("4-8");
+		).toBe("4·8");
 		// ... while a current metric's missing value shows as "?"
-		expect(formatLine(line(true, { "m-gone": 99 }), { metrics })).toBe("?-?-?");
+		expect(formatLine(line(true, { "m-gone": 99 }), { metrics })).toBe("?·?·?");
 		expect(formatLine(line(true, { "m-gone": 99 }), { metrics: [] })).toBe("");
 	});
 
 	it("T-8: a value the line doesn't have shows as ?", () => {
-		expect(formatLine(line(true, { "m-sets": 3, "m-warm": true }), { metrics })).toBe("3-?-Y");
+		expect(formatLine(line(true, { "m-sets": 3, "m-warm": true }), { metrics })).toBe("3·?·Y");
 	});
 
 	it("T-8: a plan reads like a log", () => {
 		expect(
 			formatLine(line(false, { "m-sets": 4, "m-reps": 8 }), { metrics: metrics.slice(0, 2) })
-		).toBe("4-8");
+		).toBe("4·8");
 	});
 });
 

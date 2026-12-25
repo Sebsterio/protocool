@@ -52,10 +52,8 @@ $gap: 4px; // $spacing-xxs;
 			scroll-margin-top: $head-height;
 		}
 
-		@media (hover: hover) {
-			&:hover {
-				z-index: 99;
-			}
+		&:hover {
+			z-index: 99;
 		}
 
 		&:has(> .pill--selected, > .tracker-target--selected) {

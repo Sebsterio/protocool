@@ -78,19 +78,17 @@
 		min-height: 2.25rem;
 	}
 
-	@media (hover: hover) {
-		&--filled:enabled:not([aria-disabled]):hover {
-			text-decoration: underline;
-		}
+	&--filled:enabled:not([aria-disabled]):hover {
+		text-decoration: underline;
+	}
 
-		&--primary:enabled:not([aria-disabled]):hover {
-			text-decoration: underline;
-		}
+	&--primary:enabled:not([aria-disabled]):hover {
+		text-decoration: underline;
+	}
 
-		&:enabled:not(&--primary, &--active, &--filled, [aria-disabled]):hover {
-			border-color: var(--color-border);
-			background-color: var(--color-surface-input);
-		}
+	&:enabled:not(&--primary, &--active, &--filled, [aria-disabled]):hover {
+		border-color: var(--color-border);
+		background-color: var(--color-surface-input);
 	}
 
 	&:disabled,
