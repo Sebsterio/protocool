@@ -1,11 +1,10 @@
 import type { MouseEvent } from "react";
 
 import { Button, Input, Row, Stack, Table } from "@/components";
-import type { InputProps } from "@/components/input/input";
+import type { InputTarget } from "@/components/input/input";
 
 import {
 	LIMITS,
-	clampMetricDefault,
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
@@ -35,12 +34,11 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 	};
 
 	// Modify metric prop value if valid
-	const updateMetric: InputProps["handler"] = (value, target) => {
-		const { name, type, dataset } = target;
+	const updateMetric = (type: string, value: string, target: InputTarget) => {
+		const { name, dataset } = target;
 		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
-		const read = getValueFromInput(type, checked, value);
-		const newValue = name === "default" ? clampMetricDefault(read) : read;
+		const newValue = getValueFromInput(type, checked, value);
 		if (name === "type")
 			return setMetrics(
 				metrics.map((p, i) =>
@@ -67,9 +65,10 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 			aria-label={`Metric ${i + 1} ${name}`}
 			value={value}
 			checked={type === "checkbox" ? !!value : undefined}
-			min={0}
+			max={type === "number" ? LIMITS.metricValue : undefined}
+			emptyIsZero
 			data={["index", i]}
-			handler={updateMetric}
+			handler={(text, target) => updateMetric(type, text, target)}
 			options={options}
 		/>
 	);

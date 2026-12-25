@@ -140,12 +140,12 @@ describe("Entry modal: details", () => {
 
 		const [log, plan] = lineItems(dialog);
 		expect(lineItems(dialog)).toHaveLength(2);
-		expect(field(log, "sets")).toHaveValue(3);
-		expect(field(log, "reps")).toHaveValue(10);
-		expect(field(log, "kg")).toHaveValue(20);
+		expect(field(log, "sets")).toHaveValue("3");
+		expect(field(log, "reps")).toHaveValue("10");
+		expect(field(log, "kg")).toHaveValue("20");
 		expect(done(log)).toBeChecked();
-		expect(field(plan, "sets")).toHaveValue(4);
-		expect(field(plan, "kg")).toHaveValue(25);
+		expect(field(plan, "sets")).toHaveValue("4");
+		expect(field(plan, "kg")).toHaveValue("25");
 		expect(done(plan)).not.toBeChecked();
 		expect(within(plan).getByRole("button", { name: "Remove line 2" })).toBeVisible();
 	});
@@ -157,7 +157,7 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, NOW, ROW.stretch);
 		const [item] = lineItems(dialog);
 		expect(within(item).getByRole("checkbox", { name: "warm" })).toBeChecked();
-		expect(field(item, "mins")).toHaveValue(5);
+		expect(field(item, "mins")).toHaveValue("5");
 	});
 
 	it("M-4: an emptied number box leaves the line without that value", async () => {
@@ -165,7 +165,7 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
 		await user.clear(field(item, "kg"));
-		expect(field(item, "kg")).toHaveValue(null);
+		expect(field(item, "kg")).toHaveValue("");
 		await pressDone(user, dialog);
 
 		await waitFor(async () => {
@@ -189,6 +189,40 @@ describe("Entry modal: details", () => {
 				}
 			}
 		}
+	});
+
+	it.each([
+		["12.25", 12],
+		["2,5", 3],
+		["-5", 5],
+		["1e3", 13],
+		["1.2.5", 1],
+	])("M-4: %s typed key by key stands for the whole number %i", async (typed, number) => {
+		const { container, user } = await setupTracker([withLine()]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const box = field(lineItems(dialog)[0], "kg");
+		await setNumber(user, box, typed);
+		await user.tab();
+		expect(box).toHaveValue(String(number));
+		await pressDone(user, dialog);
+
+		await waitFor(async () => {
+			const [saved] = (await stored(NOW, SQUATS.id)).details;
+			expect(saved.values["m-kg"]).toBe(number);
+		});
+	});
+
+	it("M-4: a number box keeps the text as typed until it loses the focus", async () => {
+		const { container, user } = await setupTracker([withLine()]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		const box = field(lineItems(dialog)[0], "kg");
+		await setNumber(user, box, "12.25");
+		expect(box).toHaveValue("12.25");
+		await user.keyboard("{ArrowUp}");
+		expect(box).toHaveValue("13");
+		// Back at the number that the old text stood for, the box doesn't show that text again
+		await user.keyboard("{ArrowDown}");
+		expect(box).toHaveValue("12");
 	});
 
 	it("M-4: an entry holds at most 20 lines", async () => {
@@ -260,11 +294,11 @@ describe("Entry modal: details", () => {
 		await user.click(button(dialog, "Add log"));
 		const [existing, plan, log] = lineItems(dialog);
 		expect(lineItems(dialog)).toHaveLength(3);
-		expect(field(existing, "sets")).toHaveValue(5);
+		expect(field(existing, "sets")).toHaveValue("5");
 		for (const item of [plan, log]) {
-			expect(field(item, "sets")).toHaveValue(3);
-			expect(field(item, "reps")).toHaveValue(10);
-			expect(field(item, "kg")).toHaveValue(20);
+			expect(field(item, "sets")).toHaveValue("3");
+			expect(field(item, "reps")).toHaveValue("10");
+			expect(field(item, "kg")).toHaveValue("20");
 		}
 		expect(done(plan)).not.toBeChecked();
 		expect(done(log)).toBeChecked();
@@ -294,7 +328,7 @@ describe("Entry modal: details", () => {
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		await user.click(within(lineItems(dialog)[0]).getByRole("button", { name: "Remove line 1" }));
 		expect(lineItems(dialog)).toHaveLength(1);
-		expect(field(lineItems(dialog)[0], "sets")).toHaveValue(4);
+		expect(field(lineItems(dialog)[0], "sets")).toHaveValue("4");
 		await pressDone(user, dialog);
 
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).details).toEqual([second]));
@@ -626,8 +660,8 @@ describe("Entry modal: level", () => {
 		await settleIo();
 		expect(writes).toHaveLength(0);
 		await user.click(custom);
-		expect(field(dialog, "Intensity")).toHaveValue(7);
-		expect(field(dialog, "Recovery")).toHaveValue(5);
+		expect(field(dialog, "Intensity")).toHaveValue("7");
+		expect(field(dialog, "Recovery")).toHaveValue("5");
 		await pressDone(user, dialog);
 		expect(await stored(NOW, SQUATS.id)).toMatchObject({ notes: "keep", level: LOST_PLAN });
 	});
@@ -756,8 +790,8 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		const { container, user } = await setupTracker([withLine(PAST, { details: [], level: gone })]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 
-		expect(within(dialog).getByRole("spinbutton", { name: "Intensity" })).toHaveValue(4);
-		expect(within(dialog).getByRole("spinbutton", { name: "Recovery" })).toHaveValue(3);
+		expect(within(dialog).getByRole("spinbutton", { name: "Intensity" })).toHaveValue("4");
+		expect(within(dialog).getByRole("spinbutton", { name: "Recovery" })).toHaveValue("3");
 		expect(within(dialog).queryByRole("button", { name: /^Medium/ })).toBeNull();
 		await pressDone(user, dialog);
 
@@ -788,8 +822,8 @@ describe("Entry modal: levels as snapshots (M-21)", () => {
 		const { container, user } = await setupTracker([withLine(NOW, { details: [old] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [item] = lineItems(dialog);
-		expect(field(item, "reps")).toHaveValue(null);
-		expect(field(item, "kg")).toHaveValue(null);
+		expect(field(item, "reps")).toHaveValue("");
+		expect(field(item, "kg")).toHaveValue("");
 		await pressDone(user, dialog);
 
 		await settleIo();

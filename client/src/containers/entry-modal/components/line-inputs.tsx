@@ -49,7 +49,7 @@ export const LineInputs = ({ target, day, row, onChange, steps }: LineInputsProp
 						max={MAX_VALUE}
 						{...steps.box(metric.id)}
 						value={row.inputs[metric.id] ?? ""}
-						handler={(text) => setInput(metric.id, toNumber(text, MAX_VALUE), true)}
+						handler={(text) => setInput(metric.id, toNumber(text), true)}
 					/>
 				)
 			)}

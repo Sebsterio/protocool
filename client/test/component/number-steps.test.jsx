@@ -50,14 +50,14 @@ describe("The step buttons for numbers", () => {
 		await user.click(step("−1 reps"));
 		await user.click(step("−5 reps"));
 		await user.click(step("−1 reps"));
-		expect(box(0, "reps")).toHaveValue(9);
+		expect(box(0, "reps")).toHaveValue("9");
 		expect(box(0, "reps")).toHaveFocus();
 
 		await user.click(box(1, "sets"));
 		await waitFor(() => expect(rows()).toHaveLength(1));
 		await user.click(step("+1 sets"));
-		expect(box(1, "sets")).toHaveValue(4);
-		expect(box(0, "sets")).toHaveValue(3);
+		expect(box(1, "sets")).toHaveValue("4");
+		expect(box(0, "sets")).toHaveValue("3");
 		await waitFor(
 			async () =>
 				expect((await stored(PAST, SQUATS.id)).details.map(({ values }) => values)).toEqual([
@@ -72,13 +72,13 @@ describe("The step buttons for numbers", () => {
 		const { user, box } = await openLines();
 		await user.click(box(0, "kg"));
 		await user.click(step("+5 kg"));
-		expect(box(0, "kg")).toHaveValue(999);
+		expect(box(0, "kg")).toHaveValue("999");
 		await user.clear(box(0, "kg"));
 		await user.click(step("−1 kg"));
-		expect(box(0, "kg")).toHaveValue(0);
+		expect(box(0, "kg")).toHaveValue("0");
 		await user.clear(box(0, "kg"));
 		await user.click(step("+5 kg"));
-		expect(box(0, "kg")).toHaveValue(5);
+		expect(box(0, "kg")).toHaveValue("5");
 	});
 
 	it("M-31: the first tap opens no keyboard, the second does, and the next box starts anew", async () => {
@@ -86,7 +86,7 @@ describe("The step buttons for numbers", () => {
 		await tap(user, box(0, "reps"));
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "none");
 		await tap(user, step("+1 reps"));
-		expect(box(0, "reps")).toHaveValue(11);
+		expect(box(0, "reps")).toHaveValue("11");
 		await tap(user, box(0, "reps"));
 		expect(box(0, "reps")).toHaveAttribute("inputmode", "numeric");
 		expect(box(0, "reps")).toHaveFocus();
@@ -107,14 +107,14 @@ describe("The step buttons for numbers", () => {
 		const { user, box } = await openLines([LINE]);
 		await user.click(box(0, "reps"));
 		await user.keyboard("2");
-		expect(box(0, "reps")).toHaveValue(102);
+		expect(box(0, "reps")).toHaveValue("102");
 		await user.click(box(0, "kg"));
 		await user.tab(); // Done
 		await waitFor(() => expect(rows()).toHaveLength(0));
 		await user.tab({ shift: true });
 		expect(rows()).toHaveLength(1);
 		await user.click(step("+1 kg"));
-		expect(box(0, "kg")).toHaveValue(999);
+		expect(box(0, "kg")).toHaveValue("999");
 		expect(rows()).toHaveLength(1);
 		expect(screen.getByText("kg 999")).toHaveAttribute("aria-live", "polite");
 		await user.clear(box(0, "kg"));
@@ -148,7 +148,7 @@ describe("The step buttons for numbers", () => {
 		performance.now.mockReturnValue(1e6);
 		await user.click(box(0, "reps"));
 		await user.click(step("+5 reps"));
-		expect(box(0, "reps")).toHaveValue(10);
+		expect(box(0, "reps")).toHaveValue("10");
 	});
 
 	it("M-31, M-15: the Custom level's boxes have the buttons too, up to their own limits", async () => {
@@ -158,7 +158,7 @@ describe("The step buttons for numbers", () => {
 		await user.click(intensity);
 		await user.click(step("+5 Intensity"));
 		await user.click(step("+5 Intensity"));
-		expect(intensity).toHaveValue(10);
+		expect(intensity).toHaveValue("10");
 		await user.click(within(dialog).getByRole("button", { name: "Discard custom level" }));
 		await waitFor(() => expect(rows()).toHaveLength(0));
 	});

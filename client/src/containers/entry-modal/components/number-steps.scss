@@ -15,12 +15,3 @@
 		touch-action: manipulation; // quick taps don't zoom
 	}
 }
-
-// Its boxes: the browser's arrows take the room of a digit, and a line is too low for them (M-31)
-input[data-number] {
-	appearance: textfield;
-
-	&::-webkit-inner-spin-button {
-		appearance: none;
-	}
-}

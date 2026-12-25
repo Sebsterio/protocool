@@ -292,7 +292,7 @@ describe("The quick bar", () => {
 		expect(done.checked).toBe(checked);
 		expect(done.disabled).toBe(!isEnabled);
 		const reps = within(bar()).getByLabelText("reps");
-		expect(reps).toHaveValue(10);
+		expect(reps).toHaveValue("10");
 		await user.clear(reps);
 		await user.type(reps, "12");
 		await user.click(button("OK"));
@@ -489,7 +489,7 @@ describe("The quick bar", () => {
 		vi.spyOn(db.entries, "put").mockRejectedValue(new Error("The disk is full"));
 		await user.click(button("OK"));
 		expect(await screen.findByText("The disk is full")).toBeVisible();
-		expect(within(bar()).getByLabelText("reps")).toHaveValue(12);
+		expect(within(bar()).getByLabelText("reps")).toHaveValue("12");
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
@@ -537,9 +537,9 @@ describe("The quick bar", () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: custom(3) }]]);
 		await user.click(button("Level"));
 		const intensity = () => within(bar()).getByLabelText("Intensity");
-		expect(intensity()).toHaveValue(3);
+		expect(intensity()).toHaveValue("3");
 		await seedEntry(NOW, SQUATS.id, { level: custom(8) });
-		await waitFor(() => expect(intensity()).toHaveValue(8));
+		await waitFor(() => expect(intensity()).toHaveValue("8"));
 	});
 
 	it("Q-11, M-21: a quick action keeps the values of a metric that the target no longer has", async () => {

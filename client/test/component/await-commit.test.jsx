@@ -159,7 +159,7 @@ describe("The Entry modal", () => {
 		const recover = failWrites();
 		await user.click(button(dialog, "Done"));
 		await user.click(button(await question(), "Cancel"));
-		expect(intensity).toHaveValue(8);
+		expect(intensity).toHaveValue("8");
 		await user.click(button(dialog, "Discard custom level"));
 		recover();
 		await user.click(button(dialog, "Done"));
