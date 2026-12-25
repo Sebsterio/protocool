@@ -60,6 +60,9 @@ export const countPending = (database: AppDatabase = db) => database.outbox.coun
 export type Unsent = OutboxEntry[];
 export const listPending = (database: AppDatabase = db): Promise<Unsent> =>
 	database.outbox.toArray();
+/** Whether a sync has something to send: the refused changes are kept, but not sent. */
+export const hasUnsent = async (database: AppDatabase = db): Promise<boolean> =>
+	(await database.outbox.filter((entry) => entry.rejected !== true).first()) !== undefined;
 export const countRejected = (database: AppDatabase = db) =>
 	database.outbox.filter((entry) => entry.rejected === true).count();
 

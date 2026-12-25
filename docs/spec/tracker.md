@@ -42,8 +42,9 @@
   - the server refused changes, and how many;
   - changes aren't sent yet because the last sync failed, and how many;
   - changes are being sent; the icon turns while they are;
-  - all changes are synced. The check for other devices' changes, every minute, doesn't show. When the last one failed,
-    only the panel says so.
+  - all changes are synced. The check for other devices' changes, every minute while the app is on the screen, doesn't
+    show. When the last one failed, only the panel says so. In a hidden app there is no such check: it sends unsent
+    changes at once, tries that again every minute, and syncs when it is on the screen again (user, 2026-12-25).
 
   While Sync now runs, it says that it is syncing instead, and the icon turns.
 
