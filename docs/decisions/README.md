@@ -41,7 +41,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
 | [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13) |
 | [0035](0035-codex-delegation.md) | Claude delegates bounded work to Codex | Accepted (note for M4b, 2026-12-14) |
-| [0036](0036-theming-tokens-and-first-paint.md) | Design tokens, themes and modes, and how they reach the first paint | Accepted |
+| [0036](0036-theming-tokens-and-first-paint.md) | Design tokens, themes and modes, and how they reach the first paint | Accepted (amended 2026-12-14, 2026-12-22, 2026-12-24) |
 | [0037](0037-rename-to-protocool.md) | The app is named Protocool; workspace packages use the neutral `@app` scope | Accepted |
 | [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional) |
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |

@@ -69,7 +69,7 @@ EntryLevel = {
   (M-6).
 - **Values are keyed by metric id.** A line can lack a value for a metric: one added to the target after the line was
   written, or a number box the user emptied. The modal then shows an empty box (or an unticked checkbox), Save stores a
-  value only for an input the user changed, and the cell shows `?` in its place, as in `3-?-20` (T-8; user,
+  value only for an input the user changed, and the cell shows `?` in its place, as in `3·?·20` (T-8; user,
   2026-12-05). An input counts as changed when its final state differs from how it opened, so ticking and unticking a
   checkbox stores nothing *(derived)*.
 - **A line keeps the values of metrics removed later** (M-21), stored but not shown, until its entry is saved again.
