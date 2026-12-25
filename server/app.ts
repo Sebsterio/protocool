@@ -17,6 +17,7 @@ import { pinoHttp } from "pino-http";
 
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
+import { createIndexCheck } from "./indexes.ts";
 import { MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
 import {
 	createLogger,
@@ -189,7 +190,8 @@ export function createApp({
 		limitRate: createRateLimiter(maxRequestsPerMinute),
 		checkResponses: process.env.NODE_ENV !== "production",
 	});
-	for (const area of [health, library, syncRoute]) area.register(route);
+	health.register(route, createIndexCheck(getAuth, logger));
+	for (const area of [library, syncRoute]) area.register(route);
 	routes?.(app);
 	app.use("/api", notFound);
 

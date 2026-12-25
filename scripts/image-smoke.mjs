@@ -26,6 +26,22 @@ const env = Object.entries({
 	BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
 });
 
+/** What the database is doing and waiting for, to find out why a request hangs (#356). */
+async function printOperations() {
+	const client = await new MongoClient(mongod.getUri()).connect();
+	try {
+		const operations = client
+			.db("admin")
+			.aggregate([
+				{ $currentOp: { allUsers: true, idleSessions: true } },
+				{ $match: { $or: [{ ns: /^smoke\./ }, { transaction: { $exists: true } }] } },
+			]);
+		console.error("MongoDB's operations:", JSON.stringify(await operations.toArray(), null, 2));
+	} finally {
+		await client.close();
+	}
+}
+
 const mongod = await MongoMemoryReplSet.create({
 	replSet: { count: 1, storageEngine: "wiredTiger" },
 });
@@ -54,6 +70,9 @@ try {
 	execFileSync(process.execPath, ["scripts/smoke.mjs"], {
 		env: { ...process.env, BASE_URL, APP_URL },
 		stdio: "inherit",
+		// A request that hangs (#356) would take 300 seconds to fail. MongoDB ends a transaction after 60, and then
+		// `printOperations` couldn't show it any more.
+		timeout: 45_000,
 	});
 
 	// Previews rely on it to stay out of each other's data
@@ -132,6 +151,7 @@ try {
 	} catch {
 		// It never started
 	}
+	await printOperations().catch(() => {});
 	throw error;
 } finally {
 	try {
