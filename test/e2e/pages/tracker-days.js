@@ -37,6 +37,8 @@ export class TrackerDays {
 
 	/** Presses a button of the quick bar on this cell, which the press before it may have left selected. */
 	async pressQuick(target, offset, name) {
+		// Closing the Entry modal deselects its cell (T-15), and can still be under way
+		await expect(this.page.getByRole("dialog")).toHaveCount(0);
 		const cell = this.cell(target, offset);
 		if (!(await cell.evaluate((button) => button.matches(".pill--selected"))))
 			await this.press(target, offset);
