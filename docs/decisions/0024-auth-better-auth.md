@@ -205,3 +205,23 @@ Claude's provisional choices, from the audit of 2026-12-25. Code: `server/auth.t
 - **A sign-in at the same time** with the old password loses its session. It looks at the password again once its session is
   stored, and the change removes the other sessions again after its transaction. Of two changes at once, the last wins.
 - **When the answer to a change is lost,** the app says that the password may be changed, as with a deletion.
+
+## Addendum: limits per network and browser (2026-12-25, [#481](https://github.com/Sebsterio/protocool/issues/481))
+Decided by the user: strict limits for creating accounts, and mild ones for logging in that block only the network that made
+the wrong tries. The numbers are in `server/limits.ts`, the code in `server/sign-in-limit.ts`. A network is an IP address, or
+a /64 for IPv6.
+- **Logging in:** 5 wrong passwords for one account from one network are free, 5 more have to wait a minute each, and then that
+  network is blocked for 24 hours, for that account only. A right password starts it over, and so does a day without an
+  attempt. The delay of the last addendum stays, for guesses from many networks.
+- **A known browser** isn't blocked: it has only that delay. There is no password reset yet, so a block could lock an owner
+  out for good.
+- **Creating accounts** (the numbers are Claude's proposal): 3 are free, then the wait is 1 minute, 10 minutes, 1 hour and
+  24 hours. It counts per network, and per browser on any network. A day without a new account starts it over.
+- **An address that is taken counts as a new account,** so this also limits asking which addresses have one. A form that is
+  refused for another reason doesn't count.
+- **The cookie `protocool.sign-ups`** names the browser with a random id, for a day. Clearing the cookies resets that count, but
+  not the network's. M7's privacy policy must name it.
+- **What is stored** (`networkAttempts`): hashes, not IP or email addresses, for a day after the last attempt.
+- **Accepted:** people behind one address (a gym, a mobile provider) share the limit, so a fourth person who signs up there
+  within a day can have to wait. Better Auth's own limit of 3 in 10 seconds stays.
+- **The machine the server runs on** isn't counted for new accounts, so that development goes on.

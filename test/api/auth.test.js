@@ -617,6 +617,174 @@ describe("#423: wrong passwords in a row for one email address", () => {
 	});
 });
 
+describe("#481: wrong passwords from one network", () => {
+	const attempts = () => collection("networkAttempts");
+	const MINUTE = 60_000;
+	/** Lets the waits of both counts pass, and the 3 per 10 seconds of Better Auth. */
+	const waitOver = async () => {
+		for (const name of ["networkAttempts", "signInFailures"])
+			await collection(name).updateMany({}, { $set: { nextAt: new Date(0) } });
+		await collection("rateLimit").deleteMany({});
+	};
+	const fail = async (user, ip, count) => {
+		for (let i = 0; i < count; i++) {
+			await waitOver();
+			expect((await signIn({ email: user.email, password: "wrong-password" }, ip)).status).toBe(
+				401
+			);
+		}
+		await collection("rateLimit").deleteMany({});
+	};
+
+	it("5 are free, 5 more have to wait a minute each, then the network is blocked for a day", async () => {
+		const user = await registerUser();
+		await attempts().deleteMany({});
+		const ip = uniqueIp();
+		const waits = [];
+		for (let i = 0; i < 10; i++) {
+			await fail(user, ip, 1);
+			const { lastAt, nextAt } = await attempts().findOne();
+			waits.push((nextAt - lastAt) / MINUTE);
+		}
+		expect(waits).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1, 24 * 60]);
+
+		const refused = await signIn(user, ip);
+		expect(refused.status).toBe(429);
+		expect(refused.body.message).toMatch(/another network.*again in 24 hours\./);
+		// Only that network, and only for this account
+		await collection("signInFailures").deleteMany({});
+		const other = await registerUser();
+		expect((await signIn(other, ip)).status).toBe(200);
+		expect((await signIn(user)).status).toBe(200);
+	});
+
+	it("a blocked network doesn't make the others wait, nor a browser that has signed in before", async () => {
+		const user = await registerUser();
+		const ip = uniqueIp();
+		await fail(user, ip, 10);
+		await collection("signInFailures").deleteMany({});
+		for (let i = 0; i < 3; i++) expect((await signIn(user, ip)).status).toBe(429);
+		expect(await collection("signInFailures").countDocuments()).toBe(0);
+		await collection("rateLimit").deleteMany({});
+		expect((await signIn(user, ip).set("Cookie", user.token)).status).toBe(200);
+	});
+
+	it("starts over after a right password, and a day after the last attempt", async () => {
+		const user = await registerUser();
+		const ip = uniqueIp();
+		await fail(user, ip, 5);
+		await waitOver();
+		expect((await signIn(user, ip)).status).toBe(200);
+		await fail(user, ip, 10);
+		const dayAgo = new Date(Date.now() - DAY);
+		await attempts().updateMany({}, { $set: { lastAt: dayAgo, nextAt: new Date() } });
+		await collection("signInFailures").deleteMany({});
+		expect((await signIn({ ...user, password: "wrong-password" }, ip)).status).toBe(401);
+		expect((await attempts().find().toArray()).map(({ count }) => count)).toContain(1);
+	});
+
+	it("stores neither the address nor the network, and forgets them after a day", async () => {
+		const user = await registerUser();
+		const ip = uniqueIp();
+		await fail(user, ip, 1);
+		const stored = JSON.stringify(await attempts().find().toArray());
+		expect(stored).not.toContain(ip);
+		expect(stored).not.toContain(user.email);
+		const indexes = await attempts().indexes();
+		expect(indexes).toContainEqual(
+			expect.objectContaining({ key: { lastAt: 1 }, expireAfterSeconds: DAY / 1000 })
+		);
+	});
+});
+
+describe("#481: new accounts from one network or browser", () => {
+	const attempts = () => collection("networkAttempts");
+	let count = 0;
+	const create = (ip, changes) =>
+		signUp(
+			{ name: "A", email: `new${++count}@example.test`, password: "secret-pw-1", ...changes },
+			ip
+		);
+	const waitOver = async () => {
+		await attempts().updateMany({}, { $set: { nextAt: new Date(0) } });
+		await collection("rateLimit").deleteMany({});
+	};
+
+	it("3 are free from one network, then the waits grow to a day", async () => {
+		const ip = uniqueIp();
+		const waits = [];
+		for (let i = 0; i < 7; i++) {
+			await waitOver();
+			expect((await create(ip)).status).toBe(200);
+			// The browsers have records of their own: each of these is a new one, so they count 1
+			const { lastAt, nextAt } = await attempts().findOne({}, { sort: { count: -1 } });
+			waits.push((nextAt - lastAt) / 60_000);
+		}
+		expect(waits).toEqual([0, 0, 1, 10, 60, 24 * 60, 24 * 60]);
+		await collection("rateLimit").deleteMany({});
+		const refused = await create(ip);
+		expect(refused.status).toBe(429);
+		expect(refused.body.message).toBe(
+			"Too many accounts were created from this network. Please try again in 24 hours."
+		);
+		expect((await create()).status).toBe(200);
+	});
+
+	it("an address that is taken counts, and a form that is refused doesn't", async () => {
+		const ip = uniqueIp();
+		await create(ip, { password: "short" });
+		await create(ip, { password: "password" });
+		expect(await attempts().countDocuments()).toBe(0);
+		await collection("rateLimit").deleteMany({});
+		const { email } = await registerUser();
+		await attempts().deleteMany({});
+		for (let i = 0; i < 3; i++) expect((await create(ip, { email })).status).toBe(422);
+		await collection("rateLimit").deleteMany({});
+		expect((await create(ip)).status).toBe(429);
+	});
+
+	it("a browser is counted on every network", async () => {
+		let cookie = "";
+		for (let i = 0; i < 3; i++) {
+			const res = await create().set("Cookie", cookie);
+			expect(res.status).toBe(200);
+			cookie = res.headers["set-cookie"]
+				.find((c) => c.startsWith("protocool.sign-ups="))
+				.split(";")[0];
+		}
+		const refused = await create().set("Cookie", cookie);
+		expect(refused.status).toBe(429);
+		expect(refused.body.message).toBe(
+			"Too many accounts were created from this browser. Please try again in 1 minute."
+		);
+		await waitOver();
+		expect((await create().set("Cookie", cookie)).status).toBe(200);
+	});
+
+	it("IPv6 counts per /64 network, and the machine itself (development) doesn't count", async () => {
+		for (let i = 1; i <= 3; i++) expect((await create(`2001:db8:1:2::${i}`)).status).toBe(200);
+		expect((await create("2001:db8:1:2:ffff::9")).status).toBe(429);
+		expect((await create("2001:db8:1:3::1")).status).toBe(200);
+		for (let i = 0; i < 5; i++) {
+			await collection("rateLimit").deleteMany({});
+			expect((await create("127.0.0.1")).status).toBe(200);
+		}
+	});
+
+	it("requests at the same moment can't get past the limit", async () => {
+		const ip = uniqueIp();
+		await collection("rateLimit").deleteMany({});
+		const statuses = [];
+		// Better Auth's own limit lets 3 of them through, so another 3 follow
+		for (let round = 0; round < 2; round++) {
+			const answers = await Promise.all(Array.from({ length: 3 }, () => create(ip)));
+			statuses.push(...answers.map(({ status }) => status));
+			await collection("rateLimit").deleteMany({});
+		}
+		expect(statuses.filter((status) => status === 200)).toHaveLength(3);
+	});
+});
+
 describe("GET /api/auth/get-session", () => {
 	it("200 null without a cookie", async () => {
 		const res = await getSession();
@@ -677,8 +845,11 @@ describe("POST /api/auth/sign-out", () => {
 describe("the session cookie", () => {
 	it("is httpOnly, SameSite=Lax, Path=/ and not Secure when the app's origin is http", async () => {
 		const res = await signUp({ name: "Ann", email: "ann@example.test", password: "secret-pw-1" });
-		const [cookie, known, ...others] = res.headers["set-cookie"];
+		const [cookie, signUps, known, ...others] = res.headers["set-cookie"];
 		expect(others).toEqual([]);
+		expect(signUps).toMatch(
+			/^protocool\.sign-ups=.*; Max-Age=86400; Path=\/api\/auth;.*HttpOnly; SameSite=Lax/
+		);
 		expect(known).toMatch(
 			/^protocool\.known-browser=.*; Path=\/api\/auth;.*HttpOnly; SameSite=Lax/
 		);

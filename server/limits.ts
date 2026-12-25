@@ -25,10 +25,28 @@ export const MAX_REQUESTS_PER_MINUTE = 300;
 /** Requests to the public endpoints per IP address (IPv6: per /64 network) and minute, signed in or not. A gym or an office can share one. */
 export const MAX_ANONYMOUS_REQUESTS_PER_MINUTE = 120;
 
-/** Wrong passwords in a row for one email address or account without a delay, then the first delay, which doubles, and the longest. */
-export const FREE_SIGN_IN_ATTEMPTS = 10;
-export const SIGN_IN_DELAY_MS = 5000;
-export const SIGN_IN_DELAY_MAX_MS = 60_000;
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/**
+ * What an attempt is followed by: the first number is the wait after the first attempt, and so on; the last one holds from
+ * then on. A day after the last attempt it starts over.
+ */
+export type Waits = readonly [number, ...number[]];
+
+/** Wrong passwords in a row for one email address or account, from anywhere: 10 are free, then the wait doubles up to a minute. */
+export const ACCOUNT_WAITS: Waits = [
+	...([0, 0, 0, 0, 0, 0, 0, 0, 0] as const),
+	...[5, 10, 20, 40, 60].map((seconds) => seconds * SECOND),
+];
+
+/** The same from one network: 5 are free, 5 more have to wait a minute each, and then it is blocked for a day. */
+export const NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, MINUTE, MINUTE, MINUTE, MINUTE, DAY];
+
+/** New accounts from one network, and from one browser: 3 are free. A gym or a mobile provider can share one network. */
+export const SIGN_UP_WAITS: Waits = [0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
 
 /** The server keeps the first page of the library for this long, so that many readers cost one read. */
 export const LIBRARY_CACHE_MS = 10_000;
