@@ -30,6 +30,22 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 	const [isHovered, setHovered] = useState(false);
 	const [isFocused, setFocused] = useState(false);
 	const isHeld = isHovered || isFocused;
+	const root = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!isHeld) return;
+		// A button that is blocked or removed takes its blur and its pointerleave with it. The next focus or mouse move tells
+		const leave = (e: Event) => {
+			if (!(e.target instanceof Node) || root.current?.contains(e.target)) return;
+			if (e.type === "focusin") setFocused(false);
+			else setHovered(false);
+		};
+		document.addEventListener("focusin", leave);
+		document.addEventListener("pointerover", leave);
+		return () => {
+			document.removeEventListener("focusin", leave);
+			document.removeEventListener("pointerover", leave);
+		};
+	}, [isHeld]);
 	useEffect(() => {
 		if (isUndoing || isHeld) return;
 		const timer = setTimeout(() => onDismiss(toast), TOAST_MS);
@@ -56,9 +72,9 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 		if (from && !e.currentTarget.contains(from)) cameFrom.current = from;
 	};
 	const leaveFocus = (e: FocusEvent<HTMLElement>) => {
-		if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget)) return;
-		hadFocus.current = false;
+		if (e.currentTarget.contains(e.relatedTarget)) return;
 		setFocused(false);
+		if (e.relatedTarget) hadFocus.current = false;
 	};
 	// When the toast goes, the focus returns to where it came from, or else to the open dialog, or else to the page. The
 	// page can't take it while a dialog is open
@@ -77,6 +93,7 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 
 	return (
 		<div
+			ref={root}
 			className="toast"
 			role="status"
 			onFocus={keepFocus}

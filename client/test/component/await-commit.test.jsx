@@ -322,7 +322,7 @@ describe("The Undo toast (M-17)", () => {
 		await user.click(button(toast(), "Undo"));
 		await screen.findByRole("alert");
 		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
-		await user.unhover(toast());
+		await user.hover(cellButton(container, NOW, ROW.squats));
 		focusOn(cellButton(container, NOW, ROW.squats)); // jsdom takes a clicked button for one that the keyboard reached
 		await wait(11_000);
 		expect(toast()).toBeNull();
