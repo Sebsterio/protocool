@@ -67,14 +67,16 @@ export async function sync(
 	checkIds(changes);
 	const user = new mongoose.Types.ObjectId(userId);
 
+	// Before the push, whose memory of clamped stamps a new epoch would erase. A restore during this request goes unnoticed
+	// here, and the device gets the new epoch at its next sync.
+	const epoch = await currentEpoch();
 	const { accepted, ignored, revBefore } =
 		changes.length > 0
 			? await push(user, changes)
 			: { accepted: [], ignored: [], revBefore: Infinity };
 	// The push raises the counter, which could hide that the cursor was beyond it (#225)
 	const page = await pull(user, cursor > revBefore ? 0 : cursor);
-	// After the push: what it stored is in the data that this names, or a restore has removed both since
-	return { accepted, ignored, ...page, epoch: await currentEpoch() };
+	return { accepted, ignored, ...page, epoch };
 }
 
 /** A record as it is now, changes from this request included. */

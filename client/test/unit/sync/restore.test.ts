@@ -89,16 +89,25 @@ describe("#338: after a restore", () => {
 		expect(await db.protocols.get(ID_A)).not.toHaveProperty("answeredAfter");
 	});
 
-	it("an answer to a request from before another tab started over isn't applied", async () => {
-		fake.pull(51, async () => {
-			await db.transaction("rw", db.allTables, () => startOverIn(NEW, db));
-			return { ...page([theirs(55)], 55), epoch: NEW };
-		});
-		fake.push(0, stored(56, NEW)); // from 0, not from 55
-		fake.pull(56, nothing(56, NEW));
-		await sync();
-		expect(sentIds()).toEqual([[ID_A]]);
-	});
+	it.each([
+		["the new epoch", NEW],
+		["the old epoch", OLD],
+		["no epoch (an older server)", undefined],
+	])(
+		"an answer with %s, to a request from before another tab started over, isn't applied",
+		async (_, epoch) => {
+			fake.pull(51, async () => {
+				await db.transaction("rw", db.allTables, () => startOverIn(NEW, db));
+				return { ...page([theirs(55)], 55), epoch };
+			});
+			fake.push(0, stored(56, NEW)); // from 0, not from 55
+			fake.pull(56, nothing(56, NEW));
+			await sync();
+			expect(sentIds()).toEqual([[ID_A]]);
+			expect(await getMeta("epoch")).toBe(NEW);
+			expect(getSyncStatus()).toBe("idle");
+		}
+	);
 
 	it("a server that names its data anew each time ends in an error, not in a loop", async () => {
 		fake.pull(51, nothing(51, NEW));

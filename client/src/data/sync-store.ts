@@ -90,11 +90,16 @@ export async function applyResponse(
 
 		const { epoch } = response;
 		const known = await getMeta("epoch", db);
-		if (epoch !== undefined && known !== undefined) {
-			if (epoch !== known) await startOverIn(epoch, db);
-			// The cursor of an answer to a request from before that would skip what the device has to pull again
-			if (epoch !== known || sentFrom.epoch !== known) return true;
-		} else if (epoch !== undefined) await setMeta("epoch", epoch, db);
+		// Another tab has started over since the request. This answer's cursor would skip what has to be pulled again, and its
+		// epoch may be the old one.
+		if (known !== undefined && sentFrom.epoch !== known) return true;
+		if (epoch !== undefined && epoch !== known) {
+			if (known !== undefined) {
+				await startOverIn(epoch, db);
+				return true;
+			}
+			await setMeta("epoch", epoch, db);
+		}
 
 		// The changes that the server has now answered for, by outbox key
 		const answered = new Map<string, ChangeRef>();

@@ -1,7 +1,7 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-24 (see Amendment). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
+- Status: Accepted, amended 2026-12-24 and 2026-12-25 (see the amendments). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
   of the log entry, the program and the published copy.
 
 ## Context
@@ -187,6 +187,11 @@ device no longer has it in its outbox.
   (`scripts/restore-test.sh`, step 5).
 - **A device that gets another epoch than it knows** applies nothing of that answer. It queues all its records again, as at
   a sign-in, and starts again from cursor 0. Last write wins, so the newest version of each record ends up on the server.
+- **The server forgets the clamped stamps** (#223) of all records before it makes a new epoch: the restored ones are older
+  than what the devices send, and a newer version would be taken for a retry. This also happens once when this version is
+  first released; a retry that is under way at that moment could then win over a newer edit.
+- **What doesn't come back:** accounts made since the backup, what isn't synced (published copies, passwords), and the changes
+  of a device that has never synced with this version.
 - **The catch** (user, 2026-12-25): a restore can't undo a change that a device still has, a deletion included.
 - **The request is unchanged,** and a client takes an answer without an epoch, so older and newer versions work together. A
   device that knows no epoch yet takes the first one it gets, and sends nothing again.

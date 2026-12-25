@@ -646,6 +646,39 @@ describe("POST /api/sync: push and pull", () => {
 			expect(after).toEqual(EPOCH);
 			expect(after).not.toBe(before);
 		});
+
+		it("a fast clock's newer version, sent again after a restore, isn't taken for a retry of the older one", async () => {
+			const user = await registerUser();
+			const t = Date.now();
+			const now = vi.spyOn(Date, "now");
+			const edit = (time, level) =>
+				entryChange(day(0), TARGET, stampAt(time, 0, "aaaaaaaaaaaaaaaa"), {
+					level: entryLevel(level),
+				});
+			try {
+				// The clock is an hour fast. The backup has the first edit, and the memory of its stamp
+				now.mockReturnValue(t);
+				await epochOf(user);
+				await pushOnly(user, [edit(t + 3_600_000, 1)]);
+				const backup = await raw("entries").findOne({});
+				expect(backup.clamped).toBeDefined();
+				// The second edit, ten minutes later, as every device then holds it: with the server's stamp
+				const later = t + 600_000;
+				now.mockReturnValue(later);
+				await pushOnly(user, [edit(later + 3_600_000, 2)]);
+				const { hlc } = await raw("entries").findOne({});
+				const newest = { ...edit(later, 2), hlc };
+
+				await raw("entries").replaceOne({ _id: backup._id }, backup);
+				await raw("syncEpochs").drop();
+				await epochOf(user); // tells the device
+				const res = await post(user, { cursor: 0, changes: [newest] });
+				expect(res.body.accepted).toEqual([refOf(newest)]);
+				expect(await raw("entries").findOne({})).toMatchObject({ hlc, data: newest.data });
+			} finally {
+				now.mockRestore();
+			}
+		});
 	});
 
 	// ADR 0020: a pull reads the counter. A cursor beyond it (another account's, or from before a restore) would

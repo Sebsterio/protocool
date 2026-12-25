@@ -21,8 +21,10 @@
 #    so that it sends all its data again and fetches everything (#338). Without this step, devices miss changes, and what
 #    they sent after the backup stays lost.
 # 6. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
-# What was written since the backup comes back from the devices that still hold it, at their next sync. So a restore
-# can't undo a change that a device still has. Accounts deleted since then come back too: delete them again.
+# Synced records that were written since the backup come back from the devices that still hold them, at their next sync. So
+# a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies,
+# password changes, and the changes of a device that has never got an epoch. Accounts deleted since then come back: delete
+# them again.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then

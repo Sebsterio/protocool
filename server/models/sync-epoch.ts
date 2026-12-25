@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 
+import ArchivedTargetRecord from "./archived-target-record.ts";
+import EntryRecord from "./entry-record.ts";
+import ProtocolRecord from "./protocol-record.ts";
+import SettingsRecord from "./settings-record.ts";
+
 // One document for the whole database: the name of its data since the last restore (ADR 0020, #338). Whoever restores a
 // backup deletes it (scripts/restore-test.sh), and the next sync makes a new one, which tells every device.
 const schema = new mongoose.Schema(
@@ -20,6 +25,11 @@ const ID = "current";
 export async function currentEpoch(): Promise<string> {
 	const found = await SyncEpoch.findById(ID).lean();
 	if (found) return found.value;
+	// The restored memory of clamped stamps (sync/replay.ts) is older than what the devices send again, and would take a
+	// newer version for a retry (#338). Before the epoch exists: a device sends again only once it has the epoch. The records'
+	// `size` still counts the memory until their next change.
+	for (const Record of [ArchivedTargetRecord, EntryRecord, ProtocolRecord, SettingsRecord])
+		await Record.updateMany({ clamped: { $exists: true } }, { $unset: { clamped: 1 } });
 	// Two requests at once make one: $setOnInsert keeps the first, and the loser of the insert reads it
 	const made = await SyncEpoch.findOneAndUpdate(
 		{ _id: ID },
