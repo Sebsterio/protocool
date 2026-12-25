@@ -1,4 +1,5 @@
 // The protocol editor (route "/protocols/:protocolId/edit", main container: containers/protocol-menu).
+import { queryClient } from "@/api/query-client.ts";
 import { setMeta } from "@/data/meta.ts";
 import { hideTargetIn, showTargetIn, updateProtocol } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
@@ -279,6 +280,7 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(received.protocol).toMatchObject({ name: "My protocol", description: "Pull and push" });
 		expect(received.allowRepublish).toBe(true);
 		expect(received.id).toBeUndefined();
+		expect(received.protocolId).toBe("p1");
 		expect(received.protocol.targets.map((f) => f.id)).toEqual(["standard-arms", "standard-back"]);
 	});
 
@@ -401,6 +403,159 @@ describe("Protocol editor, publishing (#121)", () => {
 		expect(sent).toBe(false);
 		// This tab has no user any more
 		await waitFor(() => expect(screen.queryByRole("button", { name: /^Publish/ })).toBeNull());
+	});
+});
+
+describe("Protocol editor, updating and unpublishing (P-36)", () => {
+	const COPY = {
+		id: "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+		protocolId: "p1",
+		name: "My protocol",
+		author: "Ann",
+		publishedAt: "2024-05-01T12:00:00.000Z",
+		targets: [],
+		allowRepublish: false,
+	};
+	/** A library that holds these copies of the user's. `fail` answers the changes instead. */
+	const useLibrary = (published = [COPY], max = 5) => {
+		const library = { published, received: [], removed: [], fail: undefined };
+		server.use(
+			http.get("*/api/library/mine", () =>
+				HttpResponse.json({ published: library.published, max })
+			),
+			http.post("*/api/library", async ({ request }) => {
+				const body = await request.json();
+				library.received.push(body);
+				if (library.fail) return library.fail();
+				const old = library.published.find(({ protocolId }) => protocolId === body.protocolId);
+				const copy = {
+					...COPY,
+					...old,
+					id: crypto.randomUUID(),
+					allowRepublish: body.allowRepublish,
+				};
+				if (old) copy.updatedAt = "2024-06-02T12:00:00.000Z";
+				library.published = [copy, ...library.published.filter((other) => other !== old)];
+				return HttpResponse.json({ id: copy.id }, { status: 201 });
+			}),
+			http.delete("*/api/library/:id", ({ params, request }) => {
+				library.removed.push([params.id, request.headers.get(ACCOUNT_HEADER)]);
+				if (library.fail) return library.fail();
+				library.published = library.published.filter(({ id }) => id !== params.id);
+				return new HttpResponse(null, { status: 204 });
+			})
+		);
+		return library;
+	};
+	const button = (name) => screen.findByRole("button", { name });
+	const ask = async (name) => {
+		await userEvent.click(await button(name));
+		return within(await screen.findByRole("alertdialog"));
+	};
+
+	it("a published protocol offers Update, which starts with what the copy allows and sends the protocol's id", async () => {
+		const library = useLibrary();
+		await renderEditor();
+		expect(await screen.findByText("In the library since Wed May 01 2024")).toBeVisible();
+		const question = await ask("Update");
+		expect(screen.getByRole("alertdialog")).toHaveAccessibleName(
+			"Update My protocol in the library?"
+		);
+		expect(question.getByRole("checkbox")).not.toBeChecked();
+		expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(/if you tick the box/);
+		await userEvent.click(question.getByRole("button", { name: "Update" }));
+
+		expect(await button("Published")).toHaveFocus();
+		expect(
+			await screen.findByText("In the library since Wed May 01 2024, updated Sun Jun 02 2024")
+		).toBeVisible();
+		expect(library.received).toEqual([
+			expect.objectContaining({ protocolId: "p1", allowRepublish: false }),
+		]);
+	});
+
+	it("after a publication it offers Update as soon as the protocol changes", async () => {
+		useLibrary([]);
+		await renderEditor();
+		await userEvent.click((await ask("Publish")).getByRole("button", { name: "Publish" }));
+		await button("Published");
+		await button("Unpublish");
+		await act(() => updateProtocol("p1", { description: "New" }));
+		expect(await button("Update")).toBeEnabled();
+	});
+
+	it("Unpublish asks first, then takes the copy out of the library and offers Publish again", async () => {
+		const library = useLibrary();
+		await renderEditor();
+		const question = await ask("Unpublish");
+		await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+		expect(library.removed).toEqual([]);
+
+		await userEvent.click((await ask("Unpublish")).getByRole("button", { name: "Unpublish" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(library.removed).toEqual([[COPY.id, "u1"]]);
+		expect(screen.queryByText(/In the library since/)).toBeNull();
+		const again = await ask("Publish");
+		expect(again.getByRole("checkbox")).toBeChecked(); // a new publication (P-32)
+		expect(await getProtocol("p1")).toBeDefined();
+	});
+
+	it("right after a publication, Unpublish offers Publish again too", async () => {
+		useLibrary([]);
+		await renderEditor();
+		await userEvent.click((await ask("Publish")).getByRole("button", { name: "Publish" }));
+		await userEvent.click((await ask("Unpublish")).getByRole("button", { name: "Unpublish" }));
+		expect(await button("Publish")).toBeEnabled();
+	});
+
+	it("when the copy was updated elsewhere meanwhile, says so and asks about the one that is there now", async () => {
+		const library = useLibrary();
+		await renderEditor();
+		const question = await ask("Unpublish");
+		const NEW_ID = crypto.randomUUID();
+		library.published = [{ ...COPY, id: NEW_ID }];
+		library.fail = () =>
+			HttpResponse.json(
+				{ error: { code: "not_found", message: "It was changed" } },
+				{ status: 404 }
+			);
+		await userEvent.click(question.getByRole("button", { name: "Unpublish" }));
+		expect(await screen.findByText("It was changed")).toBeInTheDocument();
+		library.fail = undefined;
+		await flushIo();
+		await userEvent.click(question.getByRole("button", { name: "Unpublish" }));
+		await waitFor(() => expect(library.removed.at(-1)[0]).toBe(NEW_ID));
+	});
+
+	it("a protocol that can't be updated can still be unpublished", async () => {
+		useLibrary();
+		await renderEditor();
+		await button("Update");
+		await act(async () => {
+			await hideTargetIn("p1", arms.id);
+			await hideTargetIn("p1", back.id);
+		});
+		expect(await screen.findByText(/You can't update the published protocol/)).toBeVisible();
+		expect(await button("Update")).toBeDisabled();
+		expect(await button("Unpublish")).toBeEnabled();
+	});
+
+	it("with as many published as there can be, Publish is disabled with the reason, but Update isn't", async () => {
+		const library = useLibrary([{ ...COPY, protocolId: "other" }], 1);
+		await renderEditor();
+		expect(await screen.findByText(/you have as many in the library as you can/)).toBeVisible();
+		expect(await button("Publish")).toBeDisabled();
+		library.published = [COPY];
+		await act(() => queryClient.invalidateQueries());
+		expect(await button("Update")).toBeEnabled();
+	});
+
+	it("when the user's copies can't be loaded, Publish is offered without an alert", async () => {
+		server.use(http.get("*/api/library/mine", () => HttpResponse.error()));
+		await renderEditor();
+		await flushIo();
+		expect(await button("Publish")).toBeEnabled();
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
 

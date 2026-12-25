@@ -46,6 +46,18 @@
 		gap: $spacing-s;
 	}
 
+	&__published {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: $spacing-xs;
+
+		.button {
+			flex: none;
+		}
+	}
+
 	&__save {
 		display: grid;
 		grid-template-columns: 1fr 1fr;

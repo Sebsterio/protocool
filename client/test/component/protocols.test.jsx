@@ -10,7 +10,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { flushIo } from "../unit/support/async.ts";
 
 import { getPath, renderApp } from "./render.jsx";
-import { startGuest, target, withProtocol } from "./seed.js";
+import { startAccount, startGuest, target, user, withProtocol } from "./seed.js";
 import { server } from "./server.js";
 
 // What the API returns for a library protocol
@@ -409,5 +409,60 @@ describe("Protocols page, public list", () => {
 		await screen.findByRole("button", { name: "Try again" });
 		await userEvent.click(screen.getByRole("button", { name: "Activate" }));
 		await waitFor(async () => expect((await listSavedProtocols())[0].id).toBe(saved.id));
+	});
+});
+
+describe("Protocols page, the user's own published protocols (P-36)", () => {
+	const own = (id, name) => ({
+		...summaryOf(libraryProtocol(id, name, "Ann")),
+		allowRepublish: true,
+	});
+	const OTHER_ID = "6c1d2e3f-4a5b-4c6d-9e7f-8091a2b3c4d5";
+	const useLibrary = (max = 5) => {
+		const library = { published: [own(LIB_ID, "Strength"), own(OTHER_ID, "Running")] };
+		server.use(
+			http.get("*/api/library/summaries", () =>
+				HttpResponse.json(library.published.map(({ allowRepublish: _, ...summary }) => summary))
+			),
+			http.get("*/api/library/mine", () =>
+				HttpResponse.json({ published: library.published, max })
+			),
+			http.delete("*/api/library/:id", ({ params }) => {
+				library.published = library.published.filter(({ id }) => id !== params.id);
+				return new HttpResponse(null, { status: 204 });
+			})
+		);
+		return library;
+	};
+
+	it("lists them on request, and Unpublish takes one out of both lists", async () => {
+		await startAccount();
+		useLibrary();
+		await renderApp("/protocols/public", { user });
+		await screen.findByRole("group", { name: "Strength" });
+		const toggle = await screen.findByRole("button", { name: "Published by you (2 of 5)" });
+		expect(screen.queryByRole("button", { name: "Unpublish" })).toBeNull();
+		await userEvent.click(toggle);
+		const card = within(screen.getByRole("group", { name: "Strength, published by you" }));
+		await userEvent.click(card.getByRole("button", { name: "Unpublish" }));
+		const ask = within(await screen.findByRole("alertdialog", { name: "Unpublish Strength?" }));
+		await userEvent.click(ask.getByRole("button", { name: "Unpublish" }));
+
+		await screen.findByRole("button", { name: "Published by you (1 of 5)" });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await waitFor(() => expect(screen.queryByRole("group", { name: "Strength" })).toBeNull());
+		expect(screen.getByRole("group", { name: "Running" })).toBeVisible();
+	});
+
+	it("shows no number to reach for an account without a limit, and nothing to a guest", async () => {
+		await startAccount();
+		useLibrary(null);
+		const { unmount } = await renderApp("/protocols/public", { user });
+		expect(await screen.findByRole("button", { name: "Published by you (2)" })).toBeVisible();
+		unmount();
+		await startGuest();
+		await renderApp("/protocols/public");
+		await screen.findByRole("group", { name: "Strength" });
+		expect(screen.queryByRole("button", { name: /Published by you/ })).toBeNull();
 	});
 });

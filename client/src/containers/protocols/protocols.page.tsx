@@ -5,7 +5,7 @@ import { Button, Heading, Page, PageTitle, Stack } from "@/components";
 import NotFound from "@/containers/not-found";
 import { PRIVATE_PROTOCOLS_PATH, PUBLIC_PROTOCOLS_PATH, protocolEditPath } from "@/routes/paths";
 
-import { ProtocolsListFetched, ProtocolsListSaved } from "./components";
+import { ProtocolsListFetched, ProtocolsListSaved, ProtocolsOwn } from "./components";
 
 import "./protocols.scss";
 
@@ -44,7 +44,10 @@ const ProtocolsPage = ({ clearError }: { clearError: () => void }) => {
 				{list === "private" ? (
 					<ProtocolsListSaved editProtocol={editProtocol} />
 				) : (
-					<ProtocolsListFetched />
+					<>
+						<ProtocolsOwn />
+						<ProtocolsListFetched />
+					</>
 				)}
 			</Stack>
 		</Page>

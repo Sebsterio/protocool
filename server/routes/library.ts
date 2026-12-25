@@ -235,7 +235,11 @@ export function register(route: Route, logger: Logger): void {
 			await lockOwner(authorId, session);
 			const { deletedCount } = await PublicProtocol.deleteOne({ id, authorId }, { session });
 			if (!deletedCount)
-				throw new HttpError(404, "not_found", "This protocol isn't in the library any more.");
+				throw new HttpError(
+					404,
+					"not_found",
+					"This protocol was changed or removed meanwhile, so nothing was unpublished. Look at it again first."
+				);
 		});
 		forgetFirstPages();
 	});

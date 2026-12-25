@@ -47,7 +47,7 @@ const ProtocolPreview = ({
 	activate,
 	closeModal,
 }: ProtocolPreviewProps) => {
-	const { name, author, publishedAt } = summary;
+	const { name, author, publishedAt, updatedAt } = summary;
 	const [hasFailed, setFailed] = useState(false);
 	if (!protocol && !isLoading && !hasFailed) setFailed(true);
 	// "Try again" goes once it has worked, and the focus with it
@@ -87,6 +87,7 @@ const ProtocolPreview = ({
 				<Stack>
 					<Text size="small" secondary>
 						By {author}, published {new Date(publishedAt).toDateString()}
+						{updatedAt && `, updated ${new Date(updatedAt).toDateString()}`}
 					</Text>
 					{protocol ? (
 						<>
