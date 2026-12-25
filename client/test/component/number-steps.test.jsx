@@ -146,6 +146,58 @@ describe("The step buttons for numbers", () => {
 		expect(press()).toBe(true);
 	});
 
+	describe("with the on-screen keyboard", () => {
+		/** What the keyboard leaves of a page that is 800 px high. */
+		const show = (height, scale = 1) => {
+			vi.spyOn(globalThis.document.documentElement, "clientHeight", "get").mockReturnValue(800);
+			const view = Object.assign(new EventTarget(), { height, scale, offsetTop: 0 });
+			vi.stubGlobal("visualViewport", view);
+		};
+		afterEach(() => vi.unstubAllGlobals());
+
+		it("M-31, #474: while it is open, one tap moves on to another box, by the browser's own focus", async () => {
+			const { user, dialog, box } = await openLines();
+			await tap(user, box(0, "reps"));
+			await tap(user, box(0, "reps"));
+			show(450);
+			fireEvent.pointerDown(box(1, "kg"), { pointerType: "touch" });
+			expect(fireEvent.mouseDown(box(1, "kg"))).toBe(true); // not prevented
+			await tap(user, box(1, "kg"));
+			expect(box(1, "kg")).toHaveFocus();
+			await waitFor(() => expect(rows()).toHaveLength(1));
+			expect(step("+1 kg")).toBeVisible();
+			// Also from the notes, and by a label, which must not take the focus from them before its click
+			const notes = within(dialog).getByRole("textbox", { name: "Notes" });
+			await tap(user, notes);
+			const label = screen.getAllByText("sets", { selector: "label" })[0];
+			fireEvent.pointerDown(label, { pointerType: "touch" });
+			expect(fireEvent.mouseDown(label)).toBe(false);
+			expect(notes).toHaveFocus();
+			await tap(user, label);
+			expect(box(0, "sets")).toHaveFocus();
+			fireEvent.pointerDown(label, { pointerType: "touch" });
+			expect(fireEvent.mouseDown(label)).toBe(false); // nor from its own box
+		});
+
+		it.each([
+			["closed with Android's Back", 800, 1],
+			["closed, with the page zoomed in", 400, 2],
+			["closed, with the browser's bar in sight", 740, 1],
+		])(
+			"M-31, #474: when it is %s, the first tap only shows the buttons",
+			async (_name, height, scale) => {
+				const { user, box } = await openLines();
+				await tap(user, box(0, "reps"));
+				await tap(user, box(0, "reps"));
+				show(height, scale);
+				await tap(user, box(0, "sets"));
+				expect(step("+1 sets")).toBeVisible();
+				expect(box(0, "sets")).not.toHaveFocus();
+				expect(box(0, "reps")).not.toHaveFocus();
+			}
+		);
+	});
+
 	it("M-31: after the first tap a physical keyboard types in the box, and leaving takes the row away", async () => {
 		const { user, box } = await openLines([LINE]);
 		await tap(user, box(0, "reps"));
