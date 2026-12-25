@@ -156,6 +156,7 @@ describe("Error boundary", () => {
 		));
 		expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
 		expect(screen.getByRole("link", { name: "Go to the tracker" })).toHaveAttribute("href", "/");
+		expect(globalThis.document.title).toBe("Something went wrong · Protocool"); // A-28
 
 		explode.current = false;
 		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
