@@ -1,11 +1,14 @@
 // The app's startup work (containers/app): a failed local write is reported, not dropped (ADR 0034 section 5).
 import { db } from "@/data/db.ts";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import AppContainer from "@/containers/app";
 
 import { renderAt } from "./render.jsx";
+import { startAccount, user } from "./seed.js";
+import { server } from "./server.js";
 import { failWrites } from "./writes.js";
 
 describe("App startup", () => {
@@ -33,5 +36,20 @@ describe("App startup", () => {
 		).toBeVisible();
 		expect(screen.getByText(/^The reason: .*storage is broken$/)).toBeVisible();
 		expect(screen.getByRole("link", { name: "Try again" })).toBeVisible();
+	});
+
+	it("#423: a sync that is refused although the user is still signed in starts again, but not at once a second time", async () => {
+		await startAccount();
+		let syncs = 0;
+		server.use(
+			http.post("*/api/sync", () => {
+				syncs += 1;
+				return new HttpResponse(null, { status: 401 });
+			})
+		);
+		await renderAt(AppContainer, { url: "/", path: "*", user });
+		await waitFor(() => expect(syncs).toBe(2));
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(syncs).toBe(2);
 	});
 });

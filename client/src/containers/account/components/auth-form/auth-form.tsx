@@ -3,7 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 
 import { Button, Fieldset, Heading, Input, Stack, Text } from "@/components";
 
-export type AuthFormMode = "login" | "register" | "update" | "connect" | "remove";
+export type AuthFormMode = "login" | "register" | "password" | "remove";
 
 export interface AuthFormData {
 	name: string;
@@ -21,8 +21,7 @@ export interface AuthFormProps {
 	isPending: boolean;
 	login: Submit;
 	register: Submit;
-	update: Submit;
-	connect: Submit;
+	password: Submit;
 	remove: Submit;
 }
 
@@ -32,8 +31,7 @@ const AuthForm = ({
 	isPending,
 	login,
 	register,
-	update,
-	connect,
+	password: changePassword,
 	remove,
 }: AuthFormProps) => {
 	const [name, setName] = useState("");
@@ -42,7 +40,7 @@ const AuthForm = ({
 	const [newPassword, setNewPassword] = useState("");
 
 	const data = { name, email, password, newPassword };
-	const submit = { login, register, update, connect, remove: undefined }[mode];
+	const submit = { login, register, password: changePassword, remove: undefined }[mode];
 	const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		submit?.(data);
@@ -50,23 +48,12 @@ const AuthForm = ({
 
 	// ---------------------- Render ----------------------
 
-	const nameInput = (label: string) => (
-		<Input
-			type="text"
-			name="name"
-			autoComplete="name"
-			label={label}
-			value={name}
-			handler={setName}
-		/>
-	);
-
-	const emailInput = (label: string, autoComplete = "email") => (
+	const emailInput = (
 		<Input
 			type="email"
 			name="email"
-			autoComplete={autoComplete}
-			label={label}
+			autoComplete="email"
+			label="Email"
 			value={email}
 			handler={setEmail}
 		/>
@@ -101,40 +88,32 @@ const AuthForm = ({
 	const formFields: Record<AuthFormMode, ReactNode> = {
 		login: (
 			<>
-				{emailInput("Email")}
+				{emailInput}
 				{passwordInput("Password")}
 				{submitButton("Login")}
 			</>
 		),
 		register: (
 			<>
-				{nameInput("Name")}
-				{emailInput("Email")}
+				<Input
+					type="text"
+					name="name"
+					autoComplete="name"
+					label="Name"
+					value={name}
+					handler={setName}
+				/>
+				{emailInput}
 				{passwordInput("Password")}
 				{submitButton("Register")}
 			</>
 		),
-		update: (
+		password: (
 			<>
-				<Heading small text="Feature currently unavailable" />
+				<Text>This logs you out on all other devices.</Text>
 				{passwordInput("Old password")}
-				{nameInput("New name")}
-				{emailInput("New email")}
 				{newPasswordInput}
-				{submitButton("Done")}
-			</>
-		),
-		connect: (
-			<>
-				{/* My PTs: (component consiting of blocks - 1 for each connected PT) */}
-				<Heading small text="Feature currently unavailable" />
-				<Text>
-					By connecting with a PT, you authrize him/her to view and modify your protocol and
-					exercise log.
-				</Text>
-				{emailInput("PT email", "off") /* somebody else's */}
-				{passwordInput("Your password")}
-				{submitButton("Connect")}
+				{submitButton("Change password")}
 			</>
 		),
 		remove: (

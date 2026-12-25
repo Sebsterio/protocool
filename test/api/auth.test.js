@@ -327,13 +327,13 @@ describe("request bodies on Better Auth's paths (JSON only, at most 100 kb)", ()
 describe("only the paths the app uses reach Better Auth", () => {
 	const rateLimitRows = () => collection("rateLimit").countDocuments();
 
-	it("GET /api/auth/ok, POST update-user and change-password, and a long unknown path get our JSON 404; no rate-limit row is written", async () => {
+	it("GET /api/auth/ok, POST update-user and change-email, and a long unknown path get our JSON 404; no rate-limit row is written", async () => {
 		const user = await registerUser();
 		const before = await rateLimitRows();
 		const requests = [
 			api().get("/api/auth/ok"),
 			authed("post", "/api/auth/update-user", user.token).send({ name: "Changed" }),
-			authed("post", "/api/auth/change-password", user.token).send({
+			authed("post", "/api/auth/change-email", user.token).send({
 				currentPassword: user.password,
 				newPassword: "another-pw-1",
 			}),

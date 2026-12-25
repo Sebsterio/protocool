@@ -14,8 +14,8 @@ interface AuthFormContainerProps extends Pick<AuthFormProps, "mode" | "goBack"> 
 }
 
 const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
-	const { signIn, signUp, deleteAccount } = useAuth();
-	const { clearAlert } = useAlert();
+	const { signIn, signUp, changePassword, deleteAccount } = useAuth();
+	const { clearAlert, showAlert } = useAlert();
 	const { isPending, commit } = useCommit();
 
 	const act = (action: (data: AuthFormData) => Promise<unknown>) => (data: AuthFormData) =>
@@ -31,8 +31,10 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 			isPending={isPending}
 			login={act(signIn)}
 			register={act(signUp)}
-			update={() => {}}
-			connect={() => {}}
+			password={act(async (data) => {
+				await changePassword(data);
+				showAlert("Your password is changed, and you're logged out on all other devices.");
+			})}
 			remove={act(({ password }) => deleteAccount(password))}
 		/>
 	);

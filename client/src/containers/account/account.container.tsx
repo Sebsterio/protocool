@@ -1,4 +1,4 @@
-import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
+import { useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
@@ -11,7 +11,7 @@ import { install, installStore } from "@/utils/install";
 import AccountPage from "./account.page";
 
 const AccountPageContainer = () => {
-	const { user, signOut, continueAsGuest, leaveGuest, clearDevice } = useAuth();
+	const { user, signOut, signOutElsewhere, continueAsGuest, leaveGuest, clearDevice } = useAuth();
 	const mode = useMode();
 	const owner = useOwner();
 	const { showAlert, clearAlert } = useAlert();
@@ -50,14 +50,17 @@ const AccountPageContainer = () => {
 		});
 
 	// Syncs, asks before dropping unsent changes, ends the session, clears the device. A failure stays signed in.
-	const logout = async () => {
-		clearAlert();
-		try {
+	const logout = () =>
+		void commit(async () => {
+			clearAlert();
 			await signOut();
-		} catch (error) {
-			showAlert(errorMessage(error));
-		}
-	};
+		});
+	const logoutElsewhere = () =>
+		void commit(async () => {
+			clearAlert();
+			await signOutElsewhere();
+			showAlert("You're logged out on all other devices. They keep their copy of your data.");
+		});
 
 	return (
 		<>
@@ -67,7 +70,9 @@ const AccountPageContainer = () => {
 				hasOwner={!!owner}
 				canClearDevice={canClearDevice}
 				canInstall={canInstall}
+				isPending={isPending}
 				logout={logout}
+				logoutElsewhere={logoutElsewhere}
 				skipAuth={skipAuth}
 				leaveGuest={ask("leave")}
 				clearDevice={ask("clear")}
