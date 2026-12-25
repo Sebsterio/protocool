@@ -265,9 +265,12 @@ describe("Where a log in leads (A-30)", () => {
 		await renderApp("/account");
 		await userEvent.click(await screen.findByRole("button", { name: "Leave guest mode" }));
 		await userEvent.click(await screen.findByRole("button", { name: "Delete data and leave" }));
-		// The UI starts over for the emptied device, and a click on the old button does nothing
+		await screen.findByRole("button", { name: "Continue as guest" });
+		// The UI starts over for the emptied device, and a click on the old button does nothing. After a click that works,
+		// the button can be gone before the mode is stored
 		await waitFor(async () => {
-			await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+			const button = screen.queryByRole("button", { name: "Continue as guest" });
+			if (button) await userEvent.click(button);
 			expect(await getMode()).toBe("guest");
 		});
 		await expectTracker();
