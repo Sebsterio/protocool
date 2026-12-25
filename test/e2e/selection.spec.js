@@ -27,11 +27,11 @@ for (const cellHeight of [1, 3]) {
 		for (const target of ["cardio", "chest", "calves"]) {
 			await tracker.selectToday(target);
 			const { pill, header, date, icon } = await tracker.selectedSizes();
-			expect(pill.width).toBeCloseTo(width * 1.25, 0);
-			expect(Math.abs(pill.height - (height * 4) / 3)).toBeLessThan(1);
+			expect(pill.width).toBeCloseTo(width * 1.12, 0);
+			expect(Math.abs(pill.height - height * 1.15)).toBeLessThan(1);
 			// The rows have a line under them
-			expect(Math.abs(header.height - (height * 4) / 3)).toBeLessThan(2);
-			expect(date.width).toBeCloseTo(width * 1.25, 0);
+			expect(Math.abs(header.height - height * (cellHeight === 1 ? 4 / 3 : 1.15))).toBeLessThan(2);
+			expect(date.width).toBeCloseTo(width * 1.12, 0);
 			expect(icon.width).toBeGreaterThan(await tracker.iconWidth("back"));
 			await tracker.expectHeaderFits();
 			await tracker.expectSelectedInView();
@@ -41,7 +41,7 @@ for (const cellHeight of [1, 3]) {
 	});
 }
 
-test("T-16: in Vivid at cell height 1, three lines fit in the selected pill without it growing", async ({
+test("T-16: in Vivid at cell height 1, the selected pill grows as far as three lines need", async ({
 	page,
 }) => {
 	const tracker = new TrackerPage(page);

@@ -20,9 +20,10 @@ it("T-23: Vivid's columns are 102 px, and 146 px on a wide screen, and Classic's
 	expect(trackerSizes(100, 1, "classic", true).cellWidth).toBe(90);
 });
 
-it("T-16: at height 1 the selected cell has room for three lines in Vivid and one in Classic, at any scale", () => {
+it("T-16: at height 1 the selected cell has room for two lines in Vivid and one in Classic, at any scale, and for more on a screen that lets it grow", () => {
 	for (let percent = 70; percent <= 150; percent += 10) {
-		expect(selectedLines(trackerSizes(percent, 1, "vivid"), 0)).toBe(3);
+		expect(selectedLines(trackerSizes(percent, 1, "vivid"), 0)).toBe(2);
+		expect(selectedLines(trackerSizes(percent, 1, "vivid"), 640)).toBeGreaterThanOrEqual(3);
 		expect(selectedLines(trackerSizes(percent, 1), 0)).toBe(1);
 	}
 });

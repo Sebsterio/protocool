@@ -17,9 +17,11 @@ const PILL_PADDING = 18;
 /** From this width on, a screen is wide; $screen-s in the stylesheets. */
 const WIDE_SCREEN = 700;
 /** The selected cell's pill and its date get this much wider (T-16, T-17), */
-const SELECTED_WIDTH = 1.25;
+const SELECTED_WIDTH = 1.12;
 /** and the pill and its row's header this much higher. */
-const SELECTED_HEIGHT = 4 / 3;
+const SELECTED_HEIGHT = 1.15;
+/** A row of one line is so low that its header needs more, for the name and a larger icon (T-17). */
+const SELECTED_LOW_HEADER_HEIGHT = 4 / 3;
 /** A selected row header from this height on has room for a name of two lines under its icon (T-17). */
 const TWO_LINE_NAME = 70;
 /** The selected pill grows further for its lines, up to this part of the screen each way (T-16). */
@@ -53,6 +55,9 @@ export const trackerSizes = (
 	};
 };
 
+const selectedHeaderHeight = ({ lines }: TrackerSizes) =>
+	lines === 1 ? SELECTED_LOW_HEADER_HEIGHT : SELECTED_HEIGHT;
+
 export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${string}`, string> => ({
 	"--tracker-scale": String(sizes.scale),
 	"--cell-width": `${sizes.cellWidth}px`,
@@ -60,11 +65,12 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	"--line-height": `${sizes.lineHeight}px`,
 	"--selected-width": String(SELECTED_WIDTH),
 	"--selected-height": String(SELECTED_HEIGHT),
+	"--selected-header-height": String(selectedHeaderHeight(sizes)),
 	"--selected-max-width": `max(${SELECTED_WIDTH * sizes.cellWidth}px, ${SELECTED_MAX_SCREEN * 100}vw)`,
 	// The lines of a name in the wide sidebar (T-4): a row of one line's height has room for two
 	"--name-lines": String(sizes.lines === 1 ? 2 : 3),
 	"--selected-name-lines": String(
-		SELECTED_HEIGHT * sizes.cellHeight < TWO_LINE_NAME * sizes.scale ? 1 : 2
+		selectedHeaderHeight(sizes) * sizes.cellHeight < TWO_LINE_NAME * sizes.scale ? 1 : 2
 	),
 });
 
