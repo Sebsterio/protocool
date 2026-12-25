@@ -49,12 +49,12 @@ const isCoveredElsewhere = (node, selectedCell) =>
 
 // Scans the page as it is, then its contrast in every theme and mode (A-14). Returns the violated rule ids (sorted, one
 // entry per rule); an unmeasured contrast counts as a violation. A page's test asserts its exact list.
-async function violatedRules(page, label, selectedCell, trackerSkin = "vivid") {
+async function violatedRules(page, label, selectedCell) {
 	const appearance = new Appearance(page);
-	await appearance.changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
+	await appearance.changeFromAnotherTab(COMBINATIONS[0]);
 	const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 	for (const combination of COMBINATIONS) {
-		await appearance.changeFromAnotherTab({ ...combination, trackerSkin });
+		await appearance.changeFromAnotherTab(combination);
 		const id = `color-contrast (${combination.theme}, ${combination.colorMode})`;
 		const result = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
 		violations.push(...result.violations.map((v) => ({ ...v, id })));
@@ -63,7 +63,7 @@ async function violatedRules(page, label, selectedCell, trackerSkin = "vivid") {
 			if (nodes.length) violations.push({ ...v, id: `incomplete ${id}`, nodes });
 		}
 	}
-	await appearance.changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
+	await appearance.changeFromAnotherTab(COMBINATIONS[0]);
 	for (const v of violations) {
 		console.log(
 			`AXE ${label} | ${v.id} | ${v.impact} | ${v.nodes.length} nodes | ${v.nodes[0].target.join(" ")} | ${v.nodes[0].any[0]?.message ?? v.help}`
@@ -209,13 +209,11 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	await days.expectTail("arms", 2, "planned");
 	await days.expectLevel("core", 0, "done");
 	await days.expectLevel("arms", 1, "planned");
-	expect(await violatedRules(page, "tracker-entries-classic", undefined, "classic")).toEqual([]);
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
 
 	// The selected pill, its row's header and its date (T-16, T-17)
 	await days.press("core", 0);
 	const selected = "standard-core > .pill__details";
-	expect(await violatedRules(page, "tracker-selected-classic", selected, "classic")).toEqual([]);
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
 });
 
@@ -362,13 +360,11 @@ test("#423: in forced colours a done level, a tail, the selected cell and today 
 	await modal.addPlan();
 	await modal.close();
 
-	for (const trackerSkin of ["vivid", "classic"]) {
-		await new Appearance(page).changeFromAnotherTab({ ...COMBINATIONS[0], trackerSkin });
-		await days.press("core", 0);
-		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
-		await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 2], selected: ["core", 0] });
-		await days.press("core", 0);
-	}
+	await new Appearance(page).changeFromAnotherTab(COMBINATIONS[0]);
+	await days.press("core", 0);
+	await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
+	await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 2], selected: ["core", 0] });
+	await days.press("core", 0);
 });
 
 test("A-28, #423: a page opened from the navigation has its title read out, the first one doesn't", async ({

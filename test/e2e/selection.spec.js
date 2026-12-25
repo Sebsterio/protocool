@@ -14,28 +14,22 @@ const openAsGuest = async (page) => {
 	await new TrackerPage(page).expectVisible();
 };
 
-for (const [trackerSkin, cellHeight] of [
-	["classic", 1],
-	["classic", 3],
-	["vivid", 1],
-	["vivid", 3],
-]) {
-	test(`T-16, T-17: the selected pill, its row's header and its date grow, in ${trackerSkin} at cell height ${cellHeight}`, async ({
+for (const cellHeight of [1, 3]) {
+	test(`T-16, T-17: the selected pill, its row's header and its date grow, at cell height ${cellHeight}`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width: 690, height: 800 });
-		await new Appearance(page).saveBeforeLoad({ trackerSkin, cellHeight, trackerScale: 150 });
+		await new Appearance(page).saveBeforeLoad({ cellHeight, trackerScale: 150 });
 		await openAsGuest(page);
-		const isVivid = trackerSkin === "vivid";
-		const height = (cellHeight * 18 + (isVivid ? 36 : 18)) * 1.5;
-		const width = isVivid ? 153 : 135;
+		const height = (cellHeight * 18 + 36) * 1.5;
+		const width = 153;
 		for (const target of ["cardio", "chest", "calves"]) {
 			await tracker.selectToday(target);
 			const { pill, header, date, icon } = await tracker.selectedSizes();
 			expect(pill.width).toBeCloseTo(width * 1.25, 0);
 			expect(Math.abs(pill.height - (height * 4) / 3)).toBeLessThan(1);
-			// Vivid's rows have a line under them
+			// The rows have a line under them
 			expect(Math.abs(header.height - (height * 4) / 3)).toBeLessThan(2);
 			expect(date.width).toBeCloseTo(width * 1.25, 0);
 			expect(icon.width).toBeGreaterThan(await tracker.iconWidth("back"));
@@ -196,32 +190,29 @@ test("T-14, T-15: a touch selects, a second deselects, and a long touch opens th
 	await context.close();
 });
 
-for (const trackerSkin of ["classic", "vivid"]) {
-	test(`T-14: a cell deselected by touch looks like any other again, in ${trackerSkin}`, async ({
-		browser,
+test("T-14: a cell deselected by touch looks like any other again", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	const context = await browser.newContext({
 		baseURL,
-		watch,
-	}) => {
-		const context = await browser.newContext({
-			baseURL,
-			hasTouch: true,
-			isMobile: true,
-			viewport: { width: 390, height: 760 },
-		});
-		const page = await context.newPage();
-		watch(page);
-		const tracker = new TrackerPage(page);
-		const days = new TrackerDays(page);
-		await new Appearance(page).saveBeforeLoad({ trackerSkin });
-		await openAsGuest(page);
-		await days.cell("chest", 0).tap();
-		await tracker.expectSelected("chest");
-		await days.cell("chest", 0).tap();
-		await tracker.expectNoneSelected();
-		expect(await days.look("chest", 0)).toEqual(await days.look("back", 0));
-		await context.close();
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 760 },
 	});
-}
+	const page = await context.newPage();
+	watch(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	await openAsGuest(page);
+	await days.cell("chest", 0).tap();
+	await tracker.expectSelected("chest");
+	await days.cell("chest", 0).tap();
+	await tracker.expectNoneSelected();
+	expect(await days.look("chest", 0)).toEqual(await days.look("back", 0));
+	await context.close();
+});
 
 test("T-23, D-1, D-8: in Vivid every empty cell that can be picked shows a tile, with its tail on it", async ({
 	page,

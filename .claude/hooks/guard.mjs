@@ -9,7 +9,8 @@
 //   - squash, with --match-head-commit <sha> equal to the PR's head, and no --admin or --auto;
 //   - the PR goes into main (or master), is open and not a draft, and its `ci-pass` check succeeded;
 //   - no changed file is one the user merges (userMerges: .claude/**, .github/**, .codex/**, .agents/**, any CLAUDE.md
-//     or AGENTS.md, docs/spec/**, docs/decisions/**, and the agent and secret-scan config).
+//     or AGENTS.md, docs/spec/**, docs/decisions/**, scripts/setup-gcp.sh, scripts/restore-test.sh, and the agent and
+//     secret-scan config).
 //   When the PR can't be read, the merge is blocked.
 // - Releases to production are the user's to start and approve (ADR 0010): `gh workflow run` works for preview.yml only,
 //   and `gh run rerun` not for a run of the Release workflow, or one that can't be looked up. An approval is a gh api
@@ -222,6 +223,8 @@ const USER_FILES = new Set([
 	".gitleaksignore",
 	".gitleaks.toml",
 ]);
+// The user runs these with full rights on Google Cloud
+const USER_SCRIPTS = new Set(["scripts/setup-gcp.sh", "scripts/restore-test.sh"]);
 function userMerges(p) {
 	const parts = String(p)
 		.replace(/\\/g, "/")
@@ -236,6 +239,7 @@ function userMerges(p) {
 		parts.includes(".codex") ||
 		parts.includes(".agents") ||
 		USER_FILES.has(parts.at(-1)) ||
+		USER_SCRIPTS.has(path) ||
 		path.startsWith("docs/spec/") ||
 		path.startsWith("docs/decisions/") ||
 		isEnvFile(p)

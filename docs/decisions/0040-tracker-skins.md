@@ -1,7 +1,7 @@
 # 0040. Two skins for the tracker's grid
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Accepted, amended 2026-12-25 (see the amendment)
 - Builds on: [0036](0036-theming-tokens-and-first-paint.md) (design tokens, themes and modes)
 
 ## Context
@@ -38,3 +38,12 @@ T-23](../spec/tracker.md).
 - A change to a cell's markup or states has to be looked at in both skins.
 - The screenshot baselines, local on Windows, show the default skin: Vivid, since #390. Classic has none.
 - Two skins are a cost to end, not to keep: choosing one before the v1 release is proposed on #362.
+
+## Amendment (2026-12-25): Classic is on its way out
+The user will retire Classic soon. Until then it shows that the design system supports more than one skin, while other
+changes go on and before a new skin comes.
+- No test is only about how Classic looks. The end-to-end tests and the accessibility scans use Vivid. What stays: the
+  setting and the switch between the skins, the unit tests of the sizes, and the contrast of the tokens. Some tests of
+  behaviour still use Classic for its narrower columns or lower rows.
+- Classic's done pills get a thin border, and its planned tails a dashed line, because the fills alone were too close to an
+  empty cell's (A-14).

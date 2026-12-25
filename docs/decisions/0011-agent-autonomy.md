@@ -1,7 +1,7 @@
 # 0011. Agent autonomy and the low-risk merge policy
 
 - Date: 2026-12-02
-- Status: Accepted, amended 2026-12-11, 2026-12-13, 2026-12-22 and 2026-12-24 (see the amendments)
+- Status: Accepted, amended 2026-12-11, 2026-12-13, 2026-12-22, 2026-12-24 and 2026-12-25 (see the amendments)
 
 ## Context
 The user wants to learn long-running agent work while keeping control of risky changes. Agents act through the user's
@@ -56,3 +56,7 @@ approves one.
 The guard hook now blocks starting a release, rerunning one and approving one. It doesn't see the browser, so the rule is
 in `CLAUDE.md` too. The real gate is the `production` environment on GitHub: it needs the user's approval, only `main` can
 use it, and administrators can't bypass it.
+
+## Amendment (2026-12-25): the two Google Cloud scripts
+The user also merges any PR that touches `scripts/setup-gcp.sh` or `scripts/restore-test.sh`. The user runs both in Cloud
+Shell with full rights on both projects, so a person has to have seen each change. The guard checks these paths too.

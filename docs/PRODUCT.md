@@ -56,6 +56,8 @@ Out of scope for v1:
   - Secrets live only in environment variables or a secret manager.
 - **Privacy:** collect minimal personal data (email and name). Publish a privacy policy before launch, and expect EU
   users (GDPR basics).
+- **Browsers:** from 2023 or later; on an iPhone, iOS 16.4 (user, 2026-12-25). iOS 15 may follow in V2
+  ([#446](https://github.com/Sebsterio/protocool/issues/446)).
 - **Accessibility:** target WCAG 2.2 AA; the app must be usable by keyboard and with a screen reader.
 - **Performance:** fast first load on mobile, and the app works offline after the first visit.
 - **Cost:** free tiers only until usage justifies more. Every paid option needs the user's approval.

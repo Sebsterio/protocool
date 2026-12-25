@@ -90,6 +90,7 @@ test("merge: allows a green squash into main that touches no file the user merge
 		["client/src/main.tsx", "server/app.ts", "package.json"],
 		["docs/STATUS.md", "test/api/auth.test.ts", "README.md"],
 		["docs/specs.md", "docs/spec.md", "client/src/docs/spec/x.ts", "server/claude.mdx"],
+		["scripts/vitest.mjs", "client/scripts/setup-gcp.sh"],
 	]) {
 		assert.equal(run(merge("--delete-branch"), fixture({ files })), 0, files.join(", "));
 	}
@@ -101,7 +102,7 @@ test("merge: allows a green squash into main that touches no file the user merge
 	assert.equal(run(bash("gh pr merge 7 --disable-auto"), fixture()), 0, "--disable-auto alone");
 });
 
-test("merge: blocks PRs touching .claude, .github, CLAUDE.md, AGENTS.md, the spec, the ADRs or config", () => {
+test("merge: blocks PRs touching .claude, .github, CLAUDE.md, AGENTS.md, the spec, the ADRs, the Google Cloud scripts or config", () => {
 	for (const file of [
 		".claude/settings.json",
 		".claude/hooks/guard.mjs",
@@ -114,6 +115,9 @@ test("merge: blocks PRs touching .claude, .github, CLAUDE.md, AGENTS.md, the spe
 		".agents/skills/x/SKILL.md",
 		"docs/spec/general.md",
 		"docs/decisions/0011-agent-autonomy.md",
+		"scripts/setup-gcp.sh",
+		"scripts/restore-test.sh",
+		"./Scripts/setup-gcp.sh",
 		".mcp.json",
 		".gitleaksignore",
 		".env",

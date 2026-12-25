@@ -16,7 +16,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0008](0008-evolve-in-place-typescript.md) | Evolve in place, TypeScript first | Accepted (principle) |
 | [0009](0009-hosting-cloud-run.md) | Hosting: a container on Cloud Run | Accepted (confirmed 2026-12-24) |
 | [0010](0010-cicd-previews-no-staging.md) | CI/CD: PR checks, previews, releases on approval, no staging | Accepted (amended 2026-12-22, 2026-12-24, 2026-12-25) |
-| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11, 2026-12-13, 2026-12-22, 2026-12-24) |
+| [0011](0011-agent-autonomy.md) | Agent autonomy and the low-risk merge policy | Accepted (amended 2026-12-11, 2026-12-13, 2026-12-22, 2026-12-24, 2026-12-25) |
 | [0012](0012-repo-housekeeping-and-secrets.md) | Repo housekeeping; rotate secrets, no history rewrite | Accepted |
 | [0013](0013-start-fresh-data.md) | Start fresh: no data migration | Accepted |
 | [0014](0014-local-dev-database.md) | Local dev database | Accepted |
@@ -45,4 +45,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0037](0037-rename-to-protocool.md) | The app is named Protocool; workspace packages use the neutral `@app` scope | Accepted |
 | [0038](0038-account-limits.md) | Limits on what one account can store, publish and request | Accepted (numbers provisional; amended 2026-12-25) |
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |
-| [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted |
+| [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted (amended 2026-12-25) |
