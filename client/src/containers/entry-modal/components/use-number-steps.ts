@@ -123,16 +123,19 @@ export function useNumberSteps() {
 				isRefocusing.current = true;
 				// The browser opens the keyboard only during a tap, as an element gets the focus. Safari on iOS ignores the
 				// focus, and the new mode with it, when the element is the one that had the focus last. So a new one takes over
-				flushSync(() => {
-					setActive({ id, hasKeyboard: true });
-					setOpenings((last) => ({ ...last, [id]: (last[id] ?? 0) + 1 }));
-				});
-				const box = [...currentTarget.querySelectorAll("input")].find(
-					(el) => el.dataset[MARK] === id
-				);
-				box?.focus();
-				box?.setSelectionRange(selectionStart, selectionEnd);
-				isRefocusing.current = false;
+				try {
+					flushSync(() => {
+						setActive({ id, hasKeyboard: true });
+						setOpenings((last) => ({ ...last, [id]: (last[id] ?? 0) + 1 }));
+					});
+					const box = [...currentTarget.querySelectorAll("input")].find(
+						(el) => el.dataset[MARK] === id
+					);
+					box?.focus();
+					box?.setSelectionRange(selectionStart, selectionEnd);
+				} finally {
+					isRefocusing.current = false;
+				}
 			},
 		},
 	};
