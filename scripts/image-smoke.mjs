@@ -70,7 +70,9 @@ try {
 	execFileSync(process.execPath, ["scripts/smoke.mjs"], {
 		env: { ...process.env, BASE_URL, APP_URL },
 		stdio: "inherit",
-		timeout: 120_000, // A request that hangs (#356) would take 300 seconds to fail
+		// A request that hangs (#356) would take 300 seconds to fail. MongoDB ends a transaction after 60, and then
+		// `printOperations` couldn't show it any more.
+		timeout: 45_000,
 	});
 
 	// Previews rely on it to stay out of each other's data

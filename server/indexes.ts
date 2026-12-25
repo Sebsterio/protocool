@@ -1,5 +1,5 @@
-// Waits for the database's collections and indexes (#356). On a new database, Mongoose and Better Auth create theirs in
-// the background, and the first sign-up runs a transaction on the same collections. Once, in CI, it never got an answer.
+// Waits for the collections and indexes of a new database (#356). Mongoose and Better Auth create theirs in the
+// background, and the first sign-up runs a transaction on the same collections. Once, in CI, it never got an answer.
 // The cause isn't known, but no request has to come that early: /api/health answers 503 until this is done, and Cloud Run
 // sends no traffic before that.
 import mongoose from "mongoose";
@@ -7,47 +7,67 @@ import type { Logger } from "pino";
 
 import type { Auth } from "./auth.ts";
 
-/** Better Auth's collections with indexes that its requests use. */
-const AUTH_COLLECTIONS = ["user", "session", "account", "rateLimit"];
-/** Better Auth starts its indexes and reports nothing, so this looks for them. Without the rights to create them it works
- * all the same, so this gives up after a while. */
+/** Better Auth's indexes that its requests use, by collection. */
+const AUTH_INDEXES: Record<string, string[]> = {
+	user: ["user_email_uidx"],
+	session: ["session_token_uidx", "session_userId_idx"],
+	account: ["account_userId_idx"],
+	rateLimit: ["rateLimit_key_uidx"],
+};
 const LOOK_AGAIN_MS = 50;
-const GIVE_UP_MS = 10_000;
+/** The app works without an index, so the server starts after this time all the same. */
+const GIVE_UP_MS = 5000;
 
-const hasIndexes = async (name: string): Promise<boolean> => {
-	const indexes = await mongoose.connection.collection(name).indexes();
-	return indexes.length > 1; // more than the one on _id
+const missingIn = async (collection: string): Promise<string[]> => {
+	const expected = AUTH_INDEXES[collection]!;
+	try {
+		const found = await mongoose.connection.collection(collection).indexes();
+		return expected.filter((name) => !found.some((index) => index.name === name));
+	} catch {
+		return expected; // the collection doesn't exist yet
+	}
 };
 
-async function authIndexes(getAuth: () => Auth): Promise<void> {
+/** Better Auth logs an index that it can't create, but doesn't say when it is done. So this looks for them. An index that
+ * is still being built counts as there: that takes long only in a collection full of data, not in a new database. */
+async function authIndexes(getAuth: () => Auth, signal: AbortSignal): Promise<void> {
 	await getAuth().$context; // building it starts them
-	const end = performance.now() + GIVE_UP_MS;
-	for (;;) {
-		// A collection that doesn't exist yet is an error
-		const found = await Promise.all(
-			AUTH_COLLECTIONS.map((name) => hasIndexes(name).catch(() => false))
-		);
-		if (found.every(Boolean)) return;
-		if (performance.now() > end) throw new Error("Better Auth's indexes are missing");
+	while (!signal.aborted) {
+		const missing = await Promise.all(Object.keys(AUTH_INDEXES).map(missingIn));
+		if (missing.flat().length === 0) return;
 		await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS));
 	}
 }
 
 /**
- * Returns a function that resolves once every index is there. Call it with a connection. It never rejects: the app works
- * without an index, so a failure is logged and doesn't keep the server from starting.
+ * Returns a function that resolves once the indexes are there. Call it with a connection. It never rejects: a failure, or
+ * indexes that aren't there in time, are logged, and don't keep the server from starting.
  */
-export function createIndexCheck(getAuth: () => Auth, logger: Logger): () => Promise<void> {
+export function createIndexCheck(
+	getAuth: () => Auth,
+	logger: Logger,
+	giveUpMs = GIVE_UP_MS
+): () => Promise<void> {
 	let done: Promise<void> | undefined;
 	const wait = async () => {
-		const results = await Promise.allSettled([
+		const giveUp = new AbortController();
+		let timer: NodeJS.Timeout | undefined;
+		const tooLate = new Promise<void>((resolve) => {
+			timer = setTimeout(() => {
+				logger.error("The database's indexes aren't there yet; starting without them");
+				giveUp.abort();
+				resolve();
+			}, giveUpMs);
+		});
+		const failed = (err: unknown) =>
+			logger.error({ err }, "Creating the database's indexes failed");
+		const all = Promise.all([
 			// The same promise that Mongoose started when it connected
-			...Object.values(mongoose.models).map((model) => model.init()),
-			authIndexes(getAuth),
+			...Object.values(mongoose.models).map((model) => model.init().catch(failed)),
+			authIndexes(getAuth, giveUp.signal).catch(failed),
 		]);
-		for (const result of results)
-			if (result.status === "rejected")
-				logger.error({ err: result.reason }, "Creating the database's indexes failed");
+		await Promise.race([all, tooLate]);
+		clearTimeout(timer);
 	};
 	return () => (done ??= wait());
 }
