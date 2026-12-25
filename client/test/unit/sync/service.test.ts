@@ -260,6 +260,30 @@ describe("#303: while the page is hidden", () => {
 		expect(fake.requests).toHaveLength(settled);
 	});
 
+	it("unsent changes are sent as soon as the device is online again", async () => {
+		await startIdle();
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, "network error");
+		turn("hidden");
+		await until(() => getSyncStatus() === "error");
+		await flushIo();
+
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		window.dispatchEvent(new Event("online"));
+		await until(() => fake.pushes().length === 2 && getSyncStatus() === "idle");
+	});
+
+	it("a stopped service no longer listens to the page", () => {
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		fake.nothingNewAfter(0);
+		harness.start()();
+		const added = add.mock.calls.filter(([type]) => type === "visibilitychange");
+		expect(added).toHaveLength(1);
+		expect(remove.mock.calls).toEqual(added);
+	});
+
 	it("a change that the server refused doesn't count as unsent", async () => {
 		await startIdle({ debounceMs: 60 * 60_000 });
 		await saveProtocol(ID_A, protocolData("A"));

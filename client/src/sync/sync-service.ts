@@ -2,8 +2,9 @@
 // data through `data/` (ADR 0034).
 //
 // One sync = push the outbox in batches, then pull until `more` is false. Triggers: start, the `online` event, a
-// debounce after a local write, the return to the page, and an interval. While the page is hidden, only unsent
-// changes start one: at once when it is hidden, and again at every interval (#303). It never runs in guest mode, and only
+// debounce after a local write, the return to the page, and an interval. While the page is hidden, the
+// interval and the `online` event start one only with unsent changes, which are also sent at once when it is hidden
+// (#303). It never runs in guest mode, and only
 // for the account whose data the device holds (`meta.accountId` must equal the session's user id: signed in is not
 // enough, a different user's session must never push or pull into another account's data). It never runs twice at once: a
 // request made during a sync queues exactly one more run.

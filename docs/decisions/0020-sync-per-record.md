@@ -1,7 +1,7 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-24 (see Amendment). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
+- Status: Accepted, amended 2026-12-24 and 2026-12-25 (see the amendments). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
   of the log entry, the program and the published copy.
 
 ## Context
@@ -183,7 +183,7 @@ sent after the hold, or at the next start.
 From [#303](https://github.com/Sebsterio/protocool/issues/303) (user). A tab that nobody looks at
 went on checking every minute: about 43,000 requests a month (calculated, not measured).
 - **While the page is hidden,** the interval and the `online` event start a sync only when there are unsent changes. So
-  these are still tried again every minute.
+  these are still tried again every minute. (The rule for `online` is Claude's provisional choice.)
 - **When it is hidden,** unsent changes are sent at once, and so is what is saved after that, because the browser may stop
   the page before the debounce ends.
 - **When it is visible again,** a sync runs at once.
