@@ -28,7 +28,7 @@ jobs:
       # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release's checksums.txt
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install gitleaks
@@ -53,7 +53,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       playwright: ${{ steps.versions.outputs.playwright }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # A pull request checks out a merge commit: its first parent is the base branch, so HEAD^1..HEAD is the PR.
           fetch-depth: 2
@@ -88,11 +88,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # For the bundle size: HEAD^1 is the base branch, as in the changes job
           fetch-depth: 2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -127,8 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -143,7 +143,7 @@ jobs:
           echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
           echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
       - name: Cache the MongoDB binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
@@ -167,9 +167,9 @@ jobs:
       # Chromium needs more shared memory than Docker's 64 MB default.
       options: --ipc=host
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The image bundles its own Node LTS; setup-node puts ours (.nvmrc) first on PATH.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -187,7 +187,7 @@ jobs:
           echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
           echo "node $(node --version), HOME=$HOME, user $(id -un), os ${ID}${VERSION_ID}"
       - name: Cache the MongoDB binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-container-${{ steps.versions.outputs.os }}-${{ runner.arch }}-mms${{ steps.versions.outputs.mms }}-${{ steps.versions.outputs.mongodb }}
@@ -208,7 +208,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
@@ -225,8 +225,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -240,7 +240,7 @@ jobs:
           echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
           echo "MONGOMS_DOWNLOAD_DIR=$HOME/.cache/mongodb-binaries" >> "$GITHUB_ENV"
       - name: Cache the MongoDB binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/mongodb-binaries
           key: mongodb-${{ steps.mongo.outputs.image }}-${{ runner.arch }}-mms${{ steps.mongo.outputs.mms }}-${{ steps.mongo.outputs.version }}
@@ -262,7 +262,7 @@ jobs:
         run: |
           set -o pipefail
           docker save protocool | gzip > "$RUNNER_TEMP/image.tar.gz"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
           name: image
@@ -278,8 +278,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -297,8 +297,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -315,7 +315,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - name: No new skipped, focused or to-do tests
@@ -351,8 +351,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - name: Guard hook tests
@@ -377,8 +377,8 @@ jobs:
       checks: read # to see a failed deploy
       pull-requests: read # to read the URL
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -413,7 +413,7 @@ jobs:
         run: npm run test:lighthouse
       - name: Upload the reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse
           path: .lighthouseci/
@@ -470,7 +470,7 @@ jobs:
     env:
       IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: image
           path: ${{ runner.temp }}
