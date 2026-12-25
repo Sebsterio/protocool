@@ -72,7 +72,11 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 		if (from && !e.currentTarget.contains(from)) cameFrom.current = from;
 	};
 	const leaveFocus = (e: FocusEvent<HTMLElement>) => {
-		if (e.currentTarget.contains(e.relatedTarget)) return;
+		// The active element stays in it when only the window lost the focus
+		const stays = [e.relatedTarget, document.activeElement].some((el) =>
+			e.currentTarget.contains(el)
+		);
+		if (stays) return;
 		setFocused(false);
 		if (e.relatedTarget) hadFocus.current = false;
 	};

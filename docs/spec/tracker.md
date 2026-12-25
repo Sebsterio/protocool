@@ -22,8 +22,8 @@
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
-  2026-12-14; *the names and the focus are derived*) When the selected cell's entry changes, for example by an action of
-  the quick bar, assistive technology hears what the cell holds now. *(derived from the WCAG 2.2 AA target)*
+  2026-12-14; *the names and the focus are derived*) When what the selected cell's name says it holds changes, for example
+  by an action of the quick bar, assistive technology hears it. *(derived from the WCAG 2.2 AA target)*
 - **T-12** Tab goes through each link of the navigation, then the Today button in the Vivid skin (T-23), the button in
   the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
   count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
