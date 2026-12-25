@@ -37,7 +37,7 @@ Set it to `true` to turn it on again: any other value counts as off. The server'
 them, so after someone has tried to publish or sign up.
 
 ## Take down a published protocol
-v1 has no unpublish (P-36). Find it by its name, look at what comes back, then delete that one by its id:
+Its author can unpublish it (P-36). To do it for them, find it by its name, look at what comes back, then delete that one by its id:
 ```js
 db.publicProtocols.find({ name: "<name>" }, { name: 1, author: 1, authorId: 1 })
 db.publicProtocols.deleteOne({ _id: ObjectId("<id>") })

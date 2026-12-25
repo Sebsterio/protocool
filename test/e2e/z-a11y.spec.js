@@ -335,7 +335,9 @@ test("Protocol editor, public list and preview modal", async ({ page }) => {
 	await protocols.expectOpen();
 	await protocols.openPublic();
 	await protocols.expectPublicRow(protocolName, "A11y");
+	await protocols.toggleOwn();
 	expect(await violatedRules(page, "protocols-public")).toEqual([]);
+	await protocols.toggleOwn();
 
 	await protocols.view(protocolName);
 	await protocols.preview().saveButton.waitFor();

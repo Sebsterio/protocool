@@ -15,7 +15,7 @@ The numbers are in `server/limits.ts`.
 | What | Limit per account | Answer beyond it |
 |---|---|---|
 | Synced data | 20 MB | 400 that names the changes that don't fit |
-| Published copies | 10 in 24 hours, 50 in total | 429, 403 |
+| Published protocols (user, 2026-12-25) | 5 at the same time; 10 publications and updates in 24 hours | 403, 429 |
 | Size of a published copy (user, 2026-12-25; in `shared/src/sync.ts`, because the client checks it too) | 40,000 characters of JSON | 400 |
 | Requests to our endpoints that need a session | 300 per minute | 429 |
 
@@ -37,11 +37,11 @@ The numbers are in `server/limits.ts`.
   over with it. What an account can store doesn't depend on it.
 
 ## Consequences
-- 50 copies is a limit for good, because v1 has no unpublish ([P-31](../spec/protocols.md)).
+- An account that reaches 5 has to unpublish one first ([P-36](../spec/protocols.md)). One that had more keeps them.
 - The sync panel says that changes were refused, not that the storage is full.
 - A person with several accounts can use more: sign-up is limited only per IP address.
-- The library shows the 20 newest copies, so one account can still fill it within two days. That belongs to the hardened
-  public library on the roadmap. *(2026-12-24: it now loads 20 at a time (P-9), so this is about its first page.)*
+- The library showed the 20 newest copies, so one account could fill it within two days. That belongs to the hardened
+  public library on the roadmap. *(2026-12-24: it now loads 20 at a time (P-9). 2026-12-25: with 5 per account, one account can't fill its first page either.)*
 
 ## Addendum: reading without an account (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
 Provisional numbers, in `server/limits.ts`.
@@ -69,3 +69,15 @@ Claude's proposals for the tiers, provisional:
   document. No request can set it. An account without one, or with an unknown one, has the standard limits.
 - "Unlimited" means no limit on storage and publishing. The 512 MB of the free database are still shared by everyone.
 - When a limit drops, an account keeps what it has and can't add more.
+
+## Addendum: updating and unpublishing (2026-12-25, [#481](https://github.com/Sebsterio/protocool/issues/481))
+Decided by the user: 5 published at the same time instead of 50 in total, together with update and unpublish in v1.
+- **Publications and updates share one daily limit,** in the user's `publishCounters` document: the times of the last 24
+  hours. Counting the copies, as before, would give a publication back with each unpublish, and updates have no copy of
+  their own. Account deletion deletes it.
+- **An update keeps the protocol's place in the list** (`publishedAt`), so nobody updates to be seen.
+- **The app sends the private protocol's id** (`protocolId`), which tells the server what to update. Nobody else gets to see it. A
+  publication that is tried again after a lost answer finds its copy, so it makes no second one and isn't counted. Two
+  copies of one protocol can't be made at the same time: both requests wait for `lockOwner`.
+- **An app that hasn't updated yet** sends no `protocolId`, so each of its publications is a new copy, within the same limits.
+- **Unpublishing works at every limit, and while publishing is switched off** ([0041](0041-emergency-switches.md)).

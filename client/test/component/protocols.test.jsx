@@ -435,6 +435,23 @@ describe("Protocols page, the user's own published protocols (P-36)", () => {
 		return library;
 	};
 
+	it("P-36: the preview says when a protocol was updated", async () => {
+		await startGuest();
+		const library = useLibrary();
+		library.published[0].updatedAt = "2024-06-02T12:00:00.000Z";
+		server.use(
+			http.get(`*/api/library/${LIB_ID}`, () =>
+				HttpResponse.json(libraryProtocol(LIB_ID, "Strength", "Ann"))
+			)
+		);
+		await renderApp("/protocols/public");
+		const card = within(await screen.findByRole("group", { name: "Strength" }));
+		await userEvent.click(card.getByRole("button", { name: "View" }));
+		expect(
+			await screen.findByText(/^By Ann, published .* 2024, updated Sun Jun 02 2024$/)
+		).toBeVisible();
+	});
+
 	it("lists them on request, and Unpublish takes one out of both lists", async () => {
 		await startAccount();
 		useLibrary();
