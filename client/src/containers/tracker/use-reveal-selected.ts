@@ -7,8 +7,8 @@ import { DOUBLE_PRESS_MS } from "./tracker.utils";
 
 /**
  * Scrolls the selected pill into view as it is selected, and as it grows for new lines (T-16). Not when it is drawn again
- * because the user scrolls back to it, nor when it grows out of sight or for the lines of an
- * entry that has only now loaded: that would take the grid away from them.
+ * because the user scrolls back to it, nor when it grows out of sight, nor for the lines of an
+ * entry that loads later than the wait below (provisional, #374): that would take the grid away from them.
  */
 export const useRevealSelected = (
 	pill: RefObject<HTMLButtonElement | null>,
