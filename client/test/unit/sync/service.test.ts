@@ -3,7 +3,8 @@
 //   - It never runs in guest mode (meta.mode "guest") or while userId() is null. userId is asked at every
 //     trigger, so a later sign-in needs no restart.
 //   - Triggers: on start, on the window's `online` event, `debounceMs` after the last write (the data layer's
-//     `setAfterWrite` callback, called after every write), and every `intervalMs`. stop() removes all of them.
+//     `setAfterWrite` callback, called after every write), and every `intervalMs`. stop() removes all of them. While the
+//     page is hidden, only unsent changes start a sync; the return starts one (#303).
 //   - A request made while a sync runs queues exactly one more run, however many requests there were.
 //   - A network error or a 5xx answer ends the run with status "error" and keeps what is unsent; the next trigger
 //     tries again. A 401 calls onUnauthorized once and stops the AUTOMATIC triggers (they would only fail again); an
@@ -19,7 +20,7 @@ import { countPending, getCursor, setCursor, setMode } from "@/data/meta.ts";
 import { ensureStarter, setCurrentProtocol } from "@/data/protocols.ts";
 import { getSyncStatus, syncNow, useSyncStatus } from "@/sync/sync-service.ts";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushIo, until } from "../support/async.ts";
 import { ID_A, ID_B, TARGET_X, days, entryData, protocolData } from "../support/builders.ts";
@@ -175,6 +176,122 @@ describe("when it runs", () => {
 		expect(fake.requests).toHaveLength(afterWrite);
 		await vi.advanceTimersByTimeAsync(1); // 60 000 ms
 		await until(() => fake.requests.length > afterWrite);
+	});
+});
+
+describe("#303: while the page is hidden", () => {
+	let visibility: DocumentVisibilityState = "visible";
+	beforeEach(() => {
+		visibility = "visible";
+		vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+	});
+	afterEach(() => vi.restoreAllMocks());
+	const turn = (next: DocumentVisibilityState) => {
+		visibility = next;
+		document.dispatchEvent(new Event("visibilitychange"));
+	};
+	/** Started, and synced once, with nothing to send. */
+	const startIdle = async (options = {}) => {
+		vi.useFakeTimers({ toFake: FAKED });
+		fake.nothingNewAfter(0);
+		harness.start({ intervalMs: 60_000, debounceMs: 2000, ...options });
+		await until(() => fake.requests.length === 1 && getSyncStatus() === "idle");
+		await flushIo();
+	};
+
+	it("the regular check doesn't run, and the return runs one at once", async () => {
+		await startIdle();
+		turn("hidden");
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		window.dispatchEvent(new Event("online"));
+		await flushIo();
+		expect(fake.requests).toHaveLength(1);
+
+		turn("visible");
+		await until(() => fake.requests.length === 2 && getSyncStatus() === "idle");
+		await flushIo();
+		expect(fake.requests).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await until(() => fake.requests.length === 3); // the regular check goes on
+	});
+
+	it("unsent changes are sent when it is hidden, without the 2 seconds", async () => {
+		await startIdle();
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		turn("hidden");
+		await until(() => fake.pushes().length === 1 && getSyncStatus() === "idle");
+		expect(sent()).toEqual([`protocol:${ID_A}`]);
+		const settled = fake.requests.length;
+		await vi.advanceTimersByTimeAsync(10_000);
+		await flushIo();
+		expect(fake.requests).toHaveLength(settled); // the write's own sync has nothing left to do
+	});
+
+	it("a change saved then is sent at once too", async () => {
+		await startIdle();
+		turn("hidden");
+		await flushIo();
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		await vi.advanceTimersByTimeAsync(0);
+		await until(() => fake.pushes().length === 1);
+	});
+
+	it("unsent changes are tried again every minute, until they are sent", async () => {
+		await startIdle();
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, "network error");
+		turn("hidden");
+		await until(() => getSyncStatus() === "error");
+		await flushIo();
+		expect(fake.pushes()).toHaveLength(1);
+
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await until(() => fake.pushes().length === 2 && getSyncStatus() === "idle");
+		await flushIo();
+		const settled = fake.requests.length;
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		await flushIo();
+		expect(fake.requests).toHaveLength(settled);
+	});
+
+	it("unsent changes are sent as soon as the device is online again", async () => {
+		await startIdle();
+		await saveProtocol(ID_A, protocolData("A"));
+		fake.push(0, "network error");
+		turn("hidden");
+		await until(() => getSyncStatus() === "error");
+		await flushIo();
+
+		fake.push(0, storedFrom(1));
+		fake.nothingNewAfter(1);
+		window.dispatchEvent(new Event("online"));
+		await until(() => fake.pushes().length === 2 && getSyncStatus() === "idle");
+	});
+
+	it("a stopped service no longer listens to the page", () => {
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		fake.nothingNewAfter(0);
+		harness.start()();
+		const added = add.mock.calls.filter(([type]) => type === "visibilitychange");
+		expect(added).toHaveLength(1);
+		expect(remove.mock.calls).toEqual(added);
+	});
+
+	it("a change that the server refused doesn't count as unsent", async () => {
+		await startIdle({ debounceMs: 60 * 60_000 });
+		await saveProtocol(ID_A, protocolData("A"));
+		await db.outbox.toCollection().modify({ rejected: true });
+		turn("hidden");
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		await flushIo();
+		expect(fake.requests).toHaveLength(1);
 	});
 });
 

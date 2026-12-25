@@ -44,7 +44,8 @@ export const listLibrary = endpoint({
 				path: ["beforeId"],
 			}),
 	},
-	response: { status: 200, body: z.array(PublicProtocol) },
+	// So the library can be up to a minute out of date (ADR 0031)
+	response: { status: 200, body: z.array(PublicProtocol), maxAgeSeconds: 60 },
 });
 
 /**

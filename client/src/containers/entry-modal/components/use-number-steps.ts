@@ -110,9 +110,10 @@ export function useNumberSteps() {
 				if (!isKept) leave();
 			},
 			onClick: ({ target }: MouseEvent) => {
-				if (!isBox(target)) return;
 				const { isSecond, isTouch } = press.current ?? { isSecond: true, isTouch: true };
-				press.current = null;
+				// A label's own click comes before the one it makes on its box, which is of the same press
+				if (!(target instanceof Element && target.closest("label"))) press.current = null;
+				if (!isBox(target)) return;
 				if (!isSecond || !isTouch || active?.hasKeyboard) return;
 				// The browser looks at the mode only as the box gets the focus, and opens the keyboard only during a tap
 				flushSync(() => setActive({ id: target.dataset[MARK] ?? "", hasKeyboard: true }));

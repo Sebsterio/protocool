@@ -1,7 +1,7 @@
-import { call } from "@/api/call";
+import { listLibrary } from "@/api/library";
 import { errorMessage, useAlert } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import { LIBRARY_PAGE, endpoints } from "@app/shared";
+import { LIBRARY_PAGE } from "@app/shared";
 import type { PublicProtocol } from "@app/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -11,11 +11,9 @@ import ProtocolsListFetched from "./protocols-list-fetched";
 // The page after the ones shown so far. It asks for one more than the list shows, which tells whether any are left (P-9)
 const getPage = (shown: PublicProtocol[]) => {
 	const last = shown.at(-1);
-	return call(endpoints.listLibrary, {
-		query: {
-			limit: LIBRARY_PAGE + 1,
-			...(last && { before: last.publishedAt, beforeId: last.id }),
-		},
+	return listLibrary({
+		limit: LIBRARY_PAGE + 1,
+		...(last && { before: last.publishedAt, beforeId: last.id }),
 	});
 };
 const pageOf = (answer: PublicProtocol[]) => answer.slice(0, LIBRARY_PAGE);

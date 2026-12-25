@@ -107,6 +107,8 @@ export function createRoute(
 				return void res.status(response.status).end();
 			}
 			if (checkResponses) checkResponse(response.body, result, `${method} ${path}`);
+			if (response.maxAgeSeconds !== undefined)
+				res.set("Cache-Control", `public, max-age=${response.maxAgeSeconds}`);
 			res.status(response.status).json(result);
 		};
 

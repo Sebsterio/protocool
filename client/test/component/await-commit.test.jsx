@@ -293,7 +293,7 @@ describe("The Undo toast (M-17)", () => {
 		main.remove();
 	});
 
-	it("#220: over a dialog, the toast belongs to it and leaves it the focus when it expires", async () => {
+	it("#220: over a dialog, the toast belongs to it and leaves it the focus when it goes", async () => {
 		const { user, container } = await deleteOne();
 		const dialog = await openCell(user, container, NOW - 1, ROW.squats);
 		const owned = dialog.getAttribute("aria-owns").split(" ");
@@ -301,7 +301,7 @@ describe("The Undo toast (M-17)", () => {
 		// It didn't come from anywhere that could take it back
 		act(() => globalThis.document.activeElement.blur());
 		focusOn(button(toast(), "Dismiss"));
-		await wait(11_000);
+		await user.keyboard("{Enter}"); // it doesn't expire while the keyboard is in it (M-17)
 		expect(toast()).toBeNull();
 		expect(dialog).toHaveFocus();
 	});
@@ -317,11 +317,13 @@ describe("The Undo toast (M-17)", () => {
 	});
 
 	it("M-17: #212: after a failed restore the toast still closes by itself", async () => {
-		const { user } = await deleteOne();
+		const { container, user } = await deleteOne();
 		failWrites();
 		await user.click(button(toast(), "Undo"));
 		await screen.findByRole("alert");
 		await waitFor(() => expect(button(toast(), "Undo")).toBeEnabled());
+		await user.hover(cellButton(container, NOW, ROW.squats));
+		focusOn(cellButton(container, NOW, ROW.squats)); // jsdom takes a clicked button for one that the keyboard reached
 		await wait(11_000);
 		expect(toast()).toBeNull();
 	});

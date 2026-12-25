@@ -19,6 +19,7 @@ import { scrollDistance } from "@/utils/tracker-cell";
 import { hasPlans } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import type { QuickView } from "../../use-selection";
+import { cellContent } from "../pill/pill.utils";
 
 import { useKeyboardOffset } from "./use-keyboard-offset";
 
@@ -297,6 +298,13 @@ const QuickBar = ({
 			aria-label={`Quick actions: ${cellName}`}
 			tabIndex={-1} // a click between the buttons keeps the focus here
 		>
+			{/* What the cell holds now, after an action whose button keeps the focus (T-10). New for each cell, so that it says
+			    only changes: the cell itself is read when it is selected */}
+			{!isLoading && (
+				<p key={cellName} className="sr-only" aria-live="polite">
+					{cellContent(target, entry)}
+				</p>
+			)}
 			<Fieldset disabled={isPending}>
 				<div
 					className={`quick-bar__content ${view === "actions" || view === "more" ? "quick-bar__content--actions" : ""}`}

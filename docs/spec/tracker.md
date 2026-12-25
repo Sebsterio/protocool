@@ -22,7 +22,8 @@
   says its target, and for a cell its date and what it holds. After a dialog closes, focus returns to the cell or row
   header that opened it, or to the grid if that cell is no longer drawn. After the Entry modal closes, focus goes to
   its cell, also when the quick bar opened it, and when pick mode starts from the quick bar, to the source's cell. (user,
-  2026-12-14; *the names and the focus are derived*)
+  2026-12-14; *the names and the focus are derived*) When what the selected cell's name says it holds changes, for example
+  by an action of the quick bar, assistive technology hears it. *(derived from the WCAG 2.2 AA target)*
 - **T-12** Tab goes through each link of the navigation, then the Today button in the Vivid skin (T-23), the button in
   the corner cell, the row headers, the cells, the quick bar while it shows (Q-6) and the sync status. Enter and Space
   count as a press (T-14). The row headers are one Tab stop and so are the cells: inside them the arrow keys move, up
@@ -41,8 +42,9 @@
   - the server refused changes, and how many;
   - changes aren't sent yet because the last sync failed, and how many;
   - changes are being sent; the icon turns while they are;
-  - all changes are synced. The check for other devices' changes, every minute, doesn't show. When the last one failed,
-    only the panel says so.
+  - all changes are synced. The check for other devices' changes, every minute while the app is on the screen, doesn't
+    show. When the last one failed, only the panel says so. In a hidden app there is no such check: it sends unsent
+    changes at once, tries that again every minute, and syncs when it is on the screen again (user, 2026-12-25).
 
   While Sync now runs, it says that it is syncing instead, and the icon turns.
 
@@ -218,7 +220,10 @@ Details:
   for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop at the box's limits, and
   an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical keyboard types in the box at
   once, and with a mouse one click is enough to type. Each button's name says the number that it changes, for assistive
-  technology. The protocol editor's number boxes stay as they are.
+  technology. The protocol editor's number boxes stay as they are. When the row comes, the box stays where it is on the
+  screen, so that the second tap finds it, and a double tap on the box presses no button. The box can still move when
+  the row above it goes and the lines have no room to scroll, or when its line is at the bottom edge and the row has to
+  scroll into view. A click by assistive technology, without a finger or a mouse, opens the on-screen keyboard at once.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
   (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
@@ -279,7 +284,8 @@ Buttons:
 - **M-17** *(the modal's Delete button is retired: Clear in the quick bar does the same, Q-12)* (user, 2026-12-24)
   Deleting an entry never asks. A prominent toast then summarizes what was deleted (its lines, level and notes), with
   two buttons: **Undo**, which restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is
-  derived: 10 seconds, or until dismissed)* If something newer has replaced the deletion by then, such as an entry saved
+  derived: 10 seconds, or until dismissed; it stays while the mouse is over it or the keyboard focus is in it, and then
+  for another 10 seconds)* If something newer has replaced the deletion by then, such as an entry saved
   in that cell on another device, Undo writes nothing and the toast says so (user, 2026-12-12). A deletion removes the
   entry as it is at that moment, and the toast and Undo use that version. If the entry was already deleted elsewhere, it
   writes nothing and there is no toast. *(the last two sentences are derived)*
@@ -341,7 +347,8 @@ Buttons:
   nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
   ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
   destination is selected. When Undo then takes the write back while the destination is still selected, the destination
-  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*.
+  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*. When the
+  source's day is too far away to be drawn, no cell is selected. *(derived)*
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -390,8 +397,9 @@ A bar with quick actions for the selected cell.
   *(everything below is derived)* So every action that leaves a cell selected ends with the quick actions, and Close in
   the same place: also Clear in the second view, a level that was set, and OK or "×" in a new line or the note. After a
   Duplicate or Move, the bar returns for the destination. Close never scrolls out of sight when the row doesn't fit. A
-  double tap on OK, which is in the same place, doesn't also press Close. Close changes nothing in the entry, and works
-  on an empty cell too. The focus goes to the cell.
+  double tap on OK, which is in the same place, doesn't also press Close. A double tap on Close, Move or Duplicate
+  presses nothing that was under the bar. Close changes nothing in the entry, and works on an empty cell too. The focus
+  goes to the cell.
 
 ## Quick level mode *(retired)*
 Replaced by the quick bar (Q-8) and Cycle level (T-21) (user, 2026-12-24). It was a Tracker mode in

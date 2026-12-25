@@ -25,7 +25,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0017](0017-vite.md) | Vite replaces Create React App | Accepted |
 | [0018](0018-react-19.md) | React 19 | Accepted |
 | [0019](0019-test-stack.md) | Test stack | Accepted |
-| [0020](0020-sync-per-record.md) | Sync: our own per-record sync | Accepted (superseded in part by 0032; amended 2026-12-24) |
+| [0020](0020-sync-per-record.md) | Sync: our own per-record sync | Accepted (superseded in part by 0032; amended 2026-12-24, 2026-12-25) |
 | [0021](0021-database-mongodb.md) | Database: stay on MongoDB, with a structured data model | Accepted (superseded in part by 0032 and 0033) |
 | [0022](0022-state-dexie.md) | Client state: Dexie as the store, TanStack Query for server data | Accepted (superseded in part by 0032; amended 2026-12-24) |
 | [0023](0023-express-5-zod-contract.md) | Server: Express 5 with a shared Zod API contract | Accepted |
@@ -36,7 +36,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0028](0028-m4-integration-branch.md) | M4 runs unattended on an integration branch | Superseded by 0030, then retired |
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
 | [0030](0030-milestone-runs.md) | Autonomous milestone runs | Superseded by 0011 (amended) |
-| [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted |
+| [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted (amended 2026-12-25) |
 | [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033) |
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
 | [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13) |

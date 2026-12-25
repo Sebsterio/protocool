@@ -444,7 +444,7 @@ describe("A deletion and its Undo (M-17)", () => {
 	);
 
 	it("M-17, M-28: the toast that says so stays for another 10 seconds, also the one of an edit", async () => {
-		const { dialog, user } = await open();
+		const { container, dialog, user } = await open();
 		await user.type(notes(), "!");
 		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest); time still advances by itself
 		vi.useRealTimers();
@@ -456,6 +456,8 @@ describe("A deletion and its Undo (M-17)", () => {
 		await user.click(button(toast(), "Undo"));
 		await waitFor(() => expect(toast()).toHaveTextContent("Undo restored nothing"));
 		await expectStored({ ...SEED, notes: "theirs" });
+		await user.hover(cellButton(container, NOW, ROW.squats));
+		act(() => cellButton(container, NOW, ROW.squats).focus()); // jsdom takes a click for the keyboard
 		await wait(8000);
 		expect(toast()).toHaveTextContent("Undo restored nothing");
 		await wait(3000);
