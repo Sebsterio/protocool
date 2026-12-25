@@ -488,32 +488,44 @@ test("M-31: the entry's dialog and lines stay in place as the step buttons come 
 	expect((await next.boundingBox()).y).toBeCloseTo(before.y, 0);
 });
 
-test("T-16, #423: on a phone on its side, the selected cell stays clear of the bar as the bar gets higher", async ({
-	page,
-}) => {
-	const tracker = new TrackerPage(page);
-	await page.setViewportSize({ width: 844, height: 390 });
-	await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
-	await openAsGuest(page);
-	await tracker.selectToday("calves");
-	const room = async () => {
-		const { bar } = await tracker.bottomBoxes();
-		const pill = await tracker.selectedPill.boundingBox();
-		return bar.top - pill.y - pill.height;
-	};
-	await expect.poll(room).toBeGreaterThanOrEqual(0);
-	await page.waitForTimeout(700); // the bar takes presses
-	for (const [view, back] of [
-		["Level", "Back"],
-		["Note", "Discard changes to the note"],
-	]) {
-		await tracker.quickButton(view).click();
-		await expect(tracker.quickButton("Edit")).toHaveCount(0);
+test.describe("on a touch screen", () => {
+	test.use({ hasTouch: true });
+
+	test("T-16, #423: on a phone on its side, the selected cell stays clear of the bar as the bar gets higher", async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width: 844, height: 390 });
+		await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
+		await openAsGuest(page);
+		await tracker.selectToday("calves");
+		const room = async () => {
+			const { bar } = await tracker.bottomBoxes();
+			const pill = await tracker.selectedPill.boundingBox();
+			return bar.top - pill.y - pill.height;
+		};
 		await expect.poll(room).toBeGreaterThanOrEqual(0);
+		await page.waitForTimeout(700); // the bar takes presses
+		for (const [view, back] of [
+			["Level", "Back"],
+			["Note", "Discard changes to the note"],
+		]) {
+			await tracker.quickButton(view).click();
+			await expect(tracker.quickButton("Edit")).toHaveCount(0);
+			await expect.poll(room).toBeGreaterThanOrEqual(0);
+			await page.waitForTimeout(700);
+			await tracker.quickButton(back).click();
+			await page.waitForTimeout(700);
+		}
+
+		// It grows twice: for the line, and for a number's step buttons
+		await tracker.quickButton("Log/Plan").click();
 		await page.waitForTimeout(700);
-		await tracker.quickButton(back).click();
-		await page.waitForTimeout(700);
-	}
+		const { bar: before } = await tracker.bottomBoxes();
+		await tracker.quickInput("reps").tap();
+		await expect.poll(async () => (await tracker.bottomBoxes()).bar.top).toBeLessThan(before.top);
+		await expect.poll(room).toBeGreaterThanOrEqual(0);
+	});
 });
 
 test("#423: on a phone on its side the form scrolls inside the entry's dialog, and Done stays in sight", async ({
