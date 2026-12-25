@@ -54,6 +54,8 @@ The user asked for versioned releases, shown in the app ([A-31](../spec/general.
 - **The user picks the first two numbers,** in the root `package.json`. The last one counts the merges since that was
   changed (`scripts/version.sh`). It starts at 0.9.0, and the launch is 1.0.0.
 - **Going back** to an earlier release shows its old number again.
+- **Every release offers the update** ([A-17](../spec/general.md)), also one that changes only the server, because the
+  number is part of the client's files.
 - **A release tags its commit,** such as `v0.9.14`, in a job of its own, the only one that may write to the repository.
 - Not chosen: numbers set by hand, which need a pull request before each release, and dates, which say nothing about the
   size of a change and need a suffix when there are several merges a day.

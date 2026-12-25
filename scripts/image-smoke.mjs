@@ -87,11 +87,16 @@ try {
 	const script = /<script type="module"[^>]* src="([^"]+)"/.exec(page)?.[1];
 	assert(script, "The page has no script");
 	// A missing file would answer 200 with the page
-	const { status, headers } = await fetch(BASE_URL + script);
+	const response = await fetch(BASE_URL + script);
+	const { status, headers } = response;
 	assert.equal(status, 200);
 	assert.match(headers.get("content-type"), /javascript/);
-	// grep fails, and so does this, when no file has it
-	if (version) docker("exec", CONTAINER, "grep", "-rqF", version, "/app/client/dist/assets");
+	// Only in this file: a library's could have the same number
+	const code = await response.text();
+	assert(
+		!version || ['"', "'", "`"].some((quote) => code.includes(quote + version + quote)),
+		`The app doesn't have the version ${version}`
+	);
 
 	assert.notEqual(docker("exec", CONTAINER, "id", "-u"), "0", "The server runs as root");
 	const isLocal = ["-name", "*.env*", "-o", "-name", "*.local*", "-o", "-name", "*.log"];

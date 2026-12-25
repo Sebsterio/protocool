@@ -187,9 +187,10 @@ jobs:
           TAG: v${{ needs.check.outputs.version }}
         run: |
           # After going back to an earlier release, the tag is there already
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent 2>/dev/null; then
-            echo "$TAG exists"
+          if tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null); then
+            if [ "$tagged" = "$COMMIT" ]; then echo "$TAG exists"
+            else echo "::warning::$TAG is on another commit, $tagged. The release itself is live."; fi
           else
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" --silent ||
-              echo "::warning::$TAG wasn't created. The release itself is live."
+              echo "::warning::$TAG wasn't created. The release itself is live. By hand: git tag $TAG $COMMIT && git push origin $TAG"
           fi
