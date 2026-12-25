@@ -686,6 +686,19 @@ describe("Entry modal: level", () => {
 		expect(writes).toHaveLength(0);
 	});
 
+	it("M-15: Custom also brings the levels back when an emptied box was 0 before", async () => {
+		const calm = entryLevel({ levelId: "l-calm", intensity: 1, recovery: 0 });
+		const { container, user } = await setupTracker([[PAST, YOGA.id, { level: calm }]]);
+		const dialog = await openCell(user, container, PAST, ROW.yoga);
+		await user.click(button(dialog, "Custom"));
+		await user.clear(field(dialog, "Recovery"));
+		await user.click(button(dialog, "Custom"));
+		const custom = await within(dialog).findByRole("button", { name: "Custom (done)" });
+		expect(custom).toHaveAttribute("aria-expanded", "false");
+		await settleIo();
+		expect(button(dialog, "None")).toBeVisible();
+	});
+
 	it("M-15: the arrows beside a box change it by 1, up to its limits", async () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, PAST, ROW.squats);

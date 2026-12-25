@@ -522,6 +522,19 @@ describe("The quick bar", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
+	it("M-15, ADR 0034: a failed write shows the alert and keeps what was typed in Custom", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
+		await user.click(button("Level"));
+		await user.click(button("Custom"));
+		const intensity = within(bar()).getByRole("spinbutton", { name: "Intensity" });
+		await user.clear(intensity);
+		await user.type(intensity, "3");
+		vi.spyOn(db.entries, "put").mockRejectedValue(new Error("The disk is full"));
+		await user.click(button("Custom"));
+		expect(await screen.findByText("The disk is full")).toBeVisible();
+		expect(within(bar()).getByRole("spinbutton", { name: "Intensity" })).toHaveValue("3");
+	});
+
 	it("Q-7 to Q-9: the second tap of a double tap does nothing", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN] }]]);
 		const before = await entryRecords();

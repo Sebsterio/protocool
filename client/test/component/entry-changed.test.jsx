@@ -137,6 +137,15 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		expect(intensity()).toHaveValue("8");
 	});
 
+	it("M-24, M-15: a custom level from elsewhere doesn't open hidden inputs", async () => {
+		const custom = { intensity: 4, recovery: 3, done: true };
+		const { dialog, user } = await open({ ...SEED, level: custom });
+		await user.click(within(dialog).getByRole("button", { name: "Custom (done)" }));
+		await changeElsewhere({ level: { ...custom, done: false } });
+		const button = await within(dialog).findByRole("button", { name: "Custom (planned)" });
+		expect(button).toHaveAttribute("aria-expanded", "false");
+	});
+
 	it("M-24, M-28: another part's change shows beside an edit, never warns, and Undo leaves it", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere({ details: [THEIR_LINE], notes: "before, mine" });

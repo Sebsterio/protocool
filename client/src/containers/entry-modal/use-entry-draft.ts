@@ -63,7 +63,7 @@ interface EntryDraftOptions extends Commit {
 	cell: OpenedCell;
 	resume?: EntryResume;
 	closeModal: () => void;
-	/** What Custom's inputs would store now; only closing does (M-30). */
+	/** What Custom's inputs would store now, which closing does (M-30). */
 	typedLevel: RefObject<() => EntryLevel | undefined>;
 }
 

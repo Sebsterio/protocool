@@ -1,5 +1,3 @@
-import type { Ref } from "react";
-
 import "./level-button.scss";
 
 interface LevelButtonProps {
@@ -8,7 +6,6 @@ interface LevelButtonProps {
 	expanded?: boolean;
 	/** The choice of no level, which is neither planned nor done. */
 	isNone?: boolean;
-	ref?: Ref<HTMLButtonElement>;
 	/** Whether this is the entry's level, and its state: half-selected for planned, fully for done (M-11). */
 	state: "planned" | "done" | null;
 	onTap: () => void;
@@ -21,7 +18,6 @@ export const LevelButton = ({
 	state,
 	expanded,
 	isNone,
-	ref,
 	onTap,
 }: LevelButtonProps) => {
 	let classes = "level-button";
@@ -29,7 +25,6 @@ export const LevelButton = ({
 
 	return (
 		<button
-			ref={ref}
 			aria-expanded={expanded}
 			type="button"
 			className={classes}

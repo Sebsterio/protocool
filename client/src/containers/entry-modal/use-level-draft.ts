@@ -20,7 +20,11 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 	// The level has changed under the open row: the inputs follow, unless the user has typed in them (M-24)
 	if (!isSamePart("level", { level }, { level: shownLevel })) {
 		setShownLevel(level);
-		if (!differsFrom(shownLevel)) setCustom(customInputs(target, level));
+		if (!differsFrom(shownLevel)) {
+			// Hidden inputs stay hidden: the user can be about to tap a level
+			const next = customInputs(target, level);
+			setCustom({ ...next, open: custom.open && next.open });
+		}
 	}
 	const changed = differsFrom(level);
 	const customLevel = (): EntryLevel | undefined => {
@@ -34,13 +38,10 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 		custom,
 		setCustom,
 		customLevel,
-		/** Custom's button: shows the inputs, or hides them, after `save` when they hold another level (M-15). */
-		pressCustom: (save: (level: EntryLevel) => void) => {
-			const next = customLevel();
+		/** Custom's button shows or hides the inputs. `saved` is the level that they have just set (M-15). */
+		toggleCustom: (saved?: EntryLevel) =>
 			// Two emptied inputs go back to the stored level
-			setCustom({ ...customInputs(target, next ?? level), open: !custom.open });
-			if (next) save(next);
-		},
+			setCustom({ ...customInputs(target, saved ?? level), open: !custom.open }),
 		/** Another level was tapped, or this one marked done: what was typed in the inputs goes (M-23). */
 		followTap: (tapped: EntryLevel | null) => setCustom(customInputs(target, tapped)),
 	};
