@@ -29,6 +29,19 @@ describe("GET /api/health", () => {
 		expect(res.body).toEqual({ status: "ok" });
 	});
 
+	it("#423: a database that fails after it was ready is logged as an error", async () => {
+		const levels = [];
+		const logger = pino({}, { write: (line) => levels.push(JSON.parse(line).level) });
+		const app = createApp({ logger });
+		await firstAnswer(app);
+		vi.spyOn(mongoose.connection.db, "admin").mockImplementation(() => {
+			throw new Error("gone");
+		});
+		onTestFinished(() => vi.restoreAllMocks());
+		await request(app).get("/api/health").expect(503);
+		expect(levels.at(-1)).toBe(pino.levels.values.error);
+	});
+
 	describe("#356: the indexes", () => {
 		const indexNames = async () => {
 			const { db } = mongoose.connection;

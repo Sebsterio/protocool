@@ -98,6 +98,9 @@ export function createRoute(
 				typeof endpoint
 			>);
 
+			// It took too long, and the client has its 503 (limitTime)
+			if (res.headersSent) return;
+
 			if (response.body === null) {
 				if (checkResponses && result !== undefined) {
 					throw new Error(

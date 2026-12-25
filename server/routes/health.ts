@@ -25,9 +25,15 @@ async function databaseIsReady(indexesExist: () => Promise<void>): Promise<boole
 }
 
 export function register(route: Route, indexesExist: () => Promise<void>): void {
+	let wasReady = false;
 	route(endpoints.health, async () => {
-		if (!(await databaseIsReady(indexesExist)))
-			throw new HttpError(503, "unavailable", "Database unavailable");
+		if (!(await databaseIsReady(indexesExist))) {
+			const error = new HttpError(503, "unavailable", "Database unavailable");
+			// The platform asks from the start on, while the server still connects. When that fails, server.ts says so
+			error.isExpected = !wasReady;
+			throw error;
+		}
+		wasReady = true;
 		return { status: "ok" as const };
 	});
 }

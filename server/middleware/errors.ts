@@ -9,6 +9,8 @@ export class HttpError extends Error {
 	status: number;
 	code: ErrorCode;
 	fields?: string[];
+	/** For a 5xx that is part of the normal course: logged at info level, so that it raises no alert. */
+	isExpected = false;
 
 	constructor(status: number, code: ErrorCode, message: string, fields?: string[]) {
 		super(message);
@@ -80,12 +82,30 @@ export function notFound(_req: Request, _res: Response, next: NextFunction): voi
 	next(new HttpError(404, "not_found", "Not found"));
 }
 
+/**
+ * Answers 503 when a request has no answer after `ms`: the database may never give one. Not through next(): what the
+ * request's own handler does later goes there, and after a second error Express ends the connection.
+ */
+export function limitTime(ms: number) {
+	return (req: Request, res: Response, next: NextFunction): void => {
+		const timer = setTimeout(() => {
+			if (res.headersSent) return;
+			const message = "The server took too long to answer. Try again later.";
+			errorHandler(new HttpError(503, "unavailable", message), req, res, next);
+		}, ms);
+		res.once("close", () => clearTimeout(timer));
+		next();
+	};
+}
+
 // Express recognises an error handler by its four parameters.
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
 	const { status, code, message, fields } = describe(err);
 	// pino-http logs the response once it ends: a 5xx at error level with this error (and the request id), so the
 	// handler doesn't log it again.
 	if (status >= 500) Object.assign(res, { err });
+	// The request had its 503 already (limitTime), and its connection may be serving the next one by now
+	if (res.writableEnded) return;
 	if (res.headersSent) return void req.socket.destroy();
 	// The failed answer can already have its own caching header: a file in /assets that couldn't be read would leave its
 	// error in the browser for a year (ADR 0031).

@@ -18,7 +18,7 @@ import { pinoHttp } from "pino-http";
 import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
 import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
 import { createIndexCheck } from "./indexes.ts";
-import { MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
+import { ANSWER_TIMEOUT_MS, MAX_REQUESTS_PER_MINUTE } from "./limits.ts";
 import {
 	createLogger,
 	serializeError,
@@ -26,7 +26,7 @@ import {
 	serializeResponse,
 	traceFields,
 } from "./logger.ts";
-import { HttpError, errorHandler, notFound } from "./middleware/errors.ts";
+import { HttpError, errorHandler, limitTime, notFound } from "./middleware/errors.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createRoute } from "./route.ts";
 import * as health from "./routes/health.ts";
@@ -70,6 +70,8 @@ export interface AppOptions {
 	authSecret?: string;
 	/** Per account; default MAX_REQUESTS_PER_MINUTE. */
 	maxRequestsPerMinute?: number;
+	/** Default ANSWER_TIMEOUT_MS. */
+	answerTimeoutMs?: number;
 	/** The folder of the client build to serve; default client/dist in production, and none otherwise. */
 	clientDist?: string;
 	routes?: (app: Express) => void;
@@ -93,7 +95,7 @@ function hasUsableUrl(req: Request): boolean {
 
 /**
  * Builds the app. The options are for tests: `logger` to capture log output, `trustProxyHops` to override
- * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, `maxRequestsPerMinute` for the rate limit, `clientDist` to serve a
+ * TRUST_PROXY_HOPS, `appOrigin` to override APP_URL, `maxRequestsPerMinute` for the rate limit, `answerTimeoutMs` for the time limit, `clientDist` to serve a
  * stand-in for the client build, and `routes(app)` to mount extra routes ahead of the 404 and error handlers.
  */
 export function createApp({
@@ -102,6 +104,7 @@ export function createApp({
 	appOrigin = parseAppUrl(process.env.APP_URL),
 	authSecret = parseAuthSecret(process.env.BETTER_AUTH_SECRET),
 	maxRequestsPerMinute = MAX_REQUESTS_PER_MINUTE,
+	answerTimeoutMs = ANSWER_TIMEOUT_MS,
 	clientDist = process.env.NODE_ENV === "production" ? CLIENT_DIST : undefined,
 	routes,
 }: AppOptions = {}): Express {
@@ -130,11 +133,16 @@ export function createApp({
 			serializers: { req: serializeRequest, res: serializeResponse, err: serializeError },
 			customProps: (req) => traceFields(req.get("x-cloud-trace-context")),
 			// A server fault at error level, everything else (4xx included) at info.
-			customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
+			customLogLevel: (_req, res, err) => {
+				const isExpected = res.err instanceof HttpError && res.err.isExpected;
+				return err || (res.statusCode >= 500 && !isExpected) ? "error" : "info";
+			},
 		})
 	);
 	app.use(helmet({ contentSecurityPolicy: { directives: CSP_DIRECTIVES } }));
 	// No CORS middleware: the client is served from the same origin (the Vite dev server proxies /api).
+
+	app.use("/api", limitTime(answerTimeoutMs));
 
 	// Better Auth: sign-up, sign-in, sign-out, the session and account deletion (ADR 0024), on the paths the app uses
 	// only. Its bodies are JSON within the same size limit as ours: it reads an already-parsed req.body, and without
