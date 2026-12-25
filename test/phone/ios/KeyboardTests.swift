@@ -22,6 +22,8 @@ final class KeyboardTests: XCTestCase {
 
 	private func tap(_ element: XCUIElement) {
 		XCTAssertTrue(element.waitForExistence(timeout: 30), "Not on the page: \(element)")
+		// Safari's tips for a new user, which take the next tap
+		if safari.otherElements["PopoverDismissRegion"].exists { safari.buttons["xmark.circle.fill"].firstMatch.tap() }
 		element.tap()
 		sleep(1) // the quick bar takes no press right after another (Q-6)
 	}

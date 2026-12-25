@@ -37,8 +37,11 @@ jobs:
         run: npm ci && npm run client-build
       - name: Start the simulator
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 17")] | last.udid')
-          xcrun simctl list devices available | grep -B30 "$id" | grep -e '^--' -e "$id" | tail -2
+          # The newest iOS on the runner
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[]
+            | (.key | capture("iOS-(?<version>[0-9-]+)$").version | split("-") | map(tonumber)) as $version
+            | .value[] | select(.name == "iPhone 17") | {$version, udid}] | max_by(.version).udid')
+          xcrun simctl list devices available | grep -e '^--' -e "$id" | grep -B1 "$id"
           # With a hardware keyboard connected, the simulator hides its own
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           defaults write com.apple.iphonesimulator DevicePreferences -dict-add "$id" '<dict><key>ConnectHardwareKeyboard</key><false/></dict>'
@@ -59,6 +62,10 @@ jobs:
       - name: Export the screenshots
         if: ${{ !cancelled() }}
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - name: Trial only, print the screenshots
+        if: failure()
+        run: |
+          for f in "$RUNNER_TEMP"/screens/*.png; do sips -Z 900 -s format jpeg "$f" --out "$f.jpg" > /dev/null && echo "SHOT $(basename "$f") $(base64 < "$f.jpg" | tr -d '\n')"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
