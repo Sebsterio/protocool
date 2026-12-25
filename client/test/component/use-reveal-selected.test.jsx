@@ -36,7 +36,7 @@ it("T-16: #374: a selected pill still scrolls into view when its entry loads rig
 	wait(DOUBLE_PRESS_MS / 2);
 	// The pill gets wider on both sides for its lines, and the cell stays where it is
 	vi.spyOn(container.querySelector("button"), "getBoundingClientRect").mockReturnValue(
-		new DOMRect(-20, 0, 80, 40)
+		new globalThis.DOMRect(-20, 0, 80, 40)
 	);
 	rerender(<Pill isSelected lineCount={3} />);
 	expect(revealTrackerCell).not.toHaveBeenCalled(); // a second press must still find the pill (T-14)
