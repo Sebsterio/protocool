@@ -227,7 +227,7 @@ describe("Tracker cells: text", () => {
 		]);
 
 		const shown = lines(cellWrapper(container, NOW, ROW.squats));
-		expect(shown.map((l) => l.textContent)).toEqual(["3-10-20", "4-8-25"]);
+		expect(shown.map((l) => l.textContent)).toEqual(["3·10·20", "4·8·25"]);
 		expect(shown.map((l) => l.getAttribute("data-line"))).toEqual(["log", "plan"]);
 	});
 
@@ -242,7 +242,7 @@ describe("Tracker cells: text", () => {
 			],
 		]);
 		const shown = lines(cellWrapper(container, NOW, ROW.stretch));
-		expect(shown.map((l) => l.textContent)).toEqual(["5-Y", "10-N"]);
+		expect(shown.map((l) => l.textContent)).toEqual(["5·Y", "10·N"]);
 	});
 
 	it("T-8: a value the line doesn't have shows as ?", async () => {
@@ -251,18 +251,18 @@ describe("Tracker cells: text", () => {
 			[NOW, STRETCH.id, { details: [line({ "m-mins": 5 })] }],
 		]);
 		expect(lines(cellWrapper(container, NOW, ROW.squats)).map((l) => l.textContent)).toEqual([
-			"3-?-20",
-			"?-?-?",
+			"3·?·20",
+			"?·?·?",
 		]);
 		expect(lines(cellWrapper(container, NOW, ROW.stretch)).map((l) => l.textContent)).toEqual([
-			"5-?",
+			"5·?",
 		]);
 	});
 
 	it.each([
-		[1, ["1-10-20"], "+4", "+2"],
-		[2, ["1-10-20", "2-10-20"], "+3", "+1"],
-		[3, ["1-10-20", "2-10-20", "3-10-20"], "+2", null],
+		[1, ["1·10·20"], "+4", "+2"],
+		[2, ["1·10·20", "2·10·20"], "+3", "+1"],
+		[3, ["1·10·20", "2·10·20", "3·10·20"], "+2", null],
 	])(
 		"T-8, A-20: at cell height %i the first lines show, then how many are hidden",
 		async (cellHeight, shown, hiddenOfFive, hiddenOfThree) => {
@@ -287,7 +287,7 @@ describe("Tracker cells: text", () => {
 			expect(signOf(cellWrapper(container, NOW, ROW.stretch))).toBeNull();
 			// The name doesn't depend on the height (T-10)
 			expect(cellButton(container, NOW, ROW.squats)).toHaveAccessibleName(
-				"squats, Thu Dec 10 2026, log 1-10-20, plan 2-10-20, log 3-10-20, 2 more lines"
+				"squats, Thu Dec 10 2026, log 1·10·20, plan 2·10·20, log 3·10·20, 2 more lines"
 			);
 		}
 	);

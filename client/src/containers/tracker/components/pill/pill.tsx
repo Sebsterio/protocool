@@ -74,6 +74,7 @@ const Pill = ({
 	if (state) pillClass += ` pill--activity pill--${state}`;
 	else if (tail) {
 		pillClass += ` pill--recovery pill--recovery-${tail.done ? "done" : "planned"}`;
+		if (tail.afterLevel) pillClass += " pill--recovery-joined";
 		pillStyles = getRecoveryLevelStyles(tail);
 	}
 

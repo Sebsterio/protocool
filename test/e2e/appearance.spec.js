@@ -242,7 +242,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 			await expect(settings.trackerScale).toHaveValue(String(scale));
 			await new App(page).goTo("Tracker");
 			await new TrackerPage(page).expectCenteredToday(scale * 0.9);
-			await days.expectLines("chest", 0, Array(lines).fill(["log", "12-10-100"]));
+			await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
 			await days.expectHidden("chest", 0, 4 - lines);
 			await days.expectTextFits("chest", 0);
 			await days.expectSignsClear("chest", 0);
@@ -257,7 +257,7 @@ test("T-8, A-19, A-20: the pill's text fits at every scale and cell height", asy
 	await settings.trackerScale.press("Home");
 	await new App(page).goTo("Tracker");
 	await new TrackerPage(page).expectCenteredToday(63);
-	await days.expectCutAtEnd("chest", 0, "999-999-999");
+	await days.expectCutAtEnd("chest", 0, "999·999·999");
 	await days.expectSignsClear("chest", 0);
 
 	// A count of two digits, and a note
@@ -405,4 +405,38 @@ test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings
 	await tracker.todayButton.focus();
 	await page.keyboard.press("Tab");
 	await expect(tracker.showNames).toBeFocused();
+});
+
+test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after another pill or in a cell with lines", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid" });
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	const add = async (target, offset, level, isLogged) => {
+		await days.open(target, offset);
+		if (isLogged) await modal.addLog();
+		if (level) await modal.tapLevel(level);
+		if (!level) await modal.close();
+		await modal.expectClosed();
+	};
+	await add("arms", -2, "Hard");
+	await days.expectTailAtPill("arms", -1);
+	await days.expectTailAtPill("arms", -1, { raised: true });
+
+	await add("arms", -1, null, true);
+	await days.expectTail("arms", -1, "done");
+	await days.expectTailAtPill("arms", -1);
+	await days.expectTailAtPill("arms", -1, { raised: true });
+
+	// The second pill has no recovery, so the first one's tail goes on after it
+	await add("chest", -2, "Hard");
+	await add("chest", -1, "Light");
+	await days.expectTail("chest", 0, "done");
+	await days.expectTailAtPill("chest", 0);
 });

@@ -251,20 +251,70 @@
 
 	// ---------------- Recovery tails (T-7) ----------------
 
+	// How far a tail runs under a pill, to fill the notches at its rounded corners
+	$tuck: $pill-radius;
+	// From where a tail starts, under its entry's pill, to the edge of the first day's cell
+	$lead: calc($gap / 2 + $tuck);
+
+	// A raised cell (column.scss) is over its neighbours, and so is its tail: there it stops at their pills
+	.tracker-column__cell {
+		--tail-tuck: #{$tuck};
+
+		&:has(> :focus-visible) {
+			--tail-tuck: 0px;
+		}
+
+		@media (hover: hover) {
+			&:hover {
+				--tail-tuck: 0px;
+			}
+		}
+	}
+
+	.pill--recovery {
+		// How far the tail reaches beyond this day's pill: to the middle of the gap, where the next day's goes on
+		--tail-left: calc(#{$gap} / 2);
+		--tail-right: calc(#{$gap} / 2);
+	}
+
+	// After a pill with a level: up to that pill
+	.pill--recovery-joined {
+		--tail-left: #{$gap};
+	}
+
+	// Under the pills beside it
+	.pill--recovery-done {
+		--tail-right: calc(#{$gap} + var(--tail-tuck));
+
+		&.pill--recovery-joined {
+			--tail-left: calc(#{$gap} + var(--tail-tuck));
+		}
+
+		// Their filter and opacity make the pill a layer of its own, over the one before it
+		&:is(.pill--picking, .pill--disabled) {
+			--tail-tuck: 0px;
+		}
+
+		// See-through, so two days' tails mustn't overlap
+		&.pill--disabled {
+			--tail-right: calc(#{$gap} / 2);
+		}
+	}
+
 	// The gradient runs across all the days, each as wide as a cell. Each day draws its part, from this far into the day
 	@mixin tail($from, $end: var(--color-background)) {
 		background: linear-gradient(to right, var(--color-vivid-tail), $end)
-			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$from}) 0 /
-			calc(var(--background-width-multiplier) * var(--cell-width)) 100% no-repeat border-box;
+			calc(-1 * var(--background-pos-x-multiplier) * var(--cell-width) - #{$lead} - #{$from}) 0 /
+			calc(var(--background-width-multiplier) * var(--cell-width) + #{$lead}) 100% no-repeat
+			border-box;
 	}
 
-	// From the middle of one gap to the middle of the next
 	.pill--recovery:not(.pill--selected)::before {
 		content: "";
 		position: absolute;
 		z-index: -1;
-		inset: 0 calc($gap / -2);
-		@include tail(0px); // stylelint-disable-line length-zero-no-unit -- calc() needs the unit
+		inset: 0 calc(-1 * var(--tail-right)) 0 calc(-1 * var(--tail-left));
+		@include tail(calc(#{$gap} / 2 - var(--tail-left)));
 	}
 
 	.pill--recovery-planned:not(.pill--selected)::before {
@@ -286,19 +336,34 @@
 		}
 	}
 
-	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill. The rest shows
-	// only beside the pill: hovered or in pick mode, the pill would be under it, with its border
+	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill
 	.pill--recovery-done[data-lines]:not(.pill--selected) {
 		@include tail(calc($gap / 2));
 	}
 
+	// The pill's border is outside of what the insets count from
 	.pill--recovery[data-lines]:not(.pill--selected)::before {
-		inset-inline: calc($gap / -2 - 1px);
+		inset-inline: calc(-1 * var(--tail-left) - 1px) calc(-1 * var(--tail-right) - 1px);
+	}
+
+	.pill--recovery-done[data-lines]:not(.pill--selected)::before {
+		inset-block: -1px;
+	}
+
+	// As a layer of its own, the pill would be under its tail, with its border: there the tail shows only beside it
+	.pill--recovery[data-lines]:is(.pill--picking, .pill--disabled)::before {
 		mask: linear-gradient(
 			to right,
-			currentcolor calc($gap / 2),
-			transparent 0 calc(100% - $gap / 2),
+			currentcolor var(--tail-left),
+			transparent 0 calc(100% - var(--tail-right)),
 			currentcolor 0
 		);
+	}
+
+	// Hovered, it grows over the gaps
+	@media (hover: hover) {
+		.pill--recovery[data-lines]:hover::before {
+			display: none;
+		}
 	}
 }
