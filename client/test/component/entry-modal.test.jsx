@@ -1,6 +1,6 @@
 // The Entry modal (spec: tracker.md, M-1 to M-23). Written before the code (#160), to the accessible names of #160's
 // brief; #162 built the modal.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -842,6 +842,63 @@ describe("Entry modal: buttons", () => {
 
 		await user.click(within(toast).getByRole("button", { name: "Undo" }));
 		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
+	});
+
+	describe("#416: Ctrl+Z for the toast's Undo", () => {
+		const clear = async () => {
+			const setup = await setupTracker([withLine(NOW)]);
+			await clearCell(setup.user, setup.container, NOW, ROW.squats);
+			await screen.findByRole("status");
+			await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
+			return setup;
+		};
+		const expectStillDeleted = async () => {
+			await settleIo();
+			expect(await stored(NOW, SQUATS.id)).toBeFalsy();
+			expect(screen.getByRole("status")).toHaveTextContent("Ctrl+Z undoes it");
+		};
+		const press = (init) => fireEvent.keyDown(globalThis.document.body, init);
+
+		it.each([
+			["Ctrl+Z", { key: "z", code: "KeyZ", ctrlKey: true }],
+			["Cmd+Z", { key: "z", code: "KeyZ", metaKey: true }],
+			["Ctrl+Z on a German keyboard", { key: "z", code: "KeyY", ctrlKey: true }],
+			["Ctrl+Z on a Russian keyboard", { key: "я", code: "KeyZ", ctrlKey: true }],
+		])("M-17: %s undoes while the toast shows", async (_, init) => {
+			const { seeded } = await clear();
+			press(init);
+			await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]));
+			await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+		});
+
+		it.each([
+			["Z alone", { key: "z", code: "KeyZ" }],
+			["Ctrl+Shift+Z", { key: "Z", code: "KeyZ", ctrlKey: true, shiftKey: true }],
+			["a held Ctrl+Z", { key: "z", code: "KeyZ", ctrlKey: true, repeat: true }],
+			["Ctrl+Y on a German keyboard", { key: "y", code: "KeyZ", ctrlKey: true }],
+			["Ctrl+Ü where Z would be", { key: "ü", code: "KeyZ", ctrlKey: true }],
+		])("M-17: %s doesn't", async (_, init) => {
+			await clear();
+			press(init);
+			await expectStillDeleted();
+		});
+
+		it("M-17: Ctrl+Z in a text field doesn't", async () => {
+			const { user } = await clear();
+			const bar = screen.getByRole("region", { name: /^Quick actions: / });
+			await user.click(within(bar).getByRole("button", { name: "Note" }));
+			await user.click(within(bar).getByRole("textbox", { name: "Note" }));
+			await user.keyboard("{Control>}z{/Control}");
+			await expectStillDeleted();
+		});
+
+		it("M-17: Ctrl+Z anywhere in an open dialog doesn't", async () => {
+			const { container, user } = await clear();
+			const dialog = await openCell(user, container, NOW, ROW.stretch);
+			button(dialog, "Done").focus();
+			await user.keyboard("{Control>}z{/Control}");
+			await expectStillDeleted();
+		});
 	});
 
 	it("M-17: Dismiss closes the toast and the entry stays deleted", async () => {

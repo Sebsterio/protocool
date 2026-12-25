@@ -117,6 +117,18 @@
 		flex: 1 1 14rem;
 	}
 
+	// The shortcut doesn't work while a dialog is open
+	&__key {
+		body:has(.modal) & {
+			display: none;
+		}
+
+		// Nor on a narrow screen, where a longer text makes the toast cover more of the grid
+		@media (pointer: coarse), (max-width: 39.99rem) {
+			display: none;
+		}
+	}
+
 	&__actions {
 		display: flex;
 		gap: $spacing-xs;
