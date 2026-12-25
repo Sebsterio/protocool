@@ -1,7 +1,7 @@
 import { deleteAccount, getSession, signIn, signOut, signUp } from "@/api/auth";
 import { ApiError, isApiError } from "@/api/call";
 import { ACCOUNT_HEADER } from "@app/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 // fetch stub; Better Auth's client calls the global fetch. Calls are read back as {path, method, body}.
 const stub = (response) => {
@@ -88,6 +88,82 @@ describe("auth wrapper", () => {
 			(req ? req.headers : new Headers(init?.headers)).get(ACCOUNT_HEADER)
 		);
 		expect(named).toEqual(["u1", "u1"]);
+	});
+
+	describe("#345: a session lookup during a sign-in", () => {
+		// Requests stay out until the test answers them, or their signal aborts them
+		const holdRequests = () => {
+			const requests = [];
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(
+					(input, init) =>
+						new Promise((resolve, reject) => {
+							const signal = init?.signal ?? input.signal;
+							const url = new URL(input instanceof Request ? input.url : input, "http://localhost");
+							const request = { path: url.pathname, answer: resolve, signal };
+							requests.push(request);
+							signal?.addEventListener("abort", () => reject(signal.reason));
+						})
+				)
+			);
+			return requests;
+		};
+		const paths = (requests) => requests.map(({ path }) => path.replace("/api/auth/", ""));
+		const credentials = { email: "a@b.co", password: "password1" };
+
+		it.each([
+			["sign-in", "sign-in/email", () => signIn(credentials)],
+			["sign-up", "sign-up/email", () => signUp({ name: "Ann", ...credentials })],
+		])("a %s aborts one that is out, and it is made again afterwards", async (_, path, start) => {
+			const requests = holdRequests();
+			const lookup = getSession();
+			await vi.waitFor(() => expect(paths(requests)).toEqual(["get-session"]));
+			const started = start();
+			await vi.waitFor(() => expect(paths(requests)).toEqual(["get-session", path]));
+			expect(requests[0].signal.aborted).toBe(true);
+
+			requests[1].answer(Response.json(session));
+			await started;
+			await vi.waitFor(() => expect(paths(requests)).toEqual(["get-session", path, "get-session"]));
+			requests[2].answer(Response.json(session));
+			expect(await lookup).toEqual({ id: "u1", name: "Ann" });
+		});
+
+		it("one that starts meanwhile waits, also for a sign-in that fails", async () => {
+			const requests = holdRequests();
+			const started = signIn(credentials).catch((error) => error);
+			const lookup = getSession();
+			await vi.waitFor(() => expect(paths(requests)).toEqual(["sign-in/email"]));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(paths(requests)).toEqual(["sign-in/email"]);
+
+			requests[0].answer(Response.json({ message: "Wrong password" }, { status: 401 }));
+			expect((await started).status).toBe(401);
+			await vi.waitFor(() => expect(paths(requests)).toEqual(["sign-in/email", "get-session"]));
+			requests[1].answer(Response.json(null));
+			expect(await lookup).toBeNull();
+		});
+
+		it("one that starts meanwhile waits 30 seconds for a sign-in that hangs, and is made again if it succeeds", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			onTestFinished(() => void vi.useRealTimers());
+			const requests = holdRequests();
+			const started = signIn(credentials);
+			const lookup = getSession();
+			await vi.advanceTimersByTimeAsync(29_900);
+			expect(paths(requests)).toEqual(["sign-in/email"]);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(paths(requests)).toEqual(["sign-in/email", "get-session"]);
+
+			requests[0].answer(Response.json(session));
+			await started;
+			await vi.advanceTimersByTimeAsync(0);
+			expect(requests[1].signal.aborted).toBe(true);
+			expect(paths(requests)).toEqual(["sign-in/email", "get-session", "get-session"]);
+			requests[2].answer(Response.json(session));
+			expect(await lookup).toEqual({ id: "u1", name: "Ann" });
+		});
 	});
 
 	it("never sends an x-auth-token header", async () => {

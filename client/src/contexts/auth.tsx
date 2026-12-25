@@ -193,6 +193,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	// older answer that arrives late would undo a newer one
 	const decisions = useRef(0);
 
+	// The log ins and sign-ups. A lookup says nothing about the session when the user starts one before it has answered:
+	// they are past it, and the alert would hide why their log in failed (#345). Once they are signed in, it is news again
+	const logins = useRef({ started: 0, underWay: 0 });
+
 	// The user whose deletion was sent and not confirmed. When their session turns out to be gone, that is the likely reason
 	const unconfirmedDeletion = useRef<string | null>(null);
 
@@ -235,6 +239,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const lookUp = useCallback(() => {
 		const mine = ++decisions.current;
 		const isOvertaken = () => decisions.current !== mine;
+		const { started, underWay } = logins.current;
+		const isLoggingIn = () => underWay > 0 || logins.current.started !== started;
 		const run = async (): Promise<boolean> => {
 			try {
 				const hadOwner = !!(await getMeta("accountId"));
@@ -252,7 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				// device's account is all that is known of who was signed in.
 				const previous = userRef.current;
 				const wasOwner = previous ? previous.id === owner : isUnanswered.current && !isGuest;
-				if (owner && wasOwner && session?.id !== owner)
+				if (owner && wasOwner && session?.id !== owner && (previous || !isLoggingIn()))
 					showAlert(
 						session
 							? SESSION_REPLACED
@@ -428,14 +434,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		},
 		[setSessionUser, clearSessionAlerts, abandon, refresh]
 	);
-	const signIn = useCallback<AuthValue["signIn"]>(
-		async (credentials) => join(await authApi.signIn(credentials)),
+	const logIn = useCallback(
+		async (request: Promise<SessionUser>, isNew?: boolean) => {
+			logins.current.started++;
+			logins.current.underWay++;
+			try {
+				await join(await request, isNew);
+			} finally {
+				logins.current.underWay--;
+			}
+		},
 		[join]
 	);
-
+	const signIn = useCallback<AuthValue["signIn"]>(
+		(credentials) => logIn(authApi.signIn(credentials)),
+		[logIn]
+	);
 	const signUp = useCallback<AuthValue["signUp"]>(
-		async (details) => join(await authApi.signUp(details), true),
-		[join]
+		(details) => logIn(authApi.signUp(details), true),
+		[logIn]
 	);
 
 	// Another tab may have signed in to the device's account again. When the server can't be reached (false) or is slow to

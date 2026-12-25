@@ -57,6 +57,46 @@ const toUser = (data: { user?: { id: string; name: string } } | null): SessionUs
 	return { id: data.user.id, name: data.user.name };
 };
 
+/** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
+const SESSION_TIMEOUT_MS = 30_000;
+
+/** The sign-in or sign-up that is under way. Never rejects. */
+let starting: Promise<void> | null = null;
+/** The session lookups that are out. */
+const lookups = new Set<AbortController>();
+const OVERTAKEN = new Error("A sign-in has started since");
+
+/**
+ * Runs a sign-in or a sign-up. The answer to a lookup from before it can delete the session cookie, whoever's it is by
+ * then. So the lookups that are out are aborted, and new ones wait until this one is done (#345), but not for one that
+ * hangs.
+ */
+function startSession<T>(request: () => Promise<T>): Promise<T> {
+	const overtake = () => {
+		for (const lookup of lookups) lookup.abort(OVERTAKEN);
+	};
+	overtake();
+	const run = request();
+	// Again once it has succeeded: one that is out by then was sent with the old cookie, after the time ran out below
+	run.then(overtake, () => undefined);
+	const done: Promise<void> = settled(run, SESSION_TIMEOUT_MS).then(() => {
+		if (starting === done) starting = null;
+	});
+	starting = done;
+	return run;
+}
+
+/** Resolves when the promise settles, or after that time. */
+const settled = (promise: Promise<unknown>, ms: number): Promise<void> =>
+	new Promise((resolve) => {
+		const timer = setTimeout(resolve, ms);
+		const end = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		promise.then(end, end);
+	});
+
 // The forms pass their whole state (including fields the call doesn't take), so only the named fields are sent.
 export async function signUp({
 	name,
@@ -67,7 +107,9 @@ export async function signUp({
 	email: string;
 	password: string;
 }): Promise<SessionUser> {
-	return toUser(unwrap(await authClient.signUp.email({ name, email, password })));
+	return startSession(async () =>
+		toUser(unwrap(await authClient.signUp.email({ name, email, password })))
+	);
 }
 
 export async function signIn({
@@ -77,7 +119,9 @@ export async function signIn({
 	email: string;
 	password: string;
 }): Promise<SessionUser> {
-	return toUser(unwrap(await authClient.signIn.email({ email, password })));
+	return startSession(async () =>
+		toUser(unwrap(await authClient.signIn.email({ email, password })))
+	);
 }
 
 /** The account a request is meant for: the server refuses it (409) when the session is another one's by now (#222). */
@@ -88,14 +132,23 @@ export async function signOut(userId: string, signal?: AbortSignal): Promise<voi
 	unwrap(await authClient.signOut({ fetchOptions: { ...meantFor(userId), signal } }));
 }
 
-/** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
-const SESSION_TIMEOUT_MS = 30_000;
-
-/** The signed-in user, or null when there is no session. */
+/** The signed-in user, or null when there is no session. During a sign-in or a sign-up, the answer comes after it. */
 export async function getSession(): Promise<SessionUser | null> {
-	const signal = AbortSignal.timeout(SESSION_TIMEOUT_MS);
-	const data = unwrap(await authClient.getSession({ fetchOptions: { signal } }));
-	return data?.user ? { id: data.user.id, name: data.user.name } : null;
+	while (starting) await starting;
+	// By hand, because AbortSignal.any is too new for some of the browsers that the build supports
+	const lookup = new AbortController();
+	const timeout = AbortSignal.timeout(SESSION_TIMEOUT_MS);
+	timeout.addEventListener("abort", () => lookup.abort(timeout.reason));
+	lookups.add(lookup);
+	try {
+		const data = unwrap(await authClient.getSession({ fetchOptions: { signal: lookup.signal } }));
+		return data?.user ? { id: data.user.id, name: data.user.name } : null;
+	} catch (error) {
+		if (lookup.signal.reason === OVERTAKEN) return getSession();
+		throw error;
+	} finally {
+		lookups.delete(lookup);
+	}
 }
 
 /** Deletes the account of the session, if it is still this user's. */

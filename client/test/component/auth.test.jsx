@@ -13,7 +13,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
 import { useEffect, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import Account from "@/containers/account";
 
@@ -27,6 +27,7 @@ import { startAccount, startGuest, target, user } from "./seed.js";
 import { server } from "./server.js";
 import { failWrites, holdWrites } from "./writes.js";
 
+const alertText = () => globalThis.document.getElementById("alert").textContent;
 const P1 = "11111111-1111-4111-8111-111111111111";
 const formClosed = () => screen.findByRole("button", { name: /^Log (in|out)$/ });
 // A sign-in or sign-up runs on after the form has closed (the sync, the starter protocol); a test must not end before it
@@ -861,30 +862,129 @@ describe("a start while the server can't be reached", () => {
 			await userData();
 			await start();
 			vi.spyOn(globalThis, "confirm").mockReturnValue(agrees);
-			const answer = Promise.withResolvers();
 			server.use(
-				http.post("*/api/auth/sign-in/email", async () => {
-					await answer.promise;
-					return HttpResponse.json({
+				http.post("*/api/auth/sign-in/email", () =>
+					HttpResponse.json({
 						user: { id: "u2", name: "Bob", email: "b@example.com" },
 						token: "t",
-					});
-				}),
+					})
+				),
 				http.post("*/api/auth/sign-out", () => HttpResponse.json({ success: true }))
 			);
 			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 			await userEvent.type(screen.getByLabelText("Email"), "b@example.com");
 			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
-			await userEvent.click(screen.getByRole("button", { name: "Login" }));
-			// The lookup answers before the log in does
+			// The lookup answers before the log in starts
 			await backOnline({ id: "u2", name: "Bob" });
 			await screen.findByText(/signed in to another account now/);
-			answer.resolve();
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
 			// Queried again each time: the page starts over once the device is cleared
 			await waitFor(() => expect(screen.getByRole("button", { name: next })).toBeVisible());
 			await waitFor(() =>
 				expect(screen.queryByText(/signed in to another account now/)).toBeNull()
 			);
+		}
+	);
+
+	describe("#345: a log in while a lookup is out", () => {
+		/** Logs in with a lookup out, which is made again after the sign-in's answer. Returns every alert there was. */
+		const logIn = async (answer, sessionUser) => {
+			await startAccount();
+			await userData();
+			await start();
+			const alerts = [];
+			const seen = new globalThis.MutationObserver(() => {
+				const text = globalThis.document.getElementById("alert")?.textContent;
+				if (text && text !== alerts.at(-1)) alerts.push(text);
+			});
+			seen.observe(globalThis.document.body, {
+				childList: true,
+				subtree: true,
+				characterData: true,
+			});
+			onTestFinished(() => seen.disconnect());
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "b@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			let asked = 0;
+			server.use(
+				http.get("*/api/auth/get-session", async () => {
+					asked++;
+					if (asked === 1) await delay("infinite");
+					return HttpResponse.json(
+						sessionUser ? { user: sessionUser, session: { id: "s2" } } : null
+					);
+				}),
+				http.post("*/api/auth/sign-in/email", answer)
+			);
+			globalThis.dispatchEvent(new Event("online"));
+			await waitFor(() => expect(asked).toBe(1));
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await waitFor(() => expect(asked).toBeGreaterThan(1));
+			return alerts;
+		};
+
+		it("that fails says why, and not that the session has ended", async () => {
+			const alerts = await logIn(
+				() => HttpResponse.json({ message: "Invalid email or password" }, { status: 401 }),
+				null
+			);
+			await flushIo();
+			expect(await screen.findByText("Invalid email or password")).toBeVisible();
+			expect(alerts).toEqual([expect.stringMatching(/^Invalid email or password/)]);
+		});
+
+		it("to another account doesn't say that the tab has stopped syncing", async () => {
+			vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+			const bob = { id: "u2", name: "Bob" };
+			routeSync();
+			const alerts = await logIn(
+				() => HttpResponse.json({ user: { ...bob, email: "b@example.com" }, token: "t" }),
+				bob
+			);
+			expect(await screen.findByRole("heading", { name: "Welcome, Bob" })).toBeVisible();
+			await flushIo();
+			expect(alerts).toEqual([]);
+		});
+	});
+
+	it.each([
+		["has ended", 401, null, /session has expired/],
+		["is another account's", 409, { id: "u2", name: "Bob" }, /signed in to another account now/],
+	])(
+		"#345, #222: a session that %s by the first sync after a log in is still reported",
+		async (_, status, sessionUser, message) => {
+			await startAccount();
+			await userData();
+			let userId = () => null;
+			let refresh;
+			const Probe = () => {
+				({ userId, refresh } = useAuth());
+				return null;
+			};
+			await renderAt(Account, { url: "/account", user: null, Startup: Probe });
+			stop = startSync({
+				userId: () => userId(),
+				onUnauthorized: () => refresh(),
+				debounceMs: 60_000,
+				intervalMs: 60_000,
+			});
+			server.use(
+				http.post("*/api/auth/sign-in/email", () =>
+					HttpResponse.json({ user: { ...user, email: "ann@example.com" }, token: "t" })
+				),
+				http.post("*/api/sync", () => {
+					answerSession(sessionUser);
+					return new HttpResponse(null, { status });
+				})
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+			await userEvent.type(screen.getByLabelText("Email"), "ann@example.com");
+			await userEvent.type(screen.getByLabelText("Password"), "secret-pass-1");
+			await userEvent.click(screen.getByRole("button", { name: "Login" }));
+			await waitFor(() => expect(alertText()).toMatch(message));
+			await flushIo();
+			expect(alertText()).toMatch(message);
 		}
 	);
 
