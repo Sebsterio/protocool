@@ -56,7 +56,7 @@ test("T-16: in Vivid at cell height 1, the selected pill grows as far as three l
 	await modal.expectClosed();
 	await tracker.selectToday("chest");
 	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(3);
-	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(72, 0);
+	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(3 * 22 + 18, 0);
 	await days.expectTextFits("chest", 0);
 });
 
@@ -74,12 +74,12 @@ test("T-16: on a phone the pill grows for its lines and scrolls into view, clear
 	await modal.expectClosed();
 
 	await days.press("calves", 1);
-	// (25% of 640 px - 18 px of padding) / 18 px a line
-	await expect.poll(() => days.lineTexts("calves", 1)).toHaveLength(7);
-	await days.expectHidden("calves", 1, 2);
+	// (25% of 640 px - 18 px of padding) / 22 px a line
+	await expect.poll(() => days.lineTexts("calves", 1)).toHaveLength(6);
+	await days.expectHidden("calves", 1, 3);
 	await days.expectTextFits("calves", 1);
 	await tracker.expectSelectedInView();
-	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(7 * 18 + 18, 0);
+	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(6 * 22 + 18, 0);
 
 	await days.press("calves", -1);
 	await tracker.expectSelectedInView();

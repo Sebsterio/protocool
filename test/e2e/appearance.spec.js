@@ -217,7 +217,7 @@ test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scr
 });
 
 for (const width of [1280, 360]) {
-	test(`T-8, A-19, A-20: the pill's text fits at every scale and cell height, ${width} px wide`, async ({
+	test(`T-8, T-16, A-19, A-20, #453: the pill's text fits at every scale and cell height, ${width} px wide`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 740 });
@@ -229,18 +229,24 @@ for (const width of [1280, 360]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await new TrackerPage(page).expectVisible();
-		await days.open("chest", 0);
-		for (let i = 0; i < 4; i++) {
-			await modal.addLog();
-			for (const [label, value] of [
-				["sets", 12],
-				["reps", 10],
-				["kg", 100],
-			])
-				await modal.fillMetric(i, label, value);
+		const LINES = ["12·10·100", "10·10·10", "3·10·20", "12·10·100"];
+		// Without a level, with a planned one, whose dashed border takes room, and with a done one (#453)
+		for (const [offset, level] of [
+			[0, null],
+			[1, "Hard"],
+			[-1, "Hard"],
+		]) {
+			await days.open("chest", offset);
+			for (let i = 0; i < 4; i++) {
+				await (offset > 0 ? modal.addPlan() : modal.addLog());
+				const values = LINES[i].split("·");
+				for (const [k, label] of ["sets", "reps", "kg"].entries())
+					await modal.fillMetric(i, label, values[k]);
+			}
+			await modal.notes.fill("Heavy day");
+			await (level ? modal.tapLevel(level) : modal.close());
+			await modal.expectClosed();
 		}
-		await modal.close();
-		await modal.expectClosed();
 		for (const lines of [1, 2, 3]) {
 			await settings.open();
 			await settings.setCellHeight(lines);
@@ -251,10 +257,25 @@ for (const width of [1280, 360]) {
 				await expect(settings.trackerScale).toHaveValue(String(scale));
 				await new App(page).goTo("Tracker");
 				await new TrackerPage(page).expectVisible();
-				await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
-				await days.expectHidden("chest", 0, 4 - lines);
+				for (const offset of [0, 1, -1]) {
+					const kind = offset > 0 ? "plan" : "log";
+					await days.expectLines(
+						"chest",
+						offset,
+						LINES.slice(0, lines).map((text) => [kind, text])
+					);
+					await days.expectHidden("chest", offset, 4 - lines);
+					await days.expectTextFits("chest", offset);
+					await days.expectSignsClear("chest", offset);
+				}
+				await days.press("chest", 0);
+				await days.expectSelectedText("chest", 0, (14 * 1.3 * scale) / 100);
 				await days.expectTextFits("chest", 0);
 				await days.expectSignsClear("chest", 0);
+				await days.press("chest", 1);
+				await days.expectSelectedText("chest", 1, (14 * 1.3 * scale) / 100);
+				await days.expectTextFits("chest", 1);
+				await days.expectSignsClear("chest", 1);
 			}
 		}
 

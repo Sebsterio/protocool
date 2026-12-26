@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { selectedLines, trackerSizes } from "@/containers/tracker/tracker.sizes.ts";
+import { selectedLines, sizeStyles, trackerSizes } from "@/containers/tracker/tracker.sizes.ts";
 
 it("A-19: 100% is a 90 px column, and every size follows the scale", () => {
 	expect(trackerSizes(100, 1)).toMatchObject({ cellWidth: 90, cellHeight: 36, lineHeight: 18 });
@@ -11,6 +11,20 @@ it("A-19: 100% is a 90 px column, and every size follows the scale", () => {
 it("A-20: a cell is one line's height taller for each line", () => {
 	expect([1, 2, 3].map((lines) => trackerSizes(100, lines).cellHeight)).toEqual([36, 54, 72]);
 	expect(trackerSizes(100, 2).lines).toBe(2);
+});
+
+it("T-16: the selected cell never shows fewer lines than the others, also on a low screen", () => {
+	expect(selectedLines(trackerSizes(150, 3), 360)).toBe(3);
+	expect(selectedLines(trackerSizes(100, 3), 0)).toBe(3);
+});
+
+it("T-16: the selected cell's lines are 22 px high for its larger text, and follow the scale", () => {
+	expect(trackerSizes(100, 1).selectedLineHeight).toBe(22);
+	expect(trackerSizes(150, 1).selectedLineHeight).toBe(33);
+	expect(sizeStyles(trackerSizes(100, 1))).toMatchObject({
+		"--selected-text": "1.3",
+		"--selected-line-height": "22px",
+	});
 });
 
 it("T-23: Vivid's columns are 102 px, and 146 px on a wide screen, and Classic's stay 90 px", () => {

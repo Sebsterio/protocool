@@ -166,10 +166,10 @@ describe("Selecting a cell", () => {
 		const count = () => cell.querySelectorAll("[data-line]").length;
 		expect(count()).toBe(1);
 		await user.click(cell);
-		// (25% of 768 px - 18 px of padding) / 18 px a line
+		// (25% of 768 px - 18 px of padding) / 22 px a line
 		expect(globalThis.innerHeight).toBe(768);
-		expect(count()).toBe(9);
-		expect(cell.querySelector(".pill__more")).toHaveTextContent("+11");
+		expect(count()).toBe(7);
+		expect(cell.querySelector(".pill__more")).toHaveTextContent("+13");
 	});
 
 	it("T-18: the selected cell is announced and marked for assistive technology", async () => {

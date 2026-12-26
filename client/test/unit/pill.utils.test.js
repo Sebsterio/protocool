@@ -6,7 +6,17 @@ import {
 	getRecoveryLevelStyles,
 	isSamePill,
 	linesStateOf,
+	shownLines,
 } from "@/containers/tracker/components/pill/pill.utils";
+
+it("T-8: a line of more than 7 characters is long, so that it gets no space around its dots on a phone", () => {
+	const target = { metrics: ["sets", "reps", "kg"].map((id) => ({ id })) };
+	const isLong = (sets, reps, kg) =>
+		shownLines(target, { details: [{ done: true, values: { sets, reps, kg } }] }, 1).shown[0]
+			.isLong;
+	expect(isLong(3, 10, 20)).toBe(false);
+	expect(isLong(10, 10, 10)).toBe(true);
+});
 
 describe("cellName", () => {
 	const target = { name: "arms", metrics: ["sets", "reps", "kg"].map((id) => ({ id })) };

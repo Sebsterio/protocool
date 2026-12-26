@@ -1,8 +1,9 @@
 import type { CellRef } from "@/contexts/modal";
+import { SEPARATOR } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
-import { memo, useRef } from "react";
+import { Fragment, memo, useRef } from "react";
 import type { CSSProperties } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
@@ -129,8 +130,17 @@ const Pill = ({
 					aria-hidden="true"
 				>
 					{lines.shown.map((line, i) => (
-						<span key={i} className={`pill__line pill__line--${line.kind}`} data-line={line.kind}>
-							{line.text}
+						<span
+							key={i}
+							className={`pill__line pill__line--${line.kind} ${line.isLong ? "pill__line--long" : ""}`}
+							data-line={line.kind}
+						>
+							{line.text.split(SEPARATOR).map((value, j) => (
+								<Fragment key={j}>
+									{j > 0 && <span className="pill__separator">{SEPARATOR}</span>}
+									{value}
+								</Fragment>
+							))}
 						</span>
 					))}
 				</span>

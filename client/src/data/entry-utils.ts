@@ -109,13 +109,16 @@ export function getRecoveryLevel(
 /** A value the line doesn't have shows as this (T-8). */
 export const MISSING_VALUE = "?";
 
+/** Between the values of a line's text. */
+export const SEPARATOR = "·";
+
 /**
  * One line's text in the cell (T-8): the values of the target's current metrics in the metric order, joined with "·",
  * checkboxes as Y or N ("3·10·Y"), and a value the line doesn't have as "?" ("3·?·20"). A value of a removed metric
  * isn't shown (M-21), so a target with no metrics shows no text.
  */
 export const formatLine = (line: Line, target: Pick<Target, "metrics">): string =>
-	target.metrics.map((m) => valueText(line.values[m.id])).join("·");
+	target.metrics.map((m) => valueText(line.values[m.id])).join(SEPARATOR);
 
 function valueText(value: Line["values"][string] | undefined): string {
 	if (value === undefined) return MISSING_VALUE;
