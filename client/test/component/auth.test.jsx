@@ -1644,7 +1644,7 @@ describe("An expired session, and signing in as another user", () => {
 		expect(confirm.mock.calls[0][0]).toMatch(
 			/all entries and protocols on this device will be deleted/
 		);
-		expect(confirm.mock.calls[0][0]).toMatch(/All its changes have been sent/);
+		expect(confirm.mock.calls[0][0]).toMatch(/Unsent changes: none/);
 		expect(confirm.mock.calls[0][0]).toMatch(/may be the last copy/);
 		expect(await db.protocols.get(P1)).toBeUndefined();
 		expect((await db.protocols.toArray()).map((p) => p.id)).toEqual(["standard"]);
@@ -1686,6 +1686,19 @@ describe("An expired session, and signing in as another user", () => {
 		expect(confirm.mock.calls[0][0]).toMatch(/also what was changed here as a guest/);
 		expect(await db.protocols.get(P1)).toBeDefined();
 		expect(await getMode()).toBe("guest");
+	});
+
+	it("#439: Cancel keeps the data of an account that is gone, to use as a guest", async () => {
+		await joinedDevice({ pending: false });
+		const confirm = vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+		const { signOutRequests } = await signInAs("u2", "Bob");
+		await waitFor(() => expect(signOutRequests).toHaveLength(1));
+		await formClosed();
+		expect(confirm.mock.calls[0][0]).toMatch(/cancel, and continue as guest to use it/);
+
+		await userEvent.click(await screen.findByRole("button", { name: "Continue as guest" }));
+		await waitFor(async () => expect(await getMode()).toBe("guest"));
+		expect(await db.protocols.get(P1)).toBeDefined();
 	});
 
 	describe("a sign-in whose first sync ends after the user has gone on", () => {

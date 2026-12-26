@@ -67,3 +67,6 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
   password reset (M7): don't delete an account on the word of an email from another address.
 - **A copy of their data:** there is no export yet. It is in `protocols`, `entries`, `settings` and `archivedTargets`,
   by `userId`.
+- **"I can't log in since the restore":** their account was made after the backup, so it is gone. Their device still has the
+  data. Signing up again asks to delete it: they must press Cancel, and can then use it with Continue as guest. It can't be
+  moved into a new account yet ([#439](https://github.com/Sebsterio/protocool/issues/439)).

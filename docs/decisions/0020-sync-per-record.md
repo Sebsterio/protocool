@@ -204,6 +204,12 @@ device no longer has it in its outbox.
   over a newer edit when that device syncs again.
 - **What doesn't come back:** accounts made since the backup, what isn't synced (published copies, passwords), and the changes
   of a device that has never synced with this version.
+- **An account made since the backup** is gone, but its devices still hold its data
+  ([#439](https://github.com/Sebsterio/protocool/issues/439)). Logging in fails there, and signing up again, also with the
+  same address, asks to delete that data (A-27). Cancel keeps it on the device, and Continue as guest makes it usable
+  there. v1 can't move it into a new account: the device still counts as the old one's, so the next sign-up asks again.
+  The same goes for an account that was deleted from another device. (*Accepted for v1 provisionally by Claude, as #31
+  suggests.*)
 - **The catch** (user, 2026-12-25): a restore can't undo a change that a device still has, a deletion included.
 - **The request is unchanged,** and a client takes an answer without an epoch, so older and newer versions work together. A
   device that knows no epoch yet takes the first one it gets, and sends nothing again.

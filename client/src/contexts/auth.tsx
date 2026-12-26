@@ -140,15 +140,16 @@ const CHANGES_KEPT = "The unsent changes are still on this device. Log in again 
 const NOT_LOGGED_IN_YET =
 	"Your account was created, but nothing was deleted from this device, so you're not using that account here.";
 
+/** Not that all was sent: the server may have lost it since, or the account may be gone (#439). */
+export const NONE_UNSENT = "Unsent changes: none.";
+
 /** Asks before another account's data makes room for the one that is signing in (#348), as "Clear this device" does. */
 const confirmReplace = (unsent: number) =>
 	window.confirm(
 		[
 			"This device holds another account's data. To log you in, all entries and protocols on this device will be deleted, also what was changed here as a guest. This can't be undone.",
-			unsent > 0
-				? `Unsent changes: ${unsent}. They can't be recovered.`
-				: "All its changes have been sent.",
-			"To keep it, cancel and log in to that account. If that account was deleted, this may be the last copy of its data.",
+			unsent > 0 ? `Unsent changes: ${unsent}. They can't be recovered.` : NONE_UNSENT,
+			"To keep it, cancel and log in to that account. If that account doesn't exist any more, this may be the last copy of its data: cancel, and continue as guest to use it.",
 			"Delete the data and log in?",
 		].join("\n\n")
 	);

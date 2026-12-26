@@ -1,5 +1,5 @@
 import { useAlert, useCommit, useReport } from "@/contexts/alert";
-import { useAuth } from "@/contexts/auth";
+import { NONE_UNSENT, useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
 import type { Device } from "@/data/device";
 import { useMode, useOwner, usePendingCount } from "@/data/meta";
@@ -105,12 +105,10 @@ const AccountPageContainer = () => {
 					{asking.device.owner ? (
 						<p>
 							This includes an account's data.{" "}
-							{unsent > 0
-								? `Unsent changes: ${unsent}. They can't be recovered.`
-								: "All its changes have been sent."}{" "}
-							To keep it on this device, cancel and log in to that account first.
+							{unsent > 0 ? `Unsent changes: ${unsent}. They can't be recovered.` : NONE_UNSENT} To
+							keep it on this device, cancel and log in to that account first.
 							{asking.action === "clear" &&
-								" If that account was deleted, this may be the last copy of its data."}
+								" If that account doesn't exist any more, this may be the last copy of its data: cancel, and continue as guest to use it."}
 						</p>
 					) : (
 						<p>To keep them, cancel and create an account or log in first.</p>
