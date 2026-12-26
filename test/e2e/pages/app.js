@@ -48,6 +48,9 @@ export class App {
 	pageFailed() {
 		return this.page.getByText("This page failed to load.");
 	}
+	dialogFailed() {
+		return this.page.getByRole("dialog").getByText("This dialog failed to load.");
+	}
 	async tryAgain() {
 		await this.page.getByRole("button", { name: "Try again" }).click();
 	}

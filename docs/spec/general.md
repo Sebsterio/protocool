@@ -40,6 +40,7 @@ spec; before it, the code said program, field, param and log entry).
 | Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
+| Target library | The ready-made targets that come with the app, by category ([P-39](protocols.md)). Not the Library, which holds protocols. | `target-library.ts` |
 | Theme | A named set of colours the user picks: Sky, Mint or Ember ([A-10](#app-wide)). | `theme` |
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | A look that needs its own stylesheet. A theme is a set of values within a skin. v1 has two skins, Classic and Vivid, for the tracker's grid only ([A-24](#app-wide)). | `trackerSkin` |

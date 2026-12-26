@@ -134,6 +134,7 @@ describe("The target editor's draft", () => {
 		await openPage();
 		for (let i = 0; i < 2; i++) {
 			await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+			await userEvent.click(screen.getByRole("button", { name: "Custom target" }));
 			expect(screen.getByRole("heading", { name: "Add Target" })).toBeVisible();
 			expect(await nameField()).toHaveValue("");
 			await userEvent.type(await nameField(), "legs");

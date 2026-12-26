@@ -46,20 +46,21 @@ describe("Edit Target modal", () => {
 		const user = userEvent.setup();
 		await user.click(screen.getByRole("button", { name: "Icon" }));
 		const icons = screen.getByRole("group", { name: "Icon" });
-		const cardio = screen.getByRole("button", { name: "cardio" });
-		const arms = screen.getByRole("button", { name: "arms", pressed: true });
-		expect(icons).toContainElement(cardio);
+		const chest = screen.getByRole("button", { name: "Chest" });
+		const back = screen.getByRole("button", { name: "Back" });
+		const arms = screen.getByRole("button", { name: "Arms", pressed: true });
+		expect(icons).toContainElement(chest);
 		await user.tab();
 		await user.tab();
 		await user.tab();
-		expect(cardio).toHaveFocus();
+		expect(chest).toHaveFocus();
 		await user.keyboard("{Enter}");
-		expect(cardio).toHaveAttribute("aria-pressed", "true");
+		expect(chest).toHaveAttribute("aria-pressed", "true");
 		expect(arms).toHaveAttribute("aria-pressed", "false");
 		await user.tab();
-		expect(arms).toHaveFocus();
+		expect(back).toHaveFocus();
 		await user.keyboard(" ");
-		expect(arms).toHaveAttribute("aria-pressed", "true");
+		expect(back).toHaveAttribute("aria-pressed", "true");
 	});
 
 	it("#374: a screen reader hears which tab is open", async () => {
@@ -78,10 +79,27 @@ describe("Edit Target modal", () => {
 			getIconSet({ iconStyle: "silhouette", targetIcons }).get("chest").url;
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
-		const image = screen.getByRole("img", { name: "chest" });
+		const image = screen.getByRole("img", { name: "Chest" });
 		expect(image).toHaveAttribute("src", chest("male"));
 		act(() => saveAppearance({ targetIcons: "female" }));
 		expect(image).toHaveAttribute("src", chest("female"));
+	});
+
+	it("P-26, P-39: the icons are in the library's categories; an icon that it doesn't have comes first", async () => {
+		await renderMenu(target("standard-odd", "odd", { icon: "no-such-icon" }));
+		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
+		const icons = within(screen.getByRole("group", { name: "Icon" }));
+		expect(icons.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+			"Body",
+			"Strength",
+			"Cardio",
+			"Sports",
+			"Mobility and care",
+			"Rest and recovery",
+		]);
+		expect(icons.getAllByRole("button")[0]).toHaveAccessibleName("no-such-icon");
+		const sports = within(icons.getByRole("group", { name: "Sports" }));
+		expect(sports.getByRole("button", { name: "Tennis" })).toBeVisible();
 	});
 
 	it("P-26, A-32: Contour offers its own icons, and shows the target's as a question mark if it lacks it", async () => {
@@ -91,12 +109,12 @@ describe("Edit Target modal", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
 		const icons = within(screen.getByRole("group", { name: "Icon" }));
 		expect(icons.getAllByRole("button")).toHaveLength(9);
-		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
-		expect(icons.getByRole("img", { name: "squat" })).toHaveAttribute("src", UNKNOWN_ICON.url);
+		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("Squat");
+		expect(icons.getByRole("img", { name: "Squat" })).toHaveAttribute("src", UNKNOWN_ICON.url);
 		// It can be picked again after another one
-		await userEvent.click(icons.getByRole("button", { name: "arms" }));
-		await userEvent.click(icons.getByRole("button", { name: "squat", pressed: false }));
-		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
+		await userEvent.click(icons.getByRole("button", { name: "Arms" }));
+		await userEvent.click(icons.getByRole("button", { name: "Squat", pressed: false }));
+		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("Squat");
 	});
 
 	it("#221: names each level and metric control by row", async () => {

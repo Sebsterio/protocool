@@ -309,13 +309,13 @@ describe("The target editor's Save (P-30)", () => {
 		await openEditor();
 		await openTarget();
 		await pressInMenu("Icon");
-		const back = menu().getByRole("button", { name: "back" });
+		const back = menu().getByRole("button", { name: "Back" });
 		expect(back).toBeEnabled();
 		const release = await holdWrites();
 		await pressInMenu("Save");
 		expect(back).toBeDisabled();
 		await userEvent.click(back);
-		expect(menu().getByRole("button", { name: "arms", pressed: true })).toBeInTheDocument();
+		expect(menu().getByRole("button", { name: "Arms", pressed: true })).toBeInTheDocument();
 		await release();
 		await menuClosed();
 	});
@@ -364,6 +364,7 @@ describe("The target editor's Save (P-30)", () => {
 		);
 		await openEditor(filler);
 		await userEvent.click(button("Add target"));
+		await userEvent.click(button("Custom target"));
 		await screen.findByRole("heading", { name: "Add Target" });
 		await userEvent.type(menuField("name"), "one too many");
 		await pressInMenu("Levels");
@@ -398,6 +399,7 @@ describe("The target editor's Save (P-30)", () => {
 	it("#213: the editor is blocked until the write commits, also for a click outside, and adds once", async () => {
 		await openEditor();
 		await userEvent.click(button("Add target"));
+		await userEvent.click(button("Custom target"));
 		await screen.findByRole("heading", { name: "Add Target" });
 		await userEvent.type(menuField("name"), "legs");
 		await pressInMenu("Levels");

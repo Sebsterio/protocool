@@ -169,3 +169,43 @@ test("P-37, P-38, A-25: one column on a phone; on a wide screen two protocols, a
 	await editor.expectDoneKeepsScroll();
 	await editor.expectHeaderClearOfFocus("calves");
 });
+
+test("P-17, P-39, A-22: on a phone, adds ready-made targets from two categories, and a custom one closes with Back", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 640 });
+	const account = new AccountPage(page);
+	const editor = new ProtocolEditor(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new App(page).expectHeaderVisible();
+	await editor.goto("standard");
+	await editor.expectOpen();
+
+	await editor.openLibrary();
+	await editor.expectLibraryButtonsReachable();
+	await editor.chooseCategory("Rest and recovery");
+	await editor.tickReadyMade("Sauna");
+	await editor.chooseCategory("All");
+	await editor.searchLibrary("pushup");
+	await editor.tickReadyMade("Push-up");
+	await editor.addTicked(2);
+	await expect(editor.targetRow("Sauna")).toBeVisible();
+	await expect(editor.targetRow("Push-up")).toBeVisible();
+
+	await editor.openLibrary();
+	await editor.tickReadyMade("Squat");
+	await page.goBack();
+	await editor.expectLibraryClosed();
+	await expect(editor.targetRow("Squat")).toHaveCount(0);
+	// On its side, the phone still shows the targets and the buttons
+	await page.setViewportSize({ width: 740, height: 360 });
+	await editor.openLibrary();
+	await editor.tickReadyMade("Squat");
+	await editor.expectLibraryButtonsReachable();
+	await editor.untickReadyMade("Squat");
+	await editor.openCustomTarget();
+	await page.goBack();
+	await editor.expectLibraryClosed();
+	await editor.expectOpen();
+});

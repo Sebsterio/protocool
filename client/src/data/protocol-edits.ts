@@ -111,15 +111,20 @@ export const updateProtocol = (
 		return currentProtocol(database, protocolId);
 	});
 
-/** Adds a new target at the end of the list (P-17), unless the protocol is full by now (P-19). */
-export const addTargetTo = (protocolId: string, target: Target, database: AppDatabase = db) =>
+/** Adds new targets at the end of the list, all or none (P-17, P-39), unless the protocol is full by now (P-19). */
+export const addTargetsTo = (protocolId: string, added: Target[], database: AppDatabase = db) =>
 	write(database, () =>
-		putTargets(database, protocolId, (targets) => {
-			refuseWhenFull(targets);
-			refuseInvalid(targets, target);
-			return addTarget(targets, withoutEmptyDescription(target));
-		})
+		putTargets(database, protocolId, (current) =>
+			added.reduce((targets, target) => {
+				refuseWhenFull(targets);
+				refuseInvalid(targets, target);
+				return addTarget(targets, withoutEmptyDescription(target));
+			}, current)
+		)
 	);
+
+export const addTargetTo = (protocolId: string, target: Target, database: AppDatabase = db) =>
+	addTargetsTo(protocolId, [target], database);
 
 /** Changes the given fields only; the target keeps its id, its place and its hidden flag (P-22, P-30). */
 export const updateTarget = (

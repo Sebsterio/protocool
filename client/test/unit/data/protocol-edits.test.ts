@@ -3,6 +3,7 @@
 import { db } from "@/data/db.ts";
 import {
 	addTargetTo,
+	addTargetsTo,
 	deleteTargetFrom,
 	duplicateTargetIn,
 	hideTargetIn,
@@ -116,6 +117,16 @@ describe("the list of targets", () => {
 		await seed();
 		await expect(addTargetTo(ID_A, target(NEW, "Back"))).rejects.toThrow("has that name");
 		expect(await targets()).toHaveLength(2);
+	});
+
+	it("P-39: several new targets go to the end in their order; one that is refused adds none", async () => {
+		await seed();
+		const legs = target(NEW, "Legs");
+		const neck = target(ID_B, "Neck");
+		await expect(addTargetsTo(ID_A, [legs, target(ID_B, "Back")])).rejects.toThrow("has that name");
+		expect(await targets()).toEqual([X, Y]);
+		await addTargetsTo(ID_A, [legs, neck]);
+		expect(await targets()).toEqual([X, Y, legs, neck]);
 	});
 
 	it("P-19: at 30 targets, hidden ones included, a new target and a copy are refused", async () => {

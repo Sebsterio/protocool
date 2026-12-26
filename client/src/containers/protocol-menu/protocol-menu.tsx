@@ -8,6 +8,7 @@ import type { SavedProtocol } from "@/data/protocols";
 import { DATA_LIMITS, isTooLargeToPublish } from "@app/shared";
 import type { OwnPublished } from "@app/shared";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 
 import {
@@ -29,7 +30,7 @@ import { ProtocolSources } from "@/containers/protocol-sources";
 import { PRIVATE_PROTOCOLS_PATH } from "@/routes/paths";
 import { cleanInput } from "@/utils/text";
 
-import { HiddenTargetCard, PublishDialog, TargetCard } from "./components";
+import { HiddenTargetCard, PublishDialog, TargetCard, TargetLibraryDialog } from "./components";
 
 import "./protocol-menu.scss";
 
@@ -68,6 +69,7 @@ interface ProtocolMenuProps {
 	duplicateTarget: (targetId: string) => void;
 	moveTarget: (targetId: string, direction: "up" | "down") => void;
 	showTarget: (targetId: string) => void;
+	addTargets: (targets: Target[]) => Promise<void>;
 	openModal: (menu: PageMenu) => void;
 	canPublish: boolean;
 	/** Calls `ask` once it is known whether the protocol is in the library. */
@@ -94,6 +96,7 @@ const ProtocolMenu = ({
 	duplicateTarget,
 	moveTarget,
 	showTarget,
+	addTargets,
 	openModal,
 	canPublish,
 	askToPublish,
@@ -130,6 +133,7 @@ const ProtocolMenu = ({
 	// Hidden section is open (P-20)
 	const [deleting, setDeleting] = useState<Target | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
+	const [isAdding, setAdding] = useState(false);
 
 	const [isAskingToPublish, setAskingToPublish] = useState(false);
 	// The user's choice: a publish that failed is asked again as it was. Each new question starts with what holds for the
@@ -200,7 +204,7 @@ const ProtocolMenu = ({
 		);
 
 	// Deleted elsewhere, with nothing left here to lose
-	if (isDeleted && !isDirty && !deleting) return <NotFound />;
+	if (isDeleted && !isDirty && !deleting && !isAdding) return <NotFound />;
 
 	return (
 		<Page top>
@@ -269,14 +273,14 @@ const ProtocolMenu = ({
 					</div>
 
 					<div className="protocol-menu__column">
-						{/* A blank target at the end, saved only by its editor's Save (P-17); none past 30 (P-19) */}
+						{/* From the target library or custom (P-17, P-39); none past 30 (P-19) */}
 						<div className="protocol-menu__title">
 							<h3>Targets</h3>
 							<Button
 								plain
 								glyph="add"
 								text="Add target"
-								handler={() => editTarget(NEW_TARGET)}
+								handler={() => setAdding(true)}
 								disabled={full}
 							/>
 						</div>
@@ -324,6 +328,25 @@ const ProtocolMenu = ({
 					</div>
 				</div>
 			</Fieldset>
+
+			{isAdding && (
+				<TargetLibraryDialog
+					targets={targets}
+					isPending={isPending}
+					onClose={() => setAdding(false)}
+					onCustom={() => {
+						// The list is gone, and the focus back on Add target, before the editor opens and notes where it came from
+						flushSync(() => setAdding(false));
+						editTarget(NEW_TARGET);
+					}}
+					onAdd={(added) =>
+						commit(async () => {
+							await addTargets(added);
+							setAdding(false);
+						})
+					}
+				/>
+			)}
 
 			{isAskingToPublish && !deleting && (
 				<PublishDialog

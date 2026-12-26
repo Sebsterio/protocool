@@ -4,8 +4,8 @@ import { useCallback, useId, useRef } from "react";
 
 import { ErrorBoundary } from "@/components";
 import EntryModal from "@/containers/entry-modal";
+import { ProtocolTargetMenu } from "@/containers/pages";
 import { ProtocolPreview } from "@/containers/protocol-preview";
-import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 import { ANNOUNCER_ID } from "@/utils/announce";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
