@@ -309,6 +309,16 @@ describe("The quick bar", () => {
 		expect((await stored(NOW, SQUATS.id)).level).toEqual(planned);
 	});
 
+	it("Q-8, M-32: the tick leaves a planned level that shows as done because of its lines", async () => {
+		const level = { intensity: 3, recovery: 1, done: false };
+		const { user } = await setup([[NOW, SQUATS.id, { details: [LOG], level }]]);
+		await user.click(button("Level"));
+		expect(within(bar()).getByRole("group", { name: "Level (done)" })).toBeVisible();
+		await user.click(button("Save level"));
+		await waitFor(() => expect(button("Level")).toBeVisible());
+		expect((await stored(NOW, SQUATS.id)).level).toEqual(level);
+	});
+
 	it("Q-8: Custom's inputs are alone between Back and the tick, and Back drops what was typed", async () => {
 		const { user } = await setup([[NOW, SQUATS.id, { level: MEDIUM_LEVEL }]]);
 		const before = await entryRecords();

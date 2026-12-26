@@ -906,6 +906,15 @@ describe("Entry modal: level", () => {
 		expect(writes).toHaveLength(0);
 	});
 
+	it("M-18, M-15: nothing is left to copy once Custom's zeros remove a planned level", async () => {
+		const { container, user } = await setupTracker([[FUTURE, SQUATS.id, { level: CUSTOM_PLAN }]]);
+		const dialog = await openCell(user, container, FUTURE, ROW.squats);
+		expect(button(dialog, "Duplicate")).toBeEnabled();
+		await setNumber(user, field(dialog, "Intensity"), "0");
+		await setNumber(user, field(dialog, "Recovery"), "0");
+		expect(button(dialog, "Duplicate")).toBeDisabled();
+	});
+
 	it("M-32, M-15: ticking the last plan leaves Custom's open inputs open and empty", async () => {
 		const { container, user } = await setupTracker([withLine(NOW, { details: [PLAN] })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);

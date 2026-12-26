@@ -103,6 +103,7 @@ interface LevelViewProps {
 // The modal's level row without its note. Custom's inputs replace the whole row, between Back and a tick (Q-8)
 const LevelView = ({ target, day, entry, setLevel, onBack, onSwap }: LevelViewProps) => {
 	const { details, level } = partsOf(entry);
+	const shownLevel = effectiveLevel({ details, level });
 	const { known, custom, setCustom, confirmedLevel, plannedLevel, toggleCustom } = useLevelDraft(
 		target,
 		level,
@@ -131,7 +132,7 @@ const LevelView = ({ target, day, entry, setLevel, onBack, onSwap }: LevelViewPr
 			noValidate // the inputs are cut to their limits (M-15)
 			onSubmit={(e) => {
 				e.preventDefault();
-				if (custom.open) save(confirmedLevel());
+				if (custom.open) save(confirmedLevel(shownLevel));
 			}}
 		>
 			<Button type="button" compact aria-label="Back" handler={custom.open ? swap : onBack}>
@@ -139,7 +140,7 @@ const LevelView = ({ target, day, entry, setLevel, onBack, onSwap }: LevelViewPr
 			</Button>
 			<LevelsSection
 				{...{ target, day, known, custom, setCustom }}
-				level={effectiveLevel({ details, level })}
+				level={shownLevel}
 				canPlan={!hasOnlyLogs(details)}
 				isInBar
 				// None without a level has nothing to store

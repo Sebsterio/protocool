@@ -43,10 +43,13 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, day: Day
 		custom,
 		setCustom,
 		customLevel,
-		/** What the quick bar's tick stores (Q-8): unchanged inputs keep the level, and mark a planned one done. */
-		confirmedLevel: () => {
+		/**
+		 * What the quick bar's tick stores (Q-8): unchanged inputs keep the level, and mark a planned one done. Not one that
+		 * already shows as done because of its lines (M-32): `shown` is the level as they make it.
+		 */
+		confirmedLevel: (shown: EntryLevel | null) => {
 			if (changed) return customLevel();
-			return level && !level.done && doneOn(day) ? { ...level, done: true } : undefined;
+			return shown && !shown.done && doneOn(day) ? { ...shown, done: true } : undefined;
 		},
 		/** What a long press on Custom or on the tick stores (M-15, Q-8): the level as planned, also with unchanged inputs. */
 		plannedLevel: () => {

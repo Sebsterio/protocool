@@ -62,7 +62,7 @@ export const LevelsSection = ({
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
 	// Level 0 shows on None (M-11)
-	const isNone = !level || isUnrated(level);
+	const isNone = !level || (level.done && isUnrated(level));
 	const customState = known || isNone ? null : levelState(level);
 	// Without Custom's button, the group says what the button would: the level's state (M-16)
 	const hiddenState = isInBar && custom.open && customState;

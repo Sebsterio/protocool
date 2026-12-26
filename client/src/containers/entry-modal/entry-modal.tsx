@@ -39,7 +39,8 @@ const EntryModal = ({
 	const { known, custom, setCustom, customLevel, plannedLevel, toggleCustom, followTap } =
 		levelDraft;
 	const { rows, notes, level } = draft;
-	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
+	const typedLevel = customLevel();
+	const isEmpty = !rows.length && !notes.trim() && !(typedLevel === undefined ? level : typedLevel);
 
 	const header = (
 		<div className="entry-modal__header">
@@ -67,7 +68,7 @@ const EntryModal = ({
 			{/* Always there, so that nothing moves when it shows. It is announced once per opening (M-20) */}
 			<span
 				className="entry-saved"
-				data-shown={isStored && customLevel() === undefined}
+				data-shown={isStored && typedLevel === undefined}
 				aria-hidden="true"
 			>
 				<Glyph name="check" />

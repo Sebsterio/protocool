@@ -480,6 +480,11 @@ export class TrackerPage {
 		return this.page.getByRole("region", { name: /^Quick actions: / });
 	}
 
+	/** Custom's first input (Q-8). */
+	get quickIntensity() {
+		return this.quickBar.getByLabel("Intensity", { exact: true });
+	}
+
 	get quickActions() {
 		return this.quickBar.getByRole("button");
 	}

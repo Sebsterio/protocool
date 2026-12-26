@@ -12,13 +12,10 @@ import type { Target } from "./protocol-targets.ts";
 export const isEmptyEntry = (data: EntryData): boolean =>
 	data.details.length === 0 && data.level === null && !data.notes?.trim();
 
-/** Level 0 (M-32): the work was done, and nobody rated the effort. */
+/** Level 0 (M-32), once it is done: the work was done, and nobody rated the effort. */
 export const UNRATED = { intensity: 0, recovery: 0 } as const;
 export const isUnrated = (level: EntryLevel): boolean =>
-	level.done &&
-	!level.levelId &&
-	level.intensity === UNRATED.intensity &&
-	level.recovery === UNRATED.recovery;
+	!level.levelId && level.intensity === UNRATED.intensity && level.recovery === UNRATED.recovery;
 
 /** Whether there are lines and all of them are logs. */
 export const hasOnlyLogs = (lines: readonly Pick<Line, "done">[]): boolean =>
