@@ -37,7 +37,7 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0029](0029-merge-methods.md) | Merge methods: squash by default, rebase for integration branches | Accepted |
 | [0030](0030-milestone-runs.md) | Autonomous milestone runs | Superseded by 0011 (amended) |
 | [0031](0031-performance-no-ssr.md) | Performance: no SSR, and the tuning pass just before v1 | Accepted (amended 2026-12-25) |
-| [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033) |
+| [0032](0032-entry-model.md) | The entry model: lines, a planned or done level, and the protocol additions | Accepted (superseded in part by 0033 and 0042) |
 | [0033](0033-targets-per-protocol.md) | Each protocol owns its targets | Accepted |
 | [0034](0034-client-conventions.md) | Client code conventions: layers, ids, drafts, commits, failures, naming | Accepted (amended 2026-12-13, 2026-12-25) |
 | [0035](0035-codex-delegation.md) | Claude delegates bounded work to Codex | Accepted (note for M4b, 2026-12-14) |
@@ -47,3 +47,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |
 | [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted (amended 2026-12-25) |
 | [0041](0041-emergency-switches.md) | Switches in the database that turn off publishing or sign-ups without a release | Accepted (design provisional) |
+| [0042](0042-last-tick-makes-the-level-done.md) | The last tick makes the level done, worked out from the lines | Accepted |

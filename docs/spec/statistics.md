@@ -19,15 +19,16 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
 
 ## Streak
 - **S-3** A day counts when the protocol has at least one of these on it: a log, a done level, or a recovery day of an
-  earlier done level (T-7). Any other day ends the streak: recovery days are the only rest the streak allows. Today
-  doesn't end it before the day is over. (user) *(everything below is derived)* A recovery day counts even when its
-  cell holds something else, such as a planned level. Recovery days after today don't count yet, neither in the current
-  nor in the longest streak. The page shows the current streak in days with its first day, the longest one with its
-  dates, and a calendar of five weeks, Monday to Sunday, ending with this week. The calendar tells trained, recovering
-  and other days apart, not by colour alone, and marks the days after today as none of these. Without a current streak
-  the page shows 0 days and no first day; before the first training day it shows no longest streak either. Of two equally
-  long streaks, the first is the longest. A day with training that is also a recovery day shows as trained. Entries dated
-  after today don't count yet, here and in the other statistics.
+  earlier done level (T-7). A level is also done when all of its entry's lines are logs ([M-32](tracker.md)). Any other
+  day ends the streak: recovery days are the only rest the streak allows. Today doesn't end it before the day is over.
+  (user) *(everything below is derived)* A recovery day counts even when its cell holds something else, such as a
+  planned level. Recovery days after today don't count yet, neither in the current nor in the longest streak. The page
+  shows the current streak in days with its first day, the longest one with its dates, and a calendar of five weeks,
+  Monday to Sunday, ending with this week. The calendar tells trained, recovering and other days apart, not by colour
+  alone, and marks the days after today as none of these. Without a current streak the page shows 0 days and no first
+  day; before the first training day it shows no longest streak either. Of two equally long streaks, the first is the
+  longest. A day with training that is also a recovery day shows as trained. Entries dated after today don't count yet,
+  here and in the other statistics.
 
 ## Plans completed
 - **S-4** For each day, the done lines divided by all lines, logs included that were never planned: 4 logs and 2 open
