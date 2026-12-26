@@ -24,6 +24,7 @@ export class Appearance {
 	// For the first page load only: changes made after it survive a reload
 	async startWith(appearance) {
 		await this.page.addInitScript((value) => {
+			if (globalThis.origin === "null") return; // about:blank has no storage
 			if (!globalThis.localStorage.getItem("appearance"))
 				globalThis.localStorage.setItem("appearance", value);
 		}, JSON.stringify(appearance));
