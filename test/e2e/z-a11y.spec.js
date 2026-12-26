@@ -112,6 +112,13 @@ test("A-37, A-38: the form for a forgotten password, and the pages of the links 
 	expect(await violatedRules(page, "confirm-email")).toEqual([]);
 });
 
+test("A-39: the privacy policy", async ({ page }) => {
+	const app = new App(page);
+	await page.goto("/privacy");
+	await expect(app.heading("Privacy policy")).toBeVisible();
+	expect(await violatedRules(page, "privacy")).toEqual([]);
+});
+
 test("Account page, signed-in view", async ({ page }) => {
 	const account = new AccountPage(page);
 	const user = await account.signUp("A11y account");

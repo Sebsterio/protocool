@@ -15,6 +15,8 @@ const AUTH_INDEXES: Record<string, string[]> = {
 	rateLimit: ["rateLimit_key_uidx"],
 	verification: ["verification_identifier_idx"],
 };
+/** Longer than any of Better Auth's own limits. */
+const COUNTS_KEPT_MS = 60 * 60_000;
 const LOOK_AGAIN_MS = 50;
 /** The app works without an index, so the server starts after this time all the same. */
 const GIVE_UP_MS = 5000;
@@ -75,6 +77,17 @@ export function createIndexCheck(
 			mongoose.connection
 				.collection("verification")
 				.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+				.catch(failed),
+			// The same for a login that nobody uses any more
+			mongoose.connection
+				.collection("session")
+				.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+				.catch(failed),
+			// Better Auth removes a count that is over when anyone comes back, and this what was left before: it holds the IP
+			// address (A-39)
+			mongoose.connection
+				.collection("rateLimit")
+				.deleteMany({ lastRequest: { $lt: Date.now() - COUNTS_KEPT_MS } })
 				.catch(failed),
 			authIndexes(getAuth, giveUp.signal, (names) => (missing = names)).catch(failed),
 		]);

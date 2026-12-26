@@ -1,10 +1,14 @@
 import type { SessionUser } from "@/api/auth";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { Button, Heading, Page, PageTitle, Stack, Text } from "@/components";
+import { PRIVACY_PATH } from "@/routes/paths";
 
 import AuthForm from "./components/auth-form";
 import type { AuthFormMode } from "./components/auth-form/auth-form";
+
+import "./account.scss";
 
 interface AccountPageProps {
 	user: SessionUser | null;
@@ -140,6 +144,10 @@ const AccountPage = ({
 					{canClearDevice && <Button text="Clear this device" handler={clearDevice} />}
 				</Stack>
 			)}
+			{/* Also under the form of a new account, before it is sent (A-39) */}
+			<p className="account-privacy">
+				<Link to={PRIVACY_PATH}>Privacy policy</Link>
+			</p>
 		</Page>
 	);
 };
