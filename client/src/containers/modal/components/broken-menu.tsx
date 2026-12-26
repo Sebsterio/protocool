@@ -18,7 +18,7 @@ export const BrokenMenu = ({ titleId, onRetry, onClose, isPending }: BrokenMenuP
 				<h2 className="heading" id={titleId}>
 					Something went wrong
 				</h2>
-				<Text>This dialog failed to load.</Text>
+				<Text>This dialog failed to load. If trying again doesn&apos;t help, reload the app.</Text>
 				<Row>
 					<Button text="Close" handler={onClose} />
 					<Button primary text="Try again" handler={onRetry} />

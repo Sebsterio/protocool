@@ -11,9 +11,9 @@ type LazyPage<P> = ComponentType<P> & {
 };
 
 /**
- * A page, or a dialog's content, whose code is loaded apart from the app's (ADR 0031): with `preload`, or else when it is first opened. While it
- * loads a spinner shows; when that fails the route's error boundary does. React keeps a failed load for good, so a new
- * one is prepared for its "Try again".
+ * A page, or a dialog's content, whose code is loaded apart from the app's (ADR 0031): with `preload`, or else when it is
+ * first opened. While it loads a spinner shows; when that fails the error boundary around it does. React keeps a failed
+ * load for good, so a new one is prepared for its "Try again".
  */
 export function lazyPage<P extends object = object>(
 	load: () => Promise<PageModule<P>>

@@ -22,6 +22,7 @@ export class ProtocolEditor {
 		this.saveButton = page.getByRole("button", { name: "Save", exact: true });
 		this.cancelButton = page.getByRole("button", { name: "Cancel", exact: true });
 		this.doneButton = page.getByRole("button", { name: "Done", exact: true });
+		this.addTargetButton = page.getByRole("button", { name: "Add target", exact: true });
 		this.publishButton = page.getByRole("button", {
 			name: /^(Publish|Publishing|Published|Update)$/,
 		});
@@ -158,7 +159,7 @@ export class ProtocolEditor {
 	}
 
 	async openLibrary() {
-		await this.page.getByRole("button", { name: "Add target", exact: true }).click();
+		await this.addTargetButton.click();
 		await expect(this.libraryDialog()).toBeVisible();
 	}
 
@@ -185,9 +186,17 @@ export class ProtocolEditor {
 		await expect(this.libraryDialog()).toHaveCount(0);
 	}
 
-	async openCustomTarget() {
+	async chooseCustomTarget() {
 		await this.libraryDialog().getByRole("button", { name: "Custom target" }).click();
+	}
+
+	async expectCustomTargetOpen() {
 		await expect(this.page.getByRole("heading", { name: "Add Target" })).toBeVisible();
+	}
+
+	async openCustomTarget() {
+		await this.chooseCustomTarget();
+		await this.expectCustomTargetOpen();
 	}
 
 	async expectLibraryClosed() {
