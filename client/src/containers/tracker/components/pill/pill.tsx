@@ -129,20 +129,22 @@ const Pill = ({
 					style={detailsStyles}
 					aria-hidden="true"
 				>
-					{lines.shown.map((line, i) => (
-						<span
-							key={i}
-							className={`pill__line pill__line--${line.kind} ${line.isLong ? "pill__line--long" : ""}`}
-							data-line={line.kind}
-						>
-							{line.text.split(SEPARATOR).map((value, j) => (
-								<Fragment key={j}>
-									{j > 0 && <span className="pill__separator">{SEPARATOR}</span>}
-									{value}
-								</Fragment>
-							))}
-						</span>
-					))}
+					<span className="pill__lines">
+						{lines.shown.map((line, i) => (
+							<span
+								key={i}
+								className={`pill__line pill__line--${line.kind} pill__line--length-${line.length}`}
+								data-line={line.kind}
+							>
+								{line.text.split(SEPARATOR).map((value, j) => (
+									<Fragment key={j}>
+										{j > 0 && <span className="pill__separator">{SEPARATOR}</span>}
+										{value}
+									</Fragment>
+								))}
+							</span>
+						))}
+					</span>
 				</span>
 			)}
 			{hasNote && (
