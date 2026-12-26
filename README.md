@@ -107,7 +107,13 @@ the owner runs the `Release` workflow on GitHub (Actions, Release, Run workflow)
 means the newest. Right after a merge, the workflow first waits for CI, 10 to 15 minutes. The new version gets the
 visitors only once it works. To go back, release the earlier commit: the summary of each release names the version before
 it (`.github/workflows/release.yml`). That works for commits of the last 30 days and for the newest 10, because older
-images are deleted. Don't go back to a commit from before the service worker (M6, December 2026):
+images are deleted.
+
+The app's public address is `URL` in that workflow: `https://protocool.online`. The domain is registered at Namecheap, its
+DNS is at Cloudflare, and a Cloud Run domain mapping leads it to the service. The service's own `run.app` address still
+shows the app, but refuses to log in or sync, because the server accepts changes only from the public address.
+
+Don't go back to a commit from before the service worker (M6, December 2026):
 browsers that have it would keep showing the newer app, and an older server may refuse some of its changes.
 
 ### Backups

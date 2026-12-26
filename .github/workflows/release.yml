@@ -23,6 +23,8 @@ env:
   REGION: europe-west1
   SERVICE: protocool
   IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
+  # The app's public address, mapped to the service by hand (README, Releases). Logging in and syncing work only there.
+  URL: https://protocool.online
 
 jobs:
   # Before the approval, so that its summary shows what would be released
@@ -102,6 +104,9 @@ jobs:
       COMMIT: ${{ needs.check.outputs.commit }}
       VERSION: ${{ needs.check.outputs.version }}
     steps:
+      # Before anything changes: with an address that doesn't lead to the app, nobody could log in
+      - name: Test the public address
+        run: curl -fsS --max-time 60 --retry 3 "$URL/api/health" | jq -e '.status == "ok"'
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: projects/870187025335/locations/global/workloadIdentityPools/releases/providers/github
@@ -112,7 +117,6 @@ jobs:
           service=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
           url=$(jq -er .status.url <<< "$service")
           {
-            echo "URL=$url"
             echo "CANDIDATE_URL=https://candidate---${url#https://}"
             echo "REVISION=$SERVICE-${COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             # As update-traffic takes it: <revision>=<percent>,...
