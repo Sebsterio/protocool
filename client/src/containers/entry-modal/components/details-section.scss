@@ -40,5 +40,6 @@
 	&__add {
 		display: flex;
 		gap: $spacing-xs;
+		scroll-margin-block: $spacing-xs;
 	}
 }

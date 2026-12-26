@@ -109,6 +109,12 @@ export class EntryModal {
 		await this.addLogButton.click();
 	}
 
+	/** The add buttons are whole on the screen now, and not scrolled away (M-6). */
+	async expectAddButtonsInView() {
+		await expect(this.addLogButton).toBeInViewport({ ratio: 1 });
+		await expect(this.addPlanButton).toBeInViewport({ ratio: 1 });
+	}
+
 	async addPlan() {
 		await this.addPlanButton.click();
 	}

@@ -767,6 +767,33 @@ test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, and Custom saves 
 	await days.expectLevel(TARGET, 0, "done");
 });
 
+for (const [width, height] of [
+	[320, 568],
+	[360, 740],
+	[1280, 500],
+])
+	test(`M-6: the add buttons stay fully visible after each new line (${width} x ${height})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await new TrackerDays(page).open(TARGET, 0);
+		for (let count = 1; count <= 8; count++) {
+			// By the keyboard, because a click would first scroll the button into view
+			await (count % 2 ? modal.addLogButton : modal.addPlanButton).press("Enter");
+			await expect(modal.lines()).toHaveCount(count);
+			await modal.expectAddButtonsInView();
+		}
+		// Also when the row of step buttons goes with the same press (M-31)
+		await modal.metric(7, "sets").click();
+		await expect(modal.stepButton("+1 sets")).toBeVisible();
+		await modal.addLogButton.click();
+		await expect(modal.lines()).toHaveCount(9);
+		await expect(modal.stepButton("+1 sets")).toHaveCount(0);
+		await modal.expectAddButtonsInView();
+	});
+
 test("P-27, M-31, M-25: three large numbers, their Done box and their step buttons fit a narrow phone", async ({
 	page,
 }) => {

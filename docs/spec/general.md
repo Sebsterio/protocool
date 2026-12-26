@@ -248,3 +248,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   Done in the modal, Save in the editor, the tick in the quick bar. It only gets the focus, and isn't pressed, also when
   Enter is held down. In the quick bar this is only for the on-screen keyboard: a physical one's Enter saves the line. In
   a text box of several lines, Enter starts a new line.
+- **A-35** At the bottom of Settings, under a horizontal line of half the width, a button puts all device settings (A-13)
+  back to their defaults, the state of the tracker's target column (T-4) included. Entries, protocols and the account
+  stay as they are. It asks for confirmation first. (user, 2026-12-26) *(everything below is derived)* It applies at
+  once, like any change of a setting. Afterwards the device counts as one that never saved a setting, so a later change
+  of a default (A-24) applies to it.

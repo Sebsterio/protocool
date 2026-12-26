@@ -1,4 +1,5 @@
 import type { Target } from "@/data/protocol-targets";
+import { useLayoutEffect, useRef } from "react";
 
 import { Button } from "@/components";
 
@@ -46,9 +47,21 @@ const DetailsLine = ({ target, day, row, number, onChange, onRemove }: DetailsLi
 export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionProps) => {
 	const update = (key: number, change: (row: LineRow) => LineRow, isTyped: boolean) =>
 		setRows((all) => all.map((row) => (row.key === key ? change(row) : row)), isTyped);
-	const add = (done: boolean) =>
-		setRows((all) => (all.length < MAX_LINES ? [...all, newRow(target, done)] : all), false);
 	const full = rows.length >= MAX_LINES;
+
+	// The new line pushes these buttons down: they stay in reach for the next one (M-6)
+	const addButtons = useRef<HTMLDivElement>(null);
+	const hasAdded = useRef(false);
+	useLayoutEffect(() => {
+		if (!hasAdded.current) return;
+		hasAdded.current = false;
+		addButtons.current?.scrollIntoView?.({ block: "nearest" }); // jsdom has none
+	}, [rows.length]);
+	const add = (done: boolean) => {
+		if (full) return;
+		hasAdded.current = true;
+		setRows((all) => (all.length < MAX_LINES ? [...all, newRow(target, done)] : all), false);
+	};
 
 	return (
 		<>
@@ -67,7 +80,7 @@ export const DetailsSection = ({ target, day, rows, setRows }: DetailsSectionPro
 			</ul>
 
 			{/* Add log on today and past days, Add plan on today and future days (M-6) */}
-			<div className="entry-lines__add">
+			<div className="entry-lines__add" ref={addButtons}>
 				{day !== "future" && (
 					<Button outlined glyph="add" text="Add log" handler={() => add(true)} disabled={full} />
 				)}

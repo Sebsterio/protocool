@@ -148,6 +148,16 @@ export function saveAppearance(change: Partial<Appearance>): void {
 	applyAppearance(next);
 }
 
+/** Every setting back to its default (A-35). Nothing stays stored, so that a later change of a default applies here too. */
+export function resetAppearance(): void {
+	try {
+		localStorage.removeItem(KEY);
+	} catch {
+		// As in saveAppearance
+	}
+	applyAppearance({ ...DEFAULTS });
+}
+
 function handleStorage({ key }: StorageEvent): void {
 	// A null key means the whole storage was cleared.
 	if (key === KEY || key === null) applyAppearance(loadAppearance());

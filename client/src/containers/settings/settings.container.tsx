@@ -15,6 +15,7 @@ import {
 import { Picker } from "@/components";
 
 import { PressSettings } from "./press-settings";
+import { ResetSettings } from "./reset-settings";
 
 import "./settings.scss";
 
@@ -98,6 +99,7 @@ export const Settings = () => {
 				/>
 			</section>
 			<PressSettings />
+			<ResetSettings />
 		</div>
 	);
 };

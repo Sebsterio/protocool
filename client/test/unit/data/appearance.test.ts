@@ -1,7 +1,12 @@
 // The device settings (A-10, A-11, A-13, A-19, A-20; ADR 0036). public/appearance.js repeats what data/appearance.ts does, because it
 // runs before the app's own script: every case runs both and compares <html>.
 // The other settings aren't on <html>: only the app draws what they change.
-import { readAppearance, saveAppearance, startAppearance } from "@/data/appearance.ts";
+import {
+	readAppearance,
+	resetAppearance,
+	saveAppearance,
+	startAppearance,
+} from "@/data/appearance.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -214,6 +219,23 @@ describe("A-13: the saved appearance", () => {
 			...APP_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
+	});
+
+	it("A-35: a reset brings back every default, the target column's included, also when storage is blocked", () => {
+		const changed = { theme: "ember", trackerScale: 150, targetsExpanded: true } as const;
+		startAppearance();
+		saveAppearance(changed);
+		resetAppearance();
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...APP_DEFAULTS });
+		expect(root.dataset.theme).toBe("sky");
+		expect(localStorage.getItem("appearance")).toBeNull();
+
+		saveAppearance(changed);
+		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		resetAppearance();
+		expect(readAppearance()).toEqual({ ...DEFAULTS, ...APP_DEFAULTS });
 	});
 
 	it("A-13: follows a change made in another tab, and no other key", () => {

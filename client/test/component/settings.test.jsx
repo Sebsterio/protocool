@@ -198,6 +198,34 @@ it("A-21, T-19: what three presses do can be chosen, each from its own list, and
 	}
 });
 
+it("A-35: Reset asks first, and then puts every setting back and stores none", async () => {
+	const user = userEvent.setup();
+	await renderApp("/settings");
+	await user.click(await screen.findByRole("radio", { name: "Mint" }));
+	await user.selectOptions(
+		screen.getByRole("combobox", { name: "Long press on another cell" }),
+		"Nothing"
+	);
+	const reset = screen.getByRole("button", { name: "Reset settings to default" });
+
+	await user.click(reset);
+	const question = within(screen.getByRole("alertdialog", { name: "Reset settings to default?" }));
+	await user.click(question.getByRole("button", { name: "Cancel" }));
+	expect(screen.queryByRole("alertdialog")).toBeNull();
+	expect(screen.getByRole("radio", { name: "Mint" })).toBeChecked();
+
+	await user.click(reset);
+	await user.click(screen.getByRole("button", { name: "Reset" }));
+	expect(screen.queryByRole("alertdialog")).toBeNull();
+	expect(screen.getByRole("radio", { name: "Sky" })).toBeChecked();
+	expect(globalThis.document.documentElement.dataset.theme).toBe("sky");
+	expect(screen.getByRole("combobox", { name: "Long press on another cell" })).toHaveDisplayValue(
+		"Edit"
+	);
+	expect(localStorage.getItem("appearance")).toBeNull();
+	expect(reset).toHaveFocus();
+});
+
 it("A-31: shows the version in Settings", async () => {
 	await renderApp("/settings");
 	expect(await screen.findByText("Version dev")).toBeVisible();
