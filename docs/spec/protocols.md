@@ -95,10 +95,11 @@ publishing. Everything here works in guest mode except publishing (P-31).
   levels. They are in 6 categories: Body, Strength, Cardio, Sports, Mobility and care, and Rest and recovery (user,
   2026-12-26). *(everything below is derived, except where it says otherwise)*
   - Each category has sections, such as Muscles and Lifting. The list shows all categories or one, and a search box
-    finds targets by the start of the words in their names and sections. When none match, it looks in the descriptions.
+    finds targets by the start of the words in their names and sections, also in the plural. When none match, it looks in
+    the descriptions.
   - The user ticks several and adds them at once (user, 2026-12-26). They go to the end of the list, in the order they
     were ticked. Ticks stay while the user searches or changes the category. Cancel, Escape, a press outside and Back
-    add nothing, and don't ask.
+    add nothing, and don't ask. Custom target is disabled while something is ticked, so that it doesn't lose the ticks.
   - An added target is an ordinary target: it can be renamed and edited, and later changes to the library don't change
     it.
   - A target whose name the protocol has already, in capitals or not and hidden or not, can't be ticked, and the list

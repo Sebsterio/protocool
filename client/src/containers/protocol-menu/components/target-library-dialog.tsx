@@ -116,10 +116,13 @@ export const TargetLibraryDialog = ({
 
 	const footer = (
 		<>
-			{room <= 0 && <Text>A protocol holds at most {MAX_TARGETS} targets.</Text>}
+			<div role="status">
+				{room <= 0 && <Text>A protocol holds at most {MAX_TARGETS} targets.</Text>}
+			</div>
 			<Row>
 				<Button text="Cancel" handler={onClose} />
-				<Button text="Custom target" handler={onCustom} />
+				{/* It would lose the ticks */}
+				<Button text="Custom target" handler={onCustom} disabled={!!chosen.length} />
 				<Button
 					primary
 					text={chosen.length ? `Add ${chosen.length}` : "Add"}

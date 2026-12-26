@@ -62,7 +62,7 @@ describe("Add target's ready-made targets (P-39)", () => {
 	it("P-39: says when a search finds nothing", async () => {
 		await open();
 		await userEvent.type(dialog().getByLabelText("Search"), "qwerty");
-		expect(dialog().getByRole("status")).toHaveTextContent("No ready-made target matches");
+		expect(dialog().getByText(/^No ready-made target matches/)).toHaveRole("status");
 	});
 
 	it("P-25, P-39: a target that the protocol has, hidden or not, can't be ticked", async () => {
@@ -109,14 +109,36 @@ describe("Add target's ready-made targets (P-39)", () => {
 		expect(await names()).toEqual(["chest", "Yoga", "Back"]);
 	});
 
-	it("P-39: Cancel and Escape add nothing", async () => {
+	it("P-17, A-8: a custom target's editor gives the focus back to Add target", async () => {
+		await open();
+		await press("Custom target");
+		await screen.findByRole("heading", { name: "Add Target" });
+		await userEvent.keyboard("{Escape}");
+		await closed();
+		expect(screen.getByRole("button", { name: "Add target" })).toHaveFocus();
+	});
+
+	it("P-39: Custom target waits until nothing is ticked", async () => {
+		await open();
+		await userEvent.click(box("Back"));
+		expect(dialog().getByRole("button", { name: "Custom target" })).toBeDisabled();
+		await userEvent.click(box("Back"));
+		expect(dialog().getByRole("button", { name: "Custom target" })).toBeEnabled();
+	});
+
+	it("P-39: Cancel, Escape and a press outside add nothing", async () => {
 		await open();
 		await userEvent.click(box("Back"));
 		await press("Cancel");
 		await closed();
 		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
 		expect(box("Back")).not.toBeChecked();
+		await userEvent.click(box("Back"));
 		await userEvent.keyboard("{Escape}");
+		await closed();
+		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+		await userEvent.click(box("Back"));
+		await userEvent.click(globalThis.document.querySelector(".modal__bg"));
 		await closed();
 		expect(await names()).toEqual(["chest", "Yoga"]);
 	});

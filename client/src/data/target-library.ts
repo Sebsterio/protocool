@@ -777,6 +777,13 @@ const words = (text: string) =>
 		.split(/[^\p{L}\p{N}]+/u)
 		.filter(Boolean);
 
+/** The word, and without a plural's ending: "squats" finds Squat, and "presses" Bench press. */
+const formsOf = (word: string) => [
+	word,
+	...(/..s$/.test(word) ? [word.slice(0, -1)] : []),
+	...(/...es$/.test(word) ? [word.slice(0, -2)] : []),
+];
+
 /** The library's targets that the test accepts; sections and categories left without one are dropped. */
 const filterLibrary = (
 	library: LibraryCategory[],
@@ -800,12 +807,14 @@ const filterLibrary = (
  * targets, so "squat" would list Glutes and Quads before Squat.
  */
 export function searchLibrary(search: string, category: string | null): LibraryCategory[] {
-	const wanted = words(search);
+	const wanted = words(search).map(formsOf);
 	const library = TARGET_LIBRARY.filter(({ name }) => category === null || name === category);
 	const find = (textOf: (target: LibraryTarget) => string) =>
 		filterLibrary(library, (target, section) => {
 			const known = [...words(`${textOf(target)} ${section.name}`), words(target.name).join("")];
-			return wanted.every((word) => known.some((other) => other.startsWith(word)));
+			return wanted.every((forms) =>
+				known.some((other) => forms.some((form) => other.startsWith(form)))
+			);
 		});
 	const byName = find(({ name }) => name);
 	return byName.length ? byName : find(({ name, description }) => `${name} ${description}`);

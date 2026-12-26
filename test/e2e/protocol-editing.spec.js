@@ -194,6 +194,16 @@ test("P-17, P-39, A-22: on a phone, adds ready-made targets from two categories,
 	await expect(editor.targetRow("Push-up")).toBeVisible();
 
 	await editor.openLibrary();
+	await editor.tickReadyMade("Squat");
+	await page.goBack();
+	await editor.expectLibraryClosed();
+	await expect(editor.targetRow("Squat")).toHaveCount(0);
+	// On its side, the phone still shows the targets and the buttons
+	await page.setViewportSize({ width: 740, height: 360 });
+	await editor.openLibrary();
+	await editor.tickReadyMade("Squat");
+	await editor.expectLibraryButtonsReachable();
+	await editor.untickReadyMade("Squat");
 	await editor.openCustomTarget();
 	await page.goBack();
 	await editor.expectLibraryClosed();

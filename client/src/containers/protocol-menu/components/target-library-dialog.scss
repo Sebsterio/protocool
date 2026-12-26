@@ -24,7 +24,8 @@
 			padding-inline: $spacing-s;
 		}
 
-		@include min-width("s") {
+		// A phone on its side has no height for a second line
+		@media (min-width: $screen-s) and (min-height: 30rem) {
 			flex-wrap: wrap;
 		}
 	}
@@ -41,7 +42,7 @@
 		}
 
 		h4 {
-			font-weight: 500;
+			font-weight: 700;
 			color: var(--color-text-weak);
 		}
 	}
@@ -94,5 +95,32 @@
 	&__text {
 		font-size: 0.875rem;
 		color: var(--color-text-weak);
+	}
+}
+
+// On a low screen, such as a phone on its side, the header would leave the list no room: the whole dialog scrolls, under
+// the buttons
+@media (max-height: 30rem) {
+	[role="dialog"]:has(.target-library) {
+		overflow: hidden auto;
+		scroll-padding-bottom: 5rem;
+	}
+
+	.target-library {
+		.menu {
+			height: auto;
+			max-height: none;
+		}
+
+		[role="region"] {
+			overflow-y: visible;
+		}
+
+		.menu > :last-child {
+			position: sticky;
+			bottom: 0;
+			padding-bottom: $spacing-xs;
+			background: var(--color-background);
+		}
 	}
 }

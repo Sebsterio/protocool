@@ -174,8 +174,14 @@ export class ProtocolEditor {
 		await this.libraryDialog().getByRole("checkbox", { name, exact: true }).check();
 	}
 
+	async untickReadyMade(name) {
+		await this.libraryDialog().getByRole("checkbox", { name, exact: true }).uncheck();
+	}
+
 	async addTicked(count) {
-		await this.libraryDialog().getByRole("button", { name: `Add ${count}`, exact: true }).click();
+		await this.libraryDialog()
+			.getByRole("button", { name: `Add ${count}`, exact: true })
+			.click();
 		await expect(this.libraryDialog()).toHaveCount(0);
 	}
 

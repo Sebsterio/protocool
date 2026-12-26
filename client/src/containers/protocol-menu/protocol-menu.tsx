@@ -8,6 +8,7 @@ import type { SavedProtocol } from "@/data/protocols";
 import { DATA_LIMITS, isTooLargeToPublish } from "@app/shared";
 import type { OwnPublished } from "@app/shared";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 
 import {
@@ -334,7 +335,8 @@ const ProtocolMenu = ({
 					isPending={isPending}
 					onClose={() => setAdding(false)}
 					onCustom={() => {
-						setAdding(false);
+						// The list is gone, and the focus back on Add target, before the editor opens and notes where it came from
+						flushSync(() => setAdding(false));
 						editTarget(NEW_TARGET);
 					}}
 					onAdd={(added) =>

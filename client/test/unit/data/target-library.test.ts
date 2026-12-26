@@ -52,6 +52,16 @@ describe("the target library", () => {
 		expect(found(" ")).toHaveLength(all.length);
 	});
 
+	it.each([
+		["squats", "Squat"],
+		["push-ups", "Push-up"],
+		["pushups", "Push-up"],
+		["lunges", "Lunge"],
+		["bench presses", "Bench press"],
+	])("P-39: the plural %s finds %s", (search, name) => {
+		expect(found(search)).toEqual([name]);
+	});
+
 	it("P-39: searches within a category", () => {
 		expect(found("row", "Cardio")).toEqual(["Rowing"]);
 		expect(found("", "Rest and recovery")).toHaveLength(5);
