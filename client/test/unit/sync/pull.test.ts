@@ -3,8 +3,9 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
+import { readDevice } from "@/data/device.ts";
 import { readEntry } from "@/data/entries.ts";
-import { countPending, getClock, getCursor, setCursor } from "@/data/meta.ts";
+import { countPending, getClock, getCursor, getNode, setCursor } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
 import {
 	deleteProtocol,
@@ -16,7 +17,7 @@ import { syncNow } from "@/sync/sync-service.ts";
 import { clampHlc, parseHlc } from "@app/shared";
 import type { Hlc, PulledChange, SyncRequest, SyncResponse } from "@app/shared";
 import { liveQuery } from "dexie";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	ID_A,
@@ -359,6 +360,102 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		expect(await countPending()).toBe(0); // marked as sent
 		expect(await readEntry(DAY, TARGET_X)).toEqual({ entry: mine, stamp });
 		expect(await restoreEntry(DAY, TARGET_X, null, stamp)).toMatchObject({ status: "written" });
+	});
+
+	describe("#438: this device's clock was ahead for one edit", () => {
+		const DAYS = 30 * 86_400_000;
+		const right = Date.now();
+		const setTime = (time: number) => vi.setSystemTime(time);
+		beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+		afterEach(() => vi.useRealTimers());
+		const wallOf = async () => parseHlc((await db.protocols.get(ID_A))!.hlc).wall;
+		/** The server stores what it gets under its own time, plus a minute. */
+		const storedCut = (request: SyncRequest): SyncResponse => {
+			const answer = storedFrom(1)(request);
+			const cut = (change: PulledChange) => ({ ...change, hlc: clampHlc(change.hlc, right) });
+			return { ...answer, changes: answer.changes.map(cut) };
+		};
+		/** The edit with the wrong clock, which is right again by the time of the sync. */
+		const editAhead = async () => {
+			setTime(right + DAYS);
+			await saveProtocol(ID_A, protocolData("Ahead"));
+			setTime(right);
+		};
+
+		it("M-26: a later edit from another device wins over the next one from here", async () => {
+			await editAhead();
+			fake.push(0, storedCut);
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+
+			setTime(right + 3_600_000);
+			await saveProtocol(ID_A, protocolData("Offline"));
+			expect(await wallOf()).toBe(right + 3_600_000);
+			const theirs = live(2, ID_A, "Theirs", remoteStamp(0, 0, right + 7_200_000));
+			fake.push(1, ({ changes }) => ({
+				accepted: [],
+				ignored: changes.map(({ type, id, hlc }) => ({ type, id, hlc })),
+				changes: [theirs],
+				cursor: 2,
+				more: false,
+			}));
+			fake.nothingNewAfter(2);
+			await syncNow();
+			expect(await getProtocol(ID_A)).toMatchObject({ name: "Theirs" });
+		});
+
+		it("ADR 0020: it goes on as a new node, whose stamps are later than all stored ones; the data stays the same", async () => {
+			await editAhead();
+			const [node, device] = [await getNode(), await readDevice()];
+			fake.push(0, storedCut);
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			expect(await getNode()).not.toBe(node);
+			expect(await readDevice()).toEqual(device); // open editors and other tabs go on (#222)
+			const stored = (await db.protocols.get(ID_A))!.hlc;
+			await saveProtocol(ID_A, protocolData("At once"));
+			const next = (await db.protocols.get(ID_A))!.hlc;
+			expect(next > stored).toBe(true);
+			expect(parseHlc(next).node).toBe(await getNode());
+			fake.push(1, storedFrom(2));
+			fake.nothingNewAfter(2);
+			await syncNow();
+		});
+
+		it("ADR 0020: stays ahead while a change is unsent, or more is to come", async () => {
+			await editAhead();
+			const clock = await getClock();
+			const isAhead = async () => (await getClock())! >= clock!;
+			fake.push(0, async (request) => {
+				await saveProtocol(ID_B, protocolData("During the push"));
+				return { ...storedCut(request), more: true };
+			});
+			fake.pull(1, async () => {
+				expect(await isAhead()).toBe(true); // more was to come
+				return page([], 1);
+			});
+			fake.push(1, async (request) => {
+				expect(await isAhead()).toBe(true); // a change was unsent
+				return storedCut(request);
+			});
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			expect(await isAhead()).toBe(false);
+		});
+
+		it("ADR 0020: a clock that is still ahead isn't set back", async () => {
+			setTime(right + DAYS);
+			await saveProtocol(ID_A, protocolData("Ahead"));
+			const node = await getNode();
+			fake.push(0, storedCut);
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			expect(await getNode()).toBe(node);
+		});
 	});
 
 	describe("#135: this device's clock is 5 minutes fast", () => {

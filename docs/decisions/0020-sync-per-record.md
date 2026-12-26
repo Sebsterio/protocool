@@ -209,6 +209,18 @@ device no longer has it in its outbox.
   device that knows no epoch yet takes the first one it gets, and sends nothing again.
 - Rejected: raising every counter in the restore script. It brings the missed changes, but not those the server lost.
 
+## Amendment (2026-12-26): a clock that was ahead once
+From [#438](https://github.com/Sebsterio/protocool/issues/438). A device's stamps never went back. After one edit with a
+clock that was far ahead, all its later edits had stamps in the future too, so they could win over later ones from another
+device (M-26), long after the clock was right again. *(Claude's provisional choice; the alternative was to accept it.)*
+- **The device sets its clock back** at the end of a sync, when its last stamp is more than 60 s ahead of its time, nothing is unsent
+  and there is no further page. It goes back to the newest stamp of its records, which the server has cut by then.
+- **It gets a new node id** with that. The server takes a lower stamp from the same node for a retry and ignores it.
+- **The data's generation is stored apart** (`meta.generation`) once the node id changes. Until then the first node id names it. A tab
+  with an older version takes the new node id for cleared data, and starts its UI over; nothing stored is lost.
+- **What stays:** edits made between the wrong time and the next complete sync still count as made when they are sent. A change that
+  the server refuses keeps the clock ahead, because it stays unsent.
+
 ## Amendment (2026-12-25): a guest logs in to an account with data
 Decided by the user on [#423](https://github.com/Sebsterio/protocool/issues/423): keep both versions of a protocol that both have. Before, the guest's starter protocol could
 replace the account's. The rules are Claude's provisional choices. Code: `client/src/data/guest-data.ts`.

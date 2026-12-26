@@ -7,7 +7,7 @@ import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { readEntry, replaceParts } from "./entries.ts";
 import type { CellId } from "./entries.ts";
-import { getMeta } from "./meta.ts";
+import { getMeta, readGeneration } from "./meta.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { forgetUnsaved, unsavedKeys } from "./unsaved-edits.ts";
 import type { UnsavedEdits } from "./unsaved-edits.ts";
@@ -25,7 +25,7 @@ const recoverEntryParts = (
 	write(
 		database,
 		async () => {
-			if ((await getMeta("node", database)) !== generation) return;
+			if ((await readGeneration(database)) !== generation) return;
 			if (!(await isTargetKept(database, cell.targetId))) return;
 			if (await isOvertaken(database, cell, at, seen)) return;
 			await replaceParts(database, cell, edits, expected, { at });

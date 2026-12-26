@@ -18,7 +18,7 @@ import type { Hlc } from "@app/shared";
 
 import { outboxKey } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { getMeta, nodeIn, setMeta } from "./meta.ts";
+import { getMeta, nodeIn, readGeneration, setMeta } from "./meta.ts";
 
 /** The next stamp, for a change made at `at`; stores it as the clock. Only inside a `write` transaction. */
 async function stamp(database: AppDatabase, at = Date.now()): Promise<Hlc> {
@@ -188,7 +188,7 @@ export async function write<T>(
 	// `async () => fn()`, not `fn`: Dexie commits early when the scope function returns a native promise without being
 	// an async function itself (PrematureCommitError), and callers pass plain arrows.
 	const result = await database.transaction("rw", database.allTables, async () => {
-		if (generation && (await getMeta("node", database)) !== generation)
+		if (generation && (await readGeneration(database)) !== generation)
 			throw new Error("Nothing was saved: the data on this device was cleared in another tab.");
 		return fn();
 	});

@@ -42,6 +42,10 @@ export async function nodeIn(database: AppDatabase): Promise<string> {
 	return node;
 }
 
+/** The data's generation (`device.ts`), or undefined on a device without data. */
+export const readGeneration = async (database: AppDatabase): Promise<string | undefined> =>
+	(await getMeta("generation", database)) ?? getMeta("node", database);
+
 /** The device's node id (16 hex): one per database, created once. The transaction makes two tabs agree on it. */
 export const getNode = (database: AppDatabase = db) =>
 	database.transaction("rw", database.meta, () => nodeIn(database));

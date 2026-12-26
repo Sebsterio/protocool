@@ -2,13 +2,14 @@
 // empty it for another account. What a tab still has open then belongs to data that is gone, so every write and clear
 // first checks, in its own transaction, that the database still holds the data it is meant for.
 //
-// The node id names that copy, its "generation": it is random, every clear removes it, and nothing else changes it.
+// The first node id names that copy, its "generation": it is random, and every clear removes it. The node id can change
+// later (`setClockBack`); the generation doesn't.
 // Signing in with a guest's data keeps it, so what is open stays valid.
 import { liveQuery } from "dexie";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { OtherAccount, getMeta, nodeIn } from "./meta.ts";
+import { OtherAccount, getMeta, nodeIn, readGeneration } from "./meta.ts";
 
 export interface Device {
 	generation: string;
@@ -19,7 +20,7 @@ export interface Device {
 /** The device as it is now; names the data on first use. */
 export const readDevice = (database: AppDatabase = db): Promise<Device> =>
 	database.transaction("rw", database.meta, async () => ({
-		generation: await nodeIn(database),
+		generation: (await readGeneration(database)) ?? (await nodeIn(database)),
 		owner: await getMeta("accountId", database),
 	}));
 
@@ -35,7 +36,7 @@ export async function readShownDevice(database: AppDatabase = db): Promise<Devic
 
 /** Whether the database still holds this data, for this owner. Inside the transaction that depends on it. */
 export const isStill = async (device: Device, database: AppDatabase) =>
-	(await getMeta("node", database)) === device.generation &&
+	(await readGeneration(database)) === device.generation &&
 	(await getMeta("accountId", database)) === device.owner;
 
 /**
@@ -91,7 +92,7 @@ export function watchDevice(
 			try {
 				return {
 					device: {
-						generation: (await getMeta("node", database)) ?? null,
+						generation: (await readGeneration(database)) ?? null,
 						owner: (await getMeta("accountId", database)) ?? null,
 					},
 				};
