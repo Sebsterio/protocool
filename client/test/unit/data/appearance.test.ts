@@ -121,6 +121,7 @@ describe("A-13: the saved appearance", () => {
 	it.each([
 		["silhouette", "silhouette"],
 		["contour", "contour"],
+		["anatomic", "anatomic"],
 		["minimal", "silhouette"],
 		[undefined, "silhouette"],
 	])("A-32: a saved icon style of %j loads as %j", (iconStyle, expected) => {

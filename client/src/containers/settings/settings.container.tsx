@@ -21,7 +21,7 @@ import "./settings.scss";
 const themeNames = { sky: "Sky", mint: "Mint", ember: "Ember" };
 const modeNames = { system: "System", light: "Light", dark: "Dark" };
 const skinNames = { classic: "Classic", vivid: "Vivid" };
-const iconStyleNames = { silhouette: "Silhouette", contour: "Contour" };
+const iconStyleNames = { silhouette: "Silhouette", contour: "Contour", anatomic: "Anatomic" };
 const iconSetNames = { male: "Male", female: "Female" };
 
 export const Settings = () => {
@@ -64,7 +64,7 @@ export const Settings = () => {
 					value={iconStyle}
 					onChange={(iconStyle) => saveAppearance({ iconStyle })}
 					label={(id) => iconStyleNames[id]}
-					upcoming={["Minimal", "Anatomic"]}
+					upcoming={["Minimal"]}
 				/>
 				<Picker
 					legend="Target icons"

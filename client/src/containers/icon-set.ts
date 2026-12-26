@@ -1,9 +1,9 @@
-// The target icons that Settings chose (A-26, A-32). A Silhouette set loads apart from the app's code, when it is chosen: first
-// the starter protocol's icons, and the rest once a target or a list needs one of them, or the app has started.
+// The target icons that Settings chose (A-26, A-32). A Silhouette or Anatomic set loads apart from the app's code, when it is
+// chosen: first the starter protocol's icons, and the rest once a target or a list needs one of them, or the app has started.
 import { type Appearance, readAppearance, useAppearance } from "@/data/appearance";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { loadSilhouettes } from "@/containers/pages";
+import { loadTargetIcons } from "@/containers/pages";
 
 import {
 	CONTOUR_SETS,
@@ -12,38 +12,40 @@ import {
 	LOADING_SET,
 	STARTER_KEYS,
 	UNKNOWN_ICON,
-	toSilhouetteSet,
+	toSvgSet,
 } from "@/assets/icons/target-icons";
 
 type IconChoice = Pick<Appearance, "iconStyle" | "targetIcons">;
 type Body = Appearance["targetIcons"];
-type Part = keyof (typeof loadSilhouettes)[Body];
+type LazyStyle = keyof typeof loadTargetIcons;
+type SetKey = `${LazyStyle}-${Body}`;
+type Part = keyof (typeof loadTargetIcons)[LazyStyle][Body];
 /** A part's icons as SVG text by path, or that it couldn't be loaded. Undefined while it loads. */
 type Files = Record<string, string> | "failed";
 
-const files: Record<Body, Partial<Record<Part, Files>>> = { male: {}, female: {} };
-const loading: Record<Body, Partial<Record<Part, Promise<void>>>> = { male: {}, female: {} };
-const silhouettes: Partial<Record<Body, IconSet>> = {};
+const sets: Partial<Record<SetKey, IconSet>> = {};
+const files: Partial<Record<SetKey, Partial<Record<Part, Files>>>> = {};
+const loading: Partial<Record<`${SetKey}-${Part}`, Promise<void>>> = {};
 const listeners = new Set<() => void>();
 let hasStarted = false;
 
-function setFiles(body: Body, part: Part, loaded: Files) {
-	files[body][part] = loaded;
-	const { starter, rest } = files[body];
+function setFiles(style: LazyStyle, body: Body, part: Part, loaded: Files) {
+	const key: SetKey = `${style}-${body}`;
+	const { starter, rest } = (files[key] = { ...files[key], [part]: loaded });
 	if (!starter) return;
-	if (starter === "failed") silhouettes[body] = CONTOUR_SETS[body];
-	else if (rest === "failed") silhouettes[body] = toSilhouetteSet(starter, UNKNOWN_ICON, true);
-	else if (rest) silhouettes[body] = toSilhouetteSet({ ...starter, ...rest }, UNKNOWN_ICON);
-	else silhouettes[body] = toSilhouetteSet(starter, LOADING_ICON, true);
+	if (starter === "failed") sets[key] = CONTOUR_SETS[body];
+	else if (rest === "failed") sets[key] = toSvgSet(starter, UNKNOWN_ICON, true);
+	else if (rest) sets[key] = toSvgSet({ ...starter, ...rest }, UNKNOWN_ICON);
+	else sets[key] = toSvgSet(starter, LOADING_ICON, true);
 	for (const listener of listeners) listener();
 }
 
-const loadPart = (body: Body, part: Part) =>
-	(loading[body][part] ??= loadSilhouettes[body][part]().then(
-		(module) => setFiles(body, part, module.default),
+const loadPart = (style: LazyStyle, body: Body, part: Part) =>
+	(loading[`${style}-${body}-${part}`] ??= loadTargetIcons[style][body][part]().then(
+		(module) => setFiles(style, body, part, module.default),
 		() => {
-			loading[body][part] = undefined;
-			setFiles(body, part, "failed");
+			loading[`${style}-${body}-${part}`] = undefined;
+			setFiles(style, body, part, "failed");
 		}
 	));
 
@@ -57,8 +59,8 @@ export async function loadIconSet(
 ): Promise<void> {
 	if (iconStyle === "contour") return;
 	await Promise.all([
-		loadPart(body, "starter"),
-		(needsRest || hasStarted) && loadPart(body, "rest"),
+		loadPart(iconStyle, body, "starter"),
+		(needsRest || hasStarted) && loadPart(iconStyle, body, "rest"),
 	]);
 }
 
@@ -72,7 +74,9 @@ export function preloadIcons() {
 }
 
 export function getIconSet({ iconStyle, targetIcons: body }: IconChoice): IconSet {
-	return iconStyle === "contour" ? CONTOUR_SETS[body] : (silhouettes[body] ?? LOADING_SET);
+	return iconStyle === "contour"
+		? CONTOUR_SETS[body]
+		: (sets[`${iconStyle}-${body}`] ?? LOADING_SET);
 }
 
 function subscribe(listener: () => void) {

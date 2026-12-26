@@ -71,6 +71,37 @@ test.describe("without a network", () => {
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
 	});
+
+	test("A-32, A-16: both Anatomic sets load for the first time offline and survive a reload", async ({
+		page,
+		deployed,
+	}) => {
+		await openAsGuest(page);
+		const tracker = new TrackerPage(page);
+		await tracker.expectIconsLoaded();
+		const original = await tracker.iconUrl("arms");
+		await deployed.goOffline();
+
+		const settings = new SettingsPage(page);
+		await settings.open();
+		await settings.radio("Anatomic").check();
+		await tracker.goto();
+		await tracker.expectIconsLoaded();
+		const male = await tracker.iconUrl("arms");
+		expect(male).toMatch(/^data:image\/svg/);
+		expect(male).not.toBe(original);
+
+		await settings.open();
+		await settings.radio("Female").check();
+		await tracker.goto();
+		await tracker.expectIconsLoaded();
+		const female = await tracker.iconUrl("arms");
+		expect(female).toMatch(/^data:image\/svg/);
+		expect(female).not.toBe(male);
+		await page.reload();
+		await tracker.expectIconsLoaded();
+		expect(await tracker.iconUrl("arms")).toBe(female);
+	});
 });
 
 test("ADR 0026: an API address goes to the server, also when the service worker answers for the pages", async ({
