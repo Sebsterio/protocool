@@ -62,6 +62,7 @@ test.describe("without a network", () => {
 		// Both Silhouette sets, not Contour, which stands in for one that doesn't load. Its male icons are PNG files
 		const male = await tracker.iconUrl("arms");
 		expect(male).toMatch(/^data:image\/svg/);
+		await tracker.expectWholeIconSet();
 		const settings = new SettingsPage(page);
 		await settings.open();
 		await settings.radio("Female").check();
@@ -70,6 +71,7 @@ test.describe("without a network", () => {
 		const female = await tracker.iconUrl("arms");
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
+		await tracker.expectWholeIconSet();
 	});
 
 	test("A-32, A-16: both Anatomic sets load for the first time offline and survive a reload", async ({
@@ -89,6 +91,7 @@ test.describe("without a network", () => {
 		await tracker.expectIconsLoaded();
 		const male = await tracker.iconUrl("arms");
 		expect(male).toMatch(/^data:image\/svg/);
+		await tracker.expectWholeIconSet();
 		expect(male).not.toBe(original);
 
 		await settings.open();
@@ -98,6 +101,7 @@ test.describe("without a network", () => {
 		const female = await tracker.iconUrl("arms");
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
+		await tracker.expectWholeIconSet();
 		await page.reload();
 		await tracker.expectIconsLoaded();
 		expect(await tracker.iconUrl("arms")).toBe(female);

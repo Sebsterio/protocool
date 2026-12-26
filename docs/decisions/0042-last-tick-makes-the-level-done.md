@@ -41,3 +41,26 @@ logs levels without lines, to track recovery, so that has to stay one tap.
 - Cells with the same lines can look planned or done, depending on how the level was set.
 - A device that still runs an older version of the app shows such entries by the old rule until it updates.
 - A long press isn't visible, so the modal has a note about it, and assistive technology gets a description.
+
+## Diagrams
+What a cell can hold, how it looks in the Vivid skin and what moves it, on today's cells. The rows are the level and the
+columns are the lines. Blue arrows are Done.
+
+**Before:** 20 states. The coloured captions mark the ones that looked wrong or misleading.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/tracker-cells-before-dark.png">
+  <img alt="Map of 20 cell states before this decision. Lines and level change independently; only Done sets both. Nine states are marked, such as every line logged while the cell still looks planned." src="../diagrams/tracker-cells-before-light.png">
+</picture>
+
+**After:** 14 states. Ticking the last plan moves a cell from no level or a planned level to a done one. Unticking a line or
+adding a plan goes back the same way, unless the user set the level as done.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/tracker-cells-dark.png">
+  <img alt="Map of 14 cell states after this decision. A cell with only logs is always done: with the planned level, or with level 0 if it had none." src="../diagrams/tracker-cells-light.png">
+</picture>
+
+Interactive versions, with past and future days and every action: [before](../diagrams/tracker-cells-before.html) and
+[after](../diagrams/tracker-cells.html). GitHub shows their code, so download them and open them in a browser. They will run
+on the docs site ([#508](https://github.com/Sebsterio/protocool/issues/508)).

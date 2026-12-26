@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en" data-tracker-skin="vivid"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Tracker cells before ADR 0042</title>
+<meta name="claude:search" content="A state diagram of the cells in a workout tracker. Rows are the level (none, planned or done, 0 or 1+), columns are the lines (none, plans, logs). Pick a day and an action to see when it is available and what each cell turns into, or select a cell to see everything that can happen to it.">
+<style>
+:root{color-scheme:light dark;
+--color-background:light-dark(#f5f9fe,#0f141a);--color-accent:light-dark(#1a66c2,#82b9f5);--color-accent-soft:light-dark(#dfeaf8,#202d3b);--card:light-dark(#e9f0f8,#19202a);--color-on-accent:light-dark(#fff,#0b1a2a);
+--color-vivid-done:#0060ff;--color-vivid-planned:light-dark(#deeaff,#0b295a);--color-on-vivid-planned:light-dark(#0048bf,#9ec3ff);
+--color-text:light-dark(#242424,#e8eaed);--weak:light-dark(#5a5f66,#a9afb8);--color-border:light-dark(#7b8087,#7d848e);--line:light-dark(#c9d3df,#333c48);
+--color-on-vivid-done:#fff;--color-vivid-highlight:#ffffff61;
+--color-intensity-0:light-dark(#00000033,#00000059);--color-intensity-1:light-dark(#0000004d,#00000073);--color-intensity-2:light-dark(#00000066,#0000008c);--color-intensity-3:light-dark(#00000080,#000000a6);
+--flag:light-dark(#a8330a,#ffab8a);--tracker-scale:1;--line-height:18px;--row-gap:14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--color-background);color:var(--color-text);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+.pill{
+  --background-width-multiplier: 1;
+  --background-pos-x-multiplier: 0;
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  height: calc(100% - 4.5px * var(--tracker-scale));
+  width: calc(100% - 4.5px * var(--tracker-scale));
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  border-radius: 0.2rem;
+  background: linear-gradient(to right, var(--color-cell-empty), var(--color-cell-empty-end));
+  box-shadow: 1px 1px 3px 0 var(--color-cell-shadow);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.pill--activity{
+  background: var(--color-done);
+}
+.pill--planned{
+  background: var(--color-planned);
+}
+.pill--done .pill__exercise::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-cell-plan);
+  border-radius: inherit;
+}
+.pill--planned .pill__exercise::after{
+  content: "";
+  position: absolute;
+  inset: calc(3px * var(--tracker-scale));
+  border: 1px dashed var(--color-cell-plan);
+  border-radius: 2px;
+}
+.pill__exercise{
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 0.2rem;
+  --r: 0;
+  --intensity-shadow: transparent;
+  box-shadow: inset calc(var(--r) * -1) calc(var(--r) * -1) var(--r) 0 var(--intensity-shadow), inset var(--r) var(--r) var(--r) 0 var(--color-intensity-highlight);
+}
+.pill__exercise--intensity-0{
+  --r: 1px;
+  --intensity-shadow: var(--color-intensity-0);
+}
+.pill__exercise--intensity-1{
+  --r: 2px;
+  --intensity-shadow: var(--color-intensity-1);
+}
+.pill__exercise--intensity-2{
+  --r: 3px;
+  --intensity-shadow: var(--color-intensity-2);
+}
+.pill__exercise--intensity-3{
+  --r: 4px;
+  --intensity-shadow: var(--color-intensity-3);
+}
+.pill__details{
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+}
+.pill__lines{
+  min-width: 0;
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: center;
+}
+.pill__line{
+  line-height: var(--line-height);
+  font-size: calc(var(--text-size, 14px) * var(--tracker-scale));
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-inline: 1px;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+.pill__line--plan{
+  color: var(--color-cell-plan);
+  font-style: italic;
+  font-weight: 300;
+}
+.pill__line--log{
+  color: var(--color-cell-log);
+  text-shadow: -1px -1px 1px var(--color-log-shadow), 1px 1px 1px var(--color-log-highlight);
+}
+.pill__separator{
+  margin-inline: var(--separator-space, 0.2em);
+  font-size: inherit;
+}
+[data-tracker-skin=vivid] .pill,
+[data-tracker-skin=vivid] .pill__exercise{
+  border-radius: 10px;
+}
+[data-tracker-skin=vivid] .pill{
+  --sign-inset: calc(4px * var(--tracker-scale));
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+[data-tracker-skin=vivid] .pill:not(.pill--selected){
+  height: calc(100% - var(--row-gap) * var(--tracker-scale));
+  width: calc(100% - 8px * var(--tracker-scale));
+}
+[data-tracker-skin=vivid] .pill[data-lines]{
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+}
+[data-tracker-skin=vivid] .pill[data-lines=planned]{
+  border-style: dashed;
+}
+[data-tracker-skin=vivid] .pill--done{
+  background: var(--color-vivid-done);
+  color: var(--color-on-vivid-done);
+}
+[data-tracker-skin=vivid] .pill--planned{
+  background: var(--color-vivid-planned);
+  color: var(--color-on-vivid-planned);
+}
+[data-tracker-skin=vivid] .pill__exercise{
+  --color-intensity-highlight: var(--color-vivid-highlight);
+  --border-width: 1px;
+  --border-color: var(--color-on-vivid-planned);
+}
+[data-tracker-skin=vivid] .pill__exercise--intensity-0{
+  --border-color: var(--color-border);
+}
+[data-tracker-skin=vivid] .pill__exercise--intensity-1{
+  --r: 2px;
+}
+[data-tracker-skin=vivid] .pill__exercise--intensity-2{
+  --r: 3.5px;
+  --border-width: 2px;
+}
+[data-tracker-skin=vivid] .pill__exercise--intensity-3{
+  --r: 5px;
+  --border-width: 3px;
+}
+[data-tracker-skin=vivid] .pill--done .pill__exercise::after{
+  content: none;
+}
+[data-tracker-skin=vivid] .pill--planned .pill__exercise{
+  box-shadow: none;
+}
+[data-tracker-skin=vivid] .pill--planned .pill__exercise::after{
+  border: var(--border-width) dashed var(--border-color);
+  border-radius: 7px;
+}
+[data-tracker-skin=vivid] .pill__line{
+  color: inherit;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 0;
+}
+@media (min-width: 700px){
+  [data-tracker-skin=vivid] .pill__line {
+    --separator-space: 0.2em;
+    --text-size: 14px;
+  }
+}
+[data-tracker-skin=vivid] .pill__line--log{
+  font-weight: 600;
+}
+[data-tracker-skin=vivid] .pill__line--plan{
+  font-weight: 400;
+}
+[data-tracker-skin=vivid] .pill--planned{
+  --sign-inset: calc(2.5px * var(--tracker-scale));
+}
+.cell{width:102px;height:72px;display:grid;place-items:center;flex:none}
+.pill{display:block;pointer-events:none}
+.empty{border-bottom:1px solid var(--line);font-size:13px;color:var(--weak);height:58px;width:94px;display:grid;place-items:center}
+main,header{max-width:1240px;margin:auto;padding:0 20px}
+header{padding-top:32px}h1{font-size:36px;line-height:1.1;margin:0 0 10px}header p{max-width:70ch;margin:0 0 20px}
+h2{font-size:24px;line-height:1.2;margin:48px 0 8px}h2+p{margin:0 0 16px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar b{width:64px;font-weight:600}
+.bar button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:0;background:var(--color-accent-soft);color:var(--color-accent);font-weight:600;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--color-accent);color:var(--color-on-accent)}
+.bar button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--color-text);outline-offset:2px}
+#hint{min-height:48px;margin:12px 0}
+.scroll{overflow-x:auto}
+#map{position:relative;width:1150px;height:714px;margin:auto}
+#map svg{position:absolute;inset:0;width:1150px;height:714px;pointer-events:none}
+.lane{position:absolute;left:0;width:1150px;height:120px;border-top:1px solid var(--line)}
+.lane:nth-of-type(even){background:var(--card)}
+.lane>div{position:absolute;left:12px;top:24px;width:108px;line-height:1.25}.lane>div strong{display:block;margin-bottom:4px}#map.act{margin-top:-64px}
+.lane>div small{font-size:13px;color:var(--weak)}
+.col{position:absolute;top:80px;width:190px;text-align:center;font-weight:700}
+.st{position:absolute;top:1px;width:190px;height:110px;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:10px;text-align:center;display:flex;flex-direction:column;justify-content:flex-start;align-items:center}
+.st:hover,.st[aria-pressed=true]{background:var(--color-accent-soft)}
+.st[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--color-accent)}
+.pair{display:flex;justify-content:center;align-items:center}
+.two .cell{zoom:.84}.two .to{color:var(--color-accent);font-size:18px;line-height:1}
+.st small{display:block;font-size:13px;line-height:1.2;color:var(--weak);padding:0 4px}
+.st .flag{color:var(--flag);font-weight:600}
+.st.off .pair{opacity:.35}
+text{font-size:13px;fill:var(--color-text)}.t2{fill:var(--weak)}.td{fill:var(--color-accent);font-weight:700}
+.r{fill:none;stroke:var(--color-text);stroke-width:1.5}.d{fill:none;stroke:var(--color-accent);stroke-width:2.5}
+#from{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 24px}
+#from>div{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);min-height:76px}
+#from p{margin:0;font-size:14px;line-height:1.3}#from p b{display:block;font-size:15px}#from .no{opacity:.55}#from .cell{zoom:.84}
+#from .none{width:102px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line);line-height:1.4}th{border:0;color:var(--weak);font-weight:600}
+td:first-child{font-weight:600;width:19%}td{width:20%}
+ol{padding-left:22px;max-width:75ch;margin:0 0 64px}li{margin-bottom:10px}
+@media(max-width:700px){h1{font-size:30px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td,.stack td:first-child{display:flow-root;width:auto;border:0;padding:3px 0 3px 7.5em}.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--weak);font-weight:400}}
+</style></head><body>
+<header><h1>Tracker cells before ADR 0042</h1>
+<p>How a cell worked until ADR 0042 (decided on 26 December 2026). A cell holds two separate things: <b>lines</b> (plans and logs), which move it left and right, and a <b>level</b>, which moves it up and down. <b>Done</b> is the only action that can move both forward.</p></header>
+<main>
+<div class="bar" id="days" role="group" aria-label="Day"><b>Day</b></div>
+<div class="bar" id="acts" role="group" aria-label="Action"><b>Show</b></div>
+<p id="hint" aria-live="polite"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Map of cell states"><div id="map"></div></div>
+<h2 id="fh"></h2><p>Select any cell in the map to see everything that can happen to it.</p>
+<div id="from"></div>
+<h2>When each action is available</h2>
+<p>“Planned or done by day” means done on today and past days, and planned on future days.</p>
+<table class="stack"><thead><tr><th>Action</th><th>Where</th><th>Available</th><th>Lines</th><th>Level</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>What stands out</h2>
+<ol>
+<li><b>Logging everything doesn’t make a cell look done.</b> With no level it stays an outline, and with a planned level it stays pale and dashed. The done colour comes only from the level.</li>
+<li><b>Done and ticking the last line give different results.</b> Done also sets the level to done, or adds level 0. Ticking, Done next and Add log never touch the level.</li>
+<li><b>A done level can sit on unticked plans.</b> Tapping a level on a cell with only plans fills it, although nothing is logged.</li>
+<li><b>Done does nothing on an empty cell,</b> so a quick “I did it” needs a level or a line first.</li>
+<li><b>Only the modal’s switch can plan a level for today.</b> The quick bar and Cycle level set it as done.</li>
+<li><b>Level 0 has two meanings.</b> Done adds it as “not rated”, and Custom can set it as a real intensity. They look the same, but copying to a future day drops the first and keeps the second.</li>
+</ol>
+</main>
+<script>{
+// L (lines): none, plans, mixed, logs. V (level): x none, p0/p1 planned, d0/d1 done. Returns {to:[L,V],n} or {off}
+const isFuture=(L,V)=>L!="mixed"&&L!="logs"&&V[0]!="d";
+function step(L,V,a,day){
+ const F=day=="future",P=day=="past",dn=V[0]=="d",pl=V[0]=="p",open=L=="plans"||L=="mixed",empty=L=="none"&&V=="x";
+ const to=(l,v,n)=>({to:[l,v],n}),off=n=>({off:n}),same=n=>({to:[L,V],n,same:1});
+ switch(a){
+ case"done":
+  if(F)return off("Off on future days");
+  if(empty)return off("Off: the cell is empty");
+  if(!open&&dn)return off("Off: nothing left to set");
+  {const t=open?"Ticks every plan":"",v=V=="x"?"adds level 0":pl?"level becomes done":"level stays";
+  return to(L=="none"?L:"logs",V=="x"?"d0":"d"+V[1],t?t+", "+v:v[0].toUpperCase()+v.slice(1))}
+ case"next":
+  if(F)return off("Nothing to do on future days");
+  if(!open)return off("No line to tick");
+  return to(L=="plans"?"mixed":"logs",V,L=="plans"?"Ticks the first plan only":"Ticks the next plan, here the last");
+ case"cycle":
+  if(pl&&!F)return to(L,"d"+V[1],"Only turns planned into done");
+  if(V=="x")return to(L,F?"p1":"d1","Sets the first level"+(F?", planned":", done"));
+  if(V[1]=="0")return to(L,F?"p1":"d1","Goes to the first level");
+  return {...same("Goes to the next level. After the last: no level"),alt:[L,"x"]};
+ case"tap":return V==(F?"p1":"d1")?same("Swaps which level it is"):to(L,F?"p1":"d1",F?"Sets it as planned":"Sets it as done");
+ case"zero":return V==(F?"p0":"d0")?same("No change"):to(L,F?"p0":"d0",F?"Sets it as planned":"Sets it as done");
+ case"plan":return day!="today"?off("The switch is on today's cells only"):V=="p1"?same("Swaps which level it is"):to(L,"p1",dn?"Done turns back into planned":"Sets it as planned");
+ case"none":return V=="x"?same("No change"):to(L,"x",L=="none"?"Empties the cell":"Removes the level");
+ case"log":return F?off("Off on future days"):to(open?"mixed":"logs",V,V=="x"?"Still no level":pl?"Level stays planned":"Level stays");
+ case"addplan":return to(L=="none"||L=="plans"?"plans":"mixed",V,P?"Quick bar only, with Done unticked":V=="x"?"Still no level":"Level stays");
+ case"untick":return L=="none"||L=="plans"?off("No log to untick"):to(L=="logs"?"mixed":"plans",V,V=="x"?"Still no level":"Level stays");
+ case"clear":return empty?off("Off: the cell is empty"):to("none","x","Removes everything");
+ }}
+
+const $=i=>document.getElementById(i),LS=["none","plans","mixed","logs"],VS=["x","p0","d0","p1","d1"];
+const LN={none:"No lines",plans:"Only plans",mixed:"Plans and logs",logs:"Only logs"},VN={x:"No level",p0:"Level 0, planned",d0:"Level 0, done",p1:"Level 1+, planned",d1:"Level 1+, done"};
+const VT={x:"level: none",p0:"intensity 0, not done",d0:"intensity 0, done",p1:"intensity 1 to 10, not done",d1:"intensity 1 to 10, done"};
+const TX={none:[],plans:[["1·10·20",0],["1·8·25",0]],mixed:[["1·10·20",1],["1·8·25",0]],logs:[["1·10·20",1],["1·8·25",1]]};
+const DAYS=[["past","Past"],["today","Today"],["future","Future"]];
+const ACTS=[["all","All arrows",""],
+["done","Done","Done in the quick bar, or the press function Done all. It is the only action that sets the lines and the level together."],
+["next","Done next","A press function. It ticks the first line that isn’t done and leaves the level alone. With a single plan, the cell goes straight to Only logs."],
+["cycle","Cycle level","A press function. A planned level first becomes done; otherwise it steps through the target’s levels and then to none."],
+["tap","Tap a level","A level button in the quick bar or the modal. The day decides whether it is planned or done. In the modal today, this is with the switch at Logging."],
+["plan","Tap a level, switch at Planning","A level button in the modal, with the switch moved to Planning. This is the only way to plan a level for today."],
+["zero","Custom 0","Custom with intensity 0, in the quick bar or the modal. The day decides whether it is planned or done."],
+["none","None","The None button in the quick bar’s level row or in the modal. It removes the level and keeps the lines."],
+["log","Add log","Log in the quick bar with Done ticked, or Add log in the modal. The level never changes."],
+["addplan","Add plan","Plan in the quick bar with Done unticked, or Add plan in the modal. The level never changes."],
+["untick","Untick a line","The line’s Done box in the modal. With a single log, the cell goes straight to Only plans."],
+["clear","Clear","Clear in the quick bar. It removes lines, level and note, with Undo."]];
+let day="today",act="all",sel=["plans","p1"];
+const pill=(L,V)=>{const v=V[0]=="p"?"planned":"done",t=TX[L];
+ if(L=="none"&&V=="x")return '<span class="cell"><span class="empty">empty</span></span>';
+ return `<span class="cell"><span class="pill ${V=="x"?"":"pill--activity pill--"+v}" ${V=="x"?`data-lines="${L=="logs"?"done":"planned"}"`:`data-level="${v}"`}>${V=="x"?"":`<span class="pill__exercise pill__exercise--intensity-${V[1]=="0"?0:2}"></span>`}<span class="pill__details"><span class="pill__lines">${t.map(([x,d])=>`<span class="pill__line pill__line--${d?"log":"plan"}">${x.split("·").join('<span class="pill__separator">·</span>')}</span>`).join("")}</span></span></span></span>`};
+const reach=(L,V)=>day!="future"||isFuture(L,V);
+const look=(L,V)=>{
+ if(!reach(L,V))return["Not on a future day"];
+ if(V=="x")return L=="none"?["No box"]:L=="logs"?["All logged, but only a solid outline",1]:L=="plans"?["Dashed outline"]:["Dashed until every line is a log"];
+ if(V[0]=="p")return L=="logs"?["All logged, but still looks planned",1]:L=="mixed"?["Started, but still looks planned",1]:[V[1]=="0"?"Pale, thin grey dashes":"Pale, blue dashes"];
+ return L=="plans"?["Nothing logged, but looks done",1]:L=="mixed"?["Looks done, with plans left",1]:[V[1]=="0"?"Filled, almost flat":"Filled, deeper shadow"]};
+const T=110,H=120,X=i=>270+190*i,C=i=>X(i)+95,mid=i=>T+H*i+38;
+const arrows=()=>{let s="";const F=day=="future",P=day=="past";
+ const p=(d,c="r")=>`<path class="${c}" d="${d}" marker-end="url(#${c})"/>`,t=(x,y,a,c="",m="middle")=>`<text x="${x}" y="${y}" text-anchor="${m}" class="${c}">${a}</text>`;
+ const h=(a,b,y,l)=>p(`M${C(a)+(a<b?14:-14)} ${y}H${C(b)+(a<b?-14:14)}`)+t((C(a)+C(b))/2,y-5,l);
+ s+=h(0,1,46,P?"Add plan (quick bar)":"Add plan");
+ if(!F)s+=h(0,3,20,"Add log")+h(1,2,46,"Tick one, or Add log")+h(2,3,46,"Tick the last plan")+h(3,2,72,"Untick, or add a plan")+h(2,1,72,"Untick every log");
+ const on=F?{x:["None"],p0:["Custom 0"],p1:["Tap a level"]}:P?{x:["None"],d0:["Custom 0"],d1:["Tap a level"]}:{x:["None"],p0:["Custom 0","switch: Planning"],d0:["Custom 0"],p1:["Tap a level","switch: Planning"],d1:["Tap a level"]};
+ s+=`<path class="r" d="M150 ${mid(0)}V${mid(F?3:4)}"/>`;
+ VS.forEach((v,i)=>{if(on[v])s+=p(`M150 ${mid(i)}H300`)+t(158,mid(i)-6,on[v][0],"","start")+(on[v][1]?t(158,mid(i)+16,on[v][1],"t2","start"):"")});
+ if(F)s+=t(1040,mid(0),"Done is off","t2","start")+t(1040,mid(0)+17,"on future days","t2","start");
+ else{for(const[i,j]of[[0,2],[1,2],[2,2],[3,4],[4,4]]){const y=T+H*i+114,x=i==j?1076:i==0?1100:1088;s+=`<path class="d" d="M${C(1)} ${y}H${x}V${mid(j)}"/>`}
+  for(const j of[2,4])s+=p(`M1100 ${mid(j)}H994`,"d")+t(1146,mid(j)+5,"Done","td","end");
+  for(const i of[1,3])s+=p(`M418 ${mid(i)}H446V${mid(i+1)}H420`,"d")+t(452,mid(i)+22,"Done","td","start")}
+ return s};
+const draw=()=>{
+ const all=act=="all",info=ACTS.find(a=>a[0]==act);
+ $("days").innerHTML="<b>Day</b>"+DAYS.map(([k,n])=>`<button id="day-${k}" aria-pressed="${k==day}">${n}</button>`).join("");
+ $("acts").innerHTML="<b>Show</b>"+ACTS.map(([k,n])=>`<button id="act-${k}" aria-pressed="${k==act}" ${(k=="plan"&&day!="today")||(day=="future"&&["done","next","log","untick"].includes(k))?"disabled":""}>${n}</button>`).join("");
+ $("hint").textContent=all?({today:"Thin arrows change only the lines (top) or only the level (left, from any row). Blue arrows are Done, which ticks every plan and makes the level done.",past:"On a past day a level can only be set as done. A level or line that was planned stays planned until you change it.",future:"On a future day everything is a plan: no logs, no done levels and no Done."}[day]):info[2];
+ $("map").className=all?"":"act";$("map").innerHTML=`<svg aria-hidden="true"><defs>${[["r","--color-text"],["d","--color-accent"]].map(([i,c])=>`<marker id="${i}" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(${c})"/></marker>`).join("")}</defs></svg>`+LS.map((l,i)=>`<div class="col" style="left:${X(i)}px">${LN[l]}</div>`).join("")+VS.map((v,i)=>`<section class="lane" style="top:${T+H*i}px"><div><strong>${VN[v]}</strong><small>${VT[v]}</small></div>${LS.map((l,j)=>{
+  const r=reach(l,v),s=all||!r?null:step(l,v,act,day),k=look(l,v),cap=s?(s.off||s.n):k[0];
+  return `<button class="st ${!r||s?.off?"off":""}" id="s-${l}-${v}" style="left:${X(j)}px" aria-pressed="${sel[0]==l&&sel[1]==v}" aria-label="${LN[l]}, ${VN[v]}: ${cap}"><span class="pair ${s&&!s.off&&!s.same?"two":""}">${pill(l,v)}${s&&!s.off&&!s.same?`<span class="to">→</span>${pill(...s.to)}`:""}</span><small class="${!s&&k[1]&&r?"flag":""}">${cap}</small></button>`}).join("")}</section>`).join("");
+ if(all){const g=document.createElementNS("http://www.w3.org/2000/svg","svg");g.innerHTML=arrows();g.setAttribute("aria-hidden","true");$("map").append(g)}
+ $("fh").textContent=`From here: ${LN[sel[0]].toLowerCase()}, ${VN[sel[1]].toLowerCase()}`;
+ $("from").innerHTML=!reach(...sel)?"<p>This state doesn’t occur on a future day.</p>":ACTS.slice(1).filter(a=>a[0]!="plan"||day=="today").map(([k,n])=>{const s=step(...sel,k,day);return `<div class="${s.off?"no":""}">${s.off?'<span class="none"></span>':pill(...s.to)}<p><b>${n}</b>${s.off||s.n}</p></div>`}).join("")};
+const ROWS=[
+["Done / Done all","Quick bar; press function","Today and past, if a line isn’t ticked, the level is planned, or there are lines and no level","Ticks all of them","Planned becomes done. None becomes level 0 if there are lines"],
+["Done next","Press function","Today and past, if a line isn’t ticked","Ticks the first open one","No change"],
+["Cycle level","Press function","Any day, if the target has levels. Without them, only a planned level on today and past","No change","Planned becomes done on today and past. Otherwise next level, then none; planned or done by day"],
+["Tap a level","Quick bar; modal","Any day, if the target has levels","No change","Planned or done by day. Today in the modal, the switch decides"],
+["Custom","Quick bar; modal","Any day. Unchanged numbers store nothing in the modal","No change","Intensity 0 to 10, planned or done as for a tap. The quick bar’s tick also makes a planned level done"],
+["Mark done","Modal, in Custom","Today and past, if the planned level has no button of its own (Custom or deleted)","No change","Planned becomes done"],
+["None","Quick bar; modal","Any day","No change","Removed. A cell with nothing else becomes empty"],
+["Add log","Quick bar; modal","Today and past, up to 20 lines, if the target has metrics","Adds a ticked line","No change"],
+["Add plan","Quick bar; modal","Today and future. On a past day only in the quick bar, by unticking Done","Adds an unticked line","No change"],
+["Tick or untick a line","Modal","Untick on any day; tick on today and past","Plan becomes log, or back","No change"],
+["Remove a line","Modal","Any day","Removes it","No change"],
+["Clear","Quick bar","If the cell isn’t empty","Removed","Removed"],
+["Duplicate / Move","Quick bar; modal; press function","If the cell isn’t empty","Kept. On a future day, logs become plans","Kept. On a future day done becomes planned, and Done’s own level 0 is dropped"],
+["A planned day passes","By itself","","Plans stay plans","Planned stays planned"]];
+const HD=["Action","Where","Available","Lines","Level"];
+$("rows").innerHTML=ROWS.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${HD[i]}">${c||"Always"}</td>`).join("")}</tr>`).join("");
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const[k,a,c]=b.id.split("-");
+ if(k=="day"){day=a;if($("act-"+act)&&((act=="plan"&&day!="today")||(day=="future"&&["done","next","log","untick"].includes(act))))act="all"}
+ if(k=="act")act=a;if(k=="s")sel=[a,c];draw();$(b.id)?.focus({preventScroll:true})});
+draw();
+}</script></body></html>
