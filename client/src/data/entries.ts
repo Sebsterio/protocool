@@ -5,6 +5,7 @@ import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { ENTRY_PARTS, isEmptyEntry, isSamePart, partsOf } from "./entry-utils.ts";
 import type { EntryCopy, EntryPart, EntryParts, SkippedValues } from "./entry-utils.ts";
+import { getMeta } from "./meta.ts";
 import type { Target } from "./protocol-targets.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { putEntry, write } from "./write.ts";
@@ -172,34 +173,65 @@ export interface PartsResult {
  * `generation` is the data the edits were made on (`shownGeneration`).
  */
 export const updateEntryParts = (
-	{ date, targetId }: CellId,
+	cell: CellId,
 	edits: Partial<EntryParts>,
 	expected: EntryParts,
 	generation?: string,
 	database: AppDatabase = db
 ): Promise<PartsResult> =>
+	write(database, () => replaceParts(database, cell, edits, expected, ["level"]), generation);
+
+/**
+ * The same for edits that an earlier page couldn't store any more (#437), except that the level is no exception: it was
+ * chosen before whatever has replaced it. Does nothing when the device holds other data by now.
+ */
+export const recoverEntryParts = (
+	{
+		generation,
+		edits,
+		expected,
+		...cell
+	}: CellId & {
+		generation: string;
+		edits: Partial<EntryParts>;
+		expected: EntryParts;
+	},
+	database: AppDatabase = db
+): Promise<void> =>
 	write(
 		database,
 		async () => {
-			const before = await readEntry(date, targetId, database);
-			const found = partsOf(before.entry);
-			const wanted = { ...found, ...edits };
-			const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
-			const conflicts = edited.filter(
-				(part) => part !== "level" && !isSamePart(part, found, expected)
-			);
-			if (edited.length === conflicts.length) return { before, after: before, conflicts };
-			const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
-			const entry = storedForm(date, targetId, {
-				...(before.entry ?? { date, targetId }),
-				...wanted,
-				...kept,
-			});
-			const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry);
-			return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
+			if ((await getMeta("node", database)) !== generation) return;
+			await replaceParts(database, cell, edits, expected, []);
 		},
-		generation
+		null
 	);
+
+/** `always`: the parts that are written whatever the cell holds. Only inside `write`. */
+async function replaceParts(
+	database: AppDatabase,
+	{ date, targetId }: CellId,
+	edits: Partial<EntryParts>,
+	expected: EntryParts,
+	always: EntryPart[]
+): Promise<PartsResult> {
+	const before = await readEntry(date, targetId, database);
+	const found = partsOf(before.entry);
+	const wanted = { ...found, ...edits };
+	const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
+	const conflicts = edited.filter(
+		(part) => !always.includes(part) && !isSamePart(part, found, expected)
+	);
+	if (edited.length === conflicts.length) return { before, after: before, conflicts };
+	const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
+	const entry = storedForm(date, targetId, {
+		...(before.entry ?? { date, targetId }),
+		...wanted,
+		...kept,
+	});
+	const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry);
+	return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
+}
 
 /**
  * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds

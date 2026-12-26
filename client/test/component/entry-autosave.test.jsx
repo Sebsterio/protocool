@@ -1,7 +1,8 @@
 // The Entry modal stores every edit by itself (spec: tracker.md, M-20, M-28, M-30). What it does when the entry changes
 // elsewhere: entry-changed.test.jsx; when a write fails on closing: await-commit.test.jsx.
+import { holdGeneration, readDevice } from "@/data/device.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { TYPING_MS } from "@/containers/entry-modal/use-entry-draft";
 
@@ -13,6 +14,7 @@ import {
 	SQUATS,
 	SQUATS_LINE,
 	TODAY,
+	dayDate,
 	fixToday,
 	levelButton,
 	line,
@@ -43,6 +45,8 @@ const now = () => stored(NOW, SQUATS.id);
 
 const open = async (seed = SEED, { timers = false } = {}) => {
 	const setup = await setupTracker(seed ? [[NOW, SQUATS.id, seed]] : []);
+	holdGeneration((await readDevice()).generation); // as DeviceBoundary does
+	onTestFinished(() => holdGeneration(undefined));
 	const dialog = await openCell(setup.user, setup.container, NOW, ROW.squats);
 	if (timers) {
 		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest)
@@ -107,6 +111,34 @@ describe("When an edit is stored (M-30)", () => {
 		fireEvent(target(), new globalThis.Event(event));
 		await waitFor(async () => expect((await now()).notes).toBe("before!"));
 		vi.restoreAllMocks();
+	});
+
+	it("#437: a page that goes away keeps what the database can't store in time, until it is stored", async () => {
+		const { dialog, user } = await open();
+		const kept = () => Object.keys(localStorage).filter((key) => key.startsWith("unsaved-entry:"));
+		const release = await holdWrites();
+		await user.type(notesOf(dialog), "!");
+		expect(kept()).toEqual([]);
+		fireEvent(globalThis.window, new globalThis.Event("pagehide"));
+		expect(kept()).toHaveLength(1);
+		expect(JSON.parse(localStorage.getItem(kept()[0]))).toMatchObject({
+			date: dayDate(NOW),
+			targetId: SQUATS.id,
+			edits: { notes: "before!" },
+			expected: { notes: "before" },
+		});
+		await release();
+		await waitFor(() => expect(kept()).toEqual([])); // the page lived on, and stored it itself
+		expect((await now()).notes).toBe("before!");
+	});
+
+	it("#437: a page that goes away with everything stored keeps nothing", async () => {
+		const { dialog, user } = await open();
+		await user.type(notesOf(dialog), "!");
+		await user.tab();
+		await waitFor(() => expect(saved(dialog)).toBe(true));
+		fireEvent(globalThis.window, new globalThis.Event("pagehide"));
+		expect(Object.keys(localStorage)).toEqual([]);
 	});
 
 	it("M-30: Custom's inputs are stored only by Custom or closing", async () => {

@@ -6,6 +6,7 @@ import { shownGeneration } from "@/data/device";
 import { readEntry, updateEntryParts, useEntryRead } from "@/data/entries";
 import { isEmptyEntry, isSamePart, partsOf } from "@/data/entry-utils";
 import type { EntryPart, EntryParts } from "@/data/entry-utils";
+import { forgetUnsaved, keepUnsaved, newUnsavedKey } from "@/data/unsaved-edits";
 import { holdEntry } from "@/sync/sync-service";
 import type { EntryHold } from "@/sync/sync-service";
 import type { EntryData, EntryLevel } from "@app/shared";
@@ -101,6 +102,7 @@ export function useEntryDraft({
 	const stamp = useRef(cell.stamp);
 	// The edits belong to the data that this tab shows now, not to what it shows when the modal goes
 	const [generation] = useState(() => shownGeneration());
+	const [unsavedKey] = useState(newUnsavedKey);
 
 	const queue = useRef<Promise<void>>(Promise.resolve());
 	const enqueue = useCallback((task: () => Promise<void> | void): Promise<void> => {
@@ -122,6 +124,7 @@ export function useEntryDraft({
 		);
 		stamp.current = result.after.stamp;
 		change(withWritten(target, latest.current, sent, result));
+		if (!latest.current.waiting.size) forgetUnsaved(unsavedKey);
 		return result.conflicts;
 	};
 
@@ -302,10 +305,17 @@ export function useEntryDraft({
 	// ----------------------------------------------------------------------------------------------------------------
 	// The app goes to the background, or the modal goes without being closed (such as with another page). The effect uses the
 	// functions of the last render
-	const actions = useRef({ store, storeRest: () => {} });
+	const actions = useRef({ store, keep: () => {}, storeRest: () => {} });
 	useEffect(() => {
 		actions.current = {
 			store,
+			keep: () => {
+				const { waiting, expected } = latest.current;
+				if (isFinished.current || !waiting.size || !generation) return;
+				const values = valuesOf(target, latest.current);
+				const edits = Object.fromEntries([...waiting].map((part) => [part, values[part]]));
+				keepUnsaved(unsavedKey, { date, targetId: target.id, generation, edits, expected });
+			},
 			storeRest: () => {
 				stopTimer();
 				if (isFinished.current || isClosing.current) return;
@@ -330,17 +340,24 @@ export function useEntryDraft({
 			// After the save, so that it is sent too (M-29)
 			if (document.hidden) void enqueue(entryHold.release);
 		};
-		const onPageHide = () => actions.current.store();
+		const onPageHide = () => {
+			actions.current.keep(); // a page that is closed or reloaded ends before the database has stored it (#437)
+			actions.current.store();
+		};
+		// Back from the browser's cache of pages: the modal has its edits, and goes on storing them itself
+		const onPageShow = () => forgetUnsaved(unsavedKey);
 		document.addEventListener("visibilitychange", onVisibility);
 		window.addEventListener("pagehide", onPageHide);
+		window.addEventListener("pageshow", onPageShow);
 		return () => {
 			document.removeEventListener("visibilitychange", onVisibility);
 			window.removeEventListener("pagehide", onPageHide);
+			window.removeEventListener("pageshow", onPageShow);
 			isGone.current = true;
 			actions.current.storeRest();
 			void enqueue(entryHold.release);
 		};
-	}, [date, target.id, enqueue]);
+	}, [date, target.id, enqueue, unsavedKey]);
 
 	return {
 		draft,
