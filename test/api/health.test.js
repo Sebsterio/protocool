@@ -81,7 +81,7 @@ describe("GET /api/health", () => {
 		it("A-39: a start removes the IP addresses that old limits left behind", async () => {
 			const counts = mongoose.connection.collection("rateLimit");
 			const row = (key, age) => ({ key, count: 1, lastRequest: Date.now() - age });
-			await counts.insertMany([row("old", 2 * 3_600_000), row("new", 1000)]);
+			await counts.insertMany([row("old", 6 * 60_000), row("new", 1000)]);
 			await firstAnswer(createApp({ logger: pino({ level: "silent" }) }));
 			await vi.waitFor(async () =>
 				expect((await counts.find({}).toArray()).map(({ key }) => key)).toEqual(["new"])

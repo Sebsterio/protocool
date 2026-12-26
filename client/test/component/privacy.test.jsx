@@ -44,7 +44,7 @@ describe("Privacy policy", () => {
 		expect(contact).toHaveAttribute("href", "mailto:privacy@protocool.online");
 		const text = screen.getByRole("article").textContent;
 		for (const name of [
-			"better-auth.session_token",
+			"__Secure-better-auth.session_token",
 			"protocool.known-browser",
 			"protocool.sign-ups",
 			"Google Cloud",

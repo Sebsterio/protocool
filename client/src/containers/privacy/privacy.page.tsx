@@ -33,34 +33,43 @@ const PrivacyPage = () => {
 					<h3>Without an account</h3>
 					<p>
 						As a guest, your entries, protocols and settings are stored in your browser only. The
-						server doesn't get them. They go when you leave guest mode, when you clear the browser's
-						data for this site, or when the browser removes them itself.
+						entries and protocols go when you leave guest mode. Everything goes when you clear the
+						browser's data for this site, or when the browser removes it itself. If you create an
+						account or log in, what is on the device is sent to the server and joins that account.
 					</p>
 
 					<h3>With an account</h3>
 					<p>The server stores:</p>
 					<ul>
-						<li>your name, your email address, and whether you have confirmed it;</li>
+						<li>
+							your name, your email address, whether you have confirmed it, and when you created the
+							account;
+						</li>
 						<li>your password as a hash, from which it can't be read;</li>
 						<li>
-							what you enter: protocols, entries with their notes, and which protocol is your
-							current one;
+							what you enter: protocols, targets, entries with their notes, and which protocol is
+							your current one, each with the time of its last change and a random number for the
+							device;
 						</li>
 						<li>
 							your logins: when each began and ends. A login ends after 7 days without use, and is
-							then deleted.
+							then deleted;
 						</li>
+						<li>when you last published protocols, to limit how many one account can publish.</li>
 					</ul>
 					<p>
 						This is needed to give you the service that you signed up for. Theme and other settings
-						of the device stay on the device.
+						of the device stay on the device. Your devices keep a copy of your data, so that the app
+						works offline. Logging out deletes that copy. A login that ends in another way, for
+						example with a new password, leaves it there.
 					</p>
 
 					<h3>What you publish</h3>
 					<p>
 						A protocol that you publish can be seen by anyone, with your account's name as its
 						author. You can unpublish it, and deleting your account removes it too. Copies that
-						other people have imported stay on their side and keep your name.
+						other people have imported stay with them and keep your name. If you allowed it, they
+						can publish their version, which names you as a source.
 					</p>
 
 					<h3>Emails</h3>
@@ -81,9 +90,10 @@ const PrivacyPage = () => {
 							email or network address, and are deleted a day after the last attempt.
 						</li>
 						<li>
-							Your IP address is stored with a count of your latest requests about your account. It
-							is deleted when the app is next used after the limit has passed, usually within
-							minutes.
+							Your IP address is stored with a count of your latest requests to log in, to manage
+							your account, or to look up whether you are logged in, which the app also does when it
+							opens without an account. It is needed for a minute at most, and is deleted once the
+							app is used again or the server restarts, usually within a day.
 						</li>
 					</ul>
 
@@ -91,8 +101,8 @@ const PrivacyPage = () => {
 					<p>The app sets only cookies that it needs, and only when you use an account:</p>
 					<ul>
 						<li>
-							<code>better-auth.session_token</code> keeps you logged in. It lasts 7 days, is
-							renewed while you use the app, and goes when you log out.
+							<code>__Secure-better-auth.session_token</code> keeps you logged in. It lasts 7 days,
+							is renewed while you use the app, and goes when you log out.
 						</li>
 						<li>
 							<code>protocool.known-browser</code> marks a browser in which you have logged in, so
@@ -113,12 +123,16 @@ const PrivacyPage = () => {
 						names an account is written when it is deleted: it has the account's random id, so that
 						a restored backup doesn't bring the account back for good. It stays for 30 days too.
 					</p>
-					<p>There is a backup of the database each day. Each is deleted after 30 days.</p>
+					<p>
+						There is a backup of the database each day. Each is deleted after 30 days, so what is
+						deleted from the database can stay in backups for that long.
+					</p>
 
 					<h3>Who processes the data</h3>
 					<ul>
 						<li>
-							<strong>Google Cloud</strong> runs the app and keeps its logs and backups, in Belgium.
+							<strong>Google Cloud</strong> runs the app and keeps the backups, in Belgium. It also
+							keeps the logs, which can be stored in another country.
 						</li>
 						<li>
 							<strong>MongoDB Atlas</strong> runs the database, on Google Cloud in Belgium.
@@ -141,8 +155,9 @@ const PrivacyPage = () => {
 					<h3>Deleting your account</h3>
 					<p>
 						"Delete account" on the Account page deletes your account at once, with everything it
-						stores on the server and everything you published. The backups follow within 30 days.
-						Your other devices keep their copy until you clear it there.
+						stores on the server and everything you published. Copies in backups, the logs and the
+						counts against misuse follow after the times above. Your other devices keep their copy
+						until you clear it there.
 					</p>
 
 					<h3>Your rights</h3>

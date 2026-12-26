@@ -16,7 +16,7 @@ const AUTH_INDEXES: Record<string, string[]> = {
 	verification: ["verification_identifier_idx"],
 };
 /** Longer than any of Better Auth's own limits. */
-const COUNTS_KEPT_MS = 60 * 60_000;
+const COUNTS_KEPT_MS = 5 * 60_000;
 const LOOK_AGAIN_MS = 50;
 /** The app works without an index, so the server starts after this time all the same. */
 const GIVE_UP_MS = 5000;
@@ -88,7 +88,7 @@ export function createIndexCheck(
 			mongoose.connection
 				.collection("rateLimit")
 				.deleteMany({ lastRequest: { $lt: Date.now() - COUNTS_KEPT_MS } })
-				.catch(failed),
+				.catch((err: unknown) => logger.error({ err }, "Deleting old request counts failed")),
 			authIndexes(getAuth, giveUp.signal, (names) => (missing = names)).catch(failed),
 		]);
 		await Promise.race([all, tooLate]);
