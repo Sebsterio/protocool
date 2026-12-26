@@ -17,6 +17,9 @@ import { TrackerPage } from "./pages/tracker.js";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+/** A line in a cell, the dots between its values, and the count (T-8). */
+const CELL_TEXT = /class="pill__(line|separator|more)/;
+
 // What axe leaves unmeasured for a known reason that isn't the colours:
 // - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
 //   and the unit test of the tokens (client/test/unit/contrast.test.js) covers the text on them.
@@ -39,11 +42,8 @@ const isCoveredElsewhere = (node, selectedCell) =>
 				!data.bgColor &&
 				/\.snippet/.test(node.target.join(" "))) ||
 			(data?.messageKey === "bgGradient" &&
-				(node.html.includes('class="pill__line') ||
-					node.html.includes('class="pill__more') ||
-					node.html.includes('class="level-button__'))) ||
-			(data?.messageKey === "pseudoContent" &&
-				(node.html.includes('class="pill__line') || node.html.includes('class="pill__more'))) ||
+				(CELL_TEXT.test(node.html) || node.html.includes('class="level-button__'))) ||
+			(data?.messageKey === "pseudoContent" && CELL_TEXT.test(node.html)) ||
 			(data?.messageKey === "bgOverlap" && node.html.includes('class="tracker-column__head-item"'))
 	);
 
