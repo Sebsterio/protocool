@@ -7,6 +7,7 @@ import { App } from "./pages/app.js";
 import { Appearance } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
+import { ProtocolEditor } from "./pages/protocol-editor.js";
 import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
@@ -706,6 +707,37 @@ test("M-10, M-15, M-25: on a narrow phone the rows don't wrap, and Custom saves 
 	await modal.expectIntensity(7);
 	await modal.close();
 	await days.expectLevel(TARGET, 0, "done");
+});
+
+test("P-27, M-31, M-25: three large numbers, their Done box and their step buttons fit a narrow phone", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const editor = new ProtocolEditor(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await tracker.target(TARGET).click();
+	await editor.openTargetTab("Metrics");
+	for (const row of [1, 2, 3]) await editor.setMetric(row, "Large number", 99999);
+	await editor.saveTarget();
+
+	await days.open(TARGET, 0);
+	await modal.addLog();
+	await modal.metric(0, "sets").click();
+	await expect(modal.stepButton("+1000 sets")).toBeVisible();
+	await modal.expectNumbersFit();
+	await modal.stepButton("−100 sets").click({ delay: 700 });
+	await expect(modal.metric(0, "sets")).toHaveValue("99899");
+	await modal.close();
+	await modal.expectClosed();
+
+	await days.press(TARGET, 0);
+	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
+	await tracker.pressQuick(tracker.quickInput("reps"));
+	await expect(tracker.quickButton("+1000 reps")).toBeVisible();
+	await modal.expectNumbersFit(tracker.quickBar);
 });
 
 test("M-27: one column on a phone; on a wide screen Details is on the left, Notes and Level on the right", async ({

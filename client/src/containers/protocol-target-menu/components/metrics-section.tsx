@@ -15,6 +15,8 @@ import {
 } from "../protocol-target-menu.utils";
 import type { Metric } from "../protocol-target-menu.utils";
 
+import "./metrics-section.scss";
+
 interface MetricsSectionProps {
 	metrics: Metric[];
 	setMetrics: (metrics: Metric[]) => void;
@@ -97,11 +99,13 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		<Stack compact>
 			<Row center>
 				{!!metrics.length && (
-					<Table
-						emptyCornerCell
-						headCells={["Label", "Type", "Default"]}
-						bodyRows={metrics.map((metric, i) => getTableRow(metric, i))}
-					/>
+					<div className="metrics-table">
+						<Table
+							emptyCornerCell
+							headCells={["Label", "Type", "Default"]}
+							bodyRows={metrics.map((metric, i) => getTableRow(metric, i))}
+						/>
+					</div>
 				)}
 			</Row>
 			<Row>

@@ -1,0 +1,17 @@
+/* stylelint-disable selector-class-pattern -- the BEM names of the table inside it */
+
+// The type's names and a large number's five digits fit a 360 px phone; the label gets the rest
+.metrics-table {
+	flex: 1 1 auto;
+	max-width: 26rem;
+
+	.table__row {
+		grid-template-columns: 2.5rem minmax(0, 1fr) 8.75rem 4.25rem;
+		justify-items: stretch;
+	}
+
+	.table__cell {
+		min-width: 0;
+		max-width: none;
+	}
+}

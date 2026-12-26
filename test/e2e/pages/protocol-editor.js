@@ -188,6 +188,12 @@ export class ProtocolEditor {
 		await expect(content[name]).toBeVisible();
 	}
 
+	/** In the Metrics tab, with rows counted from 1 (P-27). */
+	async setMetric(row, type, value) {
+		await this.targetDialog().getByLabel(`Metric ${row} type`).selectOption({ label: type });
+		await this.targetDialog().getByLabel(`Metric ${row} default`).fill(String(value));
+	}
+
 	async expectAlert(message) {
 		await expect(this.page.getByText(message)).toBeVisible();
 	}

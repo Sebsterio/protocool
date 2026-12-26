@@ -93,9 +93,18 @@
 				min-width: 0;
 			}
 
-			// Room for the five digits of a large number
+			// Room for the five digits of a large number, which has no `narrow` box: Done and the gaps get less
+			/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
 			.input--number:not(.input--narrow) .input__input {
 				max-width: 4.5rem;
+			}
+
+			&__line:has(.input--number:not(.input--narrow)) {
+				gap: 0;
+
+				.input:last-of-type {
+					flex: none;
+				}
 			}
 		}
 	}
