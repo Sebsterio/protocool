@@ -43,9 +43,9 @@ describe("the target library", () => {
 	});
 
 	it("P-39: searches names and sections by the start of their words, and else descriptions", () => {
-		expect(found("PULL up")).toEqual(["Pull-up"]);
-		expect(found("squat")).toEqual(["Squat"]);
-		expect(found("pushup")).toEqual(["Push-up"]);
+		expect(found("PULL up")).toEqual(["Pull-up", "Scapular pull-up"]);
+		expect(found("squat")).toEqual(["Squat", "Pistol squat"]);
+		expect(found("pushup")).toEqual(["Push-up", "Handstand push-up"]);
 		expect(found("deltoid")).toEqual(["Shoulders", "Front delts", "Side delts", "Rear delts"]);
 		expect(found("isometric plank")).toEqual(["Plank", "Side plank"]);
 		expect(found("no such thing")).toEqual([]);
@@ -53,17 +53,17 @@ describe("the target library", () => {
 	});
 
 	it.each([
-		["squats", "Squat"],
-		["push-ups", "Push-up"],
-		["pushups", "Push-up"],
-		["lunges", "Lunge"],
-		["bench presses", "Bench press"],
-	])("P-39: the plural %s finds %s", (search, name) => {
-		expect(found(search)).toEqual([name]);
+		["squats", ["Squat", "Pistol squat"]],
+		["push-ups", ["Push-up", "Handstand push-up"]],
+		["pushups", ["Push-up", "Handstand push-up"]],
+		["lunges", ["Lunge"]],
+		["bench presses", ["Bench press"]],
+	])("P-39: the plural %s finds %j", (search, names) => {
+		expect(found(search)).toEqual(names);
 	});
 
 	it("P-39: searches within a category", () => {
 		expect(found("row", "Cardio")).toEqual(["Rowing"]);
-		expect(found("", "Rest and recovery")).toHaveLength(5);
+		expect(found("", "Rest and recovery")).toHaveLength(8);
 	});
 });

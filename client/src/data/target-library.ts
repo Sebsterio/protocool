@@ -371,6 +371,13 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						STRENGTH
 					),
 					ready(
+						"incline-press",
+						"Incline press",
+						"Pressing a barbell or dumbbells on an inclined bench.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
 						"overhead-press",
 						"Overhead press",
 						"Pressing a weight from the shoulders to overhead.",
@@ -413,6 +420,20 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						STRENGTH
 					),
 					ready(
+						"clean",
+						"Clean",
+						"Lifting a barbell from the floor to the shoulders in one move.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
+						"snatch",
+						"Snatch",
+						"Lifting a barbell from the floor to overhead in one move.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
 						"farmers-carry",
 						"Farmer's carry",
 						"Walking with a heavy weight in each hand.",
@@ -440,6 +461,13 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 					),
 					ready("leg-curl", "Leg curl", "Bending the knees against a pad.", WEIGHTED, STRENGTH),
 					ready(
+						"calf-raise",
+						"Calf raise",
+						"Rising onto the toes, standing or seated.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
 						"lat-pulldown",
 						"Lat pulldown",
 						"Pulling a bar down to the chest.",
@@ -450,6 +478,20 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						"cable-row",
 						"Cable row",
 						"Pulling a cable to the waist, seated.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
+						"face-pull",
+						"Face pull",
+						"Pulling a cable to the face with the elbows high.",
+						WEIGHTED,
+						STRENGTH
+					),
+					ready(
+						"triceps-pushdown",
+						"Triceps pushdown",
+						"Pushing a cable down with the elbows still.",
 						WEIGHTED,
 						STRENGTH
 					),
@@ -472,7 +514,28 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						REPS,
 						STRENGTH
 					),
+					ready(
+						"handstand-push-up",
+						"Handstand push-up",
+						"Pressing up from a handstand, against a wall or free.",
+						REPS,
+						STRENGTH
+					),
 					ready("lunge", "Lunge", "Forward, reverse or walking.", REPS, STRENGTH),
+					ready(
+						"step-up",
+						"Step-up",
+						"Stepping onto a box or a bench, one leg at a time.",
+						REPS,
+						STRENGTH
+					),
+					ready(
+						"pistol-squat",
+						"Pistol squat",
+						"A squat on one leg with the other held out in front.",
+						REPS,
+						STRENGTH
+					),
 					ready(
 						"glute-bridge",
 						"Glute bridge",
@@ -480,12 +543,34 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						REPS,
 						STRENGTH
 					),
+					ready(
+						"nordic-curl",
+						"Nordic curl",
+						"Lowering the body forward from the knees with the feet held down.",
+						REPS,
+						STRENGTH
+					),
 					ready("sit-up", "Sit-up", "Curling up from the floor.", REPS, STRENGTH),
 					ready("burpee", "Burpee", "A squat, a push-up and a jump in one move.", REPS, STRENGTH),
+					ready("box-jump", "Box jump", "Jumping onto a box and stepping down.", REPS, STRENGTH),
+					ready(
+						"mountain-climber",
+						"Mountain climber",
+						"Driving the knees to the chest from a push-up position.",
+						REPS,
+						STRENGTH
+					),
 					ready(
 						"pull-up",
 						"Pull-up",
 						"Pulling the chin over a bar, with either grip.",
+						[number("sets", 1), number("reps", 10), number("added kg", 0)],
+						STRENGTH
+					),
+					ready(
+						"muscle-up",
+						"Muscle-up",
+						"A pull-up that ends above the bar on straight arms.",
 						[number("sets", 1), number("reps", 10), number("added kg", 0)],
 						STRENGTH
 					),
@@ -510,7 +595,21 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 				targets: [
 					ready("plank", "Plank", "A straight body held on the forearms.", HOLD, STRENGTH),
 					ready("side-plank", "Side plank", "A straight body held on one arm.", HOLD, STRENGTH),
+					ready(
+						"hollow-hold",
+						"Hollow hold",
+						"Lying on the back with the arms and legs off the floor and the lower back pressed down.",
+						HOLD,
+						STRENGTH
+					),
 					ready("wall-sit", "Wall sit", "Sitting against a wall without a chair.", HOLD, STRENGTH),
+					ready(
+						"pike-hold",
+						"Pike hold",
+						"Hands and feet on the floor, the hips high and the legs straight.",
+						HOLD,
+						STRENGTH
+					),
 					ready(
 						"l-sit",
 						"L-sit",
@@ -523,6 +622,27 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						"planche",
 						"Planche",
 						"A horizontal body held on straight arms, or a tuck version.",
+						HOLD,
+						STRENGTH
+					),
+					ready(
+						"front-lever",
+						"Front lever",
+						"Hanging from a bar with the body horizontal, face up.",
+						HOLD,
+						STRENGTH
+					),
+					ready(
+						"back-lever",
+						"Back lever",
+						"Hanging from a bar with the body horizontal, face down.",
+						HOLD,
+						STRENGTH
+					),
+					ready(
+						"human-flag",
+						"Human flag",
+						"Holding the body sideways from a vertical pole.",
 						HOLD,
 						STRENGTH
 					),
@@ -553,10 +673,39 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						HOLD,
 						STRENGTH
 					),
+					ready("one-arm-hang", "One-arm hang", "Hanging from a bar by one hand.", HOLD, STRENGTH),
+					ready(
+						"fingerboard-hang",
+						"Fingerboard hang",
+						"Hanging by the fingers from the edges of a board.",
+						HOLD,
+						STRENGTH
+					),
+					ready(
+						"scapular-pull-up",
+						"Scapular pull-up",
+						"Lifting the body with the shoulder blades only, on straight arms.",
+						REPS,
+						STRENGTH
+					),
+					ready(
+						"hanging-knee-raise",
+						"Hanging knee raise",
+						"Raising bent knees while hanging from a bar.",
+						REPS,
+						STRENGTH
+					),
 					ready(
 						"hanging-leg-raise",
 						"Hanging leg raise",
 						"Raising the legs while hanging from a bar.",
+						REPS,
+						STRENGTH
+					),
+					ready(
+						"windshield-wipers",
+						"Windshield wipers",
+						"Swinging raised legs from side to side while hanging.",
 						REPS,
 						STRENGTH
 					),
@@ -580,6 +729,13 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 					),
 					ready("walking", "Walking", "Outside or on a treadmill.", DISTANCE, ACTIVITY),
 					ready("hiking", "Hiking", "Longer walks on trails and hills.", DISTANCE, ACTIVITY),
+					ready(
+						"rucking",
+						"Rucking",
+						"Walking with a weighted backpack.",
+						[number("mins", 45), number("km", 4), number("kg", 10)],
+						ACTIVITY
+					),
 					ready("cycling", "Cycling", "Outside or on a stationary bike.", DISTANCE, ACTIVITY),
 					ready(
 						"swimming",
@@ -589,6 +745,14 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						ACTIVITY
 					),
 					ready("rowing", "Rowing", "On the water or on a rowing machine.", DISTANCE, ACTIVITY),
+					ready("elliptical", "Elliptical", "On an elliptical trainer.", mins(30), ACTIVITY),
+					ready(
+						"stair-climbing",
+						"Stair climbing",
+						"Real stairs or a stair machine.",
+						mins(30),
+						ACTIVITY
+					),
 					ready("jump-rope", "Jump rope", "Steady skipping or intervals.", mins(30), ACTIVITY),
 				],
 			},
@@ -602,7 +766,21 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						DISTANCE,
 						ACTIVITY
 					),
+					ready(
+						"zone-2",
+						"Zone 2",
+						"Easy cardio of any kind, at a pace that allows full sentences.",
+						DISTANCE,
+						ACTIVITY
+					),
 					ready("long-run", "Long run", "The longest easy run of the week.", DISTANCE, ACTIVITY),
+					ready(
+						"tempo-run",
+						"Tempo run",
+						"A steady run at a hard but controlled pace.",
+						DISTANCE,
+						ACTIVITY
+					),
 					ready(
 						"sprinting",
 						"Sprinting",
@@ -611,9 +789,23 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						STRENGTH
 					),
 					ready(
+						"hill-sprints",
+						"Hill sprints",
+						"Short, fast runs uphill with a walk back down.",
+						[number("sets", 1), number("metres", 100)],
+						STRENGTH
+					),
+					ready(
 						"hiit",
 						"HIIT",
 						"High-intensity intervals with short rests.",
+						[number("rounds", 8), number("work secs", 30), number("rest secs", 15)],
+						STRENGTH
+					),
+					ready(
+						"circuit-training",
+						"Circuit training",
+						"A round of exercises back to back, with little rest.",
 						[number("rounds", 8), number("work secs", 30), number("rest secs", 15)],
 						STRENGTH
 					),
@@ -629,8 +821,10 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 				targets: [
 					ready("football", "Football", "A match, a kick-about or training.", mins(30), ACTIVITY),
 					ready("basketball", "Basketball", "A game, shooting or drills.", mins(30), ACTIVITY),
+					ready("volleyball", "Volleyball", "Indoor or beach.", mins(30), ACTIVITY),
 					ready("tennis", "Tennis", "Singles, doubles or practice.", mins(30), ACTIVITY),
 					ready("padel", "Padel", "A match or practice.", mins(30), ACTIVITY),
+					ready("golf", "Golf", "A round or the driving range.", mins(30), ACTIVITY),
 					ready(
 						"climbing",
 						"Climbing",
@@ -647,12 +841,22 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 					),
 					ready("dancing", "Dancing", "A class, practice or a night out.", mins(30), ACTIVITY),
 					ready("surfing", "Surfing", "Time in the water.", mins(30), ACTIVITY),
+					ready("skiing", "Skiing", "Downhill or cross-country.", mins(30), ACTIVITY),
+					ready("skating", "Skating", "Ice, inline or roller skating.", mins(30), ACTIVITY),
 				],
 			},
 			{
 				name: "Athletic skills",
 				targets: [
 					ready("plyometrics", "Plyometrics", "Box jumps, bounds and hops.", REPS, STRENGTH),
+					ready(
+						"agility",
+						"Agility",
+						"Ladder drills, cone drills and quick changes of direction.",
+						REPS,
+						ACTIVITY
+					),
+					ready("power", "Power", "Throws, jumps and fast lifts at full effort.", REPS, STRENGTH),
 					ready(
 						"grip-strength",
 						"Grip strength",
@@ -681,6 +885,13 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 					ready("yoga", "Yoga", "Any style, at home or in a class.", mins(15), GENTLE),
 					ready("pilates", "Pilates", "On a mat or a reformer.", mins(15), GENTLE),
 					ready(
+						"tai-chi",
+						"Tai chi",
+						"Slow, flowing movements, at home or in a class.",
+						mins(15),
+						GENTLE
+					),
+					ready(
 						"balance",
 						"Balance",
 						"Standing on one leg, or on an unstable surface.",
@@ -706,11 +917,32 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 						REPS,
 						ACTIVITY
 					),
+					ready(
+						"wrist-and-elbow-care",
+						"Wrist and elbow care",
+						"Slow wrist curls, forearm rotations and stretches.",
+						REPS,
+						ACTIVITY
+					),
 					ready("posture", "Posture", "Chin tucks, thoracic extensions and rows.", REPS, ACTIVITY),
+					ready(
+						"neck-mobility",
+						"Neck mobility",
+						"Slow turns, tilts and chin tucks.",
+						REPS,
+						ACTIVITY
+					),
 					ready(
 						"hip-mobility",
 						"Hip mobility",
 						"Hip circles, 90/90 switches and deep squats.",
+						REPS,
+						ACTIVITY
+					),
+					ready(
+						"pelvic-floor",
+						"Pelvic floor",
+						"Gentle squeezes, holds and full releases.",
 						REPS,
 						ACTIVITY
 					),
@@ -749,6 +981,27 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 					ready("sauna", "Sauna", "Time in the heat.", mins(15), []),
 					ready("cold-plunge", "Cold plunge", "A cold bath or shower.", mins(3), []),
 					ready("massage", "Massage", "By a therapist, a partner or a massage gun.", mins(15), []),
+					ready(
+						"foam-rolling",
+						"Foam rolling",
+						"Rolling tight muscles over a foam roller or a ball.",
+						[number("mins", 10)],
+						[]
+					),
+					ready(
+						"breathing",
+						"Breathing",
+						"Slow breathing, box breathing or breath work.",
+						[number("mins", 5)],
+						[]
+					),
+					ready(
+						"meditation",
+						"Meditation",
+						"Sitting quietly, guided or alone.",
+						[number("mins", 10)],
+						[]
+					),
 				],
 			},
 		],
@@ -811,7 +1064,10 @@ export function searchLibrary(search: string, category: string | null): LibraryC
 	const library = TARGET_LIBRARY.filter(({ name }) => category === null || name === category);
 	const find = (textOf: (target: LibraryTarget) => string) =>
 		filterLibrary(library, (target, section) => {
-			const known = [...words(`${textOf(target)} ${section.name}`), words(target.name).join("")];
+			const known = [
+				...words(`${textOf(target)} ${section.name}`),
+				...words(target.name).map((_, i, name) => name.slice(i).join("")),
+			];
 			return wanted.every((forms) =>
 				known.some((other) => forms.some((form) => other.startsWith(form)))
 			);
