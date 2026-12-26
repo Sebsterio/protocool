@@ -442,6 +442,12 @@
 
 	// The lines' border would hide the tail's (pill.scss)
 	@media (forced-colors: active) {
+		// The fill around the speech bubble would stay, unlike the pill's own
+		.pill--planned .pill__note {
+			background: canvas;
+			box-shadow: none;
+		}
+
 		.pill--recovery[data-lines] {
 			border-bottom: 3px solid;
 		}

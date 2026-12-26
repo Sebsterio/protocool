@@ -484,6 +484,41 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(container.querySelector(".pill--aimed, .pill--preview")).toBeNull();
 	});
 
+	it("D-1: the ring follows when the grid scrolls under a still mouse, and is on one cell only", async () => {
+		const { container } = await start("Duplicate");
+		const [past, future, plain] = [
+			cellButton(container, PAST, ROW.squats),
+			cellButton(container, FUTURE, ROW.squats),
+			cellButton(container, FUTURE, ROW.plain),
+		];
+		const aimed = () => [...container.querySelectorAll(".pill--aimed")];
+		// No pointermove, as while scrolling
+		fireEvent.pointerEnter(past, { pointerType: "mouse" });
+		expect(aimed()).toEqual([past]);
+		fireEvent.pointerLeave(past, { pointerType: "mouse" });
+		fireEvent.pointerEnter(future, { pointerType: "mouse" });
+		expect(aimed()).toEqual([future]);
+
+		// The keyboard takes it, and a still mouse doesn't take it back, but one that moves does
+		const matches = vi
+			.spyOn(plain, "matches")
+			.mockImplementation((selector) => selector === ":focus-visible");
+		fireEvent.focus(plain);
+		matches.mockRestore();
+		expect(aimed()).toEqual([plain]);
+		await waitFor(() => expect(preview(plain)).toBeInTheDocument());
+		fireEvent.pointerEnter(past, { pointerType: "mouse" });
+		expect(aimed()).toEqual([plain]);
+		fireEvent.pointerMove(past, { pointerType: "mouse" });
+		expect(aimed()).toEqual([past]);
+
+		// A finger doesn't aim
+		fireEvent.pointerLeave(past, { pointerType: "mouse" });
+		fireEvent.pointerEnter(future, { pointerType: "touch" });
+		fireEvent.pointerMove(future, { pointerType: "touch" });
+		expect(aimed()).toEqual([]);
+	});
+
 	it("D-8: while Move picks, a cell of another row doesn't answer the mouse", async () => {
 		const { container, user } = await start("Move");
 		const other = cellButton(container, PAST, ROW.stretch);

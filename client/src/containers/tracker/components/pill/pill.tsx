@@ -2,12 +2,13 @@ import type { CellRef } from "@/contexts/modal";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
-import { memo, useRef, useState } from "react";
+import { memo, useRef } from "react";
 import type { CSSProperties, FocusEvent, PointerEvent } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
 import { trackerCellId } from "@/utils/tracker-cell";
 
+import type { AimSource } from "../../use-aim";
 import { useLongPress } from "../../use-long-press";
 import { useRevealSelected } from "../../use-reveal-selected";
 import type { PreviewOf } from "../../use-transfer";
@@ -41,6 +42,10 @@ export interface PillProps {
 	isPickSource: boolean;
 	/** What a press would leave here while the user picks. */
 	previewOf: PreviewOf;
+	/** The mouse is over it, or the keyboard's focus is on it, while the user picks (D-1). */
+	isAimed: boolean;
+	aimAt: (cell: CellRef, source: AimSource) => void;
+	leaveAim: (cell: CellRef) => void;
 	/** It can't be picked (D-8). The arrow keys still cross it. */
 	isDisabled: boolean;
 	/** How many lines there is room for (A-20). */
@@ -66,6 +71,9 @@ const Pill = ({
 	isPickingDate,
 	isPickSource,
 	previewOf,
+	isAimed,
+	aimAt,
+	leaveAim,
 	isDisabled,
 	lineCount,
 	isTabStop,
@@ -76,8 +84,6 @@ const Pill = ({
 	// A cell with its own level shows no tail (T-9)
 	const tail = level ? null : recoveryLevel;
 
-	// In the pick mode: a mouse is over it, or the keyboard's focus is on it (D-1). A finger has nothing to hover with
-	const [isAimed, setIsAimed] = useState(false);
 	const isTarget = isAimed && isPickingDate && !isPickSource && !isDisabled;
 	const preview = isTarget && !entry ? previewOf(target, date) : null;
 
@@ -103,6 +109,12 @@ const Pill = ({
 		isPickingDate ? undefined : () => longPressCell({ date, targetId: target.id })
 	);
 
+	const cell = { date, targetId: target.id };
+	// A finger has nothing to hover with
+	const aimByMouse = (e: PointerEvent, source: AimSource) => {
+		if (isPickingDate && e.pointerType !== "touch") aimAt(cell, source);
+	};
+
 	const pill = useRef<HTMLButtonElement>(null);
 	useRevealSelected(pill, isSelected, lines.shown.length);
 
@@ -116,17 +128,17 @@ const Pill = ({
 			style={pillStyles}
 			{...pressHandlers}
 			onFocus={(e: FocusEvent) => {
-				if (isPickingDate && e.currentTarget.matches(":focus-visible")) setIsAimed(true);
-				onFocus({ date, targetId: target.id });
+				if (isPickingDate && e.currentTarget.matches(":focus-visible")) aimAt(cell, "focus");
+				onFocus(cell);
 			}}
-			onBlur={() => setIsAimed(false)}
+			onBlur={() => leaveAim(cell)}
+			onPointerEnter={(e: PointerEvent) => aimByMouse(e, "enter")}
 			onPointerMove={(e: PointerEvent) => {
-				// Not onPointerEnter: the pick mode can start with the mouse on the cell
-				if (isPickingDate && e.pointerType !== "touch") setIsAimed(true);
+				aimByMouse(e, "move"); // also when the pick mode started with the mouse on the cell
 				pressHandlers.onPointerMove(e);
 			}}
 			onPointerLeave={() => {
-				setIsAimed(false);
+				leaveAim(cell);
 				pressHandlers.onPointerLeave();
 			}}
 			aria-disabled={isDisabled || undefined}

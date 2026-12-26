@@ -13,6 +13,7 @@ import { Day, Side, TrackerTable, TrackerTitle } from "./components";
 import type { TrackerSizes } from "./tracker.sizes";
 import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
+import { useAim } from "./use-aim";
 import { useGridFocus } from "./use-grid-focus";
 import { useToday } from "./use-today";
 import type { PreviewOf } from "./use-transfer";
@@ -144,6 +145,7 @@ const TrackerPage = ({
 		today,
 		onMove: moveSelection,
 	});
+	const { aimed, aimAt, leave: leaveAim } = useAim();
 	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 
 	return (
@@ -191,6 +193,9 @@ const TrackerPage = ({
 						pickRow={pickRow}
 						pickSourceTargetId={pickSource?.date === date ? pickSource.targetId : null}
 						previewOf={previewOf}
+						aimedTargetId={isPickingDate && aimed?.date === date ? aimed.targetId : null}
+						aimAt={aimAt}
+						leaveAim={leaveAim}
 						lineCount={sizes.lines}
 						selectedLines={selectedLines}
 						selectedTargetId={selected?.date === date ? (selectedTarget?.id ?? null) : null}

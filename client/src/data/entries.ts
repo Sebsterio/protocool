@@ -320,14 +320,17 @@ export async function listEntries(
 export const useEntryRead = (date: string, targetId: string): EntryRead | undefined =>
 	useLiveQuery(() => readEntry(date, targetId), [date, targetId]);
 
-/** After its dates change, it returns the earlier dates' entries until the new ones have loaded. */
-/** A cell as `readCell` reads it; undefined while it loads, without a cell, or when its target is gone. */
+/**
+ * A cell as `readCell` reads it, for a preview that can be missing: undefined while it loads, without a cell, when its
+ * target is gone, and also when the read fails. The write that follows reads the cell again and reports a failure.
+ */
 export const useCellRead = (cell: CellId | undefined): CellRead | undefined =>
 	useLiveQuery(
 		() => cell && readCell(cell.date, cell.targetId).catch(() => undefined),
 		[cell?.date, cell?.targetId]
 	);
 
+/** After its dates change, it returns the earlier dates' entries until the new ones have loaded. */
 export const useEntries = (fromDate: string, toDate: string) =>
 	useLiveQuery(() => listEntries(fromDate, toDate), [fromDate, toDate]);
 

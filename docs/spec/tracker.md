@@ -102,7 +102,8 @@
   but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
   circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move (D-1),
   every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because the
-  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. *(everything below is
+  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. The tile under the mouse is
+  in a pale tone of the theme's colour (D-1; user, 2026-12-26, who chose the drawing). *(everything below is
   derived)* The month is that of the day in the middle, with the year when it isn't this year's. The columns are 102 px
   wide at 100%, and 146 px on a wide screen; Classic keeps A-19's 90 px.
 - **T-24** The navigation bar stays on the screen while the Tracker scrolls, also on a phone, whose browser hides its
