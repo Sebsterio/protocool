@@ -505,6 +505,21 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			expect(await getNode()).not.toBe(node);
 		});
 
+		it("ADR 0020: isn't set back while the server refuses an earlier change, which stays unsent", async () => {
+			fake.nothingNewAfter(0);
+			harness.start(); // first, because a start sends refused changes again
+			await syncNow();
+			await saveProtocol(ID_B, protocolData("Refused"));
+			await db.outbox.toCollection().modify({ rejected: 1 });
+			await editAhead();
+			const node = await getNode();
+			fake.push(0, storedCut);
+			fake.nothingNewAfter(1);
+			await syncNow();
+			expect(await countPending()).toBe(1);
+			expect(await getNode()).toBe(node);
+		});
+
 		it.each([
 			["protocol", ID_B],
 			["entry", `${DAY}:${TARGET_X}`],

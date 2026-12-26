@@ -191,9 +191,7 @@ async function setClockBack(clock: Hlc) {
 	if (parseHlc(clock).wall <= Date.now() + HLC_MAX_DRIFT_MS || (await db.outbox.count())) return;
 	let newest: Hlc = "";
 	for (const type of TYPES)
-		await db.recordTables[type].each(({ hlc }) => {
-			if (hlc > newest) newest = hlc;
-		});
+		for (const { hlc } of await db.recordTables[type].toArray()) if (hlc > newest) newest = hlc;
 	if (!newest || parseHlc(newest).wall >= parseHlc(clock).wall) return;
 	await setMeta("generation", (await readGeneration(db))!, db);
 	await setMeta("node", randomHex(), db);

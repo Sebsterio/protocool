@@ -27,7 +27,7 @@ const recoverEntryParts = (
 		async () => {
 			if ((await readGeneration(database)) !== generation) return;
 			if (!(await isTargetKept(database, cell.targetId))) return;
-			if (await isOvertaken(database, cell, at, seen)) return;
+			if (await isOvertaken(database, cell, { generation, at, seen })) return;
 			await replaceParts(database, cell, edits, expected, { at });
 		},
 		null
@@ -37,12 +37,17 @@ const recoverEntryParts = (
  * Whether the cell holds a version that another device made after the page went away, which a sync has brought by now
  * (M-26). A version that the modal knew is none, whatever its time: that device's clock may be fast.
  */
-async function isOvertaken(database: AppDatabase, cell: CellId, at: number, seen?: string) {
+async function isOvertaken(
+	database: AppDatabase,
+	cell: CellId,
+	{ generation, at, seen }: Pick<UnsavedEdits, "generation" | "at" | "seen">
+) {
 	const row = await database.entries.get(`${cell.date}:${cell.targetId}`);
-	// Only this device's own versions have `stampedAs`. The node id in it can be an earlier one (`setClockBack`)
+	// Only this device's own versions have `stampedAs`
 	if (!row || row.stampedAs || row.hlc === seen) return false;
 	const { wall, node } = parseHlc(row.hlc);
-	return wall > at && node !== (await getMeta("node", database));
+	// The generation is the device's first node id, which `setClockBack` replaces
+	return wall > at && node !== generation && node !== (await getMeta("node", database));
 }
 
 /** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */
