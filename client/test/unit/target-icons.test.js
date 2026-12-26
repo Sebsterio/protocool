@@ -106,27 +106,41 @@ describe("target icon sets", () => {
 		expect(icons.getIconSet(choice("silhouette", "female")).keys).toContain("squat");
 	});
 
-	it("A-32: a question mark stands in for the icons whose file fails to load, until a later try succeeds", async () => {
-		vi.doMock("@/assets/icons/silhouette-male", () => {
-			throw new Error("offline");
+	describe.each(["silhouette", "anatomic"])("%s", (style) => {
+		it("A-32: a question mark stands in for the icons whose file fails to load, until a later try succeeds", async () => {
+			vi.doMock(`@/assets/icons/${style}-male`, () => {
+				throw new Error("offline");
+			});
+			await icons.loadIconSet(choice(style));
+			const chest = icons.getIconSet(choice(style)).get("chest");
+			expect(chest.url).not.toBe(icons.getIconSet(choice("contour")).get("chest").url);
+			expect(icons.getIconSet(choice(style)).get("squat")).toBe(icons.UNKNOWN_ICON);
+			vi.doUnmock(`@/assets/icons/${style}-male`);
+			await icons.loadIconSet(choice(style));
+			expect(icons.getIconSet(choice(style)).keys).toContain("squat");
 		});
-		await icons.loadIconSet(choice("silhouette"));
-		const chest = icons.getIconSet(choice("silhouette")).get("chest");
-		expect(chest.url).not.toBe(icons.getIconSet(choice("contour")).get("chest").url);
-		expect(icons.getIconSet(choice("silhouette")).get("squat")).toBe(icons.UNKNOWN_ICON);
-		vi.doUnmock("@/assets/icons/silhouette-male");
-		await icons.loadIconSet(choice("silhouette"));
-		expect(icons.getIconSet(choice("silhouette")).keys).toContain("squat");
+
+		it("A-32: Contour stands in for a set that fails to load, until a later try succeeds", async () => {
+			vi.doMock(`@/assets/icons/${style}-male-starter`, () => {
+				throw new Error("offline");
+			});
+			await icons.loadIconSet(choice(style));
+			expect(icons.getIconSet(choice(style))).toBe(icons.getIconSet(choice("contour")));
+			vi.doUnmock(`@/assets/icons/${style}-male-starter`);
+			await icons.loadIconSet(choice(style));
+			expect(icons.getIconSet(choice(style)).keys).toContain("squat");
+		});
 	});
 
-	it("A-32: Contour stands in for a set that fails to load, until a later try succeeds", async () => {
-		vi.doMock("@/assets/icons/silhouette-male-starter", () => {
+	it("A-32: a style that fails to load leaves another one as it was", async () => {
+		await icons.loadIconSet(choice("silhouette"));
+		const silhouette = icons.getIconSet(choice("silhouette"));
+		vi.doMock("@/assets/icons/anatomic-male-starter", () => {
 			throw new Error("offline");
 		});
-		await icons.loadIconSet(choice("silhouette"));
-		expect(icons.getIconSet(choice("silhouette"))).toBe(icons.getIconSet(choice("contour")));
-		vi.doUnmock("@/assets/icons/silhouette-male-starter");
-		await icons.loadIconSet(choice("silhouette"));
-		expect(icons.getIconSet(choice("silhouette")).keys).toContain("squat");
+		await icons.loadIconSet(choice("anatomic"));
+		vi.doUnmock("@/assets/icons/anatomic-male-starter");
+		expect(icons.getIconSet(choice("anatomic"))).toBe(icons.getIconSet(choice("contour")));
+		expect(icons.getIconSet(choice("silhouette"))).toBe(silhouette);
 	});
 });
