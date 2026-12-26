@@ -1,13 +1,12 @@
 import { confirmEmail } from "@/api/auth-email";
 import { isApiError } from "@/api/call";
 import { useAlert, useCommit } from "@/contexts/alert";
-import { useAuth } from "@/contexts/auth";
-import { useNavigate } from "react-router";
+import { SIGNED_OUT, useAuth } from "@/contexts/auth";
 
 import { Button, Page, PageTitle, Spinner, Stack, Text } from "@/components";
 
 import AuthForm from "./components/auth-form";
-import { useLinkToken } from "./link-token";
+import { useGoToAccount, useLinkToken } from "./link-token";
 
 // The page of the link that confirms an email address (A-37). It needs a log in: the owner of a mistyped address gets the
 // email too, and must not be able to confirm it.
@@ -15,9 +14,8 @@ const ConfirmEmail = () => {
 	const { user, isLoading, forAccount, refresh } = useAuth();
 	const { showAlert, clearAlert } = useAlert();
 	const { isPending, commit } = useCommit();
-	const navigate = useNavigate();
 	const token = useLinkToken();
-	const goToAccount = () => void navigate("/account", { replace: true });
+	const goToAccount = useGoToAccount();
 
 	const confirm = (sent: string) => () =>
 		void commit(async () => {
@@ -25,8 +23,9 @@ const ConfirmEmail = () => {
 			try {
 				await forAccount((id) => confirmEmail(sent, id));
 			} catch (error) {
-				if (isApiError(error) && error.status === 401) await refresh();
-				throw error;
+				if (!isApiError(error) || error.status !== 401) throw error;
+				await refresh();
+				throw new Error(SIGNED_OUT, { cause: error });
 			}
 			await refresh();
 			showAlert("Your email address is confirmed.");

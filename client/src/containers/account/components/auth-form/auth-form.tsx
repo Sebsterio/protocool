@@ -12,6 +12,8 @@ export interface AuthFormData {
 	newPassword: string;
 }
 
+export const TAKES_SECONDS = "This takes a few seconds.";
+
 type Submit = (data: AuthFormData) => void;
 
 export interface AuthFormProps {
@@ -128,7 +130,7 @@ const AuthForm = ({
 				</Text>
 				{emailInput}
 				{submitButton("Send link")}
-				{isPending && <Text>This takes a few seconds.</Text>}
+				{isPending && <Text>{TAKES_SECONDS}</Text>}
 			</>
 		),
 		remove: (

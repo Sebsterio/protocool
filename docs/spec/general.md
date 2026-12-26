@@ -94,7 +94,8 @@ Decided by the user on 2026-12-05.
 ## App-wide
 Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (the
 [README](README.md) lists the exceptions).
-- **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)*
+- **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)* The pages of
+  the links in emails (A-37, A-38) work before that. *(derived)*
 - **A-2** An unknown URL shows a not-found view with a link home. So does a protocol URL whose id isn't saved, and a
   protocol list that doesn't exist. *(today)*
 - **A-3** Each saved protocol's editor has its own URL, `/protocols/<id>/edit`. The 2020 app's `/edit-program` URL

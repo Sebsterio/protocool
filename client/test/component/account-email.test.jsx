@@ -1,16 +1,18 @@
 // Confirming the account's email address (A-37), and a new password through a link from an email (A-38).
 import { db } from "@/data/db.ts";
 import { ACCOUNT_HEADER } from "@app/shared";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getPath, renderApp } from "./render.jsx";
+import { flushIo } from "../unit/support/async.ts";
+
+import { getPath, renderApp, renderShell } from "./render.jsx";
 import { startAccount, startGuest, user } from "./seed.js";
 import { server } from "./server.js";
 
-const click = (name) => userEvent.click(screen.getByRole("button", { name }));
+const click = async (name) => userEvent.click(await screen.findByRole("button", { name }));
 const unconfirmed = { ...user, email: "ann@example.test", emailVerified: false };
 const session = (who) =>
 	http.get("*/api/auth/get-session", () =>
@@ -168,7 +170,7 @@ describe("A forgotten password", () => {
 		await start();
 		const sent = answer("/reset-password");
 		await renderApp(LINK, { user: who });
-		expect(await screen.findByText(/logs you out on all devices/)).toBeVisible();
+		expect(await screen.findByText(/logs that account out on all devices/)).toBeVisible();
 		expect(globalThis.document.title).toBe("Set a new password · Protocool");
 		const before = await db.protocols.count();
 		server.use(session(null));
@@ -181,7 +183,10 @@ describe("A forgotten password", () => {
 	});
 
 	it.each([
-		[{ code: "INVALID_TOKEN", message: "Invalid token" }, /^This link doesn't work any more/],
+		[
+			{ code: "INVALID_TOKEN", message: "Invalid token" },
+			/^This link doesn't work any more. If you have just set a password with it/,
+		],
 		[{ message: "This password is too easy to guess" }, "This password is too easy to guess"],
 	])("A-38: shows why it failed, and keeps the form: %j", async (body, message) => {
 		answer("/reset-password", 400, body);
@@ -189,5 +194,94 @@ describe("A forgotten password", () => {
 		await fillIn();
 		expect(await screen.findByText(message)).toBeVisible();
 		expect(screen.getByLabelText("New password")).toHaveValue("a-new-password");
+	});
+
+	it("A-38: a link of another account leaves the one that is logged in, and says whose password it was", async () => {
+		await startAccount();
+		answer("/reset-password");
+		await renderApp(LINK, { user });
+		await fillIn();
+		expect(
+			await screen.findByText(/The account that the link was for is logged out/)
+		).toBeVisible();
+		expect(screen.queryByText(/Log in with it/)).toBeNull();
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
+	});
+
+	it("A-38: a slow answer doesn't close a form that was opened since", async () => {
+		const { promise, resolve } = Promise.withResolvers();
+		let isAnswered = false;
+		server.use(
+			http.post("*/api/auth/request-password-reset", async () => {
+				await promise;
+				isAnswered = true;
+				return HttpResponse.json({ status: true });
+			})
+		);
+		await renderApp("/account");
+		await click("Log in");
+		await click("Forgot your password?");
+		await click("Send link");
+		expect(await screen.findByText("This takes a few seconds.")).toBeVisible();
+		await click("Back");
+		await click("Log in");
+		await userEvent.type(screen.getByLabelText("Password"), "typed");
+		resolve();
+		await waitFor(() => expect(isAnswered).toBe(true));
+		await act(flushIo);
+		expect(screen.getByLabelText("Password")).toHaveValue("typed");
+		expect(screen.queryByText(/If this address belongs/)).toBeNull();
+	});
+});
+
+describe("The pages of the links, while the server is slow or away", () => {
+	const PAGES = [
+		["/confirm-email", "Confirm email address", startAccount, unconfirmed],
+		["/reset-password", "Set password", startGuest, null],
+	];
+	beforeEach(noSync);
+
+	it.each(PAGES)(
+		"A-37, A-38, #468: a late answer on %s leaves the user where they have gone",
+		async (path, button, start, who) => {
+			await start();
+			const { promise, resolve } = Promise.withResolvers();
+			server.use(
+				http.post(`*/api/auth${path}`, async () => {
+					await promise;
+					return HttpResponse.json({ status: true });
+				})
+			);
+			await renderShell(`${path}#token=t`, { user: who });
+			await click(button);
+			await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+			expect(getPath()).toBe("/settings");
+			resolve();
+			expect(await screen.findByText(/is confirmed\.|new password is set/)).toBeVisible();
+			expect(getPath()).toBe("/settings");
+		}
+	);
+
+	it.each(PAGES)("A-37, A-38: without an answer, %s says so", async (path, button, start, who) => {
+		await start();
+		server.use(http.post(`*/api/auth${path}`, () => HttpResponse.error()));
+		await renderApp(`${path}#token=t`, { user: who });
+		await click(button);
+		expect(await screen.findByText(/^Can't reach the server/)).toBeVisible();
+		expect(getPath()).toBe(path);
+	});
+
+	it.each([
+		["/confirm-email", "/confirm-email#token=t", "Confirm email address"],
+		["/send-verification-email", "/account", "Send confirmation email"],
+	])("A-37: a session that has ended by %s says to log in", async (path, url, button) => {
+		await startAccount();
+		answer(path, 401, { message: "Unauthorized" });
+		await renderApp(url, { user: unconfirmed });
+		await screen.findByRole("button", { name: button });
+		server.use(session(null));
+		await click(button);
+		expect(await screen.findByText(/You're signed out. Sign in again first/)).toBeVisible();
+		expect(screen.queryByRole("button", { name: button })).toBeNull();
 	});
 });

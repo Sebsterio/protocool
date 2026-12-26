@@ -63,8 +63,8 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
   current commit again. Until then the app has no database.
 
 ## A user asks for something
-- **Deletion:** they can do it on the Account page, with their password. Without the password there is no way before
-  password reset (M7): don't delete an account on the word of an email from another address.
+- **Deletion:** they can do it on the Account page, with their password. Without the password they first set a new one
+  with **Forgot your password?**, which needs a confirmed address. Don't delete an account on the word of an email from another address.
 - **A copy of their data:** there is no export yet. It is in `protocols`, `entries`, `settings` and `archivedTargets`,
   by `userId`.
 - **"I can't log in since the restore":** look for their address, in lower case, in the database:

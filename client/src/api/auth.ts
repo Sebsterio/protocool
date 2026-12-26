@@ -80,7 +80,7 @@ const toUser = (data: { user?: AuthUser } | null): SessionUser => {
 };
 
 /** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
-const SESSION_TIMEOUT_MS = 30_000;
+export const SESSION_TIMEOUT_MS = 30_000;
 
 /** The sign-in or sign-up that is under way. Never rejects. */
 let starting: Promise<void> | null = null;

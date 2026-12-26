@@ -104,7 +104,7 @@ const SESSION_EXPIRED = "Your session has expired. Sign in again to keep syncing
 const SESSION_REPLACED =
 	"This browser is signed in to another account now, so this tab has stopped syncing.";
 const SIGN_OUT_FAILED = "Couldn't sign out. Check your connection and try again.";
-const SIGNED_OUT = "You're signed out. Sign in again first.";
+export const SIGNED_OUT = "You're signed out. Sign in again first.";
 const CHANGING_PASSWORD = "Your password is still being changed. Try again in a moment.";
 const ACCOUNT_BUSY =
 	"Your password wasn't changed: something else is still running for your account. Try again in a moment.";

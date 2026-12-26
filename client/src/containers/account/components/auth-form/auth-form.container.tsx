@@ -3,9 +3,11 @@ import { useAlert, useCommit } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useRef } from "react";
 
+import { announce } from "@/utils/announce";
+
 import { useArrival } from "../../go-to-tracker";
 
-import Form from "./auth-form";
+import Form, { TAKES_SECONDS } from "./auth-form";
 import type { AuthFormData, AuthFormProps } from "./auth-form";
 
 // Each action clears the alert, runs once at a time, and shows its failure (the server's message when it sent one) as an
@@ -56,7 +58,9 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 				showAlert("Your password is changed, and you're logged out on all other devices.");
 			})}
 			forgot={act(async ({ email }) => {
+				announce(TAKES_SECONDS);
 				await requestPasswordReset(email);
+				if (isClosed.current) return; // what they do by now has alerts of its own
 				showAlert(
 					"If this address belongs to an account and is confirmed, an email with a link is on its way. The link works for 1 hour."
 				);

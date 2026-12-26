@@ -99,7 +99,12 @@ const AccountPage = ({
 					mode={form}
 					goBack={closeForm}
 					forget={() => openForm("forgot")}
-					onDone={() => closeDoneForm(form)}
+					onDone={() =>
+						// This one takes seconds, and the user can have opened another form meanwhile
+						form === "forgot"
+							? setOpened((now) => (now === opened ? null : now))
+							: closeDoneForm(form)
+					}
 				/>
 			) : user ? (
 				<Stack compact>
