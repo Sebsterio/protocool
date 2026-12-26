@@ -632,6 +632,14 @@ describe("Entry modal: level", () => {
 		}
 	});
 
+	it("M-15, Q-7: a level that Done set without a rating opens on the level buttons", async () => {
+		const { container, user } = await setupTracker([
+			withLine(NOW, { level: { intensity: 0, recovery: 0, done: true } }),
+		]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(button(dialog, "Custom (done)")).toHaveAttribute("aria-expanded", "false");
+	});
+
 	it("M-15: returning to the opening values and tapping Custom keeps other edits without writing", async () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, NOW, ROW.squats);

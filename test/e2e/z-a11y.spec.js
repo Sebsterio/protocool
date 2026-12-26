@@ -272,6 +272,8 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.expectOpen("Edit entry");
 
 	await modal.close();
+	await modal.expectClosed();
+	await days.clear("arms", 0);
 	await expect(modal.undoButton).toBeVisible();
 	expect(await violatedRules(page, "toast")).toEqual([]);
 	await expect(modal.undoButton).toBeVisible(); // it was there for every scan: the toast closes by itself

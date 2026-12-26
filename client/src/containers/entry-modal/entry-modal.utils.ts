@@ -35,13 +35,24 @@ export const doneOn = (day: Day, logging: boolean): boolean =>
 export const levelState = (level: EntryLevel | null | undefined) =>
 	level ? (level.done ? "done" : "planned") : null;
 
-/** A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). */
+/** What Done sets when an entry has no level: it was done, and nobody rated the effort (Q-7). */
+export const UNRATED = { intensity: 0, recovery: 0 } as const;
+export const isUnrated = (level: EntryLevel): boolean =>
+	level.done &&
+	!level.levelId &&
+	level.intensity === UNRATED.intensity &&
+	level.recovery === UNRATED.recovery;
+
+/**
+ * A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). A level that nobody
+ * rated goes, because there is nothing in it to plan.
+ */
 export function copyForDay<T extends Pick<EntryData, "details" | "level">>(copy: T, day: Day): T {
 	if (day !== "future") return copy;
 	return {
 		...copy,
 		details: copy.details.map((line) => ({ ...line, done: false })),
-		level: copy.level && { ...copy.level, done: false },
+		level: copy.level && !isUnrated(copy.level) ? { ...copy.level, done: false } : null,
 	};
 }
 
@@ -135,10 +146,6 @@ export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): 
 	const day = fromLocalDate(entry.date).toDateString();
 	return `Deleted ${target.name}, ${day}: ${listOf(parts)}.`;
 }
-
-/** The toast's text after the modal has closed: which cell's edits were stored (M-28). */
-export const savedSummary = (target: Pick<Target, "name">, date: string): string =>
-	`Saved ${target.name}, ${fromLocalDate(date).toDateString()}.`;
 
 /** How many values of which metrics a copy left out, and why (D-6). */
 export function skippedValues(target: Pick<Target, "name">, skipped: SkippedValues[]): string {

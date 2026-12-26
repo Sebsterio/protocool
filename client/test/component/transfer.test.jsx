@@ -208,6 +208,14 @@ describe("The quick bar's Duplicate and Move", () => {
 		});
 	});
 
+	it.each(KINDS)("D-4: onto a future day, %s drops a level that nobody rated", async (kind) => {
+		const level = { intensity: 0, recovery: 0, done: true };
+		const { pick } = await start(kind, [[NOW, SQUATS.id, { details: [PLAN], level }]]);
+		await pick(FUTURE);
+		await undo();
+		expect(await stored(FUTURE, SQUATS.id)).toMatchObject({ details: [PLAN], level: null });
+	});
+
 	it.each(KINDS)("D-3, D-7: a filled destination asks before %s replaces it", async (kind) => {
 		const { user, seeded, pick } = await start(kind, [
 			SOURCE,

@@ -39,7 +39,7 @@ const noDialog = () => expect(screen.queryByRole("dialog")).toBeNull();
 const expectSelected = (cell) =>
 	expect([...globalThis.document.querySelectorAll(".pill--selected")]).toEqual(cell ? [cell] : []);
 /** Touches the cell for `ms`; `during` runs while the finger is down. */
-const hold = (cell, ms = 500, during = () => {}) => {
+const hold = (cell, ms = 375, during = () => {}) => {
 	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 	fireEvent.pointerDown(cell, { isPrimary: true, button: 0, pointerType: "touch" });
 	during();
@@ -95,7 +95,7 @@ describe("Which press runs which function", () => {
 
 	it("T-14: a shorter press, or one that moves, isn't long", async () => {
 		const { container, cell } = await setup();
-		hold(cell, 499);
+		hold(cell, 374);
 		expectSelected(cell);
 		const other = cellButton(container, NOW, ROW.stretch);
 		hold(other, 600, () => fireEvent.pointerMove(other, { clientX: 0, clientY: 11 }));
@@ -182,6 +182,11 @@ describe("What the functions write", () => {
 			{ details: [PLAN, PLAN], level: PLANNED },
 			{ details: [LOG, LOG], level: MEDIUM_LEVEL },
 		],
+		[
+			"doneAll",
+			{ details: [PLAN], level: null },
+			{ details: [LOG], level: { intensity: 0, recovery: 0, done: true } },
+		],
 		["cycleLevel", { details: [PLAN], level: PLANNED }, { level: MEDIUM_LEVEL }],
 	])("T-20 to T-22: %s, and its Undo", async (longPress, before, change) => {
 		const { user, seeded, cell } = await setup([[NOW, SQUATS.id, { ...before, notes: "x" }]], {
@@ -211,7 +216,8 @@ describe("What the functions write", () => {
 		["doneNext", NOW, null, "No line to tick"],
 		["doneNext", NOW, { details: [LOG], level: PLANNED }, "No line to tick"],
 		["doneNext", FUTURE, { details: [PLAN] }, "No line to tick"],
-		["doneAll", NOW, { details: [LOG] }, "Nothing to set to done"],
+		["doneAll", NOW, { details: [LOG], level: MEDIUM_LEVEL }, "Nothing to set to done"],
+		["doneAll", NOW, { notes: "x" }, "Nothing to set to done"],
 		["doneAll", FUTURE, { details: [PLAN] }, "Nothing to set to done"],
 	])(
 		"T-22: %s with nothing to do writes nothing: day %i, %j",

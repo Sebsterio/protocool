@@ -25,7 +25,7 @@ import {
 	withWritten,
 } from "./entry-draft";
 import type { EntryDraft } from "./entry-draft";
-import { cleanNotes, deletedSummary, savedSummary } from "./entry-modal.utils";
+import { cleanNotes, deletedSummary } from "./entry-modal.utils";
 import type { Row } from "./entry-modal.utils";
 
 /** Typed text is stored this long after the last key (M-30). */
@@ -213,7 +213,7 @@ export function useEntryDraft({
 
 	const isFinished = useRef(false);
 
-	/** Closes the modal, and starts the pick or shows the toast. */
+	/** Closes the modal, and starts the pick. Only an entry that was emptied gets a toast (M-28). */
 	const finish = (next: Next) => {
 		isFinished.current = true;
 		const { stored, baseline } = latest.current;
@@ -225,13 +225,13 @@ export function useEntryDraft({
 		const hasChanged = (["details", "level", "notes"] as const).some(
 			(part) => !isSamePart(part, stored, baseline)
 		);
-		if (!hasChanged) return; // nothing to take back (M-28)
+		if (!hasChanged) return;
 		const before = entryOf(where, baseline);
-		const isEmptyBefore = isEmptyEntry(before);
+		if (!isEmptyEntry(entry) || isEmptyEntry(before)) return;
 		showToast({
 			...where,
-			text: isEmptyEntry(entry) ? deletedSummary(target, before) : savedSummary(target, date),
-			undo: [{ ...where, entry: isEmptyBefore ? null : before, stamp: stamp.current }],
+			text: deletedSummary(target, before),
+			undo: [{ ...where, entry: before, stamp: stamp.current }],
 		});
 	};
 

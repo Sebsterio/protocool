@@ -24,8 +24,8 @@ interface UndoToastProps {
 	isUndoing: boolean;
 }
 
-// What a write did, such as the Entry modal's edits (M-28), a deletion (M-17) or a copy (D-7), with Undo, which restores the
-// cells (unless nothing was written), and Dismiss. It closes by itself, but not during an Undo: if that fails, the toast is
+// What a write did, such as a deletion (M-17, M-28) or a copy (D-7), with Undo, which restores the cells (unless
+// nothing was written), and Dismiss. It closes by itself, but not during an Undo: if that fails, the toast is
 // usable again, for its whole time. An Undo that was overtaken wrote nothing, and the toast says so, also for its whole
 // time.
 export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: UndoToastProps) => {

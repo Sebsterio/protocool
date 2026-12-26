@@ -79,7 +79,6 @@ async function log({ days, modal }, target, offset, { notes, sets, level }) {
 	if (level) await modal.tapLevel(level);
 	else await modal.close();
 	await modal.expectClosed();
-	await modal.dismiss(); // the toast with Undo (M-28)
 }
 
 async function remove({ days, modal }, target, offset) {
@@ -222,7 +221,6 @@ test("#135: M-24: a device whose clock is fast takes over a later edit, warns be
 	await a.modal.notes.fill("fast, saved again");
 	await a.modal.close();
 	await a.modal.expectClosed();
-	await a.modal.dismiss();
 	await expectNoMessage(a);
 	await a.account.expectSynced();
 

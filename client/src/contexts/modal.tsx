@@ -1,5 +1,5 @@
-// The modal (the menus that open over a page) and the toast with Undo, such as the one after the Entry modal closes
-// (M-28). Replaces the Redux `modal` slice. None of this state is persisted. The pick mode of Duplicate and Move belongs
+// The modal (the menus that open over a page) and the toast with Undo, such as the one after a deletion
+// (M-17). Replaces the Redux `modal` slice. None of this state is persisted. The pick mode of Duplicate and Move belongs
 // to the Tracker (`useTransfer`).
 import { readCell, restoreEntries } from "@/data/entries";
 import type { CellRead, CellUndo } from "@/data/entries";
@@ -80,8 +80,7 @@ interface Closed {
 export type ModalView = Closed | Menu;
 
 /**
- * The toast about what a write did to a cell: what the Entry modal saved (M-28), what was deleted (M-17), or where a copy
- * went and what it skipped (D-6, D-7). One shows at a time.
+ * The toast about what a write did to a cell: what was deleted (M-17, M-28), or where a copy went and what it skipped (D-6, D-7). One shows at a time.
  */
 export interface Toast extends CellRef {
 	text: string;

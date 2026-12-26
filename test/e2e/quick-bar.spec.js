@@ -85,11 +85,10 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	// Tab goes from the cell to the bar
 	await expect(tracker.quickButton("Move")).toBeVisible();
 	await page.keyboard.press("Tab");
-	for (const name of ["Clear", "Move", "Duplicate", "Edit", "Done"]) {
+	for (const name of ["Clear", "Move", "Duplicate", "Edit"]) {
 		await expect(tracker.quickButton(name)).toBeFocused();
-		if (name !== "Done") await page.keyboard.press("Tab");
+		await page.keyboard.press("Tab");
 	}
-	await page.keyboard.press("Tab");
 	await expect(tracker.quickButton("Note")).toBeFocused();
 	await page.keyboard.press("Tab");
 	await page.keyboard.press("Enter");

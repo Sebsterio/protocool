@@ -45,5 +45,7 @@ changes go on and before a new skin comes.
 - No test is only about how Classic looks. The end-to-end tests and the accessibility scans use Vivid. What stays: the
   setting and the switch between the skins, the unit tests of the sizes, and the contrast of the tokens. Some tests of
   behaviour still use Classic for its narrower columns or lower rows.
-- Classic's done pills get a thin border, and its planned tails a dashed line, because the fills alone were too close to an
+- Classic's done pills get a thin border, ~~and its planned tails a dashed line,~~ because the fills alone were too close to an
   empty cell's (A-14).
+- 2026-12-26: the user removed the dashed line of Classic's planned tails. Their colour alone tells them from done ones,
+  which misses A-14. That is accepted, because the skin goes.

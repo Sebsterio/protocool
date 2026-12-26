@@ -16,7 +16,7 @@ import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
 import { scrollDistance } from "@/utils/tracker-cell";
 
-import { hasPlans } from "../../press-functions";
+import { canMarkDone } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
 import { useRevealAboveBar } from "../../use-reveal-selected";
 import type { QuickView } from "../../use-selection";
@@ -325,12 +325,6 @@ const QuickBar = ({
 								/>
 							)}
 							<Action icon="edit" label="Edit" onPress={edit} />
-							<Action
-								icon="done"
-								label="Done"
-								isDisabled={day === "future" || !hasPlans(entry)}
-								onPress={setDone}
-							/>
 							<Action icon="note" label="Note" opens="note" onPress={() => open("note")} />
 							<Action icon="level" label="Level" opens="level" onPress={() => open("level")} />
 							<Action
@@ -339,6 +333,12 @@ const QuickBar = ({
 								isDisabled={!target.metrics.length || (entry?.details.length ?? 0) >= MAX_LINES}
 								opens="input"
 								onPress={() => open("input")}
+							/>
+							<Action
+								icon="done"
+								label="Done"
+								isDisabled={day === "future" || !canMarkDone(entry)}
+								onPress={setDone}
 							/>
 							<Action
 								icon="close"

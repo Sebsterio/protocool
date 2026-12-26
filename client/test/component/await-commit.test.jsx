@@ -73,7 +73,7 @@ describe("The Entry modal", () => {
 	};
 	const saved = async () => {
 		await gone("dialog");
-		expect(screen.getByRole("status")).toHaveTextContent("Saved squats, Thu Dec 10 2026.");
+		expect(screen.queryByRole("status")).toBeNull(); // no toast (M-28)
 	};
 	const picking = async (kind) => {
 		expect(await screen.findByText(`Pick a day to ${kind} to`)).toBeVisible();
@@ -108,7 +108,7 @@ describe("The Entry modal", () => {
 			expectBlocked(dialog);
 			await tryToLeave();
 			expect(screen.getByRole("dialog")).toBe(dialog);
-			expect(screen.queryByRole("status")).toBeNull(); // neither the toast nor the pick banner
+			expect(screen.queryByRole("status")).toBeNull(); // no pick banner yet
 			expect(writes).toHaveLength(0);
 
 			await release();

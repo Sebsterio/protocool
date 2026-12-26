@@ -146,7 +146,7 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		expect(button).toHaveAttribute("aria-expanded", "false");
 	});
 
-	it("M-24, M-28: another part's change shows beside an edit, never warns, and Undo leaves it", async () => {
+	it("M-24, M-28: another part's change shows beside an edit, and never warns", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere({ details: [THEIR_LINE], notes: "before, mine" });
 		await waitFor(() => expect(sets()).toHaveValue("9"));
@@ -154,8 +154,6 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		await pressDone(user, dialog);
 		noWarning();
 		await expectStored({ ...SEED, details: [THEIR_LINE], notes: "before, mine!" });
-		await undo(user);
-		await expectStored({ ...SEED, details: [THEIR_LINE] });
 	});
 
 	it("M-24: a change that only comes in the moment of the save is kept too", async () => {
@@ -195,7 +193,7 @@ describe("The warning about the part being edited (M-24)", () => {
 		expect((await stored(NOW, SQUATS.id)).notes).toBe("theirs");
 	});
 
-	it("M-24, M-28: Overwrite on closing stores the edit and closes; Undo goes back to the other version", async () => {
+	it("M-24: Overwrite on closing stores the edit and closes", async () => {
 		const { dialog, user } = await openEdited();
 		await changeElsewhere({ notes: "theirs" });
 		await user.click(button(dialog, "Done"));
@@ -203,17 +201,30 @@ describe("The warning about the part being edited (M-24)", () => {
 		await gone("dialog");
 		noWarning();
 		await expectStored({ ...SEED, notes: "before, mine" });
+	});
+
+	it("M-24, M-28: Undo of an emptied entry goes back to the version that Overwrite replaced", async () => {
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { notes: "before" }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.clear(notes());
+		await act(() => seedEntry(NOW, SQUATS.id, { notes: "theirs" }));
+		await user.click(button(dialog, "Done"));
+		await choose(user, await warning(), "Overwrite");
+		await gone("dialog");
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 		await undo(user);
-		await expectStored({ ...SEED, notes: "theirs" });
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).notes).toBe("theirs"));
 	});
 
 	it("M-24, M-28: Use the newer one drops the edit, closes, and leaves nothing to undo", async () => {
-		const { dialog, user } = await openEdited();
-		await changeElsewhere({ notes: "theirs" });
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { notes: "before" }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.type(notes(), ", mine");
+		await deleteElsewhere();
 		await user.click(button(dialog, "Done"));
 		await choose(user, await warning(), "Use the newer one");
 		await gone("dialog");
-		await expectStored({ ...SEED, notes: "theirs" });
+		await expectStored(null);
 		expect(toast()).toBeNull();
 	});
 
@@ -259,9 +270,6 @@ describe("The warning about the part being edited (M-24)", () => {
 		await choose(user, await warning(), "Overwrite");
 		await gone("dialog");
 		await expectStored({ ...SEED, level: tapped, notes: "before, mine" });
-		// The level that this one replaced was already gone
-		await undo(user);
-		await expectStored({ ...SEED, level: null, notes: "theirs" });
 	});
 
 	it("M-24: lines and notes each ask in their own warning", async () => {
@@ -462,9 +470,10 @@ describe("A deletion and its Undo (M-17)", () => {
 		}
 	);
 
-	it("M-17, M-28: the toast that says so stays for another 10 seconds, also the one of an edit", async () => {
-		const { container, dialog, user } = await open();
-		await user.type(notes(), "!");
+	it("M-17, M-28: the toast that says so stays for another 10 seconds, also after the modal emptied an entry", async () => {
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { notes: "before" }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.clear(notes());
 		// Only the clock and the timeouts are faked (the fake IndexedDB needs the rest); time still advances by itself
 		vi.useRealTimers();
 		vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });

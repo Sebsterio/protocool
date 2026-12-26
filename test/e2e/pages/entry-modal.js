@@ -20,7 +20,7 @@ export class EntryModal {
 		this.doneButton = this.dialog.getByRole("button", { name: "Done", exact: true });
 		this.savedSign = this.dialog.locator(".entry-saved");
 
-		// The toast after Clear (M-17), closing (M-28), a copy or a move (D-7): the status region that holds an Undo button
+		// The toast after Clear (M-17), an entry that the modal emptied (M-28), a copy or a move (D-7): the status region that holds an Undo button
 		this.toast = page
 			.getByRole("status")
 			.filter({ has: page.getByRole("button", { name: "Undo", exact: true }) });
@@ -124,6 +124,12 @@ export class EntryModal {
 		if ((await this.loggingSwitch.getAttribute("aria-checked")) !== String(logging))
 			await this.loggingSwitch.click();
 		await this.expectLogging(logging);
+	}
+
+	async removeLine(index) {
+		await this.dialog
+			.getByRole("button", { name: `Remove line ${index + 1}`, exact: true })
+			.click();
 	}
 
 	async clearLevel() {
