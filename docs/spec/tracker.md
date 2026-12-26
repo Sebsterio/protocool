@@ -76,12 +76,13 @@
   *(derived)*
 - **T-8** The cell's text shows its lines, one per line, with the values joined by dots, as in `3·10·20` (user,
   2026-12-24), and checkboxes as Y or N. There is a little space around the dots, as in 3 · 10 · 20 (user,
-  2026-12-26). A line of more than 8 characters, such as `12·10·100`, has none on a phone and in Classic's cells,
-  because it would be cut. *(derived)* A value the line doesn't have (M-4, M-21) shows as `?`, as in `3·?·20`. Logs
-  and plans use different font styles, for example lighter or thinner for plans. As many lines show as the cell height
-  allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the pill's bottom right corner says so; a line that is
-  too long is cut with "…" (user, 2026-12-24). The sign is the number of hidden lines, such as "+2", because "…"
-  already ends a cut line. *(derived)* An entry with no lines shows no text. *(derived)*
+  2026-12-26). A line of more than 7 characters, such as `10·10·10`, has none on a phone, and in Classic only a
+  selected cell on a wide screen shows it, because the line would be cut. *(derived)* A value the line doesn't have
+  (M-4, M-21) shows as `?`, as in `3·?·20`. Logs and plans use different font styles, for example lighter or thinner
+  for plans. As many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the
+  pill's bottom right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the
+  number of hidden lines, such as "+2", because "…" already ends a cut line. *(derived)* An entry with no lines shows
+  no text. *(derived)*
 - **T-9** A cell with its own level shows no tail, except in the gaps beside its pill in Vivid (T-7). Where tails
   overlap, a done level's tail beats a planned one's; between tails in the same state, the one with the most recovery
   left wins. On a tie, the most recent entry's tail wins. *(the tie is today)*
@@ -124,11 +125,12 @@
   lines fit is derived*) *(everything below is derived)* Where 25% of the screen is less than that, as for the width
   on a phone or the height of a phone on its side, the pill can grow to 1.25 times the cell's width, so that
   `12·10·100` fits, and to 1.15 times its height. A cell under the mouse grows too, but less than the selected one. An
-  entry with many lines can cover all of the cell below it. What still doesn't fit is cut and signed as in T-8. The
-  pill stays below the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the
-  quick bar. On a low screen, such as a phone on its side, the quick bar is lower and the grid leaves less room below
-  it; in Vivid at the tallest cells, part of the pill can still be covered there. Nothing is animated when the device
-  asks for reduced motion.
+  entry with many lines can cover all of the cell below it. It never shows fewer lines than it would unselected, so on
+  a low screen it can be a little higher than that. What still doesn't fit is cut and signed as in T-8. The pill stays
+  below the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar.
+  On a low screen, such as a phone on its side, the quick bar is lower and the grid leaves less room below it; in
+  Vivid at the tallest cells, part of the pill can still be covered there. Nothing is animated when the device asks
+  for reduced motion.
 - **T-17** The selected cell's row header grows to 1.15 times its height, and its date to 1.12 times its width, as in
   T-16, over part of their neighbours. In the narrow sidebar, that row header shows the target's name under its icon
   at every cell height. Its icon is visibly larger than in the other rows, as far as the row header's width and height

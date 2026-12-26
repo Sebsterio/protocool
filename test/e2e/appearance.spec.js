@@ -217,7 +217,7 @@ test("A-19, A-13, T-2: rescaling in another tab centers today after sideways scr
 });
 
 for (const width of [1280, 360]) {
-	test(`T-8, A-19, A-20: the pill's text fits at every scale and cell height, ${width} px wide`, async ({
+	test(`T-8, T-16, A-19, A-20, #453: the pill's text fits at every scale and cell height, ${width} px wide`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 740 });
@@ -229,6 +229,7 @@ for (const width of [1280, 360]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await new TrackerPage(page).expectVisible();
+		const LINES = ["12·10·100", "10·10·10", "3·10·20", "12·10·100"];
 		// Without a level, with a planned one, whose dashed border takes room, and with a done one (#453)
 		for (const [offset, level] of [
 			[0, null],
@@ -238,12 +239,9 @@ for (const width of [1280, 360]) {
 			await days.open("chest", offset);
 			for (let i = 0; i < 4; i++) {
 				await (offset > 0 ? modal.addPlan() : modal.addLog());
-				for (const [label, value] of [
-					["sets", 12],
-					["reps", 10],
-					["kg", 100],
-				])
-					await modal.fillMetric(i, label, value);
+				const values = LINES[i].split("·");
+				for (const [k, label] of ["sets", "reps", "kg"].entries())
+					await modal.fillMetric(i, label, values[k]);
 			}
 			await modal.notes.fill("Heavy day");
 			await (level ? modal.tapLevel(level) : modal.close());
@@ -261,7 +259,11 @@ for (const width of [1280, 360]) {
 				await new TrackerPage(page).expectVisible();
 				for (const offset of [0, 1, -1]) {
 					const kind = offset > 0 ? "plan" : "log";
-					await days.expectLines("chest", offset, Array(lines).fill([kind, "12·10·100"]));
+					await days.expectLines(
+						"chest",
+						offset,
+						LINES.slice(0, lines).map((text) => [kind, text])
+					);
 					await days.expectHidden("chest", offset, 4 - lines);
 					await days.expectTextFits("chest", offset);
 					await days.expectSignsClear("chest", offset);

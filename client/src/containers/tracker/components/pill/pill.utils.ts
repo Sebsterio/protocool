@@ -12,8 +12,8 @@ import type { PillProps } from "./pill.tsx";
 /** A cell's name says at most this many lines, and how many more there are (T-10), whatever the pill has room for. */
 const MAX_NAMED_LINES = 3;
 
-/** A line of more characters, such as 12·10·100, has no room on a phone for space around its dots (T-8). */
-const MAX_SPACED_LENGTH = 8;
+/** A line of more characters, such as 10·10·10, has no room on a phone for space around its dots (T-8). */
+const MAX_SPACED_LENGTH = 7;
 
 /** The first `max` lines as text, each a log or a plan, and how many more there are; a target with no metrics shows none (T-8). */
 export function shownLines(target: Target, entry: EntryData | undefined, max: number) {

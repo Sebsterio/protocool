@@ -13,6 +13,11 @@ it("A-20: a cell is one line's height taller for each line", () => {
 	expect(trackerSizes(100, 2).lines).toBe(2);
 });
 
+it("T-16: the selected cell never shows fewer lines than the others, also on a low screen", () => {
+	expect(selectedLines(trackerSizes(150, 3), 360)).toBe(3);
+	expect(selectedLines(trackerSizes(100, 3), 0)).toBe(3);
+});
+
 it("T-16: the selected cell's lines are 22 px high for its larger text, and follow the scale", () => {
 	expect(trackerSizes(100, 1).selectedLineHeight).toBe(22);
 	expect(trackerSizes(150, 1).selectedLineHeight).toBe(33);

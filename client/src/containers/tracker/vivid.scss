@@ -256,12 +256,16 @@
 		right: calc(2.5px * var(--tracker-scale) - 1px);
 	}
 
+	.pill--planned {
+		--sign-inset: calc(2.5px * var(--tracker-scale)); // over the dashed border
+	}
+
 	.pill--planned :is(.pill__note, .pill__more),
-	.pill--planned:not(.pill--selected) .pill__details--signed .pill__line--long {
+	.pill--planned:not(.pill--selected) .pill__details--signed .pill__line {
 		background: var(--color-vivid-planned);
 	}
 
-	// Clear of the signs. A long line needs the border's room on the left, so there the border stops at the text
+	// Clear of the signs. A line can need the border's room on the left, so there the border stops at the text
 	.pill--planned:not(.pill--selected) .pill__details--signed {
 		padding-right: calc((4px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 	}

@@ -84,16 +84,15 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	),
 });
 
-/** How many lines the selected pill has room for on a screen of this height (T-16). */
+/** How many lines the selected pill has room for on a screen of this height, and never fewer than the others show (T-16). */
 export const selectedLines = (
-	{ scale, cellHeight, selectedLineHeight }: TrackerSizes,
+	{ scale, cellHeight, selectedLineHeight, lines }: TrackerSizes,
 	height: number
-) =>
-	Math.floor(
-		(Math.max(SELECTED_HEIGHT * cellHeight, SELECTED_MAX_SCREEN * height) - PILL_PADDING * scale) /
-			selectedLineHeight +
-			0.01 // the sizes are rounded
-	);
+) => {
+	const room =
+		Math.max(SELECTED_HEIGHT * cellHeight, SELECTED_MAX_SCREEN * height) - PILL_PADDING * scale;
+	return Math.max(lines, Math.floor(room / selectedLineHeight + 0.01)); // the sizes are rounded
+};
 
 const onResize = (update: () => void) => {
 	window.addEventListener("resize", update);
