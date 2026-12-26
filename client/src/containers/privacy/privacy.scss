@@ -1,0 +1,37 @@
+@use "@/style/library" as *;
+
+.privacy {
+	max-width: 40rem;
+	margin: 0 auto;
+	line-height: 1.5;
+
+	h3 {
+		margin: $spacing-xl 0 $spacing-xs;
+		font-size: 1.1em;
+		font-weight: bold;
+	}
+
+	p,
+	ul {
+		margin: $spacing-xs 0;
+	}
+
+	ul {
+		padding-left: $spacing-l;
+		list-style: disc;
+	}
+
+	li {
+		margin-block: $spacing-xxs;
+	}
+
+	a {
+		text-decoration: underline;
+	}
+
+	// A cookie's name is longer than a narrow phone's line
+	a,
+	code {
+		overflow-wrap: anywhere;
+	}
+}

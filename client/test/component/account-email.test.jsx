@@ -107,7 +107,10 @@ describe("The link that confirms an address", () => {
 		expect(await screen.findByText("You're logged in as Ann.")).toBeVisible();
 		expect(getPath()).toBe("/confirm-email");
 		await click("Confirm email address");
-		await waitFor(() => expect(sent).toHaveLength(1));
+		// To the end, or its session lookup would reach the next test
+		expect(await screen.findByText("Your email address is confirmed.")).toBeVisible();
+		expect(sent).toHaveLength(1);
+		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
 	it("A-37: shows why a link doesn't work", async () => {

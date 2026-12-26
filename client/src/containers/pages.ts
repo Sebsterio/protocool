@@ -5,6 +5,7 @@ import { lazyPage } from "@/components/lazy-page";
 export const Account = lazyPage(() => import("@/containers/account"));
 export const ConfirmEmail = lazyPage(() => import("@/containers/account/confirm-email"));
 export const ResetPassword = lazyPage(() => import("@/containers/account/reset-password"));
+export const Privacy = lazyPage(() => import("@/containers/privacy"));
 export const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"));
 export const Protocols = lazyPage(() => import("@/containers/protocols"));
 export const Settings = lazyPage(() => import("@/containers/settings"));
@@ -30,6 +31,7 @@ export const preloadPages = () => {
 		Statistics,
 		ConfirmEmail,
 		ResetPassword,
+		Privacy,
 	])
 		page.preload();
 };

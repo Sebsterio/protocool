@@ -63,10 +63,34 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
   current commit again. Until then the app has no database.
 
 ## A user asks for something
+Requests come to the address in the [privacy policy](../client/src/containers/privacy/privacy.page.tsx). Answer within a month.
+- **First, make sure that the account is theirs.** The request must come from the account's address, and that address must be
+  confirmed: `db.user.findOne({ email: "<address>" }, { emailVerified: 1, name: 1 })`, in lower case. A sender can be
+  forged, so write to that address yourself and go on once they have answered. From another address, or when it isn't
+  confirmed, ask them to log in, confirm the address and write again. If they can't, change and hand out nothing.
 - **Deletion:** they can do it on the Account page, with their password. Without the password they first set a new one
-  with **Forgot your password?**, which needs a confirmed address. Don't delete an account on the word of an email from another address.
-- **A copy of their data:** there is no export yet. It is in `protocols`, `entries`, `settings` and `archivedTargets`,
-  by `userId`.
+  with **Forgot your password?**, which needs a confirmed address. Don't delete an account by hand: the app removes all its
+  parts together.
+- **A copy of their data:** there is no export yet. In mongosh, with the `_id` that the first command shows:
+  ```js
+  (function (userId) {
+    const all = (name, filter = { userId }) => db[name].find(filter).toArray()
+    return EJSON.stringify({
+      account: db.user.findOne({ _id: userId }, { name: 1, email: 1, emailVerified: 1, createdAt: 1 }),
+      protocols: all("protocols"), entries: all("entries"), settings: all("settings"),
+      archivedTargets: all("archivedTargets"), published: all("publicProtocols", { authorId: userId }),
+      publications: all("publishCounters"),
+      logins: db.session.find({ userId }, { _id: 0, createdAt: 1, expiresAt: 1 }).toArray(),
+    }, null, 2)
+  })(ObjectId("<id>"))
+  ```
+  Send it to the confirmed address, and delete your own copy afterwards.
+- **A wrong name** (1 to 100 readable characters, because a longer one breaks the library): `db.user.updateOne({ _id: ObjectId("<id>") }, { $set: { name: "<name>" } })`. What they have published
+  keeps the old one: `db.publicProtocols.updateMany({ authorId: ObjectId("<id>") }, { $set: { author: "<name>" } })`.
+- **Another email address:** once they have answered from both addresses, and the new one isn't in use, in lower case:
+  `db.user.updateOne({ _id: ObjectId("<id>") }, { $set: { email: "<new>", emailVerified: false } })`. They log in with it and
+  confirm it on the Account page.
+- **A published protocol:** see "Take down a published protocol" above.
 - **"I can't log in since the restore":** look for their address, in lower case, in the database:
   `db.user.findOne({ email: "<address>" })`.
   - **It is there, with a `createdAt` from before the backup:** the restore has brought back the password they had then.

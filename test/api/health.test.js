@@ -66,10 +66,25 @@ describe("GET /api/health", () => {
 				rateLimit: ["_id_", "rateLimit_key_uidx"],
 				verification: expect.arrayContaining(["verification_identifier_idx"]),
 			});
+			// A-39: a login that nobody uses goes away by itself too
+			const logins = await mongoose.connection.collection("session").indexes();
+			expect(logins).toContainEqual(
+				expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 })
+			);
 			// #468: links to set a new password go away by themselves
 			const links = await mongoose.connection.collection("verification").indexes();
 			expect(links).toContainEqual(
 				expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 })
+			);
+		});
+
+		it("A-39: a start removes the IP addresses that old limits left behind", async () => {
+			const counts = mongoose.connection.collection("rateLimit");
+			const row = (key, age) => ({ key, count: 1, lastRequest: Date.now() - age });
+			await counts.insertMany([row("old", 6 * 60_000), row("new", 1000)]);
+			await firstAnswer(createApp({ logger: pino({ level: "silent" }) }));
+			await vi.waitFor(async () =>
+				expect((await counts.find({}).toArray()).map(({ key }) => key)).toEqual(["new"])
 			);
 		});
 

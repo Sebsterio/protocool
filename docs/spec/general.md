@@ -95,7 +95,7 @@ Decided by the user on 2026-12-05.
 Navigation, fallbacks and accessibility that no single area owns. Signing in and accounts stay out of scope (the
 [README](README.md) lists the exceptions).
 - **A-1** Until the user chooses guest mode or signs in, every URL shows the start page. *(today)* The pages of
-  the links in emails (A-37, A-38) work before that. *(derived)*
+  the links in emails (A-37, A-38) and the privacy policy (A-39) work before that. *(derived)*
 - **A-2** An unknown URL shows a not-found view with a link home. So does a protocol URL whose id isn't saved, and a
   protocol list that doesn't exist. *(today)*
 - **A-3** Each saved protocol's editor has its own URL, `/protocols/<id>/edit`. The 2020 app's `/edit-program` URL
@@ -267,3 +267,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   the time it takes, are the same for every address, so it doesn't tell which ones have an account. The link works once,
   for 1 hour, also on a device that never used the app. The new password logs the user out on all devices, which keep
   their copy of the data, as after an expired session. *(derived)*
+- **A-39** The privacy policy has its own page, `/privacy`, which opens without an account and before the start page's
+  choice. The Account page links to it, also under the form for a new account, and so does Settings. It says what the
+  service does today, so a change to what is stored, to how long, or to a provider changes the policy too. *(derived)*
