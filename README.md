@@ -165,6 +165,9 @@ npm run test:screens:update   # rewrites them after a deliberate change
   fake-indexeddb, and mock the API with MSW (`client/test/component/server.js`); a request no test declared fails the
   test. The data-layer and sync-service tests (`client/test/unit/data/`, `client/test/unit/sync/`) run in the `data`
   project, also on fake-indexeddb.
+- What only a phone has, such as the on-screen keyboard, is tested in Safari on an iPhone simulator and in Chrome on an
+  Android emulator, on GitHub's machines and on demand ([test/phone/README.md](test/phone/README.md)). Run them before a
+  release.
 - Every end-to-end test fails on a console error or warning, or an uncaught page error (`test/e2e/fixtures.js`). A
   known one is allowed per test with `test.use({ allowConsole: [{ pattern, issue }] })`, linking its issue.
 - `test/e2e/z-a11y.spec.js` runs axe (WCAG 2.2 AA) on each core page and pins the violations known today, each linked

@@ -1,0 +1,135 @@
+name: Phone
+
+# Safari on an iPhone simulator and Chrome on an Android emulator (test/phone/README.md). Slow, so it isn't part of CI: run it
+# before a release, or after a change to what only a phone has.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "The app's version to test: a branch, a tag or a full commit SHA. Empty: the branch chosen above"
+        type: string
+  # A change to the tests themselves
+  pull_request:
+    paths:
+      - .github/workflows/phone.yml
+      - playwright.phone.config.mjs
+      - test/phone/**
+      - "!test/phone/**.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}-${{ inputs.app }}
+  cancel-in-progress: true
+
+env:
+  MONGOMS_DISABLE_POSTINSTALL: "1"
+
+jobs:
+  iphone:
+    name: iphone
+    # The newest iOS. `macos-latest` still has iOS 26
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The app to test, on its own: it can be another version than the tests
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.app || github.sha }}
+          path: app
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build the app
+        working-directory: app
+        run: npm ci && npm run client-build
+      - name: Start the simulator
+        run: |
+          # The newest iOS on the runner
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[]
+            | (.key | capture("iOS-(?<version>[0-9-]+)$").version | split("-") | map(tonumber)) as $version
+            | .value[] | select(.name == "iPhone 17") | {$version, udid}] | max_by(.version).udid')
+          xcrun simctl list devices available | grep -e '^--' -e "$id" | grep -B1 "$id"
+          # With a hardware keyboard connected, the simulator hides its own
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          defaults write com.apple.iphonesimulator DevicePreferences -dict-add "$id" '<dict><key>ConnectHardwareKeyboard</key><false/></dict>'
+          xcrun simctl bootstatus "$id" -b
+          # The tip that covers the keyboard the first time
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Start the app
+        working-directory: app
+        run: |
+          nohup node test/e2e/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl -sSf --retry 90 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:5055/ || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+      - name: Test
+        id: test
+        run: |
+          set -o pipefail
+          xcodebuild test -project test/phone/ios/Phone.xcodeproj -scheme PhoneTests \
+            -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/phone.xcresult"
+      - name: Export the screenshots
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/phone.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
+
+  android:
+    name: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The app to test, on its own: it can be another version than the tests
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.app || github.sha }}
+          path: app
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install the tests
+        run: npm ci
+      - name: Build the app
+        working-directory: app
+        run: npm ci && npm run client-build
+      - name: Start the emulator
+        env:
+          IMAGE: system-images;android-36;google_apis;x86_64
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
+        run: |
+          # Lets this user use the processor's virtualization
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null || true
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          # With a hardware keyboard, the emulator can hide its own
+          echo "hw.keyboard=no" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb reverse tcp:5055 tcp:5055
+          adb forward tcp:9333 localabstract:chrome_devtools_remote
+          adb shell dumpsys package com.android.chrome | grep versionName
+      - name: Test
+        env:
+          PHONE_APP_DIR: app
+        run: npx playwright test -c playwright.phone.config.mjs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: android
+          path: test-results/
+          retention-days: 7
