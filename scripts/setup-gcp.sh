@@ -201,6 +201,23 @@ ask_secret() { # project, secret, question
 	echo "Stored in $1. The host is $host"
 }
 
+ask_email_key() { # project
+	local value
+	has_value "$1" resend-api-key && return
+	while true; do
+		read -rsp "Resend's API key, which may only send emails (not shown; Enter to skip for now): " value
+		echo
+		if [ -z "$value" ]; then
+			MISSING+="  resend-api-key in $1"$'\n'
+			return
+		fi
+		[[ ! $value =~ ^re_[[:alnum:]_]+$ ]] || break
+		echo "It must start with re_ and have no spaces"
+	done
+	printf %s "$value" | gcloud secrets versions add resend-api-key --project="$1" --data-file=- >/dev/null
+	echo "Stored in $1"
+}
+
 # The service exists before the first release, so that the deployer needs rights to this service only, and none to
 # make a service public.
 create_service() { # project, the service account that deploys
@@ -365,9 +382,11 @@ step "Production: secrets"
 create_secret "$PROD" better-auth-secret "$RUNTIME"
 create_secret "$PROD" mongo-uri "$RUNTIME"
 create_secret "$PROD" mongo-uri-backup backup
+create_secret "$PROD" resend-api-key "$RUNTIME"
 generate_secret "$PROD" better-auth-secret
 ask_secret "$PROD" mongo-uri "Production database address, for the app's user"
 ask_secret "$PROD" mongo-uri-backup "Production database address, for the read-only backup user"
+ask_email_key "$PROD"
 
 step "Production: service"
 create_service "$PROD" releaser

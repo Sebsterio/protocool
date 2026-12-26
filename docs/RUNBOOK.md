@@ -61,6 +61,10 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
 - **A database password** (`mongo-uri` or `mongo-uri-backup`): change the user's password in Atlas, destroy the old version
   of the secret and run `scripts/setup-gcp.sh` again, which asks for the new address. For `mongo-uri`, also release the
   current commit again. Until then the app has no database.
+- **`resend-api-key`** (sends the emails): make a new key in Resend, with **Sending access** for the domain. Add it as a new
+  version, release the current commit again, and only then delete the old key in Resend. Never destroy the secret's only
+  version: the app doesn't start without one.
+  `read -rsp "Key: " key; printf %s "$key" | gcloud secrets versions add resend-api-key --project=protocool-production --data-file=-; unset key`
 
 ## A user asks for something
 - **Deletion:** they can do it on the Account page, with their password. Without the password there is no way before

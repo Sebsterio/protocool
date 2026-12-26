@@ -25,6 +25,8 @@ env:
   IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
   # The app's public address, mapped to the service by hand (README, Releases). Logging in and syncing work only there.
   URL: https://protocool.online
+  # Its domain is verified at Resend, whose key is the secret resend-api-key
+  EMAIL_FROM: Protocool <hello@protocool.online>
 
 jobs:
   # Before the approval, so that its summary shows what would be released
@@ -139,8 +141,8 @@ jobs:
             --service-account="app-runtime@$PROJECT.iam.gserviceaccount.com" \
             --port=8080 --cpu=1 --memory=512Mi --concurrency=80 --timeout=60 --min-instances=0 --max-instances=1 \
             --cpu-throttling --cpu-boost \
-            --set-env-vars="APP_URL=$URL,GOOGLE_CLOUD_PROJECT=$PROJECT" \
-            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest" \
+            --set-env-vars="APP_URL=$URL,GOOGLE_CLOUD_PROJECT=$PROJECT,EMAIL_FROM=$EMAIL_FROM" \
+            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest,RESEND_API_KEY=resend-api-key:latest" \
             --startup-probe="httpGet.path=/api/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=60"
       # Reads only: it has the production database. scripts/smoke.mjs, which writes, has tested the same image in CI.
       - name: Test the new version
