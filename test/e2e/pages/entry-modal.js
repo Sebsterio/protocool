@@ -13,7 +13,7 @@ export class EntryModal {
 		this.addPlanButton = this.dialog.getByRole("button", { name: "Add plan", exact: true });
 		this.levelGroup = this.dialog.getByRole("group", { name: "Level", exact: true });
 		this.customButton = this.levelGroup.getByRole("button", { name: /^Custom/ });
-		this.loggingSwitch = this.levelGroup.getByRole("switch", { name: "Logging" });
+		this.planNote = this.levelGroup.getByText("Long press a level to plan it");
 		this.noneButton = this.levelGroup.getByRole("button", { name: "None", exact: true });
 		this.duplicateButton = this.dialog.getByRole("button", { name: "Duplicate", exact: true });
 		this.moveButton = this.dialog.getByRole("button", { name: "Move", exact: true });
@@ -123,21 +123,14 @@ export class EntryModal {
 		await this.level(label).click();
 	}
 
+	// A long press plans it instead (M-12)
+	async longPressLevel(label) {
+		await this.level(label).click({ delay: 600 });
+	}
+
 	// aria-pressed: "mixed" for planned, "true" for done, "false" otherwise (M-11, M-16)
 	async expectLevelState(label, state) {
 		await expect(this.level(label)).toHaveAttribute("aria-pressed", state);
-	}
-
-	// The Planning / Logging switch, today only (M-13): checked is Logging
-	async expectLogging(logging) {
-		await expect(this.loggingSwitch).toHaveAttribute("aria-checked", String(logging));
-	}
-
-	async switchTo(mode) {
-		const logging = mode === "Logging";
-		if ((await this.loggingSwitch.getAttribute("aria-checked")) !== String(logging))
-			await this.loggingSwitch.click();
-		await this.expectLogging(logging);
 	}
 
 	async removeLine(index) {

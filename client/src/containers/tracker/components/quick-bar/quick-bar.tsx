@@ -1,3 +1,4 @@
+import { effectiveLevel, hasOnlyLogs, partsOf } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -12,12 +13,13 @@ import {
 	LineSteps,
 	useNumberSteps,
 } from "@/containers/entry-modal/components";
-import { MAX_LINES, doneOn, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
+import { MAX_LINES, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
 import { moveOnEnter } from "@/utils/focus";
 import { isKeyboardOpen } from "@/utils/on-screen-keyboard";
 import { scrollDistance } from "@/utils/tracker-cell";
+import { useLongPress } from "@/utils/use-long-press";
 
 import { canMarkDone } from "../../press-functions";
 import { DOUBLE_PRESS_MS } from "../../tracker.utils";
@@ -91,20 +93,29 @@ const Action = ({ icon, label, isDisabled, isPinned, opens, onPress }: ActionPro
 interface LevelViewProps {
 	target: Target;
 	day: Day;
-	level: EntryLevel | null;
+	entry: EntryData | undefined;
 	setLevel: (level: EntryLevel | null) => void;
 	onBack: () => void;
 	/** Other controls have come in under the finger. */
 	onSwap: () => void;
 }
 
-// The modal's level row without its switch. Custom's inputs replace the whole row, between Back and a tick (Q-8)
-const LevelView = ({ target, day, level, setLevel, onBack, onSwap }: LevelViewProps) => {
-	const done = doneOn(day, true);
-	const { known, custom, setCustom, confirmedLevel, toggleCustom } = useLevelDraft(
+// The modal's level row without its note. Custom's inputs replace the whole row, between Back and a tick (Q-8)
+const LevelView = ({ target, day, entry, setLevel, onBack, onSwap }: LevelViewProps) => {
+	const { details, level } = partsOf(entry);
+	const shownLevel = effectiveLevel({ details, level });
+	const { known, custom, setCustom, confirmedLevel, plannedLevel, toggleCustom } = useLevelDraft(
 		target,
 		level,
-		done
+		day
+	);
+	// Saving leaves this view. If it fails, the inputs are still there
+	const save = (confirmed: EntryLevel | null | undefined) =>
+		confirmed === undefined ? onBack() : setLevel(confirmed);
+	// A press on the tick sends the form, as Enter in an input does
+	const tickHandlers = useLongPress(
+		() => {},
+		() => save(plannedLevel())
 	);
 	const form = useRef<HTMLFormElement>(null);
 	const swap = () => {
@@ -121,24 +132,24 @@ const LevelView = ({ target, day, level, setLevel, onBack, onSwap }: LevelViewPr
 			noValidate // the inputs are cut to their limits (M-15)
 			onSubmit={(e) => {
 				e.preventDefault();
-				if (!custom.open) return;
-				// Saving leaves this view. If it fails, the inputs are still there
-				const confirmed = confirmedLevel();
-				if (confirmed) setLevel(confirmed);
-				else onBack();
+				if (custom.open) save(confirmedLevel(shownLevel));
 			}}
 		>
 			<Button type="button" compact aria-label="Back" handler={custom.open ? swap : onBack}>
 				<Glyph name="back" />
 			</Button>
 			<LevelsSection
-				{...{ target, day, level, known, custom, setCustom, done }}
-				hasInputsAlone
+				{...{ target, day, known, custom, setCustom }}
+				level={shownLevel}
+				canPlan={!hasOnlyLogs(details)}
+				isInBar
 				// None without a level has nothing to store
 				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
 				onCustom={swap}
 			/>
-			{custom.open && <Button primary compact glyph="check" aria-label="Save level" />}
+			{custom.open && (
+				<Button primary compact glyph="check" aria-label="Save level" handlers={tickHandlers} />
+			)}
 		</form>
 	);
 };
@@ -387,7 +398,7 @@ const QuickBar = ({
 							key={JSON.stringify(entry?.level ?? null)}
 							target={target}
 							day={day}
-							level={entry?.level ?? null}
+							entry={entry}
 							setLevel={setLevel}
 							onBack={goBack}
 							onSwap={guardPresses}

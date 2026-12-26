@@ -1,4 +1,4 @@
-import { ENTRY_PARTS, formatLine, isSamePart, partsOf } from "@/data/entry-utils";
+import { ENTRY_PARTS, effectiveLevel, formatLine, isSamePart, partsOf } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
@@ -29,8 +29,8 @@ export function shownLines(target: Target, entry: EntryData | undefined, max: nu
 export function cellContent(target: Target, entry?: EntryData) {
 	const { shown, more } = shownLines(target, entry, MAX_NAMED_LINES);
 	const parts: string[] = [];
-	if (entry?.level)
-		parts.push(`${levelState(entry.level)} level, intensity ${entry.level.intensity}`);
+	const level = entry && effectiveLevel(entry);
+	if (level) parts.push(`${levelState(level)} level, intensity ${level.intensity}`);
 	for (const line of shown) parts.push(`${line.kind} ${line.text}`);
 	if (more) parts.push(`${more} more line${more === 1 ? "" : "s"}`);
 	// Lines that have no text, because the target has no metrics any more: the entry still isn't empty (M-21)

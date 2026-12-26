@@ -263,7 +263,7 @@ for (const width of [1280, 360]) {
 		]) {
 			await days.open("chest", offset);
 			for (let i = 0; i < 4; i++) {
-				await (offset > 0 ? modal.addPlan() : modal.addLog());
+				await (offset < 0 ? modal.addLog() : modal.addPlan());
 				const values = LINES[i].split("·");
 				for (const [k, label] of ["sets", "reps", "kg"].entries())
 					await modal.fillMetric(i, label, values[k]);
@@ -283,7 +283,7 @@ for (const width of [1280, 360]) {
 				await new App(page).goTo("Tracker");
 				await new TrackerPage(page).expectVisible();
 				for (const offset of [0, 1, -1]) {
-					const kind = offset > 0 ? "plan" : "log";
+					const kind = offset < 0 ? "log" : "plan";
 					await days.expectLines(
 						"chest",
 						offset,
@@ -383,14 +383,14 @@ test("T-13, T-16: in the Vivid skin the signs are in the same place in every cel
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	// Without a level, planned and done
+	// Without a level (so with plans, M-32), planned and done
 	for (const [offset, level] of [
 		[0, null],
 		[1, "Hard"],
 		[-1, "Hard"],
 	]) {
 		await days.open("chest", offset);
-		for (let i = 0; i < 3; i++) await (offset > 0 ? modal.addPlan() : modal.addLog());
+		for (let i = 0; i < 3; i++) await (offset < 0 ? modal.addLog() : modal.addPlan());
 		await modal.notes.fill("A note");
 		await (level ? modal.tapLevel(level) : modal.close());
 		await modal.expectClosed();
@@ -590,21 +590,23 @@ test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after anothe
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	const add = async (target, offset, level, isLogged) => {
+	const add = async (target, offset, level) => {
 		await days.open(target, offset);
-		if (isLogged) await modal.addLog();
 		if (level) await modal.tapLevel(level);
-		if (!level) await modal.close();
+		else {
+			await modal.addPlan(); // with only logs it would have a level (M-32)
+			await modal.close();
+		}
 		await modal.expectClosed();
 	};
-	await add("arms", -2, "Hard");
-	await days.expectTailAtPill("arms", -1);
-	await days.expectTailAtPill("arms", -1, { raised: true });
+	await add("arms", -1, "Hard");
+	await days.expectTailAtPill("arms", 0);
+	await days.expectTailAtPill("arms", 0, { raised: true });
 
-	await add("arms", -1, null, true);
-	await days.expectTail("arms", -1, "done");
-	await days.expectTailAtPill("arms", -1);
-	await days.expectTailAtPill("arms", -1, { raised: true });
+	await add("arms", 0, null);
+	await days.expectTail("arms", 0, "done");
+	await days.expectTailAtPill("arms", 0);
+	await days.expectTailAtPill("arms", 0, { raised: true });
 
 	// The second pill has no recovery, so the first one's tail goes on after it
 	await add("chest", -2, "Hard");

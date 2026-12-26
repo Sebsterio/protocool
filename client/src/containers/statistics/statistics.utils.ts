@@ -1,4 +1,5 @@
 // The statistics' calculations (docs/spec/statistics.md). Days are local dates (`YYYY-MM-DD`), which sort as text.
+import { effectiveLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { StatisticsData } from "@/data/statistics";
 import type { EntryData, Line } from "@app/shared";
@@ -49,17 +50,16 @@ export interface Streak {
 	calendar: { date: string; state: DayState }[];
 }
 
-const isTrained = ({ details, level }: EntryData) => level?.done || details.some((l) => l.done);
-
 export function getStreak(entries: EntryData[], today: string): Streak {
 	const trained = new Set<string>();
 	const recovering = new Set<string>();
 	for (const entry of entries) {
 		if (entry.date > today) continue;
-		if (isTrained(entry)) trained.add(entry.date);
+		const level = effectiveLevel(entry);
+		if (level?.done || entry.details.some((l) => l.done)) trained.add(entry.date);
 		// A recovery day counts whatever its own cell holds, unlike in the tracker's tails (T-9)
-		if (entry.level?.done)
-			for (let i = 1; i <= entry.level.recovery; i++) {
+		if (level?.done)
+			for (let i = 1; i <= level.recovery; i++) {
 				const date = addDays(entry.date, i);
 				if (date > today) break;
 				recovering.add(date);

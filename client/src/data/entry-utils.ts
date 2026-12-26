@@ -12,6 +12,30 @@ import type { Target } from "./protocol-targets.ts";
 export const isEmptyEntry = (data: EntryData): boolean =>
 	data.details.length === 0 && data.level === null && !data.notes?.trim();
 
+/** Level 0 (M-32), once it is done: the work was done, and nobody rated the effort. */
+export const UNRATED = { intensity: 0, recovery: 0 } as const;
+export const isUnrated = (level: EntryLevel): boolean =>
+	!level.levelId && level.intensity === UNRATED.intensity && level.recovery === UNRATED.recovery;
+
+/** Whether there are lines and all of them are logs. */
+export const hasOnlyLogs = (lines: readonly Pick<Line, "done">[]): boolean =>
+	lines.length > 0 && lines.every((line) => line.done);
+
+/**
+ * The level as the app shows and counts it (M-32). An entry with only logs has a done one: the level that was set, or level 0.
+ * It is never stored: the entry keeps the level as it was set, for when a line is unticked or a plan added.
+ */
+export function effectiveLevel({
+	details,
+	level,
+}: {
+	details: readonly Pick<Line, "done">[];
+	level: EntryLevel | null;
+}): EntryLevel | null {
+	if (level?.done || !hasOnlyLogs(details)) return level;
+	return { ...(level ?? UNRATED), done: true };
+}
+
 /** The parts of an entry that the Entry modal stores apart from each other (M-30). An entry without notes has "". */
 export interface EntryParts {
 	details: Line[];
@@ -88,7 +112,7 @@ export function getRecoveryLevel(
 	entries: EntryData[],
 	lookbackDays: number
 ): RecoveryLevel | null {
-	const levelByDate = new Map(entries.map((e) => [e.date, e.level]));
+	const levelByDate = new Map(entries.map((e) => [e.date, effectiveLevel(e)]));
 	if (levelByDate.get(date)) return null;
 	let best: Omit<RecoveryLevel, "afterLevel"> | null = null;
 	let afterLevel = false;
@@ -175,7 +199,7 @@ function matchMetrics(from: Metric[], to: Metric[]): Map<string, string> {
 /**
  * The copy of a saved entry for a cell of `target` (D-2). In the source's own row it is the entry as it is. In another
  * row, each value goes to the metric with the same label and type, or is skipped; the lines, the level and the notes
- * stay. A target without metrics shows no lines (M-4), so it gets none.
+ * stay. A target without metrics shows no lines (M-4), so it gets none, and the level as the lines made it (D-4).
  */
 export function copyEntry(
 	source: { target: Target; entry: EntryData },
@@ -202,5 +226,7 @@ export function copyEntry(
 			count: entry.details.filter((line) => line.values[id] !== undefined).length,
 		}))
 		.filter(({ count }) => count > 0);
-	return { ...entry, details: target.metrics.length ? details : [], skipped };
+	return target.metrics.length
+		? { ...entry, details, skipped }
+		: { ...entry, details: [], level: effectiveLevel(entry), skipped };
 }

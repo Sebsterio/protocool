@@ -65,7 +65,7 @@ interface EntryDraftOptions extends Commit {
 	resume?: EntryResume;
 	closeModal: () => void;
 	/** What Custom's inputs would store now, which closing does (M-30). */
-	typedLevel: RefObject<() => EntryLevel | undefined>;
+	typedLevel: RefObject<() => EntryLevel | null | undefined>;
 }
 
 let nextId = 0;
@@ -247,7 +247,7 @@ export function useEntryDraft({
 	/** Stores every edit, and asks when it can't. `typed`: the level typed in Custom's inputs. */
 	const saveAndFinish = async (
 		origin: Question,
-		{ overwritten, typed }: { overwritten?: EntryPart; typed?: EntryLevel } = {}
+		{ overwritten, typed }: { overwritten?: EntryPart; typed?: EntryLevel | null } = {}
 	) => {
 		isClosing.current = true;
 		try {
@@ -256,7 +256,7 @@ export function useEntryDraft({
 				// Every edited part, also one that was stored: it may have changed elsewhere just now
 				const before = latest.current;
 				// Not in the draft unless it is stored, so that a failure leaves it in the inputs, to change or to try again (M-15)
-				if (typed) latest.current = editPart(before, "level", { level: typed });
+				if (typed !== undefined) latest.current = editPart(before, "level", { level: typed });
 				const conflicts = await write(latest.current.edited).catch((error: unknown) => {
 					latest.current = before;
 					throw error;
@@ -279,7 +279,7 @@ export function useEntryDraft({
 		const typed = level === undefined ? typedLevel.current() : undefined;
 		if (level !== undefined) change(editPart(latest.current, "level", { level }));
 		stopTimer();
-		if (!latest.current.edited.size && !typed) return finish(next);
+		if (!latest.current.edited.size && typed === undefined) return finish(next);
 		void commit(() => saveAndFinish(origin, { typed }));
 	};
 	/** Closes the modal once everything is stored (M-20, M-30). `level` was just tapped, or null from None. */
@@ -331,7 +331,7 @@ export function useEntryDraft({
 				stopTimer();
 				if (isFinished.current || isClosing.current) return;
 				const level = typedLevel.current();
-				if (level) latest.current = editPart(latest.current, "level", { level });
+				if (level !== undefined) latest.current = editPart(latest.current, "level", { level });
 				if (!latest.current.edited.size) return;
 				// Nobody is there to ask: an edit that another version would need an answer for is lost (A-22)
 				enqueue(async () => void (await write(latest.current.edited))).catch((error: unknown) =>
@@ -377,7 +377,7 @@ export function useEntryDraft({
 		setRows: (update: (rows: Row[]) => Row[], isTyped: boolean) =>
 			edit("details", { rows: update(latest.current.rows) }, isTyped),
 		/** Custom's button (M-15). A tap on a level closes the modal instead. */
-		setLevel: (level: EntryLevel) => edit("level", { level }, false),
+		setLevel: (level: EntryLevel | null) => edit("level", { level }, false),
 		/** The user has left a field. A save that failed isn't tried again before the next edit. */
 		leaveField: () => {
 			if (timer.current !== undefined) store();

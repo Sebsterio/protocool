@@ -159,6 +159,48 @@ test("T-14: lifting the finger after a long touch presses nothing in the modal u
 	await context.close();
 });
 
+test("T-10, M-12, Q-8: lifting the finger after a long touch on a level moves the focus to no other cell or button", async ({
+	browser,
+	baseURL,
+	watch,
+}) => {
+	const context = await browser.newContext({
+		baseURL,
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 667 },
+	});
+	const page = await context.newPage();
+	watch(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	for (const target of ["cardio", "quads"]) {
+		await tracker.longTouch(days.cell(target, 0));
+		await modal.expectOpen("Add entry");
+		await page.waitForTimeout(400); // until a touch counts again
+		await tracker.longTouch(modal.level("Medium"));
+		await modal.expectClosed();
+		await page.waitForTimeout(400); // for the mouse events that must not come
+		await days.expectLevel(target, 0, "planned");
+		await expect(days.cell(target, 0)).toBeFocused();
+	}
+
+	// The same for the tick in the quick bar, whose place another action takes
+	await days.cell("chest", 0).tap();
+	await tracker.quickButton("Level").tap();
+	await page.waitForTimeout(400); // the second tap of a double tap does nothing
+	await tracker.quickButton("Custom").tap();
+	await page.waitForTimeout(400);
+	await tracker.quickIntensity.fill("4");
+	await tracker.longTouch(tracker.quickButton("Save level"));
+	await page.waitForTimeout(400);
+	await days.expectLevel("chest", 0, "planned");
+	await expect(tracker.quickButton("Level")).toBeFocused();
+	await context.close();
+});
+
 test("T-14, T-15: a touch selects, a second deselects, and a long touch opens the cell", async ({
 	browser,
 	baseURL,

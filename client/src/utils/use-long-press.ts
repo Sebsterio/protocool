@@ -27,7 +27,9 @@ const dropReleaseClick = () => {
 	};
 	const end = () => events.abort();
 	window.addEventListener("click", drop, options);
-	// Without its mouse events either, which would move the focus
+	// Without its mouse events either, which would move the focus. When the button has left the page, its touchend never gets
+	// here, and they go to what is under the finger now
+	window.addEventListener("mousedown", drop, options);
 	window.addEventListener("touchend", drop, { ...options, passive: false });
 	window.addEventListener("pointerup", (e) => e.isPrimary && setTimeout(end, RELEASE_MS), options);
 	window.addEventListener("pointercancel", (e) => e.isPrimary && end(), options);

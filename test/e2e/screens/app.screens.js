@@ -201,8 +201,7 @@ test.describe("Guest", () => {
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);
 		await days.open("arms", 0);
-		await modal.switchTo("Planning");
-		await modal.tapLevel("Medium");
+		await modal.longPressLevel("Medium");
 		await modal.expectClosed();
 		await days.expectLevel("arms", 0, "planned");
 		await new TrackerPage(page).addEntry({ target: "chest", level: "Hard" });
@@ -285,16 +284,14 @@ test.describe("Guest", () => {
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);
 		await days.open("arms", 0);
-		await modal.switchTo("Planning");
-		await modal.tapLevel("Medium");
+		await modal.longPressLevel("Medium");
 		await modal.expectClosed();
 		await days.expectLevel("arms", 0, "planned");
 		await days.open("arms", 0);
 		await modal.expectOpen("Edit entry");
-		await modal.switchTo("Planning");
 		await modal.expectLevelState("Medium", "mixed");
 		await expect(modal.level("Medium")).toBeInViewport({ ratio: 1 });
-		await expect(modal.loggingSwitch).toBeInViewport({ ratio: 1 });
+		await expect(modal.planNote).toBeInViewport({ ratio: 1 });
 		await new App(page).capture("entry-planned");
 	});
 

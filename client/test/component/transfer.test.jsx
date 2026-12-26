@@ -17,6 +17,7 @@ import {
 	ROW,
 	SQUATS,
 	STRETCH,
+	YOGA,
 	cellButton,
 	clearCell,
 	entryRecords,
@@ -351,6 +352,30 @@ describe("The quick bar's Duplicate and Move", () => {
 			expect(await entryRecords()).toEqual(before);
 		}
 	);
+
+	it("D-4, M-32: a copy without its lines keeps the level as it showed", async () => {
+		const { pick } = await start("Duplicate", [
+			[NOW, SQUATS.id, { details: [LOG], level: { ...MEDIUM_LEVEL, done: false } }],
+		]);
+		await pick(NOW, ROW.yoga);
+		await undo();
+		expect(await stored(NOW, YOGA.id)).toMatchObject({ details: [], level: MEDIUM_LEVEL });
+	});
+
+	it("D-4, M-32: a note takes along the level 0 that only the lines made", async () => {
+		const { pick } = await start("Duplicate", [[NOW, SQUATS.id, { details: [LOG], notes: "x" }]]);
+		await pick(NOW, ROW.yoga);
+		await undo();
+		expect((await stored(NOW, YOGA.id)).level).toEqual({ intensity: 0, recovery: 0, done: true });
+	});
+
+	it("D-4, M-15: a planned level of only zeros isn't copied to a future day", async () => {
+		const level = { intensity: 0, recovery: 0, done: false };
+		const { pick } = await start("Duplicate", [[NOW, SQUATS.id, { level, notes: "x" }]]);
+		await pick(FUTURE);
+		await undo();
+		expect(await stored(FUTURE, SQUATS.id)).toMatchObject({ level: null, notes: "x" });
+	});
 
 	it("D-7, M-21: values of a removed metric don't make a copy of empty lines", async () => {
 		const { pick } = await start("Duplicate", [

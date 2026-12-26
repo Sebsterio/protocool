@@ -57,7 +57,7 @@ describe("getRecoveryLevel", () => {
 	});
 
 	it("T-9: ignores the level of later days, and an entry of the day itself that has no level", () => {
-		const sameDayNoLevel = entryData("2026-12-04", TARGET_X, { level: null });
+		const sameDayNoLevel = entryData("2026-12-04", TARGET_X, { details: [], level: null });
 		expect(getRecoveryLevel("2026-12-04", [sameDayNoLevel, entry("2026-12-05", 5)], 5)).toBeNull();
 		// Only the earlier tail casts
 		expect(

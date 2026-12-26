@@ -170,7 +170,8 @@ describe("The Entry modal", () => {
 
 	it("M-23, M-30: after a Mark done that failed, closing doesn't store what was typed in Custom", async () => {
 		const planned = { intensity: 4, recovery: 3, done: false };
-		const { container, user } = await setupTracker([[NOW, SQUATS.id, { ...SEED, level: planned }]]);
+		const seed = { ...SEED, details: [{ ...SQUATS_LINE, done: false }] }; // with only logs it would be done (M-32)
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { ...seed, level: planned }]]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const intensity = within(dialog).getByRole("spinbutton", { name: "Intensity" });
 		await user.clear(intensity);
@@ -181,7 +182,7 @@ describe("The Entry modal", () => {
 		recover();
 		await user.click(button(dialog, "Done"));
 		await gone("dialog");
-		await expectStored({ ...SEED, level: { ...planned, done: true } });
+		await expectStored({ ...seed, level: { ...planned, done: true } });
 	});
 
 	it("M-30: Try again stores a typed custom level", async () => {
