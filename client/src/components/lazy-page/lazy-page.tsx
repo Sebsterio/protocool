@@ -3,21 +3,23 @@ import type { ComponentType } from "react";
 
 import Spinner from "../spinner";
 
-type PageModule = { default: ComponentType };
+type PageModule<P> = { default: ComponentType<P> };
 
-type LazyPage = ComponentType & {
+type LazyPage<P> = ComponentType<P> & {
 	/** Loads the code ahead of time. A failure is ignored: the page loads it again when it is opened. */
 	preload: () => void;
 };
 
 /**
- * A page whose code is loaded apart from the app's (ADR 0031): with `preload`, or else when it is first opened. While it
+ * A page, or a dialog's content, whose code is loaded apart from the app's (ADR 0031): with `preload`, or else when it is first opened. While it
  * loads a spinner shows; when that fails the route's error boundary does. React keeps a failed load for good, so a new
  * one is prepared for its "Try again".
  */
-export function lazyPage(load: () => Promise<PageModule>): LazyPage {
-	let loading: Promise<PageModule> | undefined;
-	let loaded: ComponentType | undefined;
+export function lazyPage<P extends object = object>(
+	load: () => Promise<PageModule<P>>
+): LazyPage<P> {
+	let loading: Promise<PageModule<P>> | undefined;
+	let loaded: ComponentType<P> | undefined;
 	const loadOnce = () =>
 		(loading ??= load().then(
 			(module) => {
@@ -32,14 +34,14 @@ export function lazyPage(load: () => Promise<PageModule>): LazyPage {
 		));
 	let Suspending = lazy(loadOnce);
 
-	const Page = () => {
+	const Page = (props: P) => {
 		// React shows a fallback for at least 300 ms, so a page that is already here skips Suspense. Decided once: a
 		// page that changed from one to the other would start over and lose its state.
 		const [Loaded] = useState(() => loaded);
-		if (Loaded) return <Loaded />;
+		if (Loaded) return <Loaded {...props} />;
 		return (
 			<Suspense fallback={<Spinner />}>
-				<Suspending />
+				<Suspending {...props} />
 			</Suspense>
 		);
 	};

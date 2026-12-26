@@ -7,13 +7,16 @@ export const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"))
 export const Protocols = lazyPage(() => import("@/containers/protocols"));
 export const Settings = lazyPage(() => import("@/containers/settings"));
 export const Statistics = lazyPage(() => import("@/containers/statistics"));
+/** The target editor, in a dialog. The target library sorts its icons (P-26), and is too much for the first load. */
+export const ProtocolTargetMenu = lazyPage(() => import("@/containers/protocol-target-menu"));
 
 /**
  * Loads every page, so that opening one doesn't wait for the network. A tab on an old version needs them too: their files
  * are gone once a new version has replaced it (A-17).
  */
 export const preloadPages = () => {
-	for (const page of [Account, ProtocolMenu, Protocols, Settings, Statistics]) page.preload();
+	for (const page of [Account, ProtocolMenu, ProtocolTargetMenu, Protocols, Settings, Statistics])
+		page.preload();
 };
 
 /** Stores the edits that an earlier page left behind, which is rare. If this fails, they stay for the next start. */

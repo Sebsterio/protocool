@@ -1,4 +1,3 @@
-import { useAppearance } from "@/data/appearance";
 import { MAX_TARGETS } from "@/data/protocol-targets";
 import type { Target } from "@/data/protocol-targets";
 import { TARGET_LIBRARY, searchLibrary, targetFromLibrary } from "@/data/target-library";
@@ -6,9 +5,8 @@ import type { LibraryTarget } from "@/data/target-library";
 import { useId, useRef, useState } from "react";
 
 import { Button, Fieldset, IconTile, Menu, Row, Text, TextInput } from "@/components";
+import { useIconSet } from "@/containers/icon-set";
 import { Dialog } from "@/containers/modal/components";
-
-import { getTargetIcon } from "@/assets/icons/target-icons";
 
 import "./target-library-dialog.scss";
 
@@ -24,7 +22,7 @@ interface LibraryItemProps {
 }
 
 const LibraryItem = ({ target, isTicked, isTaken, isDisabled, onToggle }: LibraryItemProps) => {
-	const { targetIcons } = useAppearance();
+	const iconSet = useIconSet();
 	const id = useId();
 	return (
 		<label className="target-library__item">
@@ -36,7 +34,7 @@ const LibraryItem = ({ target, isTicked, isTaken, isDisabled, onToggle }: Librar
 				aria-labelledby={`${id}-name`}
 				aria-describedby={`${id}-text`}
 			/>
-			<IconTile icon={getTargetIcon(target.key, targetIcons)} name={target.name} />
+			<IconTile large icon={iconSet.get(target.key)} name={target.name} />
 			<span>
 				<span className="target-library__name" id={`${id}-name`}>
 					{target.name}

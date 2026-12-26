@@ -1008,6 +1008,20 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 	},
 ];
 
+/** Sorts icon keys into the library's categories, in its order; keys that aren't in it come first, without a category. */
+export function groupIconKeys(keys: string[]): {
+	category: string | null;
+	icons: { key: string; name: string }[];
+}[] {
+	const known = TARGET_LIBRARY.map(({ name, sections }) => ({
+		category: name,
+		icons: sections.flatMap(({ targets }) => targets.filter(({ key }) => keys.includes(key))),
+	}));
+	const sorted = new Set(known.flatMap(({ icons }) => icons.map(({ key }) => key)));
+	const others = keys.filter((key) => !sorted.has(key)).map((key) => ({ key, name: key }));
+	return [{ category: null, icons: others }, ...known].filter(({ icons }) => icons.length > 0);
+}
+
 /** A new target of a protocol, filled in from the library. */
 export const targetFromLibrary = ({
 	key,

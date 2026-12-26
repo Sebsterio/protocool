@@ -4,6 +4,10 @@ import type { LibraryCategory } from "@/data/target-library.ts";
 import { DATA_LIMITS, ProtocolData } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
+import { loadSilhouettes } from "@/containers/pages.ts";
+
+import { toSilhouetteSet } from "@/assets/icons/target-icons.ts";
+
 const targetsOf = (categories: LibraryCategory[]) =>
 	categories.flatMap(({ sections }) => sections.flatMap(({ targets }) => targets));
 const all = targetsOf(TARGET_LIBRARY);
@@ -30,6 +34,12 @@ describe("the target library", () => {
 		}
 		expect(new Set(all.map(({ key }) => key)).size).toBe(all.length);
 		expect(new Set(all.map(({ name }) => name.toLowerCase())).size).toBe(all.length);
+	});
+
+	it("P-39, A-32: every target has a Silhouette icon in both bodies, and every icon a target", async () => {
+		const keys = all.map(({ key }) => key).sort();
+		for (const load of [loadSilhouettes.male, loadSilhouettes.female])
+			expect(toSilhouetteSet((await load()).default).keys.sort()).toEqual(keys);
 	});
 
 	it("P-39: an added target has the library's values, and new ids each time", () => {

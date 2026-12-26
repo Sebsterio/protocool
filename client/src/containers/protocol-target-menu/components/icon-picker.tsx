@@ -1,3 +1,5 @@
+import { groupIconKeys } from "@/data/target-library";
+
 import { Icon } from "@/components";
 import { useIconSet } from "@/containers/icon-set";
 
@@ -19,16 +21,22 @@ export const IconPicker = ({ icon, setIcon, savedIcon }: IconPickerProps) => {
 
 	return (
 		<div className="icon-picker" role="group" aria-label="Icon">
-			{keys.map((key) => (
-				<button
-					type="button"
-					aria-pressed={icon === key}
-					key={key}
-					className={getClass(key)}
-					onClick={() => setIcon(key)}
-				>
-					<Icon {...iconSet.get(key)} name={key} />
-				</button>
+			{groupIconKeys(keys).map(({ category, icons }) => (
+				<div key={category} role="group" aria-label={category ?? "Other"}>
+					{category && <h3 className="icon-picker__category">{category}</h3>}
+					{icons.map(({ key, name }) => (
+						<button
+							type="button"
+							aria-pressed={icon === key}
+							key={key}
+							className={getClass(key)}
+							title={name}
+							onClick={() => setIcon(key)}
+						>
+							<Icon {...iconSet.get(key)} name={name} />
+						</button>
+					))}
+				</div>
 			))}
 		</div>
 	);
