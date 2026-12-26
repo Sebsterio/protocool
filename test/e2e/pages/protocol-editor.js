@@ -127,7 +127,7 @@ export class ProtocolEditor {
 	async expectHeaderClearOfFocus(lastTarget) {
 		const header = this.page.locator(".protocol-menu__header");
 		await this.targetRow(lastTarget).getByRole("button", { name: "Delete" }).focus();
-		for (let i = 0; i < 60; i++) {
+		for (let i = 0; i < 100; i++) {
 			const focused = await this.page.locator(":focus").boundingBox();
 			const { y, height } = await header.boundingBox();
 			expect(focused.y).toBeGreaterThanOrEqual(y + height);

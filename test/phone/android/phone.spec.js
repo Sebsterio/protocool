@@ -40,7 +40,7 @@ test("M-31: the second tap on a number box opens the on-screen keyboard, and the
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await new TrackerDays(page).cell("chest", 0).tap();
+	await new TrackerDays(page).cell("Chest", 0).tap();
 	await page.waitForTimeout(700); // the bar takes presses by then
 	await tracker.quickButton("Log/Plan").tap();
 	await page.waitForTimeout(700);

@@ -53,8 +53,8 @@ const APP_DEFAULTS = {
 	iconStyle: "silhouette",
 	targetIcons: "male",
 	trackerScale: 100,
-	cellHeight: 3,
-	targetsExpanded: false,
+	cellHeight: 1,
+	targetsExpanded: true,
 	savedToast: true,
 	...PRESS_DEFAULTS,
 };
@@ -106,7 +106,7 @@ describe("A-13: the saved appearance", () => {
 
 	it.each([
 		...[1, 2, 3].map((lines) => [lines, lines]),
-		...[0, 4, 1.5, "2", null].map((lines) => [lines, 3]),
+		...[0, 4, 1.5, "2", null].map((lines) => [lines, 1]),
 	])("A-20: a saved cell height of %j loads as %j", (cellHeight, expected) => {
 		localStorage.setItem("appearance", JSON.stringify({ cellHeight }));
 		startAppearance();
@@ -182,8 +182,8 @@ describe("A-13: the saved appearance", () => {
 	it.each([
 		[true, true],
 		[false, false],
-		["true", false],
-		[1, false],
+		["false", true],
+		[0, true],
 	])("T-4, A-13: a saved target column state of %j loads as %j", (targetsExpanded, expected) => {
 		localStorage.setItem("appearance", JSON.stringify({ theme: "mint", targetsExpanded }));
 		startAppearance();
@@ -235,7 +235,7 @@ describe("A-13: the saved appearance", () => {
 	});
 
 	it("A-35: a reset brings back every default, the target column's included, also when storage is blocked", () => {
-		const changed = { theme: "ember", trackerScale: 150, targetsExpanded: true } as const;
+		const changed = { theme: "ember", trackerScale: 150, targetsExpanded: false } as const;
 		startAppearance();
 		saveAppearance(changed);
 		resetAppearance();
@@ -256,7 +256,7 @@ describe("A-13: the saved appearance", () => {
 		localStorage.setItem("appearance", '{"theme":"ember","colorMode":"dark","cellHeight":2}');
 		window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
 		expect(root.dataset.theme).toBe("sky");
-		expect(readAppearance().cellHeight).toBe(3);
+		expect(readAppearance().cellHeight).toBe(1);
 		window.dispatchEvent(new StorageEvent("storage", { key: "appearance" }));
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "dark" });
 		expect(readAppearance().cellHeight).toBe(2);

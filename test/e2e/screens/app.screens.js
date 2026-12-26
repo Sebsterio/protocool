@@ -56,7 +56,7 @@ test("#85: signed-in account and synced tracker", async ({ page }) => {
 	await app.goTo("Tracker");
 	await tracker.expectVisible();
 	await account.expectSynced();
-	await expect(tracker.todayCell("arms")).toBeInViewport();
+	await expect(tracker.todayCell("Shoulders")).toBeInViewport();
 	await app.capture("tracker-synced");
 });
 
@@ -68,19 +68,19 @@ test("#85: keyboard focus on a button", async ({ page }) => {
 async function addEntries(page, overflow = false) {
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
-	await days.open("cardio", -1);
+	await days.open("Cardio", -1);
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await days.expectLevel("cardio", -1, "done");
-	await days.expectTail("cardio", 0, "done");
+	await days.expectLevel("Cardio", -1, "done");
+	await days.expectTail("Cardio", 0, "done");
 
-	await days.open("arms", 1);
+	await days.open("Shoulders", 1);
 	await modal.tapLevel("Medium");
 	await modal.expectClosed();
-	await days.expectLevel("arms", 1, "planned");
-	await days.expectTail("arms", 2, "planned");
+	await days.expectLevel("Shoulders", 1, "planned");
+	await days.expectTail("Shoulders", 2, "planned");
 
-	await days.open("chest", 0);
+	await days.open("Chest", 0);
 	await modal.notes.fill("Keep elbows tucked.");
 	await modal.addLog();
 	await modal.fillMetric(0, "sets", 3);
@@ -91,13 +91,13 @@ async function addEntries(page, overflow = false) {
 	}
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await days.expectLevel("chest", 0, "done");
-	if (overflow) await days.expectHidden("chest", 0, 1);
+	await days.expectLevel("Chest", 0, "done");
+	if (overflow) await days.expectHidden("Chest", 0, 1);
 }
 
 async function editEntry(page) {
 	await addEntries(page);
-	await new TrackerDays(page).open("chest", 0);
+	await new TrackerDays(page).open("Chest", 0);
 	const modal = new EntryModal(page);
 	await modal.expectOpen("Edit entry");
 	await expect(modal.notes).toHaveValue("Keep elbows tucked.");
@@ -108,7 +108,7 @@ async function openEditor(page) {
 	const editor = new ProtocolEditor(page);
 	await editor.goto("standard");
 	await editor.expectOpen();
-	await expect(editor.editButton("arms")).toBeVisible();
+	await expect(editor.editButton("Shoulders")).toBeVisible();
 	return editor;
 }
 
@@ -123,7 +123,7 @@ const libraryItem = {
 	targets: [
 		{
 			id: "standard-cardio",
-			name: "cardio",
+			name: "Cardio",
 			icon: "cardio",
 			metrics: [{ id: "mins", label: "mins", type: "number", default: 20 }],
 			levels: [{ id: "easy", label: "Easy", intensity: 1, recovery: 1 }],
@@ -157,7 +157,7 @@ test.describe("Guest", () => {
 		await new AccountPage(page).continueAsGuest();
 		const tracker = new TrackerPage(page);
 		await tracker.expectVisible();
-		await expect(tracker.todayCell("arms")).toBeInViewport();
+		await expect(tracker.todayCell("Shoulders")).toBeInViewport();
 	});
 
 	test("#85: guest account", async ({ page }) => {
@@ -192,7 +192,7 @@ test.describe("Guest", () => {
 			await settings.setCellHeight(lines);
 			await app.goTo("Tracker");
 			await new TrackerPage(page).expectVisible();
-			await new TrackerDays(page).expectLevel("chest", 0, "done");
+			await new TrackerDays(page).expectLevel("Chest", 0, "done");
 			await app.capture("tracker-" + name);
 		}
 	});
@@ -200,20 +200,20 @@ test.describe("Guest", () => {
 	test("#85: text over done and planned recovery tails", async ({ page }) => {
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);
-		await days.open("arms", 0);
+		await days.open("Shoulders", 0);
 		await modal.longPressLevel("Medium");
 		await modal.expectClosed();
-		await days.expectLevel("arms", 0, "planned");
-		await new TrackerPage(page).addEntry({ target: "chest", level: "Hard" });
-		await days.expectLevel("chest", 0, "done");
+		await days.expectLevel("Shoulders", 0, "planned");
+		await new TrackerPage(page).addEntry({ target: "Chest", level: "Hard" });
+		await days.expectLevel("Chest", 0, "done");
 
 		// Only today offers both Add log and Add plan. Make the first day of both tails today.
 		await page.clock.setFixedTime(new Date("2026-03-13T12:00:00Z"));
 		await page.reload();
 		await new TrackerPage(page).expectVisible();
 		for (const [target, tail] of [
-			["arms", "planned"],
-			["chest", "done"],
+			["Shoulders", "planned"],
+			["Chest", "done"],
 		]) {
 			await days.expectTail(target, 0, tail);
 			await days.open(target, 0);
@@ -229,24 +229,24 @@ test.describe("Guest", () => {
 			await days.expectLevel(target, 0, null);
 			await days.expectTail(target, 0, tail);
 		}
-		await expect(days.cell("arms", 0)).toBeInViewport({ ratio: 1 });
-		await expect(days.cell("chest", 0)).toBeInViewport({ ratio: 1 });
+		await expect(days.cell("Shoulders", 0)).toBeInViewport({ ratio: 1 });
+		await expect(days.cell("Chest", 0)).toBeInViewport({ ratio: 1 });
 		await new App(page).capture("tracker-tails");
 	});
 
 	test("#85: light and zero intensity shadows with a hovered cell", async ({ page }) => {
 		const tracker = new TrackerPage(page);
-		await tracker.addEntry({ target: "arms", level: "Light" });
+		await tracker.addEntry({ target: "Shoulders", level: "Light" });
 		const days = new TrackerDays(page);
-		await days.expectLevel("arms", 0, "done");
-		await days.open("chest", 0);
+		await days.expectLevel("Shoulders", 0, "done");
+		await days.open("Chest", 0);
 		const modal = new EntryModal(page);
 		await modal.openCustom();
 		await modal.fillIntensity(0);
 		await modal.close();
 		await modal.expectClosed();
-		await days.expectLevel("chest", 0, "done");
-		await new App(page).capture("tracker-hover", { hover: tracker.todayCell("core") });
+		await days.expectLevel("Chest", 0, "done");
+		await new App(page).capture("tracker-hover", { hover: tracker.todayCell("Core") });
 	});
 
 	test("#85: desktop navigation hover", async ({ page }) => {
@@ -265,12 +265,12 @@ test.describe("Guest", () => {
 
 	test("#85: keyboard focus on a tracker cell", async ({ page }) => {
 		const tracker = new TrackerPage(page);
-		await tracker.keyToToday("arms");
+		await tracker.keyToToday("Shoulders");
 		await new App(page).capture("focus-cell");
 	});
 
 	test("#85: add entry", async ({ page }) => {
-		await new TrackerDays(page).open("chest", 0);
+		await new TrackerDays(page).open("Chest", 0);
 		await new EntryModal(page).expectOpen("Add entry");
 		await new App(page).capture("entry-add");
 	});
@@ -283,11 +283,11 @@ test.describe("Guest", () => {
 	test("#85: planned entry", async ({ page }) => {
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);
-		await days.open("arms", 0);
+		await days.open("Shoulders", 0);
 		await modal.longPressLevel("Medium");
 		await modal.expectClosed();
-		await days.expectLevel("arms", 0, "planned");
-		await days.open("arms", 0);
+		await days.expectLevel("Shoulders", 0, "planned");
+		await days.open("Shoulders", 0);
 		await modal.expectOpen("Edit entry");
 		await modal.expectLevelState("Medium", "mixed");
 		await expect(modal.level("Medium")).toBeInViewport({ ratio: 1 });
@@ -305,8 +305,8 @@ test.describe("Guest", () => {
 		await addEntries(page);
 		const days = new TrackerDays(page);
 		const modal = new EntryModal(page);
-		await days.clear("chest", 0);
-		await days.expectEmpty("chest", 0);
+		await days.clear("Chest", 0);
+		await days.expectEmpty("Chest", 0);
 		await expect(modal.undoButton).toBeVisible();
 		await new App(page).capture("delete-toast");
 	});
@@ -320,14 +320,14 @@ test.describe("Guest", () => {
 
 	test("#85: hovered destination while picking", async ({ page }) => {
 		const tracker = new TrackerPage(page);
-		await tracker.addEntry({ target: "arms", level: "Light" });
-		await tracker.expectEntry("arms");
-		await new TrackerDays(page).open("arms", 0);
+		await tracker.addEntry({ target: "Shoulders", level: "Light" });
+		await tracker.expectEntry("Shoulders");
+		await new TrackerDays(page).open("Shoulders", 0);
 		const modal = new EntryModal(page);
 		await modal.duplicate();
 		await expect(modal.pickBanner).toBeVisible();
 		await tracker.expectTakesPointer();
-		await new App(page).capture("pick-hover", { hover: tracker.todayCell("chest") });
+		await new App(page).capture("pick-hover", { hover: tracker.todayCell("Chest") });
 	});
 
 	test("#85: replace confirmation", async ({ page }) => {
@@ -335,7 +335,7 @@ test.describe("Guest", () => {
 		await modal.duplicate();
 		await modal.expectPicking(true);
 		await new TrackerPage(page).expectTakesPointer();
-		await new TrackerDays(page).press("arms", 1);
+		await new TrackerDays(page).press("Shoulders", 1);
 		await expect(modal.confirmCancelButton).toBeFocused();
 		await new App(page).capture("replace");
 	});
@@ -404,14 +404,14 @@ test.describe("Guest", () => {
 
 	test("#85: hidden targets expanded", async ({ page }) => {
 		const editor = await openEditor(page);
-		await editor.hideAndRevealTarget("arms");
+		await editor.hideAndRevealTarget("Shoulders");
 		await new App(page).capture("protocol-hidden");
 	});
 
 	for (const tab of ["Description", "Icon", "Metrics", "Levels"]) {
 		test(`#85: target editor ${tab}`, async ({ page }) => {
 			const editor = await openEditor(page);
-			await editor.editTarget("arms");
+			await editor.editTarget("Shoulders");
 			await editor.openTargetTab(tab);
 			await new App(page).capture(`target-${tab.toLowerCase()}`);
 		});
@@ -419,7 +419,7 @@ test.describe("Guest", () => {
 
 	test("#85: keyboard focus in the icon picker", async ({ page }) => {
 		const editor = await openEditor(page);
-		await editor.editTarget("arms");
+		await editor.editTarget("Shoulders");
 		await editor.openTargetTab("Icon");
 		await editor.focusFirstIcon();
 		await new App(page).capture("target-icon-focus");
@@ -427,8 +427,8 @@ test.describe("Guest", () => {
 
 	test("#85: duplicate target name alert", async ({ page }) => {
 		const editor = await openEditor(page);
-		await editor.editTarget("arms");
-		await editor.targetName().fill("back");
+		await editor.editTarget("Shoulders");
+		await editor.targetName().fill("Back");
 		await editor.targetSaveButton.click();
 		const app = new App(page);
 		await app.expectAlertOnTop();

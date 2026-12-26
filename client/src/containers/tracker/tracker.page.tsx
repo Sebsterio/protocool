@@ -163,6 +163,7 @@ const TrackerPage = ({
 				hasCells={!!tabStop}
 				handlers={tableHandlers}
 				isPicking={isPickingDate}
+				isSideLoading={targetsExpanded && protocol === undefined}
 				tableRef={tableRef}
 				setFirstDayRendered={setFirstDayRendered}
 				setInView={setInView}

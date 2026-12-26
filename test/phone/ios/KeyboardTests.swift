@@ -46,7 +46,7 @@ final class KeyboardTests: XCTestCase {
 		let day = DateFormatter()
 		day.locale = Locale(identifier: "en_US_POSIX")
 		day.dateFormat = "EEE MMM dd yyyy" // as in JavaScript's toDateString
-		let name = "chest, \(day.string(from: Date()))"
+		let name = "Chest, \(day.string(from: Date()))"
 		tap(safari.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch)
 	}
 

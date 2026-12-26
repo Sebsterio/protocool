@@ -58,8 +58,8 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		iconStyle: "silhouette",
 		targetIcons: "male",
 		trackerScale: 100,
-		cellHeight: 3,
-		targetsExpanded: false,
+		cellHeight: 1,
+		targetsExpanded: true,
 		savedToast: true,
 		...PRESS_DEFAULTS,
 	});
@@ -72,8 +72,8 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		iconStyle: "silhouette",
 		targetIcons: "male",
 		trackerScale: 100,
-		cellHeight: 3,
-		targetsExpanded: false,
+		cellHeight: 1,
+		targetsExpanded: true,
 		savedToast: true,
 		...PRESS_DEFAULTS,
 	});
@@ -147,14 +147,14 @@ it("A-32, A-13: Icon style saves the choice immediately and only Minimal is disa
 	}
 });
 
-it("A-20, A-13: Cell height is 1, 2 or 3 lines, 3 by default, and is saved immediately", async () => {
+it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {
 	await renderApp("/settings");
 	const height = within(await screen.findByRole("group", { name: "Cell height" }));
 	expect(height.getAllByRole("radio")).toHaveLength(3);
-	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
-	await userEvent.click(height.getByRole("radio", { name: "1 line" }));
 	expect(height.getByRole("radio", { name: "1 line" })).toBeChecked();
-	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(1);
+	await userEvent.click(height.getByRole("radio", { name: "3 lines" }));
+	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(3);
 });
 
 it("A-21, T-19: what three presses do can be chosen, each from its own list, and is saved at once", async () => {

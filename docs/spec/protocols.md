@@ -31,13 +31,30 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 ## Starter protocol
 - **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
-  it current. *(today; its name, "Standard protocol": derived)* Its contents are:
-  - 8 targets: cardio, arms, chest, core, back, glutes, quads and calves;
-  - each with 3 levels, Light, Medium and Hard (intensity 1 to 3). Recovery is 0, 0 and 1 days for cardio and 0, 1
-    and 2 for the rest;
-  - metrics: sets 1, reps 10 and kg 20 for strength targets; mins 20 and km 2 for cardio.
+  it current. *(today; its name, "Standard protocol": derived)* It works at home or in a gym, and shows several
+  categories of the target library (P-39). Its targets follow a day: steps first, then a morning and an evening workout,
+  and the cool-down. (user, 2026-12-26) *(the default values, the recovery days and separate Biceps and Triceps are
+  derived)*
 
-  Its description says what it is for and how to change it, and each target's names a few exercises. *(derived)*
+  | Target | Metrics and their defaults | Recovery days of Light, Medium and Hard |
+  |---|---|---|
+  | Walking | steps 5000 (a large number), mins 45 | 0, 0, 0 |
+  | Mobility | mins 15 | 0, 0, 0 |
+  | Balance | mins 15 | 0, 0, 0 |
+  | Cardio | mins 30, km 3 | 0, 0, 1 |
+  | Chest, Back, Shoulders | sets 3, reps 10, kg 20 | 0, 1, 2 |
+  | Biceps, Triceps | sets 3, reps 10, kg 10 | 0, 1, 2 |
+  | Core | sets 3, reps 10 | 0, 1, 2 |
+  | Glutes, Quads, Hamstrings, Calves | sets 3, reps 10, kg 20 | 0, 1, 2 |
+  | Stretching | mins 15 | 0, 0, 0 |
+
+  Every target has the levels Light, Medium and Hard, with intensity 1 to 3. At cell height 1 (A-20), in the Vivid
+  skin, the targets don't all fit on a phone's screen, so that the Tracker scrolls vertically (user, 2026-12-26; *measured
+  on screens up to 440 x 956 and 412 x 1004; Classic's rows are lower, so there only small phones scroll*). There is one starter: other
+  ready-made protocols go into the public library (user, 2026-12-26).
+
+  Its description says what it is for and how to change it, and each target's names what to do, such as a few
+  exercises. *(derived)*
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a

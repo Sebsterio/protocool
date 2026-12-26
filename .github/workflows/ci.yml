@@ -161,7 +161,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 13 to 14 minutes as a rule, and over 15 on a slow runner.
+    timeout-minutes: 20
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
       # Chromium needs more shared memory than Docker's 64 MB default.

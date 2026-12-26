@@ -67,8 +67,24 @@ export const CONTOUR_SETS = {
 	female: toIconSet(new Map(Object.entries({ ...CONTOUR_ICONS, ...FEMALE_CONTOUR_ICONS }))),
 };
 
-/** The icons in the first file of a Silhouette or Anatomic set: the starter protocol's, which are Contour's too. */
-export const STARTER_KEYS = CONTOUR_SETS.male.keys;
+/** The icons in the first file of a Silhouette or Anatomic set: the starter protocol's (P-8). */
+export const STARTER_KEYS = [
+	"balance",
+	"back",
+	"biceps",
+	"calves",
+	"cardio",
+	"chest",
+	"core",
+	"glutes",
+	"hamstrings",
+	"mobility",
+	"quads",
+	"shoulders",
+	"stretching",
+	"triceps",
+	"walking",
+];
 
 const toUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 

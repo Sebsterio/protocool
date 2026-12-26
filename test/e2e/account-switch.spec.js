@@ -32,12 +32,12 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	await account.expectSynced();
 
 	await replaceSession(context, baseURL, bob);
-	await tracker.addEntry({ target: "chest", level: "Light" });
+	await tracker.addEntry({ target: "Chest", level: "Light" });
 
 	// The tab says why it stopped, and keeps the entry and its place in the outbox
 	await expect(app.alertText()).toContainText("signed in to another account now");
 	expect(api.entries.filter((e) => e.path === "/api/sync").at(-1).status).toBe(409);
-	await tracker.expectEntry("chest");
+	await tracker.expectEntry("Chest");
 	const { tables } = await account.localData();
 	expect(tables.outbox.map((row) => row.type)).toEqual(["entry"]);
 
@@ -108,7 +108,7 @@ test("#222: a stale tab's Log out neither ends the new session nor clears the de
 	const tracker = new TrackerPage(page);
 	const bob = await createUser(request, baseURL, "Bob");
 	await account.signUp("Ann");
-	await tracker.addEntry({ target: "chest", level: "Light" });
+	await tracker.addEntry({ target: "Chest", level: "Light" });
 	await account.expectSynced();
 	await app.goTo("Account");
 
@@ -132,7 +132,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		};
 		const bob = await createUser(request, baseURL, "Bob");
 		await first.account.signUp("Ann");
-		await first.tracker.addEntry({ target: "chest", level: "Light" });
+		await first.tracker.addEntry({ target: "Chest", level: "Light" });
 		await first.account.expectSynced();
 
 		const other = await context.newPage();
@@ -190,7 +190,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		watch,
 	}) => {
 		const { second, bob, change } = await setUp({ page, context, request, baseURL, watch });
-		await second.days.open("chest", 0);
+		await second.days.open("Chest", 0);
 		await expect(second.modal.dialog).toBeVisible();
 		await change();
 
@@ -215,7 +215,7 @@ test.describe("Ann logs out in one tab and Bob signs in", () => {
 		);
 		await change();
 
-		await second.days.open("arms", 0);
+		await second.days.open("Shoulders", 0);
 		await second.modal.tapLevel("Light");
 		await expect(second.modal.saveFailed).toContainText(NOTHING_SAVED);
 		await second.modal.closeWithoutSaving();

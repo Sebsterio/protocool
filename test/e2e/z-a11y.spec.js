@@ -138,7 +138,7 @@ test("Edit Target modal", async ({ page }) => {
 	await protocols.duplicate("Standard protocol");
 	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
-	await editor.editTarget("arms");
+	await editor.editTarget("Shoulders");
 	expect(await violatedRules(page, "edit-target")).toEqual([]);
 	for (const tab of ["Icon", "Metrics", "Levels"]) {
 		await editor.openTargetTab(tab);
@@ -147,7 +147,7 @@ test("Edit Target modal", async ({ page }) => {
 	await editor.cancelTarget();
 	await editor.openLibrary();
 	// Few enough to be in sight together: axe can't measure the text of the ones that are scrolled out
-	await editor.searchLibrary("chest");
+	await editor.searchLibrary("Chest");
 	await editor.tickReadyMade("Upper chest");
 	expect(await violatedRules(page, "target-library")).toEqual([]);
 });
@@ -206,21 +206,23 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 	const account = new AccountPage(page);
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
+	// Every row in full: axe can't measure a name that is partly under the dates
+	await page.setViewportSize({ width: 1280, height: 1200 });
 	await account.goto();
 	await account.continueAsGuest();
 	await new TrackerPage(page).expectVisible();
 
 	// Logs and plans on a done cell, a planned cell, both tails and an empty cell
-	await days.open("chest", -1);
+	await days.open("Chest", -1);
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await days.open("arms", 1);
+	await days.open("Shoulders", 1);
 	await modal.tapLevel("Medium");
 	await modal.expectClosed();
 	for (const [target, offset, level] of [
-		["chest", 0, null],
-		["back", 0, null],
-		["core", 0, "Medium"],
+		["Chest", 0, null],
+		["Back", 0, null],
+		["Core", 0, "Medium"],
 	]) {
 		await days.open(target, offset);
 		await modal.addLog();
@@ -230,19 +232,19 @@ test("A-14: Tracker page with entries", async ({ page }) => {
 		await modal.expectClosed();
 	}
 	for (const offset of [1, 2]) {
-		await days.open("arms", offset);
+		await days.open("Shoulders", offset);
 		await modal.addPlan();
 		await modal.close();
 		await modal.expectClosed();
 	}
-	await days.expectTail("chest", 0, "done");
-	await days.expectTail("arms", 2, "planned");
-	await days.expectLevel("core", 0, "done");
-	await days.expectLevel("arms", 1, "planned");
+	await days.expectTail("Chest", 0, "done");
+	await days.expectTail("Shoulders", 2, "planned");
+	await days.expectLevel("Core", 0, "done");
+	await days.expectLevel("Shoulders", 1, "planned");
 	expect(await violatedRules(page, "tracker-entries")).toEqual([]);
 
 	// The selected pill, its row's header and its date (T-16, T-17)
-	await days.press("core", 0);
+	await days.press("Core", 0);
 	const selected = "standard-core > .pill__details";
 	expect(await violatedRules(page, "tracker-selected", selected)).toEqual([]);
 });
@@ -251,11 +253,13 @@ test("A-14: The quick bar's new line, level and note", async ({ page }) => {
 	const account = new AccountPage(page);
 	const days = new TrackerDays(page);
 	const tracker = new TrackerPage(page);
+	// Every row in full: axe can't measure a name that is partly under the dates
+	await page.setViewportSize({ width: 1280, height: 1200 });
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.addEntry({ target: "core", level: "Medium" });
-	await days.press("core", 0);
+	await tracker.addEntry({ target: "Core", level: "Medium" });
+	await days.press("Core", 0);
 	const selected = "standard-core > .pill__details";
 	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 	expect(await violatedRules(page, "quick-bar-input", selected)).toEqual([]);
@@ -268,7 +272,7 @@ test("A-14: The quick bar's new line, level and note", async ({ page }) => {
 		colorMode: "light",
 		longPressSelected: "note",
 	});
-	await days.longPressKey("core", 0);
+	await days.longPressKey("Core", 0);
 	await expect(tracker.noteBox).toBeFocused();
 	expect(await violatedRules(page, "quick-bar-note", selected)).toEqual([]);
 });
@@ -281,10 +285,10 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await tracker.addEntry({ target: "back", level: "Medium" });
+	await tracker.addEntry({ target: "Shoulders", level: "Medium" });
+	await tracker.addEntry({ target: "Back", level: "Medium" });
 
-	await days.open("arms", 0);
+	await days.open("Shoulders", 0);
 	await modal.expectOpen("Edit entry");
 	await modal.addLog();
 	await modal.addPlan();
@@ -294,7 +298,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 	await modal.expectPicking(true);
 	expect(await violatedRules(page, "pick-banner")).toEqual([]);
 
-	await days.press("back", 0);
+	await days.press("Back", 0);
 	await expect(modal.confirm).toBeVisible();
 	expect(await violatedRules(page, "confirmation")).toEqual([]);
 	await page.keyboard.press("Escape"); // back to picking
@@ -303,7 +307,7 @@ test("#220: Entry modal, pick banner, confirmation and toast", async ({ page }) 
 
 	await modal.close();
 	await modal.expectClosed();
-	await days.clear("arms", 0);
+	await days.clear("Shoulders", 0);
 	await expect(modal.undoButton).toBeVisible();
 	expect(await violatedRules(page, "toast")).toEqual([]);
 	await expect(modal.undoButton).toBeVisible(); // it was there for every scan: the toast closes by itself
@@ -317,15 +321,15 @@ test("A-14: Entry modal with Custom's inputs, and with a planned level", async (
 	await account.continueAsGuest();
 	await new TrackerPage(page).expectVisible();
 
-	await days.open("arms", 1);
+	await days.open("Shoulders", 1);
 	await modal.openCustom();
 	expect(await violatedRules(page, "entry-modal-custom")).toEqual([]);
 	await modal.close();
 
-	await days.open("arms", 1);
+	await days.open("Shoulders", 1);
 	await modal.tapLevel("Medium");
 	await modal.expectClosed();
-	await days.open("arms", 1);
+	await days.open("Shoulders", 1);
 	await modal.expectLevelState("Medium", "mixed");
 	expect(await violatedRules(page, "entry-modal-planned")).toEqual([]);
 });
@@ -386,19 +390,19 @@ test("#423: in forced colours a done level, a tail, the selected cell and today 
 	await account.goto();
 	await account.continueAsGuest();
 	await new TrackerPage(page).expectVisible();
-	await days.open("chest", 0);
+	await days.open("Chest", 0);
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
-	await days.expectTail("chest", 1, "done");
-	await days.open("chest", 2); // a tail on a cell with lines
+	await days.expectTail("Chest", 1, "done");
+	await days.open("Chest", 2); // a tail on a cell with lines
 	await modal.addPlan();
 	await modal.close();
 
 	await new Appearance(page).changeFromAnotherTab(COMBINATIONS[0]);
-	await days.press("core", 0);
-	await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 1], selected: ["core", 0] });
-	await days.expectOutlines({ done: ["chest", 0], tail: ["chest", 2], selected: ["core", 0] });
-	await days.press("core", 0);
+	await days.press("Core", 0);
+	await days.expectOutlines({ done: ["Chest", 0], tail: ["Chest", 1], selected: ["Core", 0] });
+	await days.expectOutlines({ done: ["Chest", 0], tail: ["Chest", 2], selected: ["Core", 0] });
+	await days.press("Core", 0);
 });
 
 test("A-28, #423: a page opened from the navigation has its title read out, the first one doesn't", async ({

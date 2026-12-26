@@ -152,18 +152,18 @@ test("A-32: the icon style applies to the tracker, and stays after a reload", as
 	// It leads to the Tracker (A-30). A page load right after the click could come before the choice is saved
 	await tracker.expectVisible();
 	await tracker.expectIconsLoaded();
-	const silhouette = await tracker.iconUrl("chest");
+	const silhouette = await tracker.iconUrl("Chest");
 	await settings.open();
 	await expect(settings.radio("Silhouette")).toBeChecked();
 	await expect(settings.radio("Minimal (coming soon)")).toBeDisabled();
 	await settings.radio("Contour").check();
 	await tracker.goto();
 	await tracker.expectIconsLoaded();
-	const contour = await tracker.iconUrl("chest");
+	const contour = await tracker.iconUrl("Chest");
 	expect(contour).not.toBe(silhouette);
 	await page.reload();
 	await tracker.expectIconsLoaded();
-	expect(await tracker.iconUrl("chest")).toBe(contour);
+	expect(await tracker.iconUrl("Chest")).toBe(contour);
 	await settings.open();
 	await expect(settings.radio("Contour")).toBeChecked();
 });
@@ -261,7 +261,7 @@ for (const width of [1280, 360]) {
 			[1, "Hard"],
 			[-1, "Hard"],
 		]) {
-			await days.open("chest", offset);
+			await days.open("Chest", offset);
 			for (let i = 0; i < 4; i++) {
 				await (offset < 0 ? modal.addLog() : modal.addPlan());
 				const values = LINES[i].split("·");
@@ -285,26 +285,26 @@ for (const width of [1280, 360]) {
 				for (const offset of [0, 1, -1]) {
 					const kind = offset < 0 ? "log" : "plan";
 					await days.expectLines(
-						"chest",
+						"Chest",
 						offset,
 						LINES.slice(0, lines).map((text) => [kind, text])
 					);
-					await days.expectHidden("chest", offset, 4 - lines);
-					await days.expectTextFits("chest", offset);
-					await days.expectSignsClear("chest", offset);
+					await days.expectHidden("Chest", offset, 4 - lines);
+					await days.expectTextFits("Chest", offset);
+					await days.expectSignsClear("Chest", offset);
 				}
-				await days.press("chest", 0);
-				await days.expectSelectedText("chest", 0, (14 * 1.3 * scale) / 100);
-				await days.expectTextFits("chest", 0);
-				await days.expectSignsClear("chest", 0);
-				await days.press("chest", 1);
-				await days.expectSelectedText("chest", 1, (14 * 1.3 * scale) / 100);
-				await days.expectTextFits("chest", 1);
-				await days.expectSignsClear("chest", 1);
+				await days.press("Chest", 0);
+				await days.expectSelectedText("Chest", 0, (14 * 1.3 * scale) / 100);
+				await days.expectTextFits("Chest", 0);
+				await days.expectSignsClear("Chest", 0);
+				await days.press("Chest", 1);
+				await days.expectSelectedText("Chest", 1, (14 * 1.3 * scale) / 100);
+				await days.expectTextFits("Chest", 1);
+				await days.expectSignsClear("Chest", 1);
 			}
 		}
 
-		await days.open("chest", 0);
+		await days.open("Chest", 0);
 		for (const label of ["sets", "reps", "kg"]) await modal.fillMetric(0, label, 999); // the most it takes
 		await modal.close();
 		await modal.expectClosed();
@@ -312,18 +312,18 @@ for (const width of [1280, 360]) {
 		await settings.trackerScale.press("Home");
 		await new App(page).goTo("Tracker");
 		await new TrackerPage(page).expectVisible();
-		await days.expectTextFits("chest", 0);
-		await days.expectSignsClear("chest", 0);
-		await days.expectCutAtEnd("chest", 0, "999·999·999");
+		await days.expectTextFits("Chest", 0);
+		await days.expectSignsClear("Chest", 0);
+		await days.expectCutAtEnd("Chest", 0, "999·999·999");
 
 		// A count of two digits, and a note
-		await days.open("chest", 0);
+		await days.open("Chest", 0);
 		for (let i = 0; i < 10; i++) await modal.addLog();
 		await modal.notes.fill("A note");
 		await modal.close();
 		await modal.expectClosed();
-		await days.expectHidden("chest", 0, 11);
-		await days.expectSignsClear("chest", 0);
+		await days.expectHidden("Chest", 0, 11);
+		await days.expectSignsClear("Chest", 0);
 	});
 }
 
@@ -341,7 +341,7 @@ for (const trackerSkin of ["vivid", "classic"]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectVisible();
-		await tracker.target("chest").click();
+		await tracker.target("Chest").click();
 		await editor.openTargetTab("Metrics");
 		await editor.setMetric(1, "Large number", 99999);
 		await editor.saveTarget();
@@ -349,7 +349,7 @@ for (const trackerSkin of ["vivid", "classic"]) {
 			[0, [99999, 100, 100]],
 			[-1, [3, 8, 20]],
 		]) {
-			await days.open("chest", offset);
+			await days.open("Chest", offset);
 			await modal.addLog();
 			for (const [i, label] of ["sets", "reps", "kg"].entries())
 				await modal.fillMetric(0, label, values[i]);
@@ -358,17 +358,17 @@ for (const trackerSkin of ["vivid", "classic"]) {
 			await modal.expectClosed();
 		}
 
-		await days.expectSignsClear("chest", -1);
+		await days.expectSignsClear("Chest", -1);
 		// Half of the 9.5 px (Vivid) or 8.75 px (Classic) that the middle of the room beside the signs is off
-		const shift = await days.textShift("chest", -1);
+		const shift = await days.textShift("Chest", -1);
 		expect(shift).toBeLessThan(-3.5);
 		expect(shift).toBeGreaterThan(-6);
 
-		await days.press("chest", 0);
-		await days.expectSelectedText("chest", 0, 14 * 1.3);
-		await days.expectLines("chest", 0, [["log", "99999·100·100"]]);
-		await days.expectTextFits("chest", 0);
-		await days.expectSignsClear("chest", 0);
+		await days.press("Chest", 0);
+		await days.expectSelectedText("Chest", 0, 14 * 1.3);
+		await days.expectLines("Chest", 0, [["log", "99999·100·100"]]);
+		await days.expectTextFits("Chest", 0);
+		await days.expectSignsClear("Chest", 0);
 	});
 }
 
@@ -389,7 +389,7 @@ test("T-13, T-16: in the Vivid skin the signs are in the same place in every cel
 		[1, "Hard"],
 		[-1, "Hard"],
 	]) {
-		await days.open("chest", offset);
+		await days.open("Chest", offset);
 		for (let i = 0; i < 3; i++) await (offset < 0 ? modal.addLog() : modal.addPlan());
 		await modal.notes.fill("A note");
 		await (level ? modal.tapLevel(level) : modal.close());
@@ -398,13 +398,13 @@ test("T-13, T-16: in the Vivid skin the signs are in the same place in every cel
 	await page.mouse.move(0, 0); // a hovered cell is larger
 	const signs = { noteSize: 13, moreSize: 11, more: [4.5, 4] };
 	const expectSigns = (offset, expected) =>
-		expect.poll(() => days.signs("chest", offset)).toEqual(expected);
+		expect.poll(() => days.signs("Chest", offset)).toEqual(expected);
 	await expectSigns(0, { ...signs, note: [4.5, 4] });
 	await expectSigns(-1, { ...signs, note: [4.5, 4] });
 	await expectSigns(1, { ...signs, note: [3.5, 2.5] });
 
-	await days.press("chest", -1);
-	await expect.poll(async () => (await days.signs("chest", -1)).noteSize).toBe(15.6);
+	await days.press("Chest", -1);
+	await expect.poll(async () => (await days.signs("Chest", -1)).noteSize).toBe(15.6);
 	await page.keyboard.press("Escape");
 
 	// A phone's narrow days, where the signs of a cell without a level are nearer the side
@@ -441,26 +441,26 @@ for (const [width, columnWidth] of [
 		const account = new AccountPage(page);
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 740 });
-		await new Appearance(page).startWith(LOW_CELLS);
+		await new Appearance(page).startWith({ ...LOW_CELLS, targetsExpanded: false });
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectCenteredToday(columnWidth);
-		await tracker.expectNameShown("chest", false);
-		const icon = await tracker.iconWidth("chest");
+		await tracker.expectNameShown("Chest", false);
+		const icon = await tracker.iconWidth("Chest");
 
 		await tracker.showNames.click();
-		await tracker.expectNameShown("chest", true);
+		await tracker.expectNameShown("Chest", true);
 		await tracker.expectCenteredToday(columnWidth);
-		expect(await tracker.iconWidth("chest")).toBeCloseTo(icon * 0.7, 0);
+		expect(await tracker.iconWidth("Chest")).toBeCloseTo(icon * 0.7, 0);
 		expect(await tracker.sideWidth()).toBeLessThanOrEqual(Math.min(width * 0.3, 250));
 		await page.reload();
-		await tracker.expectNameShown("chest", true);
+		await tracker.expectNameShown("Chest", true);
 		await tracker.expectCenteredToday(columnWidth);
 		expect(await tracker.scrollToGaps(30, 17)).toEqual([]);
 		expect(await tracker.scrollToGaps(60, -17)).toEqual([]);
 
 		await tracker.hideNames.click();
-		await tracker.expectNameShown("chest", false);
+		await tracker.expectNameShown("Chest", false);
 	});
 }
 
@@ -477,12 +477,11 @@ test("T-4, A-20: a long name in the wide sidebar is cut with an ellipsis at each
 	await tracker.expectVisible();
 	await editor.goto("standard");
 	await editor.expectOpen();
-	await editor.editTarget("chest");
+	await editor.editTarget("Chest");
 	const name = "Hip mobility, ankles, shoulders and lower back";
 	await editor.targetName().fill(name);
 	await editor.saveTarget();
 	await new App(page).goTo("Tracker");
-	await tracker.showNames.click();
 	for (const lines of [1, 2, 3]) {
 		await settings.open();
 		await settings.setCellHeight(lines);
@@ -507,9 +506,27 @@ for (const [width, height] of [
 		await tracker.scrollRows(5000);
 		expect(await tracker.scrolledRows()).toBeGreaterThan(100);
 		await tracker.expectDatesAtTop();
-		await tracker.selectToday("calves");
+		await tracker.selectToday("Stretching");
 		await tracker.expectSelectedInView();
 		await tracker.expectDatesAtTop();
+	});
+}
+
+for (const [width, height] of [
+	[440, 956],
+	[412, 1004],
+]) {
+	test(`P-8, A-20: the starter protocol's rows scroll on a large phone (${width} x ${height})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.scrollRows(5000);
+		expect(await tracker.scrolledRows()).toBeGreaterThan(0);
 	});
 }
 
@@ -563,7 +580,7 @@ test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings
 		[1280, 146],
 	]) {
 		await page.setViewportSize({ width, height: 400 });
-		await expect(days.cell("arms", 0)).toHaveCount(1);
+		await expect(days.cell("Shoulders", 0)).toHaveCount(1);
 		await expect.poll(() => tracker.columnWidth()).toBe(columnWidth);
 		await expect.poll(() => tracker.middleDate()).toBe("15");
 	}
@@ -576,7 +593,7 @@ test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings
 
 	await tracker.todayButton.focus();
 	await page.keyboard.press("Tab");
-	await expect(tracker.showNames).toBeFocused();
+	await expect(tracker.hideNames).toBeFocused();
 });
 
 test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after another pill or in a cell with lines", async ({
@@ -599,18 +616,18 @@ test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after anothe
 		}
 		await modal.expectClosed();
 	};
-	await add("arms", -1, "Hard");
-	await days.expectTailAtPill("arms", 0);
-	await days.expectTailAtPill("arms", 0, { raised: true });
+	await add("Shoulders", -1, "Hard");
+	await days.expectTailAtPill("Shoulders", 0);
+	await days.expectTailAtPill("Shoulders", 0, { raised: true });
 
-	await add("arms", 0, null);
-	await days.expectTail("arms", 0, "done");
-	await days.expectTailAtPill("arms", 0);
-	await days.expectTailAtPill("arms", 0, { raised: true });
+	await add("Shoulders", 0, null);
+	await days.expectTail("Shoulders", 0, "done");
+	await days.expectTailAtPill("Shoulders", 0);
+	await days.expectTailAtPill("Shoulders", 0, { raised: true });
 
 	// The second pill has no recovery, so the first one's tail goes on after it
-	await add("chest", -2, "Hard");
-	await add("chest", -1, "Light");
-	await days.expectTail("chest", 0, "done");
-	await days.expectTailAtPill("chest", 0);
+	await add("Chest", -2, "Hard");
+	await add("Chest", -1, "Light");
+	await days.expectTail("Chest", 0, "done");
+	await days.expectTailAtPill("Chest", 0);
 });

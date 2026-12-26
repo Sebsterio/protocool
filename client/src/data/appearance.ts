@@ -65,8 +65,8 @@ const DEFAULTS: Appearance = {
 	iconStyle: "silhouette",
 	targetIcons: "male",
 	trackerScale: 100,
-	cellHeight: 3, // For now: 1 again once the starter protocol fills a phone's screen (A-20, #391)
-	targetsExpanded: false,
+	cellHeight: 1,
+	targetsExpanded: true,
 	savedToast: true,
 	secondPress: "deselect",
 	longPress: "edit",
@@ -101,7 +101,7 @@ function loadAppearance(): Appearance {
 		trackerSkin: TRACKER_SKINS.find((skin) => skin === stored.trackerSkin) ?? DEFAULTS.trackerSkin,
 		iconStyle: ICON_STYLES.find((style) => style === stored.iconStyle) ?? DEFAULTS.iconStyle,
 		targetIcons: TARGET_ICON_SETS.find((set) => set === stored.targetIcons) ?? DEFAULTS.targetIcons,
-		targetsExpanded: stored.targetsExpanded === true,
+		targetsExpanded: stored.targetsExpanded !== false,
 		savedToast: stored.savedToast !== false,
 		secondPress:
 			SECOND_PRESS_FUNCTIONS.find((name) => name === stored.secondPress) ?? DEFAULTS.secondPress,

@@ -11,15 +11,15 @@ test("A-6: guest: an entry survives a reload and no sync request is made", async
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.expectNoEntry("arms");
+	await tracker.expectNoEntry("Shoulders");
 
-	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await tracker.expectEntry("arms");
+	await tracker.addEntry({ target: "Shoulders", level: "Medium" });
+	await tracker.expectEntry("Shoulders");
 	await expect(tracker.activityCount()).toHaveCount(1);
 
 	await page.reload();
 	await tracker.expectVisible();
-	await tracker.expectEntry("arms");
+	await tracker.expectEntry("Shoulders");
 
 	// Only the session lookup goes to the server; nothing is synced
 	expect(api.requestedPaths("/api/sync")).toEqual([]);
@@ -36,8 +36,8 @@ test("A-9, A-18: leaving guest mode deletes the data, after a confirmation", asy
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await tracker.expectEntry("arms");
+	await tracker.addEntry({ target: "Shoulders", level: "Medium" });
+	await tracker.expectEntry("Shoulders");
 
 	await account.open("Account");
 	await expect(account.guestNotice()).toBeVisible();
@@ -55,6 +55,6 @@ test("A-9, A-18: leaving guest mode deletes the data, after a confirmation", asy
 
 	await account.continueAsGuest();
 	await tracker.expectVisible(); // A-30
-	await tracker.expectNoEntry("arms");
+	await tracker.expectNoEntry("Shoulders");
 	expect(api.requestedPaths("/api/sync")).toEqual([]);
 });

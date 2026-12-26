@@ -1,5 +1,5 @@
 // The Entry modal journeys (M4a #160, acceptance tests for the spec in docs/spec/tracker.md). The modal, the tracker's
-// cell display and Duplicate were built by #162. Every journey runs on the starter protocol's "arms" target: three
+// cell display and Duplicate were built by #162. Every journey runs on the starter protocol's "Shoulders" target: three
 // number metrics (sets, reps, kg; defaults 1, 10, 20) and the levels Light, Medium and Hard (recoveries 0, 1 and 2 days).
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
@@ -12,7 +12,7 @@ import { ProtocolsPage } from "./pages/protocols.js";
 import { TrackerDays } from "./pages/tracker-days.js";
 import { TrackerPage } from "./pages/tracker.js";
 
-const TARGET = "arms";
+const TARGET = "Shoulders";
 
 // The tallest cells, so that every line shows (A-20)
 test.beforeEach(({ page }) => new Appearance(page).saveBeforeLoad({ cellHeight: 3 }));
@@ -50,7 +50,7 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 	// A new line has the metrics' defaults and Done ticked (M-6)
 	await modal.addLog();
 	await expect(modal.lines()).toHaveCount(1);
-	await expect(modal.metric(0, "sets")).toHaveValue("1");
+	await expect(modal.metric(0, "sets")).toHaveValue("3");
 	await expect(modal.metric(0, "reps")).toHaveValue("10");
 	await expect(modal.metric(0, "kg")).toHaveValue("20");
 	await expect(modal.done(0)).toBeChecked();
@@ -101,7 +101,7 @@ for (const [how, leave] of [
 		await leave(page);
 
 		await new TrackerPage(page).goto();
-		await days.expectLines(TARGET, 0, [["log", "1·10·77"]]);
+		await days.expectLines(TARGET, 0, [["log", "3·10·77"]]);
 		await days.open(TARGET, 0);
 		await expect(modal.notes).toHaveValue("typed at the last moment");
 	});
@@ -142,7 +142,7 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plann
 	await expect(modal.done(0)).not.toBeChecked();
 	await modal.longPressLevel("Medium");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
+	await days.expectLines(TARGET, 0, [["plan", "3·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
 	// Medium recovers for 1 day: tomorrow carries a planned tail, and the level's own cell carries none (T-7, T-9)
 	await days.expectTail(TARGET, 1, "planned");
@@ -160,8 +160,8 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plann
 	await modal.tapLevel("Hard");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, 0, [
-		["plan", "1·10·20"],
-		["log", "1·10·20"],
+		["plan", "3·10·20"],
+		["log", "3·10·20"],
 	]);
 	await days.expectLevel(TARGET, 0, "done");
 	await days.expectTail(TARGET, 1, "done");
@@ -175,8 +175,8 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plann
 	await days.expectLevel(TARGET, 0, null);
 	await days.expectTail(TARGET, 1, null);
 	await days.expectLines(TARGET, 0, [
-		["plan", "1·10·20"],
-		["log", "1·10·20"],
+		["plan", "3·10·20"],
+		["log", "3·10·20"],
 	]);
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Edit entry");
@@ -343,22 +343,22 @@ test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and it
 	await modal.expectClosed();
 
 	// chest has the same metrics under ids of its own, so nothing is skipped
-	await days.duplicate(modal, TARGET, -1, "chest", -2);
-	await days.expectLines("chest", -2, [["log", "5·10·20"]]);
-	await days.expectLevel("chest", -2, "done");
+	await days.duplicate(modal, TARGET, -1, "Chest", -2);
+	await days.expectLines("Chest", -2, [["log", "5·10·20"]]);
+	await days.expectLevel("Chest", -2, "done");
 	await expect(modal.toast).toContainText("Copied");
 	await expect(modal.toast).not.toContainText("Skipped");
 
 	// cardio (mins, km) has none of them
-	await days.duplicate(modal, TARGET, -1, "cardio", -2);
-	await days.expectLines("cardio", -2, [["log", "?·?"]]);
-	await days.expectLevel("cardio", -2, "done");
+	await days.duplicate(modal, TARGET, -1, "Cardio", -2);
+	await days.expectLines("Cardio", -2, [["log", "?·?"]]);
+	await days.expectLevel("Cardio", -2, "done");
 	await expect(modal.toast).toContainText(
 		"Skipped sets (1 value), reps (1 value) and kg (1 value)"
 	);
 	await modal.undo();
 	await expect(modal.toast).toHaveCount(0);
-	await days.expectEmpty("cardio", -2);
+	await days.expectEmpty("Cardio", -2);
 	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
@@ -372,7 +372,7 @@ test("M-20, M-28, M-30, M-33: the modal stores each edit by itself, and its toas
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
 	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
-	await expect(modal.toast).toContainText("Saved arms");
+	await expect(modal.toast).toContainText("Saved Shoulders");
 	await modal.dismiss();
 
 	// Stored while the modal is open, after a pause in typing or on leaving the field: the cell behind it shows it
@@ -415,7 +415,7 @@ test("M-20, M-28, M-30, M-33: the modal stores each edit by itself, and its toas
 	await modal.removeLine(0);
 	await modal.close();
 	await modal.expectClosed();
-	await expect(modal.toast).toContainText("Deleted arms");
+	await expect(modal.toast).toContainText("Deleted Shoulders");
 	await modal.undo();
 	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
 });
@@ -618,7 +618,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	await modal.addPlan();
 	await modal.longPressLevel("Medium");
 	await modal.expectClosed();
-	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
+	await days.expectLines(TARGET, 0, [["plan", "3·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
 	expect(
 		(
@@ -652,7 +652,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await trackerB.expectVisible();
 		await daysB.expectLines(TARGET, -1, [["log", "4·6·30"]]);
 		await daysB.expectLevel(TARGET, -1, "done");
-		await daysB.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
+		await daysB.expectLines(TARGET, 0, [["plan", "3·10·20"]]);
 		await daysB.expectLevel(TARGET, 0, "planned");
 
 		// B logs today: ticks the plan done and taps Hard; the level becomes done
@@ -662,7 +662,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await modalB.done(0).check();
 		await modalB.tapLevel("Hard");
 		await modalB.expectClosed();
-		await daysB.expectLines(TARGET, 0, [["log", "1·10·20"]]);
+		await daysB.expectLines(TARGET, 0, [["log", "3·10·20"]]);
 		await daysB.expectLevel(TARGET, 0, "done");
 		expect(
 			(
@@ -679,7 +679,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 
 		// A picks it up when the browser comes back online, without a reload
 		await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
-		await days.expectLines(TARGET, 0, [["log", "1·10·20"]]);
+		await days.expectLines(TARGET, 0, [["log", "3·10·20"]]);
 		await days.expectLevel(TARGET, 0, "done");
 		await days.expectLines(TARGET, -1, [["log", "4·6·30"]]);
 	} finally {
