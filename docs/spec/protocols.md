@@ -115,8 +115,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   ([A-23](general.md)). (user, 2026-12-24)
 - **P-25** The name is 1 to 50 characters and unique within the protocol. The description is optional, up to 1000.
   *(today)*
-- **P-26** The icon comes from a fixed set. *(today)* The Icon tab shows the set that Settings chose, male or female
-  ([A-26](general.md)). *(derived)*
+- **P-26** The icon comes from a fixed set. *(today)* The Icon tab shows the icons of the style and body that
+  Settings chose ([A-26, A-32](general.md)). A style without all icons offers only those it has, and the target's own
+  icon, as a question mark when the style lacks it. *(derived)*
 - **P-27** Up to 3 metrics, so a line holds at most 3 values besides its Done box (M-4). Each has a label (1 to 30
   characters, unique within the target), a type (number, large number or checkbox) and a default value. A new number
   metric defaults to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole

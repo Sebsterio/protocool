@@ -22,3 +22,9 @@ export const recoverEdits = () =>
 		({ recoverUnsaved }) => recoverUnsaved(),
 		() => undefined
 	);
+
+/** The Silhouette icons (A-32), by body. Only the chosen set is loaded (`icon-set.ts`). */
+export const loadSilhouettes = {
+	male: () => import("@/assets/icons/silhouette-male"),
+	female: () => import("@/assets/icons/silhouette-female"),
+};

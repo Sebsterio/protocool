@@ -1,4 +1,4 @@
-// The device settings (A-13, ADR 0036, ADR 0040): theme, mode, target icons, and the tracker's skin, scale, cell height, presses and sidebar, as one JSON value
+// The device settings (A-13, ADR 0036, ADR 0040): theme, mode, target icons and their style, and the tracker's skin, scale, cell height, presses and sidebar, as one JSON value
 // in localStorage. Nothing else reads or writes it, except public/appearance.js, which sets the theme, the mode and
 // the skin before the first paint as applyAppearance() does: the key, the allowed values and the defaults are repeated there. The rest
 // only the app draws. The cell size that A-19 and A-20 replaced can still be stored; it is ignored.
@@ -9,7 +9,9 @@ export const THEMES = ["sky", "mint", "ember"] as const;
 export const COLOR_MODES = ["system", "light", "dark"] as const;
 /** The looks of the tracker's grid (A-24). */
 export const TRACKER_SKINS = ["classic", "vivid"] as const;
-/** The sets of target icons (A-26). */
+/** How the target icons are drawn (A-32). */
+export const ICON_STYLES = ["silhouette", "contour"] as const;
+/** The body that the target icons show (A-26). */
 export const TARGET_ICON_SETS = ["male", "female"] as const;
 
 /** The tracker scale's range, in percent (A-19). */
@@ -42,6 +44,7 @@ export interface Appearance {
 	theme: (typeof THEMES)[number];
 	colorMode: (typeof COLOR_MODES)[number];
 	trackerSkin: (typeof TRACKER_SKINS)[number];
+	iconStyle: (typeof ICON_STYLES)[number];
 	targetIcons: (typeof TARGET_ICON_SETS)[number];
 	/** The tracker's target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
@@ -57,6 +60,7 @@ const DEFAULTS: Appearance = {
 	theme: "sky",
 	colorMode: "system",
 	trackerSkin: "vivid",
+	iconStyle: "silhouette",
 	targetIcons: "male",
 	trackerScale: 100,
 	cellHeight: 3, // For now: 1 again once the starter protocol fills a phone's screen (A-20, #391)
@@ -92,6 +96,7 @@ function loadAppearance(): Appearance {
 		theme: THEMES.find((theme) => theme === stored.theme) ?? DEFAULTS.theme,
 		colorMode: COLOR_MODES.find((mode) => mode === stored.colorMode) ?? DEFAULTS.colorMode,
 		trackerSkin: TRACKER_SKINS.find((skin) => skin === stored.trackerSkin) ?? DEFAULTS.trackerSkin,
+		iconStyle: ICON_STYLES.find((style) => style === stored.iconStyle) ?? DEFAULTS.iconStyle,
 		targetIcons: TARGET_ICON_SETS.find((set) => set === stored.targetIcons) ?? DEFAULTS.targetIcons,
 		targetsExpanded: stored.targetsExpanded === true,
 		secondPress:

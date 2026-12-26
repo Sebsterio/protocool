@@ -102,3 +102,11 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - **Section 2, the stored value:** it also holds the tracker's skin ([0040](0040-tracker-skins.md)), the target icons
   ([A-26](../spec/general.md)) and the presses (A-21). `public/appearance.js` sets only what is on `<html>`: the theme,
   the mode and the skin. Only React draws the rest.
+
+## Amendment (2026-12-26): the icon style
+- **Section 2, the stored value:** it also holds the icon style ([A-32](../spec/general.md)), which
+  `public/appearance.js` skips. A device that saved settings before has none, so it gets the default, Silhouette.
+- **How the icons load:** each Silhouette set, male or female, is one lazy file of SVG text (126 kB gzipped), and only the
+  chosen one loads. As 242 separate images, their addresses alone put 4.4 kB in the first load, which has a budget
+  ([0031](0031-performance-no-ssr.md)), and the service worker would fetch them one after another. The service worker stores
+  both sets, so a change of body or style works offline.

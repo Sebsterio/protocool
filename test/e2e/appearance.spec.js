@@ -143,6 +143,27 @@ for (const guest of [true, false]) {
 	});
 }
 
+test("A-32: the icon style applies to the tracker, and stays after a reload", async ({ page }) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	const tracker = new TrackerPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.goto();
+	await tracker.expectIconsLoaded();
+	const silhouette = await tracker.iconUrl("chest");
+	await settings.open();
+	await expect(settings.radio("Silhouette")).toBeChecked();
+	await expect(settings.radio("Minimal (coming soon)")).toBeDisabled();
+	await settings.radio("Contour").check();
+	await tracker.goto();
+	await tracker.expectIconsLoaded();
+	expect(await tracker.iconUrl("chest")).not.toBe(silhouette);
+	await page.reload();
+	await settings.open();
+	await expect(settings.radio("Contour")).toBeChecked();
+});
+
 test("#361: Settings has two columns on a wide screen, and one on a phone", async ({ page }) => {
 	const account = new AccountPage(page);
 	const settings = new SettingsPage(page);

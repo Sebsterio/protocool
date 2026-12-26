@@ -5,10 +5,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { getIconSet, loadIconSet } from "@/containers/icon-set";
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
-
-import { getTargetIcon } from "@/assets/icons/target-icons";
 
 import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
@@ -77,7 +76,11 @@ describe("Tracker page", () => {
 		}
 	});
 
-	it("A-26: the target icons follow the setting at once, and return", async () => {
+	it("A-26, A-32: the target icons follow the settings at once, and return", async () => {
+		const chest = (iconStyle, targetIcons) =>
+			getIconSet({ iconStyle, targetIcons }).get("chest").url;
+		for (const targetIcons of ["male", "female"])
+			await loadIconSet({ iconStyle: "silhouette", targetIcons });
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("chest");
@@ -87,9 +90,11 @@ describe("Tracker page", () => {
 		act(() => saveAppearance({ targetIcons: "female" }));
 		const female = urls();
 		expect(female).toHaveLength(male.length);
-		expect(female).toContain(getTargetIcon("chest", "female").url);
-		expect(female).not.toContain(getTargetIcon("chest", "male").url);
-		act(() => saveAppearance({ targetIcons: "male" }));
+		expect(female).toContain(chest("silhouette", "female"));
+		expect(female).not.toContain(chest("silhouette", "male"));
+		act(() => saveAppearance({ iconStyle: "contour" }));
+		expect(urls()).toContain(chest("contour", "female"));
+		act(() => saveAppearance({ iconStyle: "silhouette", targetIcons: "male" }));
 		expect(urls()).toEqual(male);
 	});
 

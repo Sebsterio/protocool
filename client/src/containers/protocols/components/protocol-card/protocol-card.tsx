@@ -1,11 +1,9 @@
-import { useAppearance } from "@/data/appearance";
 import type { SavedProtocol } from "@/data/protocols";
 import type { ProtocolSummary } from "@app/shared";
 import type { Ref } from "react";
 
 import { Button, Card, IconTile, Text } from "@/components";
-
-import { getTargetIcon } from "@/assets/icons/target-icons";
+import { useIconSet } from "@/containers/icon-set";
 
 import "./protocol-card.scss";
 
@@ -45,7 +43,7 @@ export const ProtocolCard = ({
 	remove,
 	duplicate,
 }: ProtocolCardProps) => {
-	const { targetIcons } = useAppearance();
+	const iconSet = useIconSet();
 	const { id, name } = protocol;
 	const author = "author" in protocol ? protocol.author : undefined;
 	const targets: { id?: string; name: string; icon: string }[] = protocol.targets.filter(
@@ -84,7 +82,7 @@ export const ProtocolCard = ({
 					{targets.map((target, i) => (
 						<IconTile
 							key={target.id ?? i}
-							icon={target.icon ? getTargetIcon(target.icon, targetIcons) : undefined}
+							icon={target.icon ? iconSet.get(target.icon) : undefined}
 							name={target.name}
 						/>
 					))}
