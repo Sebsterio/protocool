@@ -259,6 +259,20 @@ describe("asking for a new password", () => {
 		expect(log).toContain("An email wasn't sent");
 	});
 
+	it("#468, #37: the wait is the same for a known and an unknown address when the provider refuses the email", async () => {
+		const user = await confirmedUser();
+		failing = true;
+		const answers = [];
+		for (const email of [user.email, "nobody@example.test"]) {
+			await askReset(email);
+			await later(LATER, () => askReset(email));
+			const { status, body } = await later(2 * LATER, () => askReset(email));
+			answers.push({ status, body });
+		}
+		expect(answers[0].status).toBe(429);
+		expect(answers[1]).toEqual(answers[0]);
+	});
+
 	it("#468, #37: takes the same time for each kind of address, with a slow sender and one that fails", async () => {
 		const [known, second, unconfirmed] = [
 			await confirmedUser(),
@@ -528,7 +542,9 @@ describe("the sender", () => {
 		const answer = vi
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response(body, { status: 403 }));
-		await expect(send(email)).rejects.toThrow(/^The email provider answered 403$/);
+		const error = await send(email).catch((err) => err);
+		expect(error).toBeInstanceOf(EmailRefused);
+		expect(error.message).toBe("The email provider answered 403");
 		answer.mockRestore();
 	});
 

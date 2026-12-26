@@ -4,7 +4,15 @@ import { Navigate, Route, Routes } from "react-router";
 import type { NavRoute } from "@/components/header";
 import { Guarded, RequireStart } from "@/containers/guards";
 import NotFound from "@/containers/not-found";
-import { Account, ProtocolMenu, Protocols, Settings, Statistics } from "@/containers/pages";
+import {
+	Account,
+	ConfirmEmail,
+	ProtocolMenu,
+	Protocols,
+	ResetPassword,
+	Settings,
+	Statistics,
+} from "@/containers/pages";
 import Tracker from "@/containers/tracker";
 
 import accountIcon from "@/assets/icons/nav/account.svg";
@@ -24,10 +32,13 @@ export const routes: NavRoute[] = [
 
 const page = (element: ReactNode) => <Guarded>{element}</Guarded>;
 
-// The route table. Every route sits under the start guard (RequireStart). None needs an account:
+// The route table. Every route sits under the start guard (RequireStart), except the links in emails, which work on a
+// device that the app was never used on. None needs an account:
 // publishing is a button, not a route.
 export const AppRoutes = () => (
 	<Routes>
+		<Route path="/confirm-email" element={page(<ConfirmEmail />)} />
+		<Route path="/reset-password" element={page(<ResetPassword />)} />
 		<Route element={<RequireStart />}>
 			<Route path="/" element={page(<Tracker />)} />
 			<Route path="/protocols">

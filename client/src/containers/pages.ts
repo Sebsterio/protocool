@@ -3,6 +3,8 @@ import { lazyPage } from "@/components/lazy-page";
 // The Tracker, where the app opens, and the not-found page come with the first load; every other page is loaded apart
 // (ADR 0031)
 export const Account = lazyPage(() => import("@/containers/account"));
+export const ConfirmEmail = lazyPage(() => import("@/containers/account/confirm-email"));
+export const ResetPassword = lazyPage(() => import("@/containers/account/reset-password"));
 export const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"));
 export const Protocols = lazyPage(() => import("@/containers/protocols"));
 export const Settings = lazyPage(() => import("@/containers/settings"));
@@ -26,6 +28,8 @@ export const preloadPages = () => {
 		Protocols,
 		Settings,
 		Statistics,
+		ConfirmEmail,
+		ResetPassword,
 	])
 		page.preload();
 };

@@ -1,7 +1,7 @@
 # 0024. Auth: Better Auth with cookie sessions, and password reset by email
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-22 and 2026-12-23 (see the amendments)
+- Status: Accepted, amended 2026-12-22, 2026-12-23 and 2026-12-26 (see the amendments and addenda)
 
 ## Context
 Today's auth (M2 survey and issues):
@@ -227,3 +227,26 @@ a /64 for IPv6.
   network, except in a known browser. Someone who holds a large IPv6 block has many /64 networks, so many free accounts:
   confirming the email address (#468) is what stops that. Better Auth's own limit of 3 in 10 seconds stays.
 - **The machine the server runs on** isn't counted for new accounts, so that development goes on.
+
+## Addendum: confirming the address, and password reset (2026-12-26, [#468](https://github.com/Sebsterio/protocool/issues/468))
+Decided by the user: only a confirmed email address may receive a password reset link. The rest is Claude's proposal. What
+the user sees is in A-37 and A-38 of [the spec](../spec/general.md), the numbers in `server/limits.ts`, the sender in
+`server/email.ts`.
+- **Provider:** Resend, called with `fetch`, so without a package. Without `RESEND_API_KEY` and `EMAIL_FROM` (previews,
+  development) the server sends nothing and answers 503 to what needs an email. The rest works.
+- **Confirming needs a session of the account.** Otherwise the owner of a mistyped address could confirm it, ask for a new
+  password and take over the account. The price is one more log in where the link opens in another browser, as on an iPhone
+  with the installed app. So `/confirm-email` is our own endpoint. It takes Better Auth's token in the body, because its own
+  takes it from the URL, which the hosting logs. The links in the emails have it in the fragment, for the same reason.
+- **A reset** ends every session, every other link and the counts of wrong passwords. A password changed on the Account page
+  ends the links too. Only a hash of a link's token is stored, and the database deletes it an hour later.
+- **No answer tells whether an address has an account (#37).** The answer to a request takes 5.5 seconds each time, longer
+  than the slowest email may take. When the email can't be sent, only the log says so. Sign-up remains the exception.
+- **Limits:** for one address, waits that stay at an hour or less for resets, because a stranger can ask for anyone's, and
+  that grow to a day for confirmations. For one network, 5 reset requests are free. For all accounts, 55 confirmations and
+  40 resets a day, below Resend's 100.
+- **Accepted:** someone with several confirmed accounts and networks can use up the resets of a day. A limit per address and day
+  would instead let a stranger block one owner, which is easier. Someone who signs up with another person's address keeps
+  that person from using it, as before.
+- **Look again** when Better Auth is updated: the hooks rely on the paths, the form of its confirmation token, and the
+  `verification` collection, whose `value` is the user's id.

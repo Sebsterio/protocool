@@ -19,6 +19,7 @@ interface AccountPageProps {
 	isPending: boolean;
 	logout: () => void;
 	logoutElsewhere: () => void;
+	sendConfirmation: () => void;
 	skipAuth: () => void;
 	leaveGuest: () => void;
 	clearDevice: () => void;
@@ -31,6 +32,7 @@ const FORM_TITLES: Record<AuthFormMode, string> = {
 	register: "Create account",
 	password: "Change password",
 	remove: "Delete account",
+	forgot: "Forgot your password?",
 };
 
 // Where a guest's data is, and how to keep it (A-18). A new account would replace an account's data that is on the device
@@ -55,6 +57,7 @@ const AccountPage = ({
 	isPending,
 	logout,
 	logoutElsewhere,
+	sendConfirmation,
 	skipAuth,
 	leaveGuest,
 	clearDevice,
@@ -92,10 +95,29 @@ const AccountPage = ({
 		<Page>
 			<PageTitle text={form ? FORM_TITLES[form] : "Account"} />
 			{form ? (
-				<AuthForm mode={form} goBack={closeForm} onDone={() => closeDoneForm(form)} />
+				<AuthForm
+					mode={form}
+					goBack={closeForm}
+					forget={() => openForm("forgot")}
+					onDone={() =>
+						// This one takes seconds, and the user can have opened another form meanwhile
+						form === "forgot"
+							? setOpened((now) => (now === opened ? null : now))
+							: closeDoneForm(form)
+					}
+				/>
 			) : user ? (
 				<Stack compact>
 					<Heading text={`Welcome, ${user.name}`} />
+					{user.unconfirmedEmail && (
+						<>
+							<Text>
+								Your email address, {user.unconfirmedEmail}, isn't confirmed. If you forget your
+								password, only a confirmed address can get a link to set a new one.
+							</Text>
+							<Button text="Send confirmation email" busy={isPending} handler={sendConfirmation} />
+						</>
+					)}
 					<Button text="Log out" busy={isPending} handler={logout} />
 					<Button text="Log out other devices" busy={isPending} handler={logoutElsewhere} />
 					<Button text="Change password" handler={() => openForm("password")} />

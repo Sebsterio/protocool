@@ -5,10 +5,12 @@
 // already set. Run `npm run client-build` first.
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { mailboxOf } from "./mailbox-file.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -44,6 +46,17 @@ process.env.BETTER_AUTH_SECRET = "e2e-better-auth-secret-0123456789-abcdef"; // 
 process.env.NODE_ENV = "production";
 process.env.PORT = port;
 process.env.APP_URL = `http://localhost:${port}`; // the Origin the browser sends
+// Emails go to a file instead of the provider, one JSON line each; the tests read it (pages/mailbox.js)
+process.env.RESEND_API_KEY = "e2e-dummy-key"; // a dummy, not a secret
+process.env.EMAIL_FROM = "Protocool <e2e@example.com>";
+const mailbox = mailboxOf(port);
+writeFileSync(mailbox, "");
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+	if (String(url) !== "https://api.resend.com/emails") return realFetch(url, init);
+	appendFileSync(mailbox, `${init.body}\n`);
+	return new Response("{}");
+};
 process.env.LOG_LEVEL = "warn"; // keep the Playwright output readable
 
 async function stop() {

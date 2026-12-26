@@ -19,7 +19,7 @@ export interface Email {
 	text: string;
 	html: string;
 }
-/** The email certainly wasn't sent, unlike after a timeout. So it doesn't count. */
+/** The provider refused the email, so it wasn't sent and doesn't count. After a timeout nobody knows, and it counts. */
 export class EmailRefused extends Error {}
 
 /** Rejects when the provider hasn't taken the email: with EmailRefused when it said so. */
