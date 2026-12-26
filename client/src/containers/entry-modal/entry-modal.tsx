@@ -1,8 +1,9 @@
 import type { OpenedCell } from "@/contexts/modal";
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { Button, Fieldset, Glyph, Input, Menu, Text } from "@/components";
 import { fromLocalDate } from "@/utils/date";
+import { moveOnEnter } from "@/utils/focus";
 
 import { DetailsSection, LevelsSection } from "./components";
 import type { Day } from "./entry-modal.utils";
@@ -40,6 +41,7 @@ const EntryModal = ({
 	done,
 }: EntryModalProps) => {
 	const notesId = useId();
+	const doneButton = useRef<HTMLButtonElement>(null);
 	const { draft, isStored, setNotes, setRows, setLevel, leaveField, touch, close } = entryDraft;
 	const { known, custom, setCustom, customLevel, toggleCustom, followTap } = levelDraft;
 	const { rows, notes, level } = draft;
@@ -76,7 +78,7 @@ const EntryModal = ({
 			<span className="sr-only" aria-live="polite">
 				{draft.hasStored && "Saved"}
 			</span>
-			<Button filled text="Done" handler={() => close()} />
+			<Button ref={doneButton} filled text="Done" handler={() => close()} />
 		</div>
 	);
 
@@ -93,7 +95,11 @@ const EntryModal = ({
 					{target.description && <p className="entry-modal__description">{target.description}</p>}
 
 					{/* One column on a phone, two on a wide screen (M-27) */}
-					<div className="entry-modal__sections" onBlur={leaveField}>
+					<div
+						className="entry-modal__sections"
+						onBlur={leaveField}
+						onKeyDown={(e) => moveOnEnter(e, doneButton.current)}
+					>
 						<section className="entry-modal__section entry-modal__section--notes">
 							<h3>
 								<label htmlFor={notesId}>Notes</label>

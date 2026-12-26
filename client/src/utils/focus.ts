@@ -1,5 +1,7 @@
+import type { KeyboardEvent } from "react";
+
 /*****************************************************
- * Where the focus goes when the element that had it is gone
+ * Where the focus goes when the element that had it is gone, and with Enter in a box
  *****************************************************/
 
 /** The element, then each focusable ancestor, nearest first: taken while the element is still on the page. */
@@ -48,4 +50,20 @@ export const watchLostFocus = () => {
 		document.removeEventListener("focusin", remember);
 		observer.disconnect();
 	};
+};
+
+/**
+ * For the keydowns of a group of fields without a form: Enter in a one-line box goes to the next field, or to `end` after
+ * the last one (A-33). A phone's keyboard goes to the next text box by itself, and sends Enter only when there is none.
+ * It closes when the focus goes to anything else.
+ */
+export const moveOnEnter = (e: KeyboardEvent<HTMLElement>, end: HTMLElement | null) => {
+	const { target: box, currentTarget: group } = e;
+	if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+	if (!(box instanceof HTMLInputElement) || box.type !== "text") return;
+	e.preventDefault();
+	const fields = [...group.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
+		(field) => field === box || (!field.matches(":disabled") && !field.closest("[inert]"))
+	);
+	(fields[fields.indexOf(box) + 1] ?? end)?.focus();
 };

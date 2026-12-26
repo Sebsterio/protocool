@@ -1,11 +1,12 @@
 import type { Commit } from "@/contexts/alert";
 import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button, Fieldset, Heading, Menu, Row, Stack } from "@/components";
 import { AskDialog } from "@/containers/modal/components";
+import { moveOnEnter } from "@/utils/focus";
 import { cleanInput } from "@/utils/text";
 
 import { DescriptionSection, IconPicker, LevelsSection, MetricsSection } from "./components";
@@ -129,10 +130,11 @@ const ProtocolTargetMenu = ({
 		</Stack>
 	);
 
+	const saveButton = useRef<HTMLButtonElement>(null);
 	const menuFooter = (
 		<Row>
 			<Button handler={closeModal} text="Cancel" />
-			<Button primary handler={save} text="Save" />
+			<Button ref={saveButton} primary handler={save} text="Save" />
 		</Row>
 	);
 
@@ -141,18 +143,20 @@ const ProtocolTargetMenu = ({
 			<Fieldset disabled={isPending}>
 				<Menu header={menuHeader} footer={menuFooter}>
 					{/* Main content */}
-					{tab.render({
-						name,
-						handleEditName,
-						description,
-						setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
-						icon,
-						setIcon,
-						metrics,
-						setMetrics,
-						levels,
-						setLevels,
-					})}
+					<div onKeyDown={(e) => moveOnEnter(e, saveButton.current)}>
+						{tab.render({
+							name,
+							handleEditName,
+							description,
+							setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
+							icon,
+							setIcon,
+							metrics,
+							setMetrics,
+							levels,
+							setLevels,
+						})}
+					</div>
 				</Menu>
 			</Fieldset>
 			{isAsking && (

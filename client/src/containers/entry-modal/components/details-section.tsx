@@ -1,6 +1,6 @@
 import type { Target } from "@/data/protocol-targets";
 
-import { Button } from "@/components";
+import { Button, Glyph } from "@/components";
 
 import { MAX_LINES, newRow } from "../entry-modal.utils";
 import type { Day, Row as LineRow } from "../entry-modal.utils";
@@ -33,7 +33,9 @@ const DetailsLine = ({ target, day, row, number, onChange, onRemove }: DetailsLi
 	return (
 		<li {...steps.group}>
 			<div className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}>
-				<Button compact text="×" aria-label={`Remove line ${number}`} handler={onRemove} />
+				<Button compact aria-label={`Remove line ${number}`} handler={onRemove}>
+					<Glyph name="cross" />
+				</Button>
 				<LineInputs {...{ target, day, row, onChange, steps }} />
 			</div>
 			<LineSteps {...{ target, row, onChange, steps }} />

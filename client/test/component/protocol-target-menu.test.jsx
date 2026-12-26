@@ -96,6 +96,18 @@ describe("Edit Target modal", () => {
 			expect(screen.getByRole(role, { name })).toBeVisible();
 	});
 
+	it("A-33: Enter goes from field to field, and after the last one to Save", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("textbox", { name: "name" }));
+		await userEvent.keyboard("{Enter}");
+		expect(screen.getByRole("textbox", { name: "description" })).toHaveFocus();
+		await userEvent.click(screen.getByRole("button", { name: "Levels" }));
+		const boxes = screen.getAllByRole("spinbutton", { name: /recovery$/ });
+		await userEvent.click(boxes.at(-1));
+		await userEvent.keyboard("{Enter}");
+		expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+	});
+
 	it("P-24: shows the tabs and the target's labelled name and description", async () => {
 		await renderMenu();
 		for (const tab of ["Description", "Icon", "Metrics", "Levels"]) {

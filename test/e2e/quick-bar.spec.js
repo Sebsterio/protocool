@@ -27,7 +27,7 @@ for (const viewport of [
 		await openAsGuest(page);
 		await days.press("chest", 0);
 		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
-		await tracker.pressQuick(tracker.quickButton("OK"));
+		await tracker.pressQuick(tracker.quickButton("Save line"));
 		await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
 
 		const { bar, sync } = await tracker.bottomBoxes();
@@ -127,7 +127,7 @@ test("Q-6, Q-9: a double press on Log/Plan only opens it", async ({ page }) => {
 	await tracker.pressQuick(tracker.quickButton("Back"));
 	await page.waitForTimeout(450);
 	await tracker.quickButton("Log/Plan").dblclick();
-	await expect(tracker.quickButton("OK")).toBeVisible();
+	await expect(tracker.quickButton("Save line")).toBeVisible();
 	await new TrackerDays(page).expectEmpty("chest", 0);
 });
 
@@ -292,10 +292,10 @@ test("Q-14: on a phone, Close is where the finger is after a quick action", asyn
 	await openAsGuest(page);
 	await tracker.selectToday("chest");
 	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
-	const ok = await tracker.quickButton("OK").boundingBox();
+	const ok = await tracker.quickButton("Save line").boundingBox();
 	const point = [ok.x + ok.width / 2, ok.y + ok.height / 2];
 	await page.waitForTimeout(450);
-	// A double tap on OK, and then a tap at the same place
+	// A double tap on the tick, and then a tap at the same place
 	await page.mouse.dblclick(...point);
 	await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
 	await tracker.expectSelected("chest");
@@ -332,7 +332,7 @@ test("Q-13, T-22: a long press set to Note opens the note over the page's end, b
 		})
 		.toBeLessThanOrEqual(bar.top);
 
-	await tracker.tabTo(tracker.quickButton("OK"));
+	await tracker.tabTo(tracker.quickButton("Save note"));
 	await page.keyboard.press("Enter");
 	await expect(tracker.noteBox).toHaveCount(0);
 	await expect(tracker.todayCell("calves")).toBeFocused();
@@ -406,8 +406,8 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	await reps.tap();
 	await expect(reps).toBeFocused();
 
-	// OK takes the first tap, although the row goes
-	await tracker.quickButton("OK").tap();
+	// The tick takes the first tap, although the row goes
+	await tracker.quickButton("Save line").tap();
 	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(1);
 	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
 
@@ -606,4 +606,17 @@ for (const width of [360, 1000])
 		await tracker.pressQuick(tracker.quickButton("Save level"));
 		await expect(tracker.quickButton("Level")).toBeVisible();
 		await days.expectLevel("chest", 0, "done");
+	});
+
+for (const width of [360, 1000])
+	test(`Q-9, Q-13, A-32: a new line's inputs are centred between × and the tick, and no control's text can be selected, ${width} px wide`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		await page.setViewportSize({ width, height: 740 });
+		await openAsGuest(page);
+		await tracker.selectToday("chest");
+		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
+		await tracker.expectLineRow();
+		expect(await tracker.selectAllText()).not.toMatch(/Sets|Reps|Done/i);
 	});

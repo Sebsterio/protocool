@@ -397,7 +397,7 @@ describe("The quick bar", () => {
 		expect(reps).toHaveValue("10");
 		await user.clear(reps);
 		await user.type(reps, "12");
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await waitFor(async () =>
 			expect((await stored(offset, SQUATS.id)).details).toEqual([
 				PLAN,
@@ -460,15 +460,15 @@ describe("The quick bar", () => {
 		const box = within(bar()).getByRole("textbox", { name: "Note" });
 		expect(box).toHaveValue("Slow");
 		await user.type(box, "er");
-		await user.click(button("OK"));
+		await user.click(button("Save note"));
 		await waitFor(() => expect(button("Note")).toHaveFocus());
 		expect((await stored(NOW, SQUATS.id)).notes).toBe("Slower");
 	});
 
-	it("Q-14: a double tap on OK doesn't also press Close", async () => {
+	it("Q-14: a double tap on the tick doesn't also press Close", async () => {
 		const { user } = await setup([]);
 		await user.click(button(INPUT));
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await waitFor(() => expect(button("Close")).toBeVisible());
 		performance.now.mockReturnValue(0); // before the view came up
 		await user.click(button("Close"));
@@ -563,7 +563,7 @@ describe("The quick bar", () => {
 		await user.click(button(INPUT));
 		// Another tab changes it meanwhile
 		await seedEntry(NOW, SQUATS.id, { details: [LOG, LOG], notes: "newer" });
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await waitFor(async () =>
 			expect(await stored(NOW, SQUATS.id)).toMatchObject({
 				details: [LOG, LOG, PLAN],
@@ -578,7 +578,7 @@ describe("The quick bar", () => {
 		await pressDone(user);
 		await screen.findByRole("button", { name: "Undo" });
 		await user.click(button(INPUT));
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
 	});
 
@@ -613,7 +613,7 @@ describe("The quick bar", () => {
 		await user.clear(reps);
 		await user.type(reps, "12");
 		vi.spyOn(db.entries, "put").mockRejectedValue(new Error("The disk is full"));
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		expect(await screen.findByText("The disk is full")).toBeVisible();
 		expect(within(bar()).getByLabelText("reps")).toHaveValue("12");
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
@@ -638,9 +638,9 @@ describe("The quick bar", () => {
 		// The next view is up, and the clock stands still
 		performance.now.mockReturnValue(1e6);
 		await user.click(button(INPUT));
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await user.click(button("Discard line"));
-		expect(button("OK")).toBeVisible();
+		expect(button("Save line")).toBeVisible();
 		performance.now.mockReturnValue(2e6);
 		await user.click(button("Discard line"));
 		await user.click(button("Done"));
@@ -661,12 +661,12 @@ describe("The quick bar", () => {
 		const { container, user } = await setup([]);
 		await user.click(button(INPUT));
 		const release = await holdWrites();
-		await user.click(button("OK"));
+		await user.click(button("Save line"));
 		await user.keyboard("{Escape}");
 		await user.click(cellButton(container, NOW, ROW.stretch));
 		await user.click(globalThis.document.body);
 		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
-		expect(button("OK")).toBeDisabled();
+		expect(button("Save line")).toBeDisabled();
 		await release();
 		await waitFor(() => expect(button(INPUT)).toBeVisible());
 	});

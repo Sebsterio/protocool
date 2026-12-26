@@ -222,3 +222,12 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-31** The app shows its version, such as 0.9.14, immediately beneath the logo, tiny and greyer than the logo, and at
   the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
   [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).
+- **A-32** The text of a button can't be selected (user, 2026-12-26). Nor can the labels of inputs, the words beside a
+  switch, the navigation and the tracker's grid. Everything the user may want to copy stays selectable: what is in a
+  text box, names and descriptions on pages, statistics, messages and the app's version. *(derived)*
+- **A-33** On a phone, the keyboard's Enter key goes to the next text box, as the phone does by itself. In the last one of
+  the Entry modal, the target editor or the quick bar's new line (Q-9), it closes the keyboard, and the focus goes to the
+  next checkbox or button (user, 2026-12-26). *(everything below is derived)* That is the line's Done box, or, with
+  nothing left to fill in, the button that finishes: Done in the modal, Save in the editor, the tick in the quick bar. It
+  only gets the focus, and isn't pressed. A physical keyboard's Enter does the same in the modal and the target editor,
+  for each box, and in the quick bar it saves the line. In a text box of several lines, Enter starts a new line.
