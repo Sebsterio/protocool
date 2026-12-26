@@ -65,7 +65,7 @@ const dropHeldEnter = () => {
 		},
 		options
 	);
-	window.addEventListener("keyup", () => holding.abort(), options);
+	window.addEventListener("keyup", (e) => e.key === "Enter" && holding.abort(), options);
 };
 
 /**

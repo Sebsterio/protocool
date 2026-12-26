@@ -108,7 +108,9 @@
 
 			// Room for the five digits of a large number, whose box isn't narrow: Done and the gaps get less
 			&:has(.input--number:not(.input--narrow)) {
-				gap: 0;
+				@media (max-width: #{$screen-s - 0.02px}) {
+					gap: 0;
+				}
 
 				.input:last-of-type {
 					flex: none;
