@@ -5,6 +5,7 @@ import type { Device } from "./device.ts";
 import { getMeta, getMode } from "./meta.ts";
 import type { Unsent } from "./meta.ts";
 import { ensureStarterIn } from "./protocols.ts";
+import { forgetAllUnsaved } from "./unsaved-edits.ts";
 
 /**
  * What came of clearing the device:
@@ -18,6 +19,7 @@ export type ClearResult = "cleared" | "replaced" | "more-unsent";
 async function resetIn(database: AppDatabase) {
 	for (const table of database.allTables) await table.clear();
 	await ensureStarterIn(database);
+	forgetAllUnsaved();
 	database.madeGeneration = await getMeta("node", database);
 }
 

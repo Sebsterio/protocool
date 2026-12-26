@@ -15,3 +15,10 @@ export const Statistics = lazyPage(() => import("@/containers/statistics"));
 export const preloadPages = () => {
 	for (const page of [Account, ProtocolMenu, Protocols, Settings, Statistics]) page.preload();
 };
+
+/** Stores the edits that an earlier page left behind, which is rare. If this fails, they stay for the next start. */
+export const recoverEdits = () =>
+	void import("@/data/recover-edits").then(
+		({ recoverUnsaved }) => recoverUnsaved(),
+		() => undefined
+	);

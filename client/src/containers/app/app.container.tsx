@@ -4,18 +4,20 @@ import { DeviceBoundary } from "@/contexts/device";
 import { ModalProvider } from "@/contexts/modal";
 import { removeLegacyStorage } from "@/data/local-data";
 import { ensureStarter } from "@/data/protocols";
+import { watchUnsaved } from "@/data/unsaved-edits";
 import { startSync, syncNow } from "@/sync/sync-service";
 import { useEffect } from "react";
 
-import { preloadPages } from "@/containers/pages";
+import { preloadPages, recoverEdits } from "@/containers/pages";
 
 import App from "./app";
 import DataUnopened from "./data-unopened";
 import DataWaiting from "./data-waiting";
 
-// Startup: drop what the old (Redux) app left in localStorage, make sure there is a protocol, start the sync service,
-// which stays idle until the user is signed in, and load the other pages. What the user sees starts over when the
-// device's data is replaced (`DeviceBoundary`); this work, the router, the session and the alert don't.
+// Startup: drop what the old (Redux) app left in localStorage, make sure there is a protocol, store what the last page
+// couldn't (#437), start the sync service, which stays idle until the user is signed in, and load the other pages. What the
+// user sees starts over when the device's data is replaced (`DeviceBoundary`); this work, the router, the session and the
+// alert don't.
 const AppContainer = () => {
 	const { userId, refresh, isLoading } = useAuth();
 	const report = useReport();
@@ -23,6 +25,7 @@ const AppContainer = () => {
 	useEffect(() => {
 		removeLegacyStorage();
 		report(() => ensureStarter());
+		return watchUnsaved(recoverEdits);
 	}, [report]);
 
 	useEffect(() => {

@@ -95,9 +95,10 @@ async function replaceEntry(
 	date: string,
 	targetId: string,
 	entry: EntryData | null,
-	replaced: EntryData | undefined
+	replaced: EntryData | undefined,
+	at?: number
 ): Promise<Written> {
-	const hlc = await putEntry(database, date, targetId, entry);
+	const hlc = await putEntry(database, date, targetId, entry, at);
 	return { status: "written", stamp: { hlc, deleted: !entry }, replaced };
 }
 
@@ -150,7 +151,7 @@ export const updateEntry = (
 		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 
-interface CellId {
+export interface CellId {
 	date: string;
 	targetId: string;
 }
@@ -172,7 +173,7 @@ export interface PartsResult {
  * `generation` is the data the edits were made on (`shownGeneration`).
  */
 export const updateEntryParts = (
-	{ date, targetId }: CellId,
+	cell: CellId,
 	edits: Partial<EntryParts>,
 	expected: EntryParts,
 	generation?: string,
@@ -180,26 +181,39 @@ export const updateEntryParts = (
 ): Promise<PartsResult> =>
 	write(
 		database,
-		async () => {
-			const before = await readEntry(date, targetId, database);
-			const found = partsOf(before.entry);
-			const wanted = { ...found, ...edits };
-			const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
-			const conflicts = edited.filter(
-				(part) => part !== "level" && !isSamePart(part, found, expected)
-			);
-			if (edited.length === conflicts.length) return { before, after: before, conflicts };
-			const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
-			const entry = storedForm(date, targetId, {
-				...(before.entry ?? { date, targetId }),
-				...wanted,
-				...kept,
-			});
-			const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry);
-			return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
-		},
+		() => replaceParts(database, cell, edits, [expected], { always: ["level"] }),
 		generation
 	);
+
+/**
+ * Only inside `write`. `expected`: the versions of a part that an edit may replace. `always`: the parts that are written
+ * whatever the cell holds. `at`: when the edits were made, if that was before now.
+ */
+export async function replaceParts(
+	database: AppDatabase,
+	{ date, targetId }: CellId,
+	edits: Partial<EntryParts>,
+	expected: EntryParts[],
+	{ always = [], at }: { always?: EntryPart[]; at?: number }
+): Promise<PartsResult> {
+	const before = await readEntry(date, targetId, database);
+	const found = partsOf(before.entry);
+	const wanted = { ...found, ...edits };
+	const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
+	const conflicts = edited.filter(
+		(part) =>
+			!always.includes(part) && !expected.some((version) => isSamePart(part, found, version))
+	);
+	if (edited.length === conflicts.length) return { before, after: before, conflicts };
+	const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
+	const entry = storedForm(date, targetId, {
+		...(before.entry ?? { date, targetId }),
+		...wanted,
+		...kept,
+	});
+	const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry, at);
+	return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
+}
 
 /**
  * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds

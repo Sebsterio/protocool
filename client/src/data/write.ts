@@ -20,10 +20,10 @@ import { outboxKey } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { getMeta, nodeIn, setMeta } from "./meta.ts";
 
-/** The next stamp; stores it as the clock. Only inside a `write` transaction. */
-async function stamp(database: AppDatabase): Promise<Hlc> {
+/** The next stamp, for a change made at `at`; stores it as the clock. Only inside a `write` transaction. */
+async function stamp(database: AppDatabase, at = Date.now()): Promise<Hlc> {
 	const node = await nodeIn(database);
-	const hlc = nextHlc((await getMeta("clock", database)) ?? null, node, Date.now());
+	const hlc = nextHlc((await getMeta("clock", database)) ?? null, node, at);
 	await setMeta("clock", hlc, database);
 	return hlc;
 }
@@ -98,19 +98,23 @@ export async function putSettings(
 	});
 }
 
-/** Writes or (with `data` null) deletes an entry record, and returns its new stamp. Only inside `write`. */
+/**
+ * Writes or (with `data` null) deletes an entry record, and returns its new stamp. `at`: when the change was made, if that
+ * was before now. Only inside `write`.
+ */
 export async function putEntry(
 	database: AppDatabase,
 	date: string,
 	targetId: string,
-	data: EntryData | null
+	data: EntryData | null,
+	at?: number
 ): Promise<Hlc> {
 	const id = `${date}:${targetId}`;
 	// The id is the entry's natural key: a mismatch would store it under the wrong key, which the server refuses
 	if (data && (data.date !== date || data.targetId !== targetId))
 		throw new Error(`An entry for ${data.date}:${data.targetId} can't be stored as ${id}.`);
 	const checked = data ? valid<EntryData>(EntryData, data) : null;
-	const hlc = await stamp(database);
+	const hlc = await stamp(database, at);
 	await database.entries.put(
 		checked
 			? { id, hlc, deleted: false, data: checked, date, targetId }

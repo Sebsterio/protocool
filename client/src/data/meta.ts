@@ -27,7 +27,8 @@ export async function setMeta<K extends MetaKey>(
 	await database.meta.put({ key, value });
 }
 
-const randomNode = () =>
+/** 16 random hex digits. Works without HTTPS too, unlike `crypto.randomUUID`. */
+export const randomHex = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
 		b.toString(16).padStart(2, "0")
 	).join("");
@@ -36,7 +37,7 @@ const randomNode = () =>
 export async function nodeIn(database: AppDatabase): Promise<string> {
 	const existing = await getMeta("node", database);
 	if (existing) return existing;
-	const node = randomNode();
+	const node = randomHex();
 	await setMeta("node", node, database);
 	return node;
 }

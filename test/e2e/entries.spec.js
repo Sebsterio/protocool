@@ -85,6 +85,44 @@ test("M-4, M-5, M-6, M-10, M-11, M-12, T-6, T-8: a past day takes two logs and a
 	await modal.expectClosed();
 });
 
+for (const [how, leave] of [
+	["reloaded", (page) => page.reload()],
+	["left for another address", (page) => page.goto("/protocols")],
+])
+	test(`#437, M-30: what was typed just before the page is ${how} is stored`, async ({ page }) => {
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await openAsGuest(page);
+		await days.open(TARGET, 0);
+		await modal.addLog();
+		await modal.expectSaved();
+		await modal.fillMetric(0, "kg", 77);
+		await modal.notes.fill("typed at the last moment");
+		await leave(page);
+
+		await new TrackerPage(page).goto();
+		await days.expectLines(TARGET, 0, [["log", "1·10·77"]]);
+		await days.open(TARGET, 0);
+		await expect(modal.notes).toHaveValue("typed at the last moment");
+	});
+
+test("#437, M-30: what was typed just before the tab is closed is stored", async ({
+	page,
+	context,
+}) => {
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await new TrackerDays(page).open(TARGET, 0);
+	await modal.notes.fill("typed at the last moment");
+	const next = await context.newPage();
+	// Closes as a user does, with the page's own events
+	await Promise.all([page.waitForEvent("close"), page.close({ runBeforeUnload: true })]);
+
+	await new TrackerPage(next).goto();
+	await new TrackerDays(next).open(TARGET, 0);
+	await expect(new EntryModal(next).notes).toHaveValue("typed at the last moment");
+});
+
 test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then None", async ({
 	page,
 }) => {
