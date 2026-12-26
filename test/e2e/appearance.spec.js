@@ -229,7 +229,7 @@ for (const width of [1280, 360]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await new TrackerPage(page).expectVisible();
-		const LINES = ["12·10·100", "10·10·10", "3·10·20", "12·10·100"];
+		const LINES = ["12·10·100", "100·10·100", "3·10·20", "12·10·100"];
 		// Without a level, with a planned one, whose dashed border takes room, and with a done one (#453)
 		for (const [offset, level] of [
 			[0, null],
@@ -287,10 +287,9 @@ for (const width of [1280, 360]) {
 		await settings.trackerScale.press("Home");
 		await new App(page).goTo("Tracker");
 		await new TrackerPage(page).expectVisible();
-		// Only a phone's narrower days are too narrow for it
-		if (width === 360) await days.expectCutAtEnd("chest", 0, "999·999·999");
-		else await days.expectTextFits("chest", 0);
+		await days.expectTextFits("chest", 0);
 		await days.expectSignsClear("chest", 0);
+		await days.expectCutAtEnd("chest", 0, "999·999·999");
 
 		// A count of two digits, and a note
 		await days.open("chest", 0);

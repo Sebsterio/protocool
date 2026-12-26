@@ -22,8 +22,8 @@ const PILL_PADDING = 18;
 const WIDE_SCREEN = 700;
 /** The selected cell's pill and its date get this much wider (T-16, T-17), */
 const SELECTED_WIDTH = 1.12;
-/** and the pill up to this much, for lines such as 12·10·100 on a phone (T-16). */
-const SELECTED_MAX_WIDTH = 1.25;
+/** and the pill up to this much, so that 99999·100·100 fits on a phone at the full text size (T-16). */
+const SELECTED_MAX_WIDTH = 1.65;
 /** The pill and its row's header get this much higher. */
 const SELECTED_HEIGHT = 1.15;
 /** A row of one line is so low that its header needs more, for the name and a larger icon (T-17). */
@@ -76,7 +76,7 @@ export const sizeStyles = (sizes: TrackerSizes): CSSProperties & Record<`--${str
 	"--selected-width": String(SELECTED_WIDTH),
 	"--selected-height": String(SELECTED_HEIGHT),
 	"--selected-header-height": String(selectedHeaderHeight(sizes)),
-	"--selected-max-width": `max(${SELECTED_MAX_WIDTH * sizes.cellWidth}px, ${SELECTED_MAX_SCREEN * 100}vw)`,
+	"--selected-max-width": `max(${SELECTED_MAX_WIDTH} * ${sizes.cellWidth}px, ${SELECTED_MAX_SCREEN * 100}vw)`,
 	// The lines of a name in the wide sidebar (T-4): a row of one line's height has room for two
 	"--name-lines": String(sizes.lines === 1 ? 2 : 3),
 	"--selected-name-lines": String(

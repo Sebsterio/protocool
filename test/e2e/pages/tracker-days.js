@@ -154,20 +154,23 @@ export class TrackerDays {
 		expect(covered).toEqual([]);
 	}
 
-	// A line that is too long starts inside the cell and is trimmed at its end
+	// A line that is too long, here because its characters are made wide, starts inside the cell and is trimmed at its end
 	async expectCutAtEnd(target, offset, text) {
 		const line = this.cell(target, offset).locator("[data-line]").first();
 		await expect(line).toHaveText(text);
 		await expect(line).toHaveCSS("overflow-x", "clip");
 		await expect(line).toHaveCSS("text-overflow", "ellipsis");
 		const { isCut, isStartShown } = await line.evaluate((el) => {
+			el.style.letterSpacing = "1em";
 			const range = globalThis.document.createRange();
 			range.selectNodeContents(el);
 			const start = range.getBoundingClientRect().left;
-			return {
+			const result = {
 				isCut: el.scrollWidth > el.clientWidth,
 				isStartShown: start >= el.closest(".pill").getBoundingClientRect().left,
 			};
+			el.style.letterSpacing = "";
+			return result;
 		});
 		expect({ isCut, isStartShown }).toEqual({ isCut: true, isStartShown: true });
 	}

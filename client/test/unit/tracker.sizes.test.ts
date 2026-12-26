@@ -27,6 +27,12 @@ it("T-16: the selected cell's lines are 22 px high for its larger text, and foll
 	});
 });
 
+it("T-16: on a phone the selected cell can grow to 1.65 times its width", () => {
+	expect(sizeStyles(trackerSizes(100, 1, "vivid"))).toMatchObject({
+		"--selected-max-width": "max(1.65 * 102px, 25vw)",
+	});
+});
+
 it("T-23: Vivid's columns are 102 px, and 146 px on a wide screen, and Classic's stay 90 px", () => {
 	expect(trackerSizes(100, 1, "vivid")).toMatchObject({ cellWidth: 102, cellHeight: 54 });
 	expect(trackerSizes(100, 1, "vivid", true)).toMatchObject({ cellWidth: 146, cellHeight: 60 });
