@@ -12,15 +12,15 @@ import type { PillProps } from "./pill.tsx";
 /** A cell's name says at most this many lines, and how many more there are (T-10), whatever the pill has room for. */
 const MAX_NAMED_LINES = 3;
 
-/** A line of more characters, such as 10·10·10, has no room on a phone for space around its dots (T-8). */
-const MAX_SPACED_LENGTH = 7;
+/** The longest line that the stylesheet has a text size for, 99999·100·100 (T-8). */
+const MAX_LENGTH = 13;
 
 /** The first `max` lines as text, each a log or a plan, and how many more there are; a target with no metrics shows none (T-8). */
 export function shownLines(target: Target, entry: EntryData | undefined, max: number) {
 	const lines = (entry?.details ?? [])
 		.map((line) => ({ text: formatLine(line, target), kind: line.done ? "log" : "plan" }))
 		.filter((line) => line.text)
-		.map((line) => ({ ...line, isLong: line.text.length > MAX_SPACED_LENGTH }));
+		.map((line) => ({ ...line, length: Math.min(line.text.length, MAX_LENGTH) }));
 	const shown = lines.slice(0, max);
 	return { shown, more: lines.length - shown.length };
 }

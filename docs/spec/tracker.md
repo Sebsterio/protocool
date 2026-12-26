@@ -76,8 +76,12 @@
   *(derived)*
 - **T-8** The cell's text shows its lines, one per line, with the values joined by dots, as in `3·10·20` (user,
   2026-12-24), and checkboxes as Y or N. There is a little space around the dots, as in 3 · 10 · 20 (user,
-  2026-12-26). A line of more than 7 characters, such as `10·10·10`, has none on a phone, and in Classic only a
-  selected cell on a wide screen shows it, because the line would be cut. *(derived)* A value the line doesn't have
+  2026-12-26). On a phone, a longer line has less of it, dots counted: half at 8 characters, such as `10·10·10`, a
+  trace at 9, and none from 10 on (user, 2026-12-26). From 10 characters on, such as `100·10·100`, a line's text is
+  also smaller, in steps, each line by its own length; the selected cell's text never is (T-16) (user, 2026-12-26). In
+  Classic, whose days are as narrow on a wide screen, both apply there too, except in the selected cell. *(derived)* The
+  text is in the middle of the pill. Beside a speech bubble or a count of hidden lines it moves to the left, halfway to
+  the middle of the room they leave, and further only if the line needs it. (user, 2026-12-26) A value the line doesn't have
   (M-4, M-21) shows as `?`, as in `3·?·20`. Logs and plans use different font styles, for example lighter or thinner
   for plans. As many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the
   pill's bottom right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the
@@ -87,7 +91,8 @@
   overlap, a done level's tail beats a planned one's; between tails in the same state, the one with the most recovery
   left wins. On a tie, the most recent entry's tail wins. *(the tie is today)*
 - **T-13** The coloured box inside a cell is its *pill*. An entry with a note shows a speech bubble in the pill's top
-  right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)*
+  right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)* A done level's inset
+  shadow falls on the speech bubble too (user, 2026-12-26).
 - **T-23** In the Vivid skin (A-24), the days' month shows as a bold title over the grid, with a **Today** button that
   brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with lines
   but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
@@ -123,8 +128,8 @@
   rows are lower, one. Its text is 30% larger than in the other cells (user, 2026-12-26). The 1.12, the 1.15, the 25%
   and the 30% are each one value in the code. (user, 2026-12-24, and 2026-12-25 for the 1.12 and the 1.15; *how many
   lines fit is derived*) *(everything below is derived)* Where 25% of the screen is less than that, as for the width
-  on a phone or the height of a phone on its side, the pill can grow to 1.25 times the cell's width, so that
-  `12·10·100` fits, and to 1.15 times its height. A cell under the mouse grows too, but less than the selected one. An
+  on a phone or the height of a phone on its side, the pill can grow to 1.75 times the cell's width, so that
+  even `99999·100·100` fits without smaller text (user, 2026-12-26), and to 1.15 times its height. A cell under the mouse grows too, but less than the selected one. An
   entry with many lines can cover all of the cell below it. It never shows fewer lines than it would unselected, so on
   a low screen it can be a little higher than that. What still doesn't fit is cut and signed as in T-8. The pill stays
   below the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar.

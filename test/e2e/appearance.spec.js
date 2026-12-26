@@ -229,7 +229,7 @@ for (const width of [1280, 360]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await new TrackerPage(page).expectVisible();
-		const LINES = ["12·10·100", "10·10·10", "3·10·20", "12·10·100"];
+		const LINES = ["12·10·100", "100·10·100", "10·10·10", "12·10·100"];
 		// Without a level, with a planned one, whose dashed border takes room, and with a done one (#453)
 		for (const [offset, level] of [
 			[0, null],
@@ -287,10 +287,9 @@ for (const width of [1280, 360]) {
 		await settings.trackerScale.press("Home");
 		await new App(page).goTo("Tracker");
 		await new TrackerPage(page).expectVisible();
-		// Only a phone's narrower days are too narrow for it
-		if (width === 360) await days.expectCutAtEnd("chest", 0, "999·999·999");
-		else await days.expectTextFits("chest", 0);
+		await days.expectTextFits("chest", 0);
 		await days.expectSignsClear("chest", 0);
+		await days.expectCutAtEnd("chest", 0, "999·999·999");
 
 		// A count of two digits, and a note
 		await days.open("chest", 0);
@@ -299,6 +298,51 @@ for (const width of [1280, 360]) {
 		await modal.close();
 		await modal.expectClosed();
 		await days.expectHidden("chest", 0, 11);
+		await days.expectSignsClear("chest", 0);
+	});
+}
+
+for (const trackerSkin of ["vivid", "classic"]) {
+	test(`T-8, T-16: on a phone the longest line fits in the selected cell without smaller text, and a short one is near the middle (${trackerSkin})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		const editor = new ProtocolEditor(page);
+		const days = new TrackerDays(page);
+		const modal = new EntryModal(page);
+		await new Appearance(page).startWith({ ...LOW_CELLS, trackerSkin });
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.target("chest").click();
+		await editor.openTargetTab("Metrics");
+		await editor.setMetric(1, "Large number", 99999);
+		await editor.saveTarget();
+		for (const [offset, values] of [
+			[0, [99999, 100, 100]],
+			[-1, [3, 8, 20]],
+		]) {
+			await days.open("chest", offset);
+			await modal.addLog();
+			for (const [i, label] of ["sets", "reps", "kg"].entries())
+				await modal.fillMetric(0, label, values[i]);
+			await modal.notes.fill("A note");
+			await modal.tapLevel("Hard");
+			await modal.expectClosed();
+		}
+
+		await days.expectSignsClear("chest", -1);
+		// Half of the 9.5 px (Vivid) or 8.75 px (Classic) that the middle of the room beside the signs is off
+		const shift = await days.textShift("chest", -1);
+		expect(shift).toBeLessThan(-3.5);
+		expect(shift).toBeGreaterThan(-6);
+
+		await days.press("chest", 0);
+		await days.expectSelectedText("chest", 0, 14 * 1.3);
+		await days.expectLines("chest", 0, [["log", "99999·100·100"]]);
+		await days.expectTextFits("chest", 0);
 		await days.expectSignsClear("chest", 0);
 	});
 }
