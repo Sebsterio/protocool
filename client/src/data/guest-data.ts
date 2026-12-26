@@ -18,6 +18,7 @@ import { truncate } from "@/utils/text";
 
 import { db, outboxKey } from "./db.ts";
 import type { AppDatabase, RecordType } from "./db.ts";
+import { isNumeric } from "./entry-utils.ts";
 import { getMeta } from "./meta.ts";
 import type { Target } from "./protocol-targets.ts";
 import { STARTER_PROTOCOL_ID, starterProtocol } from "./starter-protocol.ts";
@@ -42,7 +43,8 @@ type Part = Target["levels"][number] | Target["metrics"][number];
 /** Whether the level or metric with this id is in both lists, and is called the same. */
 function isSamePart(id: string, from: readonly Part[], to: readonly Part[]): boolean {
 	const [a, b] = [from, to].map((parts) => parts.find((part) => part.id === id));
-	const typeOf = (part: Part) => ("type" in part ? part.type : undefined);
+	// Both number types take the same values (P-27)
+	const typeOf = (part: Part) => ("type" in part ? isNumeric(part) : undefined);
 	return !!a && !!b && a.label.trim() === b.label.trim() && typeOf(a) === typeOf(b);
 }
 

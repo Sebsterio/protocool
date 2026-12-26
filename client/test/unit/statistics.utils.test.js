@@ -186,6 +186,11 @@ describe("getVolume", () => {
 		expect(today(line(3, 10, 20), line(1, 8, 25), line(5, 5, 100, false))?.volume).toBe(800);
 	});
 
+	it("S-5: a large number counts as a number", () => {
+		const target = { ...chest, metrics: [metric("sets"), metric("reps", "large-number")] };
+		expect(numberMetrics(target).map(({ id }) => id)).toEqual(["sets", "reps"]);
+	});
+
 	it("S-5: leaves empty and zero values out of the product", () => {
 		expect(today(line(3, 10, 0))?.volume).toBe(30);
 		expect(today(line(3, undefined, 20))?.volume).toBe(60);

@@ -211,9 +211,10 @@ Header and notes:
 
 Details:
 - **M-4** A list of lines. Each line has one input per metric (a number box or a checkbox, as the protocol defines it)
-  and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 999
-  (P-27). A number box can be left empty: the line then has no value for that metric. An entry holds at most 20
-  lines. *(the cap is derived)* A target with no metrics has no Details section. *(derived)*
+  and a Done box. A ticked line is a log; an unticked one is a plan. Number values are whole numbers from 0 to 999,
+  and those of a large number from 0 to 99,999 (P-27). A number box can be left empty: the line then has no value for
+  that metric. An entry holds at most 20 lines. *(the cap is derived)* A target with no metrics has no Details
+  section. *(derived)*
 - **M-5** An empty cell opens with no lines. Lines are optional: an entry can have a level and no lines.
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
@@ -221,21 +222,23 @@ Details:
 - **M-7** Each line can be removed, with a button at the left end of its row (user, 2026-12-24). *(that it can is
   derived from the 2020 app)* Each Remove button is named for its line ("Remove line 2"), so assistive technology can
   tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14).
-- **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. A second tap
-  on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it. The number
-  boxes of a new line in the quick bar (Q-9) work in the same way. (user, 2026-12-24) The Custom level's inputs have
-  arrows beside them instead (M-15). While the on-screen keyboard is open, a tap on another text or number field keeps
-  it open (user, 2026-12-25). *(everything below is derived)* On another number box, that one tap shows the box's row
-  and types in it. A tap on a checkbox still closes the keyboard. One row serves all boxes and is for the one tapped
-  last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above the inputs, and
-  the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row. The buttons stop
-  at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box (M-30). A physical
-  keyboard types in the box at once, and with a mouse one click is enough to type. Each button's name says the number
-  that it changes, for assistive technology. The protocol editor's number boxes stay as they are. When the row comes,
-  the box stays where it is on the screen, so that the second tap finds it, and a double tap on the box presses no
-  button. The box can still move when the row above it goes and the lines have no room to scroll, or when its line is at
-  the bottom edge and the row has to scroll into view. A click by assistive technology, without a finger or a mouse,
-  opens the on-screen keyboard at once.
+- **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. For a
+  large number (P-27) they are **−1000**, **−100**, **−10**, **+10**, **+100** and **+1000** (user, 2026-12-26). A
+  second tap on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it.
+  The number boxes of a new line in the quick bar (Q-9) work in the same way. (user, 2026-12-24) The Custom level's
+  inputs have arrows beside them instead (M-15). While the on-screen keyboard is open, a tap on another text or number
+  field keeps it open (user, 2026-12-25). *(everything below is derived)* On another number box, that one tap shows
+  the box's row and types in it. A tap on a checkbox still closes the keyboard. One row serves all boxes and is for
+  the one tapped last. In the modal it shows under the line that the box belongs to. In the quick bar it shows above
+  the inputs, and the bar gets higher, as for the note. It leaves when the focus leaves the number boxes and the row.
+  The buttons stop at the box's limits, and an empty box counts as 0. A press on one counts as typing in the box
+  (M-30). A physical keyboard types in the box at once, and with a mouse one click is enough to type. Each button's
+  name says the number that it changes, for assistive technology. The up and down keys change a number by 1, and a
+  large number by 10. The protocol editor's number boxes stay as they are. When the row comes, the box stays where it
+  is on the screen, so that the second tap finds it, and a double tap on the box presses no button. The box can still
+  move when the row above it goes and the lines have no room to scroll, or when its line is at the bottom edge and the
+  row has to scroll into view. A click by assistive technology, without a finger or a mouse, opens the on-screen
+  keyboard at once.
 - **M-25** A line always stays on one row, however narrow the screen: a metric label that doesn't fit is cut with "…"
   (user, 2026-12-14).
 - **M-8** On a future day, Done can't be ticked.
@@ -351,10 +354,11 @@ Buttons:
   modal doesn't return. Row headers do nothing in pick mode (T-5). The modal first stores its edits (M-30), and pick
   mode starts only once that is done. It shows no toast for them; when the modal returns, the Undo of M-28 still
   goes back to when it first opened.
-- **D-2** A copy takes the source's lines, level (with its state) and notes. In another target's row, each value goes to
-  the destination's metric with the same label (case-insensitive) and type, and values with no such metric are skipped
-  (user, 2026-12-12). The level is copied as recorded (M-21), so the modal may show it as Custom there. *(derived:
-  the modal no longer opens on the copy before it is written, D-7)*
+- **D-2** A copy takes the source's lines, level (with its state) and notes. In another target's row, each value goes
+  to the destination's metric with the same label (case-insensitive) and type, where a number and a large number count
+  as the same type *(derived)*, and values with no such metric are skipped (user, 2026-12-12). The level is copied as
+  recorded (M-21), so the modal may show it as Custom there. *(derived: the modal no longer opens on the copy before
+  it is written, D-7)*
 - **D-3** If the destination already holds an entry, the app asks before it replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
   planned, or goes when nobody rated it (Q-7). *(derived)*

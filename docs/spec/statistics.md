@@ -41,12 +41,12 @@ marked (user) was decided on 2026-12-23 and 2026-12-24. Deeper analytics come la
   ([ADR 0039](../decisions/0039-archived-targets.md)), with its name as it was when it was archived, and its protocol's
   name when that isn't the current one, sorted by the target's name. The first target is picked when the page opens. A
   target without number metrics says that it has no numbers to chart.
-- **S-5** Volume: a line's volume is the product of its number metrics, and a day's is the sum over its logs. Empty and
-  zero values are left out of the product, so 3 sets of 10 with 0 kg count 30. A week runs from Monday to Sunday and
-  adds up its days. (user) The rule is the same for every target, also where the product means little, as with
-  minutes × km; other rules wait until users ask (user). *(everything below is derived)* Buttons switch between Daily,
-  the last 14 days, and Weekly, the last 8 weeks with this week so far. A line with no value left has a volume of 0, and
-  so has a day or a week without logs. Checkboxes don't count.
+- **S-5** Volume: a line's volume is the product of its number metrics, large numbers included, and a day's is the sum
+  over its logs. Empty and zero values are left out of the product, so 3 sets of 10 with 0 kg count 30. A week runs
+  from Monday to Sunday and adds up its days. (user) The rule is the same for every target, also where the product
+  means little, as with minutes × km; other rules wait until users ask (user). *(everything below is derived)* Buttons
+  switch between Daily, the last 14 days, and Weekly, the last 8 weeks with this week so far. A line with no value
+  left has a volume of 0, and so has a day or a week without logs. Checkboxes don't count.
 - **S-6** Highest per day: for one metric, the highest value in a day's logs (user). *(everything below is derived)*
   Buttons pick the metric; at first it is the last one that has values, such as kg. The chart covers the last 8 weeks
   (56 days, today included). Empty and zero values are left out here too, and a day with no value has no point.

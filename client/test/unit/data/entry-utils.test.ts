@@ -211,7 +211,13 @@ describe("copyEntry", () => {
 		type: "checkbox" as const,
 		default: false,
 	});
-	type Metrics = (ReturnType<typeof num> | ReturnType<typeof box>)[];
+	const large = (id: string, label: string) => ({
+		id,
+		label,
+		type: "large-number" as const,
+		default: 100,
+	});
+	type Metrics = ReturnType<typeof num | typeof box | typeof large>[];
 	/** The copy of lines with `values` from a target with the metrics `from` to another one with `to`. */
 	const copy = (from: Metrics, to: Metrics, ...values: Parameters<typeof line>[1][]) =>
 		copyEntry(
@@ -222,6 +228,19 @@ describe("copyEntry", () => {
 			target(TARGET_Y, "Destination", { metrics: to })
 		);
 	const valuesOf = ({ details }: ReturnType<typeof copy>) => details.map((l) => l.values);
+
+	it("D-2: a number and a large number count as the same type", () => {
+		const copied = copy(
+			[num("a", "m"), large("b", "steps")],
+			[large("x", "m"), num("y", "steps")],
+			{
+				a: 400,
+				b: 12_000,
+			}
+		);
+		expect(valuesOf(copied)).toEqual([{ x: 400, y: 12_000 }]);
+		expect(copied.skipped).toEqual([]);
+	});
 
 	it("D-2: a value goes to the metric with the same label, whatever its case, id and place", () => {
 		const copied = copy(

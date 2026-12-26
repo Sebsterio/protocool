@@ -1,5 +1,6 @@
 // Pure helpers the tracker needs, on the entry model (ADR 0032): the recovery tail reads the entry's level snapshot
 // (M-21), never the protocol's levels.
+import { DATA_LIMITS } from "@app/shared";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 
 import { fromLocalDate, toLocalDate } from "@/utils/date";
@@ -139,9 +140,16 @@ export interface EntryCopy extends Pick<EntryData, "details" | "level" | "notes"
 
 type Metric = Target["metrics"][number];
 
+/** Whether a metric's values are numbers. The two number types differ only in their limit and steps (P-27). */
+export const isNumeric = (metric: { type: Metric["type"] }) => metric.type !== "checkbox";
+
+/** The most that a number box of this type takes (M-4). */
+export const maxValue = (type: Metric["type"]) =>
+	type === "large-number" ? DATA_LIMITS.largeValue : DATA_LIMITS.value;
+
 /**
  * The metric of `to` that takes each metric's values, by the id of the metric in `from`: the one with the same label and
- * type (D-2). Labels are compared without case, but nothing stops a target from having two that differ only in case
+ * type (D-2), where both number types count as one. Labels are compared without case, but nothing stops a target from having two that differ only in case
  * (or not at all), so each metric takes one other's values at most, and the same spelling goes first.
  */
 function matchMetrics(from: Metric[], to: Metric[]): Map<string, string> {
@@ -151,7 +159,10 @@ function matchMetrics(from: Metric[], to: Metric[]): Map<string, string> {
 		for (const { id, label, type } of from) {
 			if (matches.has(id)) continue;
 			const match = to.find(
-				(m) => m.type === type && spelling(m.label) === spelling(label) && !taken.has(m.id)
+				(m) =>
+					isNumeric(m) === isNumeric({ type }) &&
+					spelling(m.label) === spelling(label) &&
+					!taken.has(m.id)
 			);
 			if (!match) continue;
 			matches.set(id, match.id);

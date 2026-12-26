@@ -6,7 +6,14 @@ import { GUARD_MS } from "./changed-warning";
 
 import "./number-steps.scss";
 
-const STEPS = [-5, -1, 1, 5];
+/** By type: a large number, such as steps or metres, takes larger ones. */
+const STEPS = {
+	number: [-5, -1, 1, 5],
+	"large-number": [-1000, -100, -10, 10, 100, 1000],
+};
+export type NumberType = keyof typeof STEPS;
+/** What an arrow key adds to a large number: the smallest step. */
+export const LARGE_KEY_STEP = 10;
 
 /** A box's value after a step: an empty box counts as 0, and the box's limits hold (M-31). */
 export const stepValue = (value: Value | undefined, step: number, max: number) =>
@@ -15,13 +22,14 @@ export const stepValue = (value: Value | undefined, step: number, max: number) =
 interface NumberStepsProps {
 	/** The name of the box that the row is for. */
 	label: string;
+	type: NumberType;
 	value: Value | undefined;
 	max: number;
 	onStep: (step: number) => void;
 }
 
 /** The row of buttons for the number box that was tapped last (M-31). `useNumberSteps` says which that is. */
-export const NumberSteps = ({ label, value, max, onStep }: NumberStepsProps) => {
+export const NumberSteps = ({ label, type, value, max, onStep }: NumberStepsProps) => {
 	const row = useRef<HTMLDivElement>(null);
 	/** The number that the last press made. Typing makes others, which the box itself tells. */
 	const [stepped, setStepped] = useState<number | null>(null);
@@ -42,12 +50,12 @@ export const NumberSteps = ({ label, value, max, onStep }: NumberStepsProps) => 
 	return (
 		<div
 			ref={row}
-			className="number-steps"
+			className={`number-steps number-steps--${type}`}
 			role="group"
 			aria-label={`Change ${label}`}
 			onMouseDown={(e) => e.preventDefault()} // the box keeps the focus, and with it the keyboard
 		>
-			{STEPS.map((step) => {
+			{STEPS[type].map((step) => {
 				const text = step < 0 ? `−${-step}` : `+${step}`;
 				return (
 					<button

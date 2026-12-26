@@ -12,8 +12,6 @@ import { cleanInput, truncate } from "@/utils/text";
 export const MAX_LINES = DATA_LIMITS.lines;
 /** Notes hold up to this many characters (M-3). */
 export const MAX_NOTES = DATA_LIMITS.notes;
-/** A number value is whole, from 0 to this (M-4, P-27). */
-export const MAX_VALUE = DATA_LIMITS.value;
 /** A custom level's intensity and recovery are whole, from 0 to these (M-15). */
 export const MAX_INTENSITY = DATA_LIMITS.intensity;
 export const MAX_RECOVERY = DATA_LIMITS.recovery;

@@ -46,12 +46,12 @@ describe("M-4: the lines of an entry", () => {
 		expect(accepted(entry(lines(50)))).toBe(false);
 	});
 
-	it("M-4: a number value is a whole number from 0 to 999", () => {
+	it("M-4: a number value is a whole number, up to a large number's 99,999", () => {
 		const withValue = (value: unknown) => entry([line({ "m-sets": value })]);
 		expect(accepted(withValue(0))).toBe(true);
 		expect(accepted(withValue(7))).toBe(true);
-		expect(accepted(withValue(999))).toBe(true);
-		expect(accepted(withValue(1000))).toBe(false);
+		expect(accepted(withValue(99_999))).toBe(true);
+		expect(accepted(withValue(100_000))).toBe(false);
 		expect(accepted(withValue(-1))).toBe(false);
 		expect(accepted(withValue(1.5))).toBe(false);
 		expect(accepted(withValue(Number.NaN))).toBe(false);
@@ -284,6 +284,17 @@ describe("P-14, P-19, P-25, P-27 and P-28: protocols", () => {
 		expect(protocolAccepted(protocolWith({ metrics: metrics(3) }))).toBe(true);
 		expect(protocolAccepted(protocolWith({ metrics: metrics(4) }))).toBe(false);
 		expect(protocolAccepted(protocolWith({ metrics: [metric, metric] }))).toBe(false);
+	});
+
+	it("P-27: a large number's default is a whole number from 0 to 99,999", () => {
+		const accepts = (value: unknown) =>
+			protocolAccepted(
+				protocolWith({
+					metrics: [{ id: "a", label: "steps", type: "large-number", default: value }],
+				})
+			);
+		expect([0, 1000, 99_999].map(accepts)).toEqual([true, true, true]);
+		expect([100_000, -1, 1.5, true, undefined].map(accepts)).toEqual(Array(5).fill(false));
 	});
 
 	it("P-27: a metric has a required default that matches its type", () => {

@@ -92,6 +92,11 @@
 				flex: 1 1 auto;
 				min-width: 0;
 			}
+
+			// Room for the five digits of a large number
+			.input--number:not(.input--narrow) .input__input {
+				max-width: 4.5rem;
+			}
 		}
 	}
 

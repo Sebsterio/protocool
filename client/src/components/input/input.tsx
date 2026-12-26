@@ -31,6 +31,8 @@ export interface InputProps {
 	value?: string | number | boolean;
 	min?: number | string;
 	max?: number | string;
+	/** What the up and down keys add to a number box's number: 1 unless given. */
+	step?: number;
 	/** For a number box whose empty text stands for 0. */
 	emptyIsZero?: boolean;
 	placeholder?: string;
@@ -50,7 +52,7 @@ export interface InputProps {
  * round the text itself at each key would turn 12.25 into 125. A native number box would drop a "," in some languages,
  * and lets the mouse wheel change the number (M-31).
  */
-const useNumberText = ({ value, max, emptyIsZero, handler }: InputProps) => {
+const useNumberText = ({ value, max, step: keyStep = 1, emptyIsZero, handler }: InputProps) => {
 	const [text, setText] = useState<string | null>(null);
 	const limit = max === undefined ? Infinity : Number(max);
 	const numberIn = (typed: string) =>
@@ -98,7 +100,7 @@ const useNumberText = ({ value, max, emptyIsZero, handler }: InputProps) => {
 		onCompositionEnd: ({ currentTarget }: CompositionEvent<HTMLInputElement>) =>
 			setText(settled(currentTarget.value)),
 		onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
-			const step = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+			const step = { ArrowUp: keyStep, ArrowDown: -keyStep }[e.key];
 			if (!step || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
 			e.preventDefault();
 			setText(null);

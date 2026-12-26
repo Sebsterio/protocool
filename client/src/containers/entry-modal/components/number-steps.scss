@@ -14,4 +14,17 @@
 		font-variant-numeric: tabular-nums;
 		touch-action: manipulation; // quick taps don't zoom
 	}
+
+	// Six buttons, up to "+1000", fit a 360 px phone
+	&--large-number {
+		gap: $spacing-xxs;
+
+		@include min-width("s") {
+			gap: $spacing-xs;
+		}
+	}
+
+	&--large-number &__button {
+		font-size: 0.875rem;
+	}
 }

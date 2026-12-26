@@ -1,11 +1,12 @@
+import { maxValue } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 
 import { Input } from "@/components";
 
-import { MAX_VALUE, toNumber } from "../entry-modal.utils";
+import { toNumber } from "../entry-modal.utils";
 import type { Day, Row as LineRow, Value } from "../entry-modal.utils";
 
-import { NumberSteps, stepValue } from "./number-steps";
+import { LARGE_KEY_STEP, NumberSteps, stepValue } from "./number-steps";
 import type { NumberStepsState } from "./use-number-steps";
 
 interface LineInputsProps {
@@ -44,9 +45,10 @@ export const LineInputs = ({ target, day, row, onChange, steps }: LineInputsProp
 						type="number"
 						label={metric.label}
 						column
-						narrow
+						narrow={metric.type === "number"}
 						min={0}
-						max={MAX_VALUE}
+						max={maxValue(metric.type)}
+						step={metric.type === "large-number" ? LARGE_KEY_STEP : undefined}
 						{...steps.box(metric.id)}
 						value={row.inputs[metric.id] ?? ""}
 						handler={(text) => setInput(metric.id, toNumber(text), true)}
@@ -80,16 +82,18 @@ export const LineSteps = ({
 	steps,
 }: Pick<LineInputsProps, "target" | "row" | "onChange" | "steps">) => {
 	const metric = target.metrics.find(({ id }) => id === steps.activeId);
-	if (!metric) return null;
+	if (!metric || metric.type === "checkbox") return null;
+	const max = maxValue(metric.type);
 	return (
 		<NumberSteps
 			key={metric.id}
 			label={metric.label}
+			type={metric.type}
 			value={row.inputs[metric.id]}
-			max={MAX_VALUE}
+			max={max}
 			onStep={(step) =>
 				onChange((r) => {
-					const value = stepValue(r.inputs[metric.id], step, MAX_VALUE);
+					const value = stepValue(r.inputs[metric.id], step, max);
 					return { ...r, inputs: { ...r.inputs, [metric.id]: value } };
 				}, true)
 			}

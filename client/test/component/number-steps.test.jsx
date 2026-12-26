@@ -82,6 +82,42 @@ describe("The step buttons for numbers", () => {
 	});
 
 	// The browser opens the on-screen keyboard when a tap gives a box the focus. On an iPhone, only its own focus does
+	it("M-31, P-27: a large number has steps of 10, 100 and 1000, up to 99,999, and the keys change it by 10", async () => {
+		const steps = { id: "m-steps", label: "steps", type: "large-number", default: 500 };
+		const walk = { ...SQUATS, metrics: [steps] };
+		const { container, user } = await setupTracker(
+			[[PAST, SQUATS.id, { details: [line({ "m-steps": 98_500 })] }]],
+			[walk]
+		);
+		const dialog = await openCell(user, container, PAST, ROW.squats);
+		const box = within(dialog).getByRole("spinbutton", { name: "steps" });
+		await user.click(box);
+		expect(
+			within(rows()[0])
+				.getAllByRole("button")
+				.map((b) => b.textContent)
+		).toEqual(["−1000", "−100", "−10", "+10", "+100", "+1000"]);
+		await user.click(step("+1000 steps"));
+		await user.click(step("+100 steps"));
+		await user.keyboard("{ArrowUp}");
+		expect(box).toHaveValue("99610");
+		await user.click(step("+1000 steps"));
+		expect(box).toHaveValue("99999");
+		await waitFor(
+			async () =>
+				expect((await stored(PAST, SQUATS.id)).details[0].values).toEqual({ "m-steps": 99_999 }),
+			{ timeout: 3000 }
+		);
+	});
+
+	it("M-31, P-27: a number box keeps a value from when its metric was a large number, until it is edited", async () => {
+		const { user, box } = await openLines([line({ "m-sets": 3, "m-reps": 10, "m-kg": 12_000 })]);
+		expect(box(0, "kg")).toHaveValue("12000");
+		await user.click(box(0, "kg"));
+		await user.click(step("−1 kg"));
+		expect(box(0, "kg")).toHaveValue("999");
+	});
+
 	it("M-31: the first tap doesn't focus the box, the second leaves that to the browser, and the next box starts anew", async () => {
 		const { user, box } = await openLines();
 		const reps = box(0, "reps");

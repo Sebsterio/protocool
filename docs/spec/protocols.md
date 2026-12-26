@@ -118,11 +118,14 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-26** The icon comes from a fixed set. *(today)* The Icon tab shows the set that Settings chose, male or female
   ([A-26](general.md)). *(derived)*
 - **P-27** Up to 3 metrics, so a line holds at most 3 values besides its Done box (M-4). Each has a label (1 to 30
-  characters, unique within the target), a type (number or checkbox) and a default value. A new number metric defaults
-  to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole numbers from 0 to
-  999. Done is built into every line (M-4), so it isn't a metric, and the label "done" is no longer reserved.
-  *(derived)* Changing a metric's type gives it a new identity, so the values stored under the old type count as a
-  removed metric's (M-21) (user, 2026-12-12).
+  characters, unique within the target), a type (number, large number or checkbox) and a default value. A new number
+  metric defaults to 1, a checkbox to unticked. *(today)* Number defaults, like the values in lines (M-4), are whole
+  numbers from 0 to 999. A large number, for example for metres or steps, goes from 0 to 99,999 and has larger step
+  buttons (M-31) (user, 2026-12-26; *the limit is derived*). Done is built into every line (M-4), so it isn't a
+  metric, and the label "done" is no longer reserved. *(derived)* Changing a metric's type gives it a new identity, so
+  the values stored under the old type count as a removed metric's (M-21) (user, 2026-12-12). Changing between number
+  and large number keeps the identity and the values, and the default when it is within the new limit. A value over
+  999 then stays in its line until it is edited. *(derived)*
 - **P-28** Up to 6 levels. Each has a label (1 to 30 characters, unique within the target), an intensity (0 to 10) and
   a recovery (0 to 14 days); out-of-range numbers are rounded and clamped. A new level is labelled "new", with
   intensity 1 and recovery 1. The order here is the order in the Entry modal (M-10). *(today; the order is derived)*
