@@ -93,6 +93,10 @@ describe("Edit Target modal", () => {
 		expect(icons.getAllByRole("button")).toHaveLength(9);
 		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
 		expect(icons.getByRole("img", { name: "squat" })).toHaveAttribute("src", UNKNOWN_ICON.url);
+		// It can be picked again after another one
+		await userEvent.click(icons.getByRole("button", { name: "arms" }));
+		await userEvent.click(icons.getByRole("button", { name: "squat", pressed: false }));
+		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
 	});
 
 	it("#221: names each level and metric control by row", async () => {

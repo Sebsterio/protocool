@@ -158,8 +158,11 @@ test("A-32: the icon style applies to the tracker, and stays after a reload", as
 	await settings.radio("Contour").check();
 	await tracker.goto();
 	await tracker.expectIconsLoaded();
-	expect(await tracker.iconUrl("chest")).not.toBe(silhouette);
+	const contour = await tracker.iconUrl("chest");
+	expect(contour).not.toBe(silhouette);
 	await page.reload();
+	await tracker.expectIconsLoaded();
+	expect(await tracker.iconUrl("chest")).toBe(contour);
 	await settings.open();
 	await expect(settings.radio("Contour")).toBeChecked();
 });

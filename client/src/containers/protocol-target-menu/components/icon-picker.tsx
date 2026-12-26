@@ -7,12 +7,13 @@ import "./icon-picker.scss";
 interface IconPickerProps {
 	icon: string;
 	setIcon: (icon: string) => void;
+	savedIcon: string;
 }
 
-export const IconPicker = ({ icon, setIcon }: IconPickerProps) => {
+export const IconPicker = ({ icon, setIcon, savedIcon }: IconPickerProps) => {
 	const iconSet = useIconSet();
-	// The target's own icon can be one that the chosen style has no drawing for
-	const keys = iconSet.keys.includes(icon) ? iconSet.keys : [icon, ...iconSet.keys];
+	// The target's own icon can be one that the chosen style has no drawing for. It stays while another one is picked
+	const keys = iconSet.keys.includes(savedIcon) ? iconSet.keys : [savedIcon, ...iconSet.keys];
 	const getClass = (key: string) =>
 		"icon-picker__icon" + (icon === key ? " icon-picker__icon--selected" : "");
 

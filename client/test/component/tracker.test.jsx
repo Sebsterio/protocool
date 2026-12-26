@@ -9,6 +9,8 @@ import { getIconSet, loadIconSet } from "@/containers/icon-set";
 import Tracker from "@/containers/tracker";
 import { toLocalDate } from "@/utils/date";
 
+import { LOADING_SET } from "@/assets/icons/target-icons";
+
 import { getEntry, saveEntry } from "../unit/support/entries.ts";
 
 import { pressEdit } from "./entry-support.js";
@@ -79,8 +81,7 @@ describe("Tracker page", () => {
 	it("A-26, A-32: the target icons follow the settings at once, and return", async () => {
 		const chest = (iconStyle, targetIcons) =>
 			getIconSet({ iconStyle, targetIcons }).get("chest").url;
-		for (const targetIcons of ["male", "female"])
-			await loadIconSet({ iconStyle: "silhouette", targetIcons });
+		await loadIconSet({ iconStyle: "silhouette", targetIcons: "male" });
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("chest");
@@ -88,6 +89,9 @@ describe("Tracker page", () => {
 			[...container.querySelectorAll(".tracker-target img")].map((img) => img.getAttribute("src"));
 		const male = urls();
 		act(() => saveAppearance({ targetIcons: "female" }));
+		// The choice loads its set, which nothing has loaded before
+		expect(chest("silhouette", "female")).toBe(LOADING_SET.get("chest").url);
+		await waitFor(() => expect(urls()).not.toContain(LOADING_SET.get("chest").url));
 		const female = urls();
 		expect(female).toHaveLength(male.length);
 		expect(female).toContain(chest("silhouette", "female"));

@@ -195,7 +195,7 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-26** Settings offers the **target icons** as a choice of **Male** or **Female**. It changes the icons of all targets
   together, wherever they show, and the saved protocols stay as they are. In the Contour style (A-32), only chest, core,
   back and glutes have a version for each; arms, quads, calves and cardio look the same in both. (user, 2026-12-24) It is
-  a device setting (A-13), and Male, the icons before this setting, is the default. *(derived)*
+  a device setting (A-13), and Male is the default. *(derived)*
 - **A-27** A device holds one account's data at a time. Logging in to another account, or creating one, while the device
   holds an account's data always asks first, also when nothing is unsent, because this may be the last copy
   ([#348](https://github.com/Sebsterio/protocool/issues/348)). The question says that all entries and protocols on the
@@ -228,4 +228,5 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   stick figures) and **Anatomic** (more realistic) show as disabled choices until they exist. (user, 2026-12-26; *the
   name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
   for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). Icons keep their place,
-  blank, while a style loads, and Contour stands in for a style that can't be loaded. *(derived)*
+  blank, while a style loads. Contour stands in for a style that can't be loaded, such as one first chosen in a tab that
+  still runs an old version (A-17). *(derived)*
