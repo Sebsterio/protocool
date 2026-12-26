@@ -38,6 +38,7 @@ import {
 	ACCOUNT_WAITS,
 	CONFIRMATION_SECONDS,
 	EMAIL_WAITS,
+	FAILED_EMAIL_WAIT_MS,
 	NETWORK_WAITS,
 	RESET_NETWORK_WAITS,
 	RESET_SECONDS,
@@ -65,6 +66,7 @@ import {
 	isAttempt,
 	isCheckable,
 	knownBrowser,
+	shortenWait,
 	waitFor,
 } from "./sign-in-limit.ts";
 
@@ -210,6 +212,8 @@ const Confirmation = z.strictObject({
 	exp: z.number(),
 });
 
+const JUST_SENT = "We have just sent an email to this address, if we could.";
+
 /** The Better Auth endpoints that act on the session's account, so the request must name it (ACCOUNT_HEADER). */
 const ACCOUNT_BOUND_PATHS = [
 	"/sign-out",
@@ -335,12 +339,24 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 			sendOnSignUp: !!sendEmail,
 			expiresIn: CONFIRMATION_SECONDS,
 			sendVerificationEmail: async ({ user, token }, request) => {
+				const key = keys.emails("confirmation", user.email);
 				// The hook below has counted a request for one, but not the email of a new account
 				if (request && new URL(request.url).pathname.endsWith("/sign-up/email")) {
-					const key = keys.emails("confirmation", user.email);
-					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS.confirmation))) return;
+					const isAllowed = await countAttempt(NetworkAttempt, key, EMAIL_WAITS.confirmation).catch(
+						(err: unknown) => {
+							logger.error({ err, component: "email" }, "Counting a new account's email failed");
+							return false;
+						}
+					);
+					if (!isAllowed) return;
 				}
-				await deliver("confirmation", confirmationEmail(user.email, appOrigin, token));
+				try {
+					await deliver("confirmation", confirmationEmail(user.email, appOrigin, token));
+				} catch (err) {
+					// Nothing was sent, so the wait doesn't grow to a day
+					await shortenWait(key, FAILED_EMAIL_WAIT_MS).catch(logForgetting);
+					throw err;
+				}
 			},
 		},
 		// Only a hash of a link's token is stored, so neither the database nor a backup opens an account
@@ -451,17 +467,22 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				const countEmailOrRefuse = async (kind: EmailKind, to: string) => {
 					const key = keys.emails(kind, to);
 					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS[kind])))
-						refuseFor(
-							"We have just sent an email to this address, if we could.",
-							await waitFor(NetworkAttempt, key)
-						);
+						refuseFor(JUST_SENT, await waitFor(NetworkAttempt, key));
 				};
 				if (ctx.path === "/send-verification-email") {
 					// Better Auth would send one for any address without a session
 					if (!sessionUser) throw new APIError("UNAUTHORIZED", { message: "Not signed in" });
-					const confirmed = await ctx.context.internalAdapter.findUserById(sessionUser.id);
-					if (!confirmed?.emailVerified)
-						await countEmailOrRefuse("confirmation", sessionUser.email);
+					const { email: to, ...others }: Record<string, unknown> = ctx.body ?? {};
+					if (
+						!isAddress(to) ||
+						to.toLowerCase() !== sessionUser.email.toLowerCase() ||
+						Object.keys(others).length > 0
+					)
+						throw new APIError("BAD_REQUEST", {
+							message: "Only the account's own address is accepted",
+						});
+					const holder = await ctx.context.internalAdapter.findUserById(sessionUser.id);
+					if (!holder?.emailVerified) await countEmailOrRefuse("confirmation", sessionUser.email);
 				}
 				if (ctx.path === "/request-password-reset") {
 					if (ctx.request) resetsSince.set(ctx.request, Date.now());
@@ -469,15 +490,17 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 					// What Better Auth would refuse mustn't count: it would keep the owner waiting without an email
 					if (!isAddress(to) || Object.keys(others).length > 0)
 						throw new APIError("BAD_REQUEST", { message: "A valid email address is required" });
+					// The address is only looked at first, so that asking again too early doesn't count for the whole network. It
+					// counts last: once it does, the email goes out, so nobody can keep its owner waiting without one
+					const addressWait = await waitFor(NetworkAttempt, keys.emails("reset", to));
+					if (addressWait) refuseFor(JUST_SENT, addressWait);
 					const key = keys.resets(networkOf(ipOf(ctx.headers)));
-					const refuseNetwork = (wait: number) =>
-						refuseFor("Too many requests for a new password from this network.", wait);
-					const wait = await waitFor(NetworkAttempt, key);
-					if (wait) refuseNetwork(wait);
-					// The address comes first, so that asking again too early doesn't count for the whole network
-					await countEmailOrRefuse("reset", to);
 					if (!(await countAttempt(NetworkAttempt, key, RESET_NETWORK_WAITS)))
-						refuseNetwork(await waitFor(NetworkAttempt, key));
+						refuseFor(
+							"Too many requests for a new password from this network.",
+							await waitFor(NetworkAttempt, key)
+						);
+					await countEmailOrRefuse("reset", to);
 				}
 				if (ctx.path === "/reset-password") {
 					// Better Auth takes the token from the URL too, which the hosting logs

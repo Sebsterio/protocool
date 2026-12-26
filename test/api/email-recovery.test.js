@@ -146,6 +146,18 @@ describe("confirming an address", () => {
 		expect(res.body.error.message).toBe("The email couldn't be sent. Please try again later.");
 	});
 
+	it("#468: emails that couldn't be sent, and refused requests, don't make the wait long", async () => {
+		const user = await registerUser();
+		const ask = (body = {}) =>
+			post("/send-verification-email", { email: user.email, ...body }, { user });
+		for (const body of [{ email: undefined }, { email: "a@example.test" }, { callbackURL: null }])
+			expect((await ask(body)).status).toBe(400);
+		failing = true;
+		for (let i = 0; i < 5; i++) expect((await later(i * LATER, ask)).status).toBe(503);
+		failing = false;
+		expect((await later(5 * LATER, ask)).status).toBe(200);
+	});
+
 	it("#468: refuses a wrong token, one that is too old, one of a deleted account, and the token of a new password", async () => {
 		const user = await registerUser();
 		await post("/send-verification-email", { email: user.email }, { user });
@@ -238,6 +250,33 @@ describe("asking for a new password", () => {
 		}
 		await collection("rateLimit").deleteMany({});
 		expect((await askReset("somebody@example.test", { ip })).status).toBe(200);
+	});
+
+	it("#468: a network that is refused doesn't keep the owner of an address waiting, also with requests at the same moment", async () => {
+		const user = await confirmedUser();
+		const ip = uniqueIp();
+		for (let i = 0; i < 4; i++) {
+			await collection("rateLimit").deleteMany({});
+			await askReset(`a${i}@example.test`, { ip });
+		}
+		// One request is left. The network is counted between the two looks at it, as when they come at the same moment
+		await collection("rateLimit").deleteMany({});
+		const attempts = Object.getPrototypeOf(collection("networkAttempts"));
+		const { findOne } = attempts;
+		let isFirst = true;
+		const look = vi.spyOn(attempts, "findOne").mockImplementation(async function (...args) {
+			const found = await findOne.apply(this, args);
+			if (this.collectionName === "networkAttempts" && isFirst) {
+				isFirst = false;
+				await askReset("last@example.test", { ip });
+			}
+			return found;
+		});
+		const res = await askReset(user.email, { ip });
+		look.mockRestore();
+		expect(res.status).toBe(429);
+		expect((await askReset(user.email)).status).toBe(200);
+		expect(emails.map(({ to }) => to)).toEqual([user.email]);
 	});
 
 	it("#468, #39: an account that is deleted meanwhile gets no email, and leaves no link", async () => {

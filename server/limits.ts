@@ -77,6 +77,9 @@ export const EMAIL_WAITS: Record<"confirmation" | "reset", Waits> = {
 	reset: [MINUTE, 5 * MINUTE, 15 * MINUTE, HOUR],
 };
 
+/** The wait after an email to confirm an address that couldn't be sent. */
+export const FAILED_EMAIL_WAIT_MS = MINUTE;
+
 /** Requests for a new password from one network, for any address: 5 are free. */
 export const RESET_NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
 

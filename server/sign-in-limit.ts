@@ -139,3 +139,7 @@ export const forgetAttempts = (...keys: string[]) =>
 
 /** The password was right: this network may try again as before. */
 export const forgetNetworkAttempts = (key: string) => NetworkAttempt.deleteOne({ _id: key });
+
+/** Starts a key's count again, with this wait: what it was counted for didn't happen. */
+export const shortenWait = (_id: string, ms: number) =>
+	NetworkAttempt.updateOne({ _id }, { $set: { count: 1, nextAt: new Date(Date.now() + ms) } });
