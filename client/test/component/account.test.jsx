@@ -109,11 +109,15 @@ describe("Account page", () => {
 		expect(dialog).toHaveTextContent("log in to that account first");
 	});
 
-	it("A-9: says so when the account's changes were all sent", async () => {
+	it("A-9: #439: says so when the account has no unsent changes", async () => {
 		await startGuest();
 		await setMeta("accountId", "u1");
 		await db.outbox.clear();
-		expect(await askToLeave()).toHaveTextContent("All its changes have been sent.");
+		const dialog = await askToLeave();
+		expect(dialog).toHaveTextContent("Unsent changes: none.");
+		expect(dialog).toHaveTextContent(
+			"this may be the last copy of its data: cancel, and stay in guest mode to use it."
+		);
 	});
 
 	it("A-9: the confirmation closes when the device leaves guest mode meanwhile", async () => {
