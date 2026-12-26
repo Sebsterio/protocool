@@ -1,13 +1,14 @@
 // The "Edit Target" modal (opened from the tracker or the protocol editor; container: containers/protocol-target-menu).
 import { useCommit } from "@/contexts/alert";
 import { saveAppearance } from "@/data/appearance.ts";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
+import { getIconSet, loadIconSet } from "@/containers/icon-set";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
 
-import { getTargetIcon } from "@/assets/icons/target-icons";
+import { UNKNOWN_ICON } from "@/assets/icons/target-icons";
 
 import { renderAt } from "./render.jsx";
 import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
@@ -36,7 +37,11 @@ const renderMenu = async (menuTarget = arms) => {
 };
 
 describe("Edit Target modal", () => {
+	beforeEach(() => loadIconSet({ iconStyle: "silhouette", targetIcons: "male" }));
+
 	it("#221: the keyboard selects named icons with Enter and Space", async () => {
+		onTestFinished(() => act(() => saveAppearance({ iconStyle: "silhouette" })));
+		act(() => saveAppearance({ iconStyle: "contour" }));
 		await renderMenu();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole("button", { name: "Icon" }));
@@ -68,13 +73,32 @@ describe("Edit Target modal", () => {
 
 	it("P-26, A-26: the Icon tab shows the set that Settings chose", async () => {
 		onTestFinished(() => act(() => saveAppearance({ targetIcons: "male" })));
+		await loadIconSet({ iconStyle: "silhouette", targetIcons: "female" });
+		const chest = (targetIcons) =>
+			getIconSet({ iconStyle: "silhouette", targetIcons }).get("chest").url;
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
 		const image = screen.getByRole("img", { name: "chest" });
-		expect(image).toHaveAttribute("src", getTargetIcon("chest", "male").url);
+		expect(image).toHaveAttribute("src", chest("male"));
 		act(() => saveAppearance({ targetIcons: "female" }));
-		expect(image).toHaveAttribute("src", getTargetIcon("chest", "female").url);
+		expect(image).toHaveAttribute("src", chest("female"));
 	});
+
+	it("P-26, A-32: Contour offers its own icons, and shows the target's as a question mark if it lacks it", async () => {
+		onTestFinished(() => act(() => saveAppearance({ iconStyle: "silhouette" })));
+		act(() => saveAppearance({ iconStyle: "contour" }));
+		await renderMenu(target("standard-squat", "squat", { icon: "squat" }));
+		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
+		const icons = within(screen.getByRole("group", { name: "Icon" }));
+		expect(icons.getAllByRole("button")).toHaveLength(9);
+		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
+		expect(icons.getByRole("img", { name: "squat" })).toHaveAttribute("src", UNKNOWN_ICON.url);
+		// It can be picked again after another one
+		await userEvent.click(icons.getByRole("button", { name: "arms" }));
+		await userEvent.click(icons.getByRole("button", { name: "squat", pressed: false }));
+		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("squat");
+	});
+
 	it("#221: names each level and metric control by row", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("button", { name: "Levels" }));
@@ -96,9 +120,15 @@ describe("Edit Target modal", () => {
 			expect(screen.getByRole(role, { name })).toBeVisible();
 	});
 
-	it("A-33: Enter goes from field to field, and after the last one to Save", async () => {
+	it("A-34: Enter goes from field to field, and after the last one to Save", async () => {
 		await renderMenu();
 		await userEvent.click(screen.getByRole("textbox", { name: "name" }));
+		// The Enter that accepts an input method's text, as Safari sends it
+		fireEvent.keyDown(screen.getByRole("textbox", { name: "name" }), {
+			key: "Enter",
+			keyCode: 229,
+		});
+		expect(screen.getByRole("textbox", { name: "name" })).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
 		expect(screen.getByRole("textbox", { name: "description" })).toHaveFocus();
 		await userEvent.click(screen.getByRole("button", { name: "Levels" }));

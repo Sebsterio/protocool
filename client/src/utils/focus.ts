@@ -52,18 +52,36 @@ export const watchLostFocus = () => {
 	};
 };
 
+/** Until Enter is let go, its repeats would press the button that has just got the focus, or send its form. */
+const dropHeldEnter = () => {
+	const holding = new AbortController();
+	const options = { capture: true, signal: holding.signal };
+	window.addEventListener(
+		"keydown",
+		(e) => {
+			if (!e.repeat) return holding.abort();
+			e.preventDefault();
+			e.stopPropagation();
+		},
+		options
+	);
+	window.addEventListener("keyup", () => holding.abort(), options);
+};
+
 /**
- * For the keydowns of a group of fields without a form: Enter in a one-line box goes to the next field, or to `end` after
- * the last one (A-33). A phone's keyboard goes to the next text box by itself, and sends Enter only when there is none.
- * It closes when the focus goes to anything else.
+ * For the keydowns of a group of fields: Enter in a one-line box goes to the next field, or to `end` after the last one
+ * (A-34). Android's keyboard goes to the next text box by itself, and sends Enter only when there is none. A phone's
+ * keyboard closes when the focus goes to anything else.
  */
 export const moveOnEnter = (e: KeyboardEvent<HTMLElement>, end: HTMLElement | null) => {
-	const { target: box, currentTarget: group } = e;
-	if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-	if (!(box instanceof HTMLInputElement) || box.type !== "text") return;
+	const { target: box, currentTarget: group, nativeEvent } = e;
+	if (e.key !== "Enter" || !(box instanceof HTMLInputElement) || box.type !== "text") return;
+	// The Enter that accepts an input method's text. Safari ends the composition before it, and only the code 229 tells
+	if (nativeEvent.isComposing || nativeEvent.keyCode === 229) return;
 	e.preventDefault();
 	const fields = [...group.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
 		(field) => field === box || (!field.matches(":disabled") && !field.closest("[inert]"))
 	);
 	(fields[fields.indexOf(box) + 1] ?? end)?.focus();
+	dropHeldEnter();
 };

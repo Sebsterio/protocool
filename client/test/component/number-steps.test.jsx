@@ -220,7 +220,7 @@ describe("The step buttons for numbers", () => {
 			expect(fireEvent.mouseDown(label)).toBe(false); // nor from its own box
 		});
 
-		it("A-33, Q-9: Enter in the quick bar's last box goes to Done, or to the tick, and saves nothing", async () => {
+		it("A-34, Q-9: Enter in the quick bar's last box goes to Done, or to the tick, and saves nothing", async () => {
 			const { container, user } = await setupTracker();
 			const openLine = async (offset, name) => {
 				await user.click(cellButton(container, offset, ROW.squats));
@@ -315,7 +315,7 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "reps")).toHaveValue("10");
 	});
 
-	it("A-33: Enter goes to the line's Done, and from the last box of the modal to its Done button", async () => {
+	it("A-34: Enter goes to the line's Done, and from the last box of the modal to its Done button", async () => {
 		const { user, dialog, box } = await openLines([LINE]);
 		const doneButton = within(dialog).getByRole("button", { name: "Done" });
 		await user.click(box(0, "reps"));
@@ -331,12 +331,12 @@ describe("The step buttons for numbers", () => {
 		await user.click(within(dialog).getByRole("spinbutton", { name: "Intensity" }));
 		await user.keyboard("{Enter}");
 		expect(within(dialog).getByRole("spinbutton", { name: "Recovery" })).toHaveFocus();
-		await user.keyboard("{Enter}");
+		await user.keyboard("{Enter>3/}"); // held down
 		expect(doneButton).toHaveFocus();
 		expect(dialog).toBeVisible();
 	});
 
-	it("A-33: Enter in the notes starts a new line", async () => {
+	it("A-34: Enter in the notes starts a new line", async () => {
 		const { user, dialog } = await openLines([LINE]);
 		const notes = within(dialog).getByRole("textbox", { name: "Notes" });
 		await user.type(notes, "Slow{Enter}steady");

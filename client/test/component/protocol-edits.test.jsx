@@ -415,7 +415,7 @@ describe("The target editor's Save (P-30)", () => {
 		await release();
 		await menuClosed();
 		expect(await names()).toEqual(["arms", "back", "legs"]);
-		expect(screen.queryByText("X")).toBeNull(); // no alert: a second save would have complained
+		expect(screen.queryByRole("button", { name: "Dismiss message" })).toBeNull(); // no alert: a second save would have complained
 	});
 });
 

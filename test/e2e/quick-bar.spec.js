@@ -609,7 +609,7 @@ for (const width of [360, 1000])
 	});
 
 for (const width of [360, 1000])
-	test(`Q-9, Q-13, A-32: a new line's inputs are centred between × and the tick, and no control's text can be selected, ${width} px wide`, async ({
+	test(`Q-9, M-25, A-33: a new line's inputs are centred between × and the tick, and no control's text can be selected, ${width} px wide`, async ({
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
@@ -618,5 +618,12 @@ for (const width of [360, 1000])
 		await tracker.selectToday("chest");
 		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 		await tracker.expectLineRow();
-		expect(await tracker.selectAllText()).not.toMatch(/Sets|Reps|Done/i);
+		await tracker.expectLabelCut("reps", false);
+		const text = await tracker.selectAllText();
+		expect(text).not.toMatch(/Sets|Reps|Done/i);
+		expect(text).toContain(await tracker.month.textContent());
+		// One long label takes the room that the short ones leave
+		await tracker.relabel("reps", "Repetitions done");
+		await tracker.expectLineRow();
+		await tracker.expectLabelCut("Repetitions done", width < 700);
 	});

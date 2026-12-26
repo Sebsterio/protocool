@@ -2,6 +2,9 @@ import { expect } from "@playwright/test";
 
 import { TrackerDays } from "./tracker-days.js";
 
+// target-icons.ts
+const BLANK_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')}`;
+
 // The tracker grid: a sticky column of targets on the left and one column per day.
 export class TrackerPage {
 	constructor(page) {
@@ -18,13 +21,22 @@ export class TrackerPage {
 		await expect(this.target("arms")).toBeVisible();
 	}
 
-	// Not only their places: the images themselves
+	// Not only their places: the images themselves, and not the blank ones that show while a set loads
 	async expectIconsLoaded() {
 		const icons = this.table.locator("img");
 		await expect(icons).not.toHaveCount(0);
 		await expect
-			.poll(() => icons.evaluateAll((all) => all.filter((icon) => !icon.naturalWidth).length))
+			.poll(() =>
+				icons.evaluateAll(
+					(all, blank) => all.filter((icon) => !icon.naturalWidth || icon.src === blank).length,
+					BLANK_ICON
+				)
+			)
 			.toBe(0);
+	}
+
+	iconUrl(name) {
+		return this.target(name).locator("img").getAttribute("src");
 	}
 
 	target(name) {
@@ -536,6 +548,21 @@ export class TrackerPage {
 		const [first, last] = [inputs[0], inputs.at(-1)];
 		expect((first.left + last.right) / 2).toBeCloseTo(bar.x + bar.width / 2, 0);
 		expect(last.right - first.left).toBeLessThan(440);
+	}
+
+	/** Draws another text as a label in the bar, for its layout. */
+	async relabel(label, text) {
+		await this.quickBar
+			.locator("label", { hasText: label })
+			.evaluate((element, text) => (element.textContent = text), text);
+	}
+
+	/** Whether a label in the bar is cut with "…" (M-25). */
+	async expectLabelCut(label, isCut) {
+		const cut = await this.quickBar
+			.locator("label", { hasText: label })
+			.evaluate((element) => element.scrollWidth > element.clientWidth);
+		expect(cut).toBe(isCut);
 	}
 
 	/** What Select all would copy from the page. */
