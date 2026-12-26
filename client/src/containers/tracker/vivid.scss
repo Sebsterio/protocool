@@ -445,6 +445,9 @@
 		// The fill around the speech bubble would stay, unlike the pill's own
 		.pill--planned .pill__note {
 			background: canvas;
+		}
+
+		.pill--planned:not(.pill--selected) .pill__note {
 			box-shadow: none;
 		}
 

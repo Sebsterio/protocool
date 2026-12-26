@@ -372,7 +372,7 @@ for (const trackerSkin of ["vivid", "classic"]) {
 	});
 }
 
-test("T-13, T-16: in the Vivid skin the signs are in the same place in every cell, and larger in the selected one", async ({
+test("T-13, T-16: in the Vivid skin the signs are in the same place in every cell, and the speech bubble is larger in the selected one", async ({
 	page,
 }) => {
 	const account = new AccountPage(page);
