@@ -300,7 +300,8 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				throw new Error(`No more emails today: ${kind}`);
 			}
 			await sendEmail?.(email).catch(async (err: unknown) => {
-				if (err instanceof EmailRefused) await Promise.all([uncountEmail(kind), takeBack?.()]);
+				if (err instanceof EmailRefused)
+					await Promise.all([uncountEmail(kind), takeBack?.()]).catch(logForgetting);
 				throw err;
 			});
 		} catch (err) {

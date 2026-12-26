@@ -17,6 +17,16 @@ export const authClient = createAuthClient({
 export interface SessionUser {
 	id: string;
 	name: string;
+	/** The account's email address, only while nobody has confirmed it (A-37). */
+	unconfirmedEmail?: string;
+}
+
+/** The user as the server sends them. */
+interface AuthUser {
+	id: string;
+	name: string;
+	email?: string;
+	emailVerified?: boolean;
 }
 
 interface AuthFailure {
@@ -52,14 +62,21 @@ const toApiError = (failure: AuthFailure): ApiError =>
 	});
 
 // A network failure throws out of fetch itself; Better Auth's fetch returns an error for HTTP failures.
-const unwrap = <T>(result: { data: T; error: null } | { data: null; error: AuthFailure }): T => {
+export const unwrap = <T>(
+	result: { data: T; error: null } | { data: null; error: AuthFailure }
+): T => {
 	if (result.error) throw toApiError(result.error);
 	return result.data;
 };
 
-const toUser = (data: { user?: { id: string; name: string } } | null): SessionUser => {
+const userOf = ({ id, name, email, emailVerified }: AuthUser): SessionUser => ({
+	id,
+	name,
+	unconfirmedEmail: emailVerified === false ? email : undefined,
+});
+const toUser = (data: { user?: AuthUser } | null): SessionUser => {
 	if (!data?.user) throw new ApiError(500);
-	return { id: data.user.id, name: data.user.name };
+	return userOf(data.user);
 };
 
 /** As long as a sync request. The lookups that wait for a hanging one would hang with it (#297). */
@@ -130,7 +147,7 @@ export async function signIn({
 }
 
 /** The account a request is meant for, and how long it may take: the server refuses it (409) when the session is another one's by now (#222). */
-const meantFor = (userId: string, signal = AbortSignal.timeout(SESSION_TIMEOUT_MS)) => ({
+export const meantFor = (userId: string, signal = AbortSignal.timeout(SESSION_TIMEOUT_MS)) => ({
 	headers: { [ACCOUNT_HEADER]: userId },
 	signal,
 });
@@ -151,7 +168,7 @@ export async function getSession(): Promise<SessionUser | null> {
 	try {
 		const data = unwrap(await authClient.getSession({ fetchOptions: { signal: lookup.signal } }));
 		lookedUpAt = Date.now();
-		return data?.user ? { id: data.user.id, name: data.user.name } : null;
+		return data?.user ? userOf(data.user) : null;
 	} catch (error) {
 		if (lookup.signal.reason === OVERTAKEN) return getSession();
 		throw error;

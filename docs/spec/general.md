@@ -257,3 +257,12 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-36** Settings has a switch for the "Saved" toast ([M-28](tracker.md)), which is on by default. The toast's own
   **Don't show again** turns it off. (user, 2026-12-26) It has no effect on any other message. It is a device setting
   (A-13). *(derived)*
+- **A-37** A new account gets an email with a link that confirms its address. The account works without it. Only a
+  confirmed address may receive a password reset link (user, 2026-12-26). *(everything below is derived)* While the
+  address isn't confirmed, the Account page says so and can send the email again. The link works for 24 hours, on any
+  device, and only while logged in to that account: whoever gets the email for a mistyped address can't confirm it, and so
+  can't take over the account.
+- **A-38** The log in form offers **Forgot your password?**, which sends a link to set a new password. The answer, and
+  the time it takes, are the same for every address, so it doesn't tell which ones have an account. The link works once,
+  for 1 hour, also on a device that never used the app. The new password logs the user out on all devices, which keep
+  their copy of the data, as after an expired session. *(derived)*

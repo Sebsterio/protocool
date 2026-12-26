@@ -1,3 +1,5 @@
+import { sendConfirmation } from "@/api/auth-email";
+import { isApiError } from "@/api/call";
 import { useAlert, useCommit, useReport } from "@/contexts/alert";
 import { NONE_UNSENT, useAuth } from "@/contexts/auth";
 import { readDevice } from "@/data/device";
@@ -12,7 +14,16 @@ import AccountPage from "./account.page";
 import { useArrival, useGoToTracker } from "./go-to-tracker";
 
 const AccountPageContainer = () => {
-	const { user, signOut, signOutElsewhere, continueAsGuest, leaveGuest, clearDevice } = useAuth();
+	const {
+		user,
+		signOut,
+		signOutElsewhere,
+		continueAsGuest,
+		leaveGuest,
+		clearDevice,
+		forAccount,
+		refresh,
+	} = useAuth();
 	const mode = useMode();
 	const owner = useOwner();
 	const { showAlert, clearAlert } = useAlert();
@@ -68,6 +79,21 @@ const AccountPageContainer = () => {
 			await signOutElsewhere();
 			showAlert("You're logged out on all other devices. They keep their copy of your data.");
 		});
+	const confirmEmail = () => {
+		const email = user?.unconfirmedEmail;
+		if (!email) return;
+		void commit(async () => {
+			clearAlert();
+			try {
+				await forAccount((id) => sendConfirmation(email, id));
+			} catch (error) {
+				// The address was confirmed in another browser, or the session has ended: the page then shows that
+				if (isApiError(error) && [400, 401].includes(error.status)) await refresh();
+				throw error;
+			}
+			showAlert(`An email with a link is on its way to ${email}. The link works for 24 hours.`);
+		});
+	};
 
 	return (
 		<>
@@ -80,6 +106,7 @@ const AccountPageContainer = () => {
 				isPending={isPending}
 				logout={logout}
 				logoutElsewhere={logoutElsewhere}
+				sendConfirmation={confirmEmail}
 				skipAuth={skipAuth}
 				leaveGuest={ask("leave")}
 				clearDevice={ask("clear")}

@@ -97,6 +97,21 @@ test("Account page, login form", async ({ page }) => {
 	expect(await violatedRules(page, "account-login")).toEqual([]);
 });
 
+test("A-37, A-38: the form for a forgotten password, and the pages of the links in emails", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	await account.goto();
+	await account.openForgotForm();
+	expect(await violatedRules(page, "account-forgot")).toEqual([]);
+	await page.goto("/reset-password#token=t");
+	await expect(account.newPassword()).toBeVisible();
+	expect(await violatedRules(page, "reset-password")).toEqual([]);
+	await page.goto("/confirm-email#token=t");
+	await expect(account.loginSubmit).toBeVisible();
+	expect(await violatedRules(page, "confirm-email")).toEqual([]);
+});
+
 test("Account page, signed-in view", async ({ page }) => {
 	const account = new AccountPage(page);
 	const user = await account.signUp("A11y account");

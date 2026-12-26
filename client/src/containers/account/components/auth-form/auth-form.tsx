@@ -3,7 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 
 import { Button, Fieldset, Heading, Input, Stack, Text } from "@/components";
 
-export type AuthFormMode = "login" | "register" | "password" | "remove";
+export type AuthFormMode = "login" | "register" | "password" | "remove" | "forgot";
 
 export interface AuthFormData {
 	name: string;
@@ -17,12 +17,15 @@ type Submit = (data: AuthFormData) => void;
 export interface AuthFormProps {
 	mode: AuthFormMode;
 	goBack: () => void;
+	/** Opens the form for a forgotten password, from the log in form. */
+	forget?: () => void;
 	/** An action is under way: it can't be sent again. */
 	isPending: boolean;
 	login: Submit;
 	register: Submit;
 	password: Submit;
 	remove: Submit;
+	forgot: Submit;
 }
 
 const AuthForm = ({
@@ -33,6 +36,8 @@ const AuthForm = ({
 	register,
 	password: changePassword,
 	remove,
+	forget,
+	forgot,
 }: AuthFormProps) => {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
@@ -40,7 +45,7 @@ const AuthForm = ({
 	const [newPassword, setNewPassword] = useState("");
 
 	const data = { name, email, password, newPassword };
-	const submit = { login, register, password: changePassword, remove: undefined }[mode];
+	const submit = { login, register, password: changePassword, remove: undefined, forgot }[mode];
 	const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		submit?.(data);
@@ -82,7 +87,7 @@ const AuthForm = ({
 	);
 
 	const submitButton = (label: string) => (
-		<Button primary={mode === "login" || mode === "register"} text={label} />
+		<Button primary={mode === "login" || mode === "register" || mode === "forgot"} text={label} />
 	);
 
 	const formFields: Record<AuthFormMode, ReactNode> = {
@@ -116,6 +121,16 @@ const AuthForm = ({
 				{submitButton("Change password")}
 			</>
 		),
+		forgot: (
+			<>
+				<Text>
+					We send you a link to set a new password, if your account's email address is confirmed.
+				</Text>
+				{emailInput}
+				{submitButton("Send link")}
+				{isPending && <Text>This takes a few seconds.</Text>}
+			</>
+		),
 		remove: (
 			<>
 				<Heading small text="Caution!" />
@@ -142,6 +157,9 @@ const AuthForm = ({
 					<Fieldset disabled={isPending}>{formFields[mode]}</Fieldset>
 				</Stack>
 			</form>
+			{mode === "login" && forget && (
+				<Button text="Forgot your password?" disabled={isPending} handler={forget} />
+			)}
 			<Button text="Back" handler={goBack} />
 		</Stack>
 	);

@@ -174,6 +174,43 @@ export class AccountPage {
 		return this.page.evaluate(() => globalThis.document.cookie);
 	}
 
+	/** What the page says while the address isn't confirmed (A-37). */
+	unconfirmed() {
+		return this.page.getByText(/isn't confirmed/);
+	}
+
+	async confirmEmail(link) {
+		await this.page.goto(link);
+		await this.page.getByRole("button", { name: "Confirm email address", exact: true }).click();
+		await expect(this.page.getByText("Your email address is confirmed.")).toBeVisible();
+	}
+
+	async openForgotForm() {
+		await this.logIn.click();
+		await this.page.getByRole("button", { name: "Forgot your password?", exact: true }).click();
+	}
+
+	async askForNewPassword(email) {
+		await this.openForgotForm();
+		await this.field("Email").fill(email);
+		await this.page.getByRole("button", { name: "Send link", exact: true }).click();
+		// The server takes its time, so that it doesn't tell which addresses have an account
+		await expect(this.page.getByText(/If this address belongs to an account/)).toBeVisible({
+			timeout: 10_000,
+		});
+	}
+
+	/** The page of a link to set a new password. */
+	newPassword() {
+		return this.field("New password");
+	}
+
+	async setPassword(password) {
+		await this.newPassword().fill(password);
+		await this.page.getByRole("button", { name: "Set password", exact: true }).click();
+		await expect(this.page.getByText(/Your new password is set/)).toBeVisible();
+	}
+
 	// The delete form: open it from the account page, then confirm with a password
 	async openDeleteForm() {
 		await this.page.getByRole("button", { name: "Delete account", exact: true }).click();
