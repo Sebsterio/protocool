@@ -62,8 +62,9 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
   of the secret and run `scripts/setup-gcp.sh` again, which asks for the new address. For `mongo-uri`, also release the
   current commit again. Until then the app has no database.
 - **`resend-api-key`** (sends the emails): make a new key in Resend, with **Sending access** for the domain. Add it as a new
-  version, release the current commit again, and only then delete the old key in Resend. Never destroy the secret's only
-  version: the app doesn't start without one.
+  version and release the current commit again. Send yourself an email from the app, and once it has arrived, delete the old
+  key in Resend. Never disable or destroy the newest version, because the app starts with that one and is down without it.
+  After a wrong key, add the right one as another version. A server that starts takes the newest one, also before a release.
   `read -rsp "Key: " key; printf %s "$key" | gcloud secrets versions add resend-api-key --project=protocool-production --data-file=-; unset key`
 
 ## A user asks for something

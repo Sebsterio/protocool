@@ -114,8 +114,8 @@ images are deleted.
 The app's public address is `URL` in that workflow: `https://protocool.online`. The domain is registered at Namecheap, its
 DNS is at Cloudflare, and a Cloud Run domain mapping leads it to the service. Its records there must stay "DNS only":
 Cloudflare's proxy would be one more than the server counts on (`TRUST_PROXY_HOPS`), and all visitors would share the rate
-limits. The service's own `run.app` address still
-shows the app, but refuses to log in or sync, because the server accepts changes only from the public address.
+limits. The service's own `run.app` address still shows the app, but refuses to log in or sync, because the server accepts
+changes only from the public address.
 
 Don't go back to a commit from before the service worker (M6, December 2026):
 browsers that have it would keep showing the newer app, and an older server may refuse some of its changes.

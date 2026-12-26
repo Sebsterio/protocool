@@ -8,10 +8,11 @@
 #   bash scripts/setup-gcp.sh <billing account id> <production project id> <previews project id>
 #
 # A project id is unique in all of Google Cloud: 6 to 30 lower-case letters, digits and hyphens. The script asks for the
-# database addresses and shows only their host. It can be run again, with the ids in the same order: it skips what
+# database addresses, of which it shows only the host, and for Resend's key. It can be run again, with the ids in the same order: it skips what
 # exists, and asks again for a secret that has no value yet. It never changes a secret that has one. To replace a wrong
 # one, find its number with `gcloud secrets versions list <secret> --project=<project>`, remove it with
-# `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again.
+# `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again. Not for
+# resend-api-key while the app uses it: docs/RUNBOOK.md says how.
 #
 # It also creates the alerts, which go to the email address of the account that runs it. Use the same account each time.
 # And it builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that. An
