@@ -54,7 +54,7 @@ spec; before it, the code said program, field, param and log entry).
 An entry records two things: its **details** and its **level**. Each has its own section below. They were independent
 until 2026-12-26; now one rule connects them, in one direction (user, 2026-12-26):
 - **The last tick makes the level done** ([M-32](tracker.md)): the planned level, or level 0 (not rated) if there is
-  none. While a plan is open, the level stays as it was.
+  none. While a plan is open, the level is as the user set it.
 - A level never changes a line, whether it is planned or done.
 - A cell can hold open plans and no level, a level and no lines, or both. Tracking only levels, for their recovery, is a use
   of its own.

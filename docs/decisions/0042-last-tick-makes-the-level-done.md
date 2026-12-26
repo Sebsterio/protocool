@@ -16,8 +16,8 @@ logs levels without lines, to track recovery, so that has to stay one tap.
 - **It is worked out, not stored.** One function in the data layer returns the entry's level from `level` and `details`,
   and everything that shows, counts or copies a level uses it. `level` keeps what the user set. So unticking a line by
   mistake costs nothing, and two devices can't leave an entry that breaks the rule.
-- **One write stores it:** a plan added to a cell that is done through its lines stores the level as done, in the same
-  write as the line. Otherwise the new plan would make the cell planned again, which the user doesn't want.
+- **No exceptions.** A plan added to a cell that is done only through its lines makes it planned again, until that plan is
+  ticked or removed.
 - **The link goes one way.** A level never changes a line.
 - **A press sets a done level, a long press a planned one,** on today and past days. On future days both plan it. The
   switch goes.
@@ -26,7 +26,9 @@ logs levels without lines, to track recovery, so that has to stay one tap.
 ## Not chosen
 - **The first log makes it done** (Claude's recommendation). A skipped set couldn't leave a real workout planned, and the
   lines alone would decide (12 states, not 14). The user chose the last tick.
-- **Writing the done state into the level at every last tick.** Unticking couldn't bring the plan back.
+- **Writing the done state into the level at the last tick.** Unticking couldn't bring the plan back.
+- **Keeping such a cell done when a plan is added,** by storing its level as done in that write. The user first wanted
+  this, and dropped it: it was the only side effect of a change to the lines.
 - **A second tap on the level to plan it,** or a Done box on the level: the user chose the long press.
 - **Storing the planned and the done intensity:** more data and more states, and nothing needs it.
 

@@ -284,13 +284,13 @@ Level:
   | Today | done | planned |
   | Future | planned | planned |
 
-  A level can't be done in the future. It can be planned for the past, for example to prepare an entry there before moving
-  or duplicating it to a future day (user, 2026-12-26). *(everything below is derived)* Both presses work on the
+  A level can't be done in the future. It can be planned for the past, for example to prepare an entry there before
+  moving or duplicating it to a future day (user, 2026-12-26). *(everything below is derived)* Both presses work on the
   selected level too, so they switch it between done and planned. The lines don't change. While all of the entry's lines
   are logs, the level shows as done, also after a long press (M-32). A level planned earlier stays planned after its day
   passes, like plans in the details; a press then logs it as done. Other edits leave the state that was set as it is,
-  for a custom level too, except a plan added to a done cell (M-32). A long press is as long as in the grid (T-14), and
-  moving the finger to scroll the row cancels it. Shift+Enter does the same on the keyboard, as in T-19.
+  for a custom level too. A long press is as long as in the grid (T-14), and moving the finger to scroll the row cancels
+  it. Shift+Enter does the same on the keyboard, as in T-19.
 - **M-13** *(the Planning / Logging switch is retired: a long press replaces it, M-12)* A short note under the level row
   says that a long press plans the level. Only the modal has it, not the quick bar, and there is none on a future day.
   (user, 2026-12-26) *(everything below is derived)* It shows on past days too, because the long press works there, and
@@ -299,7 +299,7 @@ Level:
   no level, and a tap then only closes the modal. (user, 2026-12-25; it replaces Clear level, the "×") If the entry then
   holds nothing (no lines, no notes), it is deleted. *(derived)* While all of the entry's lines are logs, None means
   "not rated": the cell gets level 0 (M-32) (user, 2026-12-26). None is selected for level 0 too, filled as a done
-  level, and a tap also removes a level 0 that was stored (M-32). *(derived)*
+  level, and a tap also removes the level 0 that Done gave a cell without lines (Q-7). *(derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of None and the level
   buttons, in the same row. In the quick bar, Q-8 says how they are saved. Tapping Custom again saves them and brings
   the level buttons back, and the modal stays open (user, 2026-12-25). Closing the modal while the inputs show saves
@@ -362,16 +362,15 @@ Buttons:
 - **M-32** **The last tick makes the level done.** An entry whose lines are all logs always has a done level: the
   planned one, now done, or, without a level, *level 0*: intensity 0 and no recovery, which means that the effort wasn't
   rated. It doesn't matter how that came about: the last plan was ticked, a log was added to an entry without plans, or
-  Done (Q-7). While a plan is open, the level stays as it was, so a partly logged workout looks planned. Adding a plan
-  to a done cell leaves it done. A plan never needs a level, a level never needs lines, and setting or completing a
-  level never changes the lines. (user, 2026-12-26) *(everything below is derived)* When a planned set was skipped, a
-  press on the level (M-12) makes it done and leaves the plan open; removing the last open plan makes it done too. The
-  app stores the level as it was set, and works out from the lines that it is done. So when a line is unticked, the
-  level is again what it was set to: planned, done or none. Only a plan added to a cell that is done through its lines
-  also stores the level as done, level 0 included, in the same write, because the lines don't say it any more.
-  Everything that shows or counts a level's state uses the worked-out one: the pill (T-6), the tail (T-7, T-9), the
-  cell's name (T-10), the level row (M-11), copies (D-4) and the streak (S-3). Entries from before this rule follow it
-  too.
+  Done (Q-7). While a plan is open, the level stays as it was, so a partly logged workout looks planned. So does a cell
+  that was done only through its lines when a plan is added: it is done again when that plan is ticked or removed. A
+  level that the user set as done stays done. A plan never needs a level, a level never needs lines, and setting or
+  completing a level never changes the lines. (user, 2026-12-26) *(everything below is derived)* When a planned set was
+  skipped, a press on the level (M-12) makes it done and leaves the plan open; removing the last open plan makes it done
+  too. The app stores the level as it was set, and works out from the lines that it is done. So when a line is unticked,
+  the level is again what it was set to: planned, done or none. No change to the lines ever writes the level. Everything
+  that shows or counts a level's state uses the worked-out one: the pill (T-6), the tail (T-7, T-9), the cell's name
+  (T-10), the level row (M-11), copies (D-4) and the streak (S-3). Entries from before this rule follow it too.
 - **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
   target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
   intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal, and what was typed in
