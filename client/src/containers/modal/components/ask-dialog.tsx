@@ -29,7 +29,7 @@ interface AskDialogProps {
 /**
  * A confirmation over the page (`role=alertdialog`): a question, Cancel first and focused, then the choices. Escape and a
  * click outside cancel. Used by Duplicate and Move (D-3), an entry that changed elsewhere (M-24), unsaved edits of a
- * target (A-23), the protocol and target deletes (P-6, P-21), and Publish (P-31, P-32).
+ * target (A-23), the protocol and target deletes (P-6, P-21), Publish (P-31, P-32), and the reset of the settings (A-35).
  */
 export const AskDialog = ({
 	title,

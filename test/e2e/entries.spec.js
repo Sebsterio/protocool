@@ -783,7 +783,7 @@ for (const [width, height] of [
 			// By the keyboard, because a click would first scroll the button into view
 			await (count % 2 ? modal.addLogButton : modal.addPlanButton).press("Enter");
 			await expect(modal.lines()).toHaveCount(count);
-			await modal.expectAddButtonsUncovered();
+			await modal.expectAddButtonsInView();
 		}
 		// Also when the row of step buttons goes with the same press (M-31)
 		await modal.metric(7, "sets").click();
@@ -791,7 +791,7 @@ for (const [width, height] of [
 		await modal.addLogButton.click();
 		await expect(modal.lines()).toHaveCount(9);
 		await expect(modal.stepButton("+1 sets")).toHaveCount(0);
-		await modal.expectAddButtonsUncovered();
+		await modal.expectAddButtonsInView();
 	});
 
 test("P-27, M-31, M-25: three large numbers, their Done box and their step buttons fit a narrow phone", async ({
