@@ -39,9 +39,6 @@ async function stampFor(database: AppDatabase, isDefault: boolean, exists: boole
 	return formatHlc({ wall: 0, counter: 0, node: await nodeIn(database) });
 }
 
-/** The schema refuses this data, so trying again can't help. */
-export class InvalidData extends Error {}
-
 /**
  * Checks data against the shared schema before it is written: the server refuses anything else, and a record it
  * refuses can't sync. A failure is a normal error for the caller to show. Returns the parsed data.
@@ -60,7 +57,7 @@ function valid<T>(
 	const result = schema.safeParse(data);
 	if (result.success) return result.data;
 	const issue = result.error.issues[0];
-	throw new InvalidData(
+	throw new Error(
 		`That can't be saved: ${issue ? `${issue.path.join(".")} ${issue.message}`.trim() : "invalid data"}`
 	);
 }

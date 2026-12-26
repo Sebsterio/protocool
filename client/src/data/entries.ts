@@ -5,7 +5,6 @@ import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { ENTRY_PARTS, isEmptyEntry, isSamePart, partsOf } from "./entry-utils.ts";
 import type { EntryCopy, EntryPart, EntryParts, SkippedValues } from "./entry-utils.ts";
-import { getMeta } from "./meta.ts";
 import type { Target } from "./protocol-targets.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { putEntry, write } from "./write.ts";
@@ -152,7 +151,7 @@ export const updateEntry = (
 		return replaceEntry(database, date, targetId, entry, replaced);
 	});
 
-interface CellId {
+export interface CellId {
 	date: string;
 	targetId: string;
 }
@@ -186,50 +185,11 @@ export const updateEntryParts = (
 		generation
 	);
 
-/** Edits that a page couldn't store before it went away (`unsaved-edits.ts`). */
-export interface UnsavedEdits extends CellId {
-	/** The data that the edits were made on (`shownGeneration`). */
-	generation: string;
-	/** When the page went away, in Unix ms. */
-	at: number;
-	/** Only the edited parts. */
-	edits: Partial<EntryParts>;
-	/** The versions that the edits may replace: what the modal knew, and what it was writing just then, if anything. */
-	expected: EntryParts[];
-}
-
-/**
- * Stores such edits at a later start (#437). They count as made when the page went away, so an edit that another device
- * has made since wins over them (M-26). The level is no exception here: it was chosen before whatever has replaced it.
- * Does nothing when the device holds other data by now, or the target is gone with its data (P-21).
- */
-export const recoverEntryParts = (
-	{ generation, at, edits, expected, ...cell }: UnsavedEdits,
-	database: AppDatabase = db
-): Promise<void> =>
-	write(
-		database,
-		async () => {
-			if ((await getMeta("node", database)) !== generation) return;
-			if (!(await isTargetKept(database, cell.targetId))) return;
-			await replaceParts(database, cell, edits, expected, { at });
-		},
-		null
-	);
-
-/** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */
-async function isTargetKept(database: AppDatabase, targetId: string): Promise<boolean> {
-	const protocols = await listSavedProtocols(database);
-	if (protocols.some(({ targets }) => targets.some(({ id }) => id === targetId))) return true;
-	const archived = await database.archivedTargets.get(targetId);
-	return !!archived && !archived.deleted;
-}
-
 /**
  * Only inside `write`. `expected`: the versions of a part that an edit may replace. `always`: the parts that are written
  * whatever the cell holds. `at`: when the edits were made, if that was before now.
  */
-async function replaceParts(
+export async function replaceParts(
 	database: AppDatabase,
 	{ date, targetId }: CellId,
 	edits: Partial<EntryParts>,

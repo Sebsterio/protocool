@@ -1,0 +1,65 @@
+// Stores the edits that an earlier page left behind (`unsaved-edits.ts`, #437). Loaded only when there are any
+// (`containers/pages.ts`).
+import Dexie from "dexie";
+
+import { db } from "./db.ts";
+import type { AppDatabase } from "./db.ts";
+import { replaceParts } from "./entries.ts";
+import { getMeta } from "./meta.ts";
+import { listSavedProtocols } from "./protocols.ts";
+import { forgetUnsaved, unsavedKeys } from "./unsaved-edits.ts";
+import type { UnsavedEdits } from "./unsaved-edits.ts";
+import { write } from "./write.ts";
+
+/**
+ * Stores such edits at a later start (#437). They count as made when the page went away, so an edit that another device
+ * has made since wins over them (M-26). The level is no exception here: it was chosen before whatever has replaced it.
+ * Does nothing when the device holds other data by now, or the target is gone with its data (P-21).
+ */
+const recoverEntryParts = (
+	{ generation, at, edits, expected, ...cell }: UnsavedEdits,
+	database: AppDatabase
+): Promise<void> =>
+	write(
+		database,
+		async () => {
+			if ((await getMeta("node", database)) !== generation) return;
+			if (!(await isTargetKept(database, cell.targetId))) return;
+			await replaceParts(database, cell, edits, expected, { at });
+		},
+		null
+	);
+
+/** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */
+async function isTargetKept(database: AppDatabase, targetId: string): Promise<boolean> {
+	const protocols = await listSavedProtocols(database);
+	if (protocols.some(({ targets }) => targets.some(({ id }) => id === targetId))) return true;
+	const archived = await database.archivedTargets.get(targetId);
+	return !!archived && !archived.deleted;
+}
+
+const parse = (key: string): UnsavedEdits | null => {
+	try {
+		return JSON.parse(localStorage.getItem(key) ?? "null");
+	} catch {
+		return null;
+	}
+};
+
+/**
+ * Stores what the last pages couldn't, in the order in which they went away. Edits of data or of a target that is gone, and
+ * of a part that has changed since, are dropped: nobody is there to ask (A-22). So is an item that can't be read or stored,
+ * such as one from another version of the app. Only when the database fails do they stay, for the next start.
+ */
+export async function recoverUnsaved(database: AppDatabase = db): Promise<void> {
+	const items = unsavedKeys().map((key) => ({ key, unsaved: parse(key) }));
+	items.sort((a, b) => (a.unsaved?.at ?? 0) - (b.unsaved?.at ?? 0));
+	for (const { key, unsaved } of items) {
+		try {
+			if (unsaved) await recoverEntryParts(unsaved, database);
+		} catch (error) {
+			if (error instanceof Dexie.DexieError) continue;
+		}
+		forgetUnsaved(key);
+	}
+}

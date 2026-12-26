@@ -5,11 +5,14 @@ import { readDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
 import { partsOf } from "@/data/entry-utils.ts";
 import type { EntryParts } from "@/data/entry-utils.ts";
-import { keepUnsaved, newUnsavedKey, recoverUnsaved, startRecovery } from "@/data/unsaved-edits.ts";
+import { recoverUnsaved } from "@/data/recover-edits.ts";
+import { keepUnsaved, newUnsavedKey, watchUnsaved } from "@/data/unsaved-edits.ts";
+import { putArchivedTarget, write } from "@/data/write.ts";
 import { parseHlc } from "@app/shared";
+import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { ID_A, TARGET_X, entryData, protocolData } from "../support/builders.ts";
+import { ID_A, TARGET_X, entryData, line, protocolData } from "../support/builders.ts";
 import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
@@ -97,18 +100,18 @@ describe("recoverUnsaved", () => {
 		expect(await cell()).toMatchObject({ notes: "typed" });
 	});
 
-	it("#437: the tab that closed last wins in the same part", async () => {
+	it("#437, A-22: of two tabs that edited the same part, the one that closed first keeps its edit", async () => {
 		const start = Date.now();
 		vi.useFakeTimers({ toFake: ["Date"], now: start });
-		const versions = [partsOf(BEFORE), partsOf({ ...BEFORE, notes: "0" })];
 		await saveEntry(DAY, TARGET_X, BEFORE);
-		for (let i = 0; i < 6; i++) {
-			vi.setSystemTime(start + i);
-			versions.push(partsOf({ ...BEFORE, notes: String(i) }));
-			await leave({ notes: String(i) }, ...versions);
+		// The browser lists the items in no useful order
+		for (const after of [3, 1, 5, 2, 4]) {
+			vi.setSystemTime(start + after);
+			await leave({ notes: `closed after ${after}` });
 		}
 		await recoverUnsaved();
-		expect(await cell()).toMatchObject({ notes: "5" });
+		expect(await cell()).toMatchObject({ notes: "closed after 1" });
+		expect(kept()).toEqual([]);
 	});
 
 	it("#437, P-21: makes no entry for a target that is gone", async () => {
@@ -117,6 +120,23 @@ describe("recoverUnsaved", () => {
 		await recoverUnsaved();
 		expect(await cell()).toBeUndefined();
 		expect(kept()).toEqual([]);
+	});
+
+	it("#437, ADR 0039: stores edits of an archived target, but not of one deleted with its data", async () => {
+		const [archived] = protocolData().targets;
+		const archive = (data: Parameters<typeof putArchivedTarget>[2]) =>
+			write(db, () => putArchivedTarget(db, TARGET_X, data));
+		await saveProtocol(ID_A, protocolData("No targets", []));
+		await archive({ target: archived!, protocolId: ID_A, protocolName: "Mine" });
+		await leave({ notes: "typed" }, partsOf(undefined));
+		await recoverUnsaved();
+		expect(await cell()).toMatchObject({ notes: "typed" });
+
+		await archive(null);
+		await saveEntry(DAY, TARGET_X, null);
+		await leave({ notes: "typed" }, partsOf(undefined));
+		await recoverUnsaved();
+		expect(await cell()).toBeUndefined();
 	});
 
 	it("#437: drops what the schema refuses, and goes on", async () => {
@@ -128,7 +148,7 @@ describe("recoverUnsaved", () => {
 	});
 
 	it("#437: a tab that is open stores what another one leaves behind", async () => {
-		onTestFinished(startRecovery());
+		onTestFinished(watchUnsaved(() => void recoverUnsaved()));
 		await leave({ notes: "typed" }, partsOf(undefined));
 		const [key] = kept();
 		// A browser tells the other tabs; jsdom has none
@@ -167,17 +187,36 @@ describe("recoverUnsaved", () => {
 
 	it("#437: keeps them for the next start when the database fails", async () => {
 		await leave({ notes: "typed" }, partsOf(undefined));
-		const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(new Error("disk full"));
-		await expect(recoverUnsaved()).rejects.toThrow("disk full");
+		const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(new Dexie.QuotaExceededError());
+		await recoverUnsaved();
 		fail.mockRestore();
 		expect(kept()).toHaveLength(1);
 		await recoverUnsaved();
 		expect(await cell()).toMatchObject({ notes: "typed" });
 	});
 
-	it.each(["{", "null", "[]", '{"date":"2026-12-04"}'])("#437: drops %s", async (text) => {
-		localStorage.setItem(newUnsavedKey(), text);
+	it.each([
+		"{",
+		"null",
+		"[]",
+		'{"date":"2026-12-04"}',
+		// Another shape, as from another version of the app
+		(item: object) => ({ ...item, edits: { details: [{}] } }),
+		(item: object) => ({ ...item, expected: "none" }),
+		(item: object) => ({ ...item, at: 1e18 }),
+	])("#437: drops %s, and goes on with the next one", async (damage) => {
+		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X, { ...BEFORE, details: [line()] }));
+		await leave({ notes: "damaged" });
+		const [key] = kept();
+		localStorage.setItem(
+			key!,
+			typeof damage === "string"
+				? damage
+				: JSON.stringify(damage(JSON.parse(localStorage.getItem(key!)!)))
+		);
+		await leave({ level: { ...LEVEL, intensity: 3 } });
 		await recoverUnsaved();
+		expect(await cell()).toMatchObject({ notes: "before", level: { intensity: 3 } });
 		expect(kept()).toEqual([]);
 	});
 });

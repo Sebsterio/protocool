@@ -4,11 +4,11 @@ import { DeviceBoundary } from "@/contexts/device";
 import { ModalProvider } from "@/contexts/modal";
 import { removeLegacyStorage } from "@/data/local-data";
 import { ensureStarter } from "@/data/protocols";
-import { startRecovery } from "@/data/unsaved-edits";
+import { watchUnsaved } from "@/data/unsaved-edits";
 import { startSync, syncNow } from "@/sync/sync-service";
 import { useEffect } from "react";
 
-import { preloadPages } from "@/containers/pages";
+import { preloadPages, recoverEdits } from "@/containers/pages";
 
 import App from "./app";
 import DataUnopened from "./data-unopened";
@@ -25,7 +25,7 @@ const AppContainer = () => {
 	useEffect(() => {
 		removeLegacyStorage();
 		report(() => ensureStarter());
-		return startRecovery();
+		return watchUnsaved(recoverEdits);
 	}, [report]);
 
 	useEffect(() => {
