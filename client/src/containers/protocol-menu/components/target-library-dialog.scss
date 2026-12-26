@@ -118,8 +118,9 @@
 
 		.menu > :last-child {
 			position: sticky;
-			bottom: 0;
-			padding-bottom: $spacing-xs;
+			bottom: -$spacing-l; // over the card's padding
+			margin-bottom: -$spacing-l;
+			padding-bottom: $spacing-m;
 			background: var(--color-background);
 		}
 	}
