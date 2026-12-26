@@ -106,7 +106,9 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 ## Amendment (2026-12-26): the icon style
 - **Section 2, the stored value:** it also holds the icon style ([A-32](../spec/general.md)), which
   `public/appearance.js` skips. A device that saved settings before has none, so it gets the default, Silhouette.
-- **How the icons load:** each Silhouette set, male or female, is one lazy file of SVG text (about 167 kB gzipped for 164
-  icons), and only the chosen one loads. As separate images, the addresses of the first 242 alone put 4.4 kB in the first
-  load, which has a budget ([0031](0031-performance-no-ssr.md)), and the service worker would fetch them one after
-  another. The service worker stores both sets, so a change of body or style works offline.
+- **How the icons load:** each Silhouette or Anatomic set, male or female, is two lazy files of SVG text: the starter
+  protocol's eight icons (7 to 13 kB gzipped), and the other 156 (about 155 kB for Silhouette, 275 kB for Anatomic). Only
+  the chosen set loads. The start waits for neither file; the second loads once an icon in it is needed, or else right
+  after the start (#506). As separate images, the addresses of the first 242 alone put 4.4 kB in the first load, which
+  has a budget ([0031](0031-performance-no-ssr.md)), and the service worker would fetch them one after another. The
+  service worker stores all four sets, so a change of body or style works offline.
