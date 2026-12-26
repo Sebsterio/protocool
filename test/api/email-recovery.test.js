@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app.ts";
 import { parseEmailSettings } from "../../server/config.ts";
-import { countEmail, createResendSender } from "../../server/email.ts";
+import { EmailRefused, countEmail, createResendSender } from "../../server/email.ts";
 import { EMAILS_PER_DAY } from "../../server/limits.ts";
 
 import { cookieHeader } from "./cookies.js";
@@ -20,7 +20,7 @@ let failing = false;
 let log = "";
 const logger = pino({ level: "info" }, { write: (line) => (log += line) });
 const sendEmail = async (email) => {
-	if (failing) throw new Error("The email provider answered 500");
+	if (failing) throw new EmailRefused("The email provider answered 500");
 	emails.push(email);
 };
 const app = createApp({ sendEmail, resetAnswerMs: 0, logger });
@@ -156,6 +156,58 @@ describe("confirming an address", () => {
 		for (let i = 0; i < 5; i++) expect((await later(i * LATER, ask)).status).toBe(503);
 		failing = false;
 		expect((await later(5 * LATER, ask)).status).toBe(200);
+	});
+
+	it("#468: an email that wasn't sent takes back only itself, from the wait and from the day", async () => {
+		const user = await registerUser();
+		const ask = () => post("/send-verification-email", { email: user.email }, { user });
+		const day = async () => (await collection("emailCounts").findOne({}))?.count;
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date().setUTCHours(9, 0, 0, 0) });
+		try {
+			const minutes = async (n, isFailing = false) => {
+				vi.setSystemTime(Date.now() + n * 60_000);
+				failing = isFailing;
+				return (await ask()).status;
+			};
+			expect(await minutes(0)).toBe(200);
+			expect(await minutes(2)).toBe(200);
+			expect(await day()).toBe(2);
+			expect(await minutes(11, true)).toBe(503);
+			expect(await day()).toBe(2);
+			expect(await minutes(2)).toBe(200); // the third email, so an hour's wait
+			expect(await minutes(50)).toBe(429);
+			expect(await day()).toBe(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("#468: an email that may have been sent all the same counts", async () => {
+		const sender = createApp({
+			logger,
+			sendEmail: () => Promise.reject(new DOMException("Timed out", "TimeoutError")),
+		});
+		const user = await registerUser();
+		const ask = { email: user.email };
+		expect((await post("/send-verification-email", ask, { user, to: sender })).status).toBe(503);
+		expect(await collection("emailCounts").findOne({})).toMatchObject({ count: 1 });
+	});
+
+	it("#468: a sign-up goes through when its email can't be counted, and the log says why", async () => {
+		const attempts = Object.getPrototypeOf(collection("networkAttempts"));
+		const { updateOne } = attempts;
+		let calls = 0;
+		const update = vi.spyOn(attempts, "updateOne").mockImplementation(function (filter, ...args) {
+			// The network is counted first, then the email
+			if (this.collectionName === "networkAttempts" && ++calls === 2)
+				return Promise.reject(new Error("no primary"));
+			return updateOne.call(this, filter, ...args);
+		});
+		const res = await signUp();
+		update.mockRestore();
+		expect(res.status).toBe(200);
+		expect(emails).toEqual([]);
+		expect(log).toMatch(/no primary.*Counting a new account's email failed/);
 	});
 
 	it("#468: refuses a wrong token, one that is too old, one of a deleted account, and the token of a new password", async () => {

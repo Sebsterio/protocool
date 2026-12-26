@@ -28,11 +28,13 @@ import { isCommonPassword } from "./common-passwords.ts";
 import {
 	type Email,
 	type EmailKind,
+	EmailRefused,
 	type SendEmail,
 	confirmationEmail,
 	countEmail,
 	emailUnavailable,
 	resetEmail,
+	uncountEmail,
 } from "./email.ts";
 import {
 	ACCOUNT_WAITS,
@@ -66,7 +68,7 @@ import {
 	isAttempt,
 	isCheckable,
 	knownBrowser,
-	shortenWait,
+	uncountAttempt,
 	waitFor,
 } from "./sign-in-limit.ts";
 
@@ -287,11 +289,20 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 			.collection("session")
 			.deleteMany({ userId: new mongoose.Types.ObjectId(userId), token: { $ne: token } });
 
-	/** Sends an email that counts against the day's number. Rejects when it wasn't sent, after logging why. */
-	const deliver = async (kind: EmailKind, email: Email) => {
+	/**
+	 * Sends an email that counts against the day's number. Rejects when it wasn't sent, after logging why. An email that
+	 * certainly wasn't is taken back from the count, and calls `takeBack`.
+	 */
+	const deliver = async (kind: EmailKind, email: Email, takeBack?: () => Promise<unknown>) => {
 		try {
-			if (!(await countEmail(kind))) throw new Error(`No more emails today: ${kind}`);
-			await sendEmail?.(email);
+			if (!(await countEmail(kind))) {
+				await takeBack?.();
+				throw new Error(`No more emails today: ${kind}`);
+			}
+			await sendEmail?.(email).catch(async (err: unknown) => {
+				if (err instanceof EmailRefused) await Promise.all([uncountEmail(kind), takeBack?.()]);
+				throw err;
+			});
 		} catch (err) {
 			logger.error({ err, component: "email", kind }, "An email wasn't sent");
 			throw emailUnavailable("The email couldn't be sent. Please try again later.");
@@ -350,13 +361,11 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 					);
 					if (!isAllowed) return;
 				}
-				try {
-					await deliver("confirmation", confirmationEmail(user.email, appOrigin, token));
-				} catch (err) {
-					// Nothing was sent, so the wait doesn't grow to a day
-					await shortenWait(key, FAILED_EMAIL_WAIT_MS).catch(logForgetting);
-					throw err;
-				}
+				// The wait doesn't grow to a day for emails that weren't sent. For a new password it does grow: a shorter wait
+				// would tell that the address has an account
+				await deliver("confirmation", confirmationEmail(user.email, appOrigin, token), () =>
+					uncountAttempt(key, FAILED_EMAIL_WAIT_MS)
+				);
 			},
 		},
 		// Only a hash of a link's token is stored, so neither the database nor a backup opens an account

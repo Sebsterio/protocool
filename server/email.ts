@@ -19,7 +19,10 @@ export interface Email {
 	text: string;
 	html: string;
 }
-/** Rejects when the provider hasn't taken the email. */
+/** The email certainly wasn't sent, unlike after a timeout. So it doesn't count. */
+export class EmailRefused extends Error {}
+
+/** Rejects when the provider hasn't taken the email: with EmailRefused when it said so. */
 export type SendEmail = (email: Email) => Promise<void>;
 
 export type EmailKind = keyof typeof EMAILS_PER_DAY;
@@ -41,7 +44,7 @@ export const createResendSender =
 		});
 		// The body can quote the address, so only the status is kept
 		await answer.body?.cancel();
-		if (!answer.ok) throw new Error(`The email provider answered ${answer.status}`);
+		if (!answer.ok) throw new EmailRefused(`The email provider answered ${answer.status}`);
 	};
 
 /** What the user gets when an email can't be sent. It raises no alert by itself: the cause is logged where it is known. */
@@ -51,13 +54,22 @@ export function emailUnavailable(message: string): HttpError {
 	return error;
 }
 
+const dayOf = (date: Date, kind: EmailKind) => `${date.toISOString().slice(0, 10)}:${kind}`; // the provider's day is UTC too
+
+/** Takes back an email that wasn't sent. Otherwise addresses that the provider refuses could use up a day. */
+export const uncountEmail = (kind: EmailKind) =>
+	EmailCount.updateOne(
+		{ _id: dayOf(new Date(), kind), count: { $gt: 0 } },
+		{ $inc: { count: -1 } }
+	);
+
 /**
  * Counts an email against the day's number for its kind. False when the day has no more. The provider has a limit for all
  * of them together, so without this many new accounts would use up the emails that a forgotten password needs.
  */
 export async function countEmail(kind: EmailKind): Promise<boolean> {
 	const now = new Date();
-	const _id = `${now.toISOString().slice(0, 10)}:${kind}`; // the provider's day is UTC too
+	const _id = dayOf(now, kind);
 	const count = () =>
 		EmailCount.updateOne(
 			{ _id, count: { $lt: EMAILS_PER_DAY[kind] } },
