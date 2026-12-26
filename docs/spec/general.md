@@ -45,7 +45,7 @@ spec; before it, the code said program, field, param and log entry).
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | A look that needs its own stylesheet. A theme is a set of values within a skin. v1 has two skins, Classic and Vivid, for the tracker's grid only ([A-24](#app-wide)). | `trackerSkin` |
 | Wide screen | A window at least 700 px wide, where some pages use more columns *(derived)*. Anything narrower is laid out as on a phone. | none yet |
-| Icon style | How the target icons are drawn: Silhouette or Contour ([A-32](#app-wide)). Not their body, Male or Female ([A-26](#app-wide)). | `iconStyle` |
+| Icon style | How the target icons are drawn: Silhouette, Contour or Anatomic ([A-32](#app-wide)). Not their body, Male or Female ([A-26](#app-wide)). | `iconStyle` |
 | Device settings | Theme, mode, tracker skin, icon style, target icons, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
@@ -225,8 +225,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
   [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).
 - **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures with an
-  icon for every key, or **Contour**, the line icons from before this setting, which stays incomplete. **Minimal** (simple
-  stick figures) and **Anatomic** (more realistic) show as disabled choices until they exist. (user, 2026-12-26; *the
+  icon for every key, **Contour**, the original line icons, which stay incomplete, or **Anatomic**, shaded anatomical
+  drawings for every Silhouette key. Anatomic highlights the worked muscles and uses the same drawing for both bodies
+  when there is no person. **Minimal** (simple stick figures) stays disabled until it exists. (user, 2026-12-26; *the
   name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
   for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). The start doesn't wait
   for icons that it doesn't show, and one placeholder, the same for every icon, keeps an icon's place until it has loaded

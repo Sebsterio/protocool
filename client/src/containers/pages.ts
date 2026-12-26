@@ -37,14 +37,26 @@ export const recoverEdits = () =>
 		() => undefined
 	);
 
-/** The Silhouette icons (A-32), by body: the starter protocol's, and the rest. `icon-set.ts` loads what is needed. */
-export const loadSilhouettes = {
-	male: {
-		starter: () => import("@/assets/icons/silhouette-male-starter"),
-		rest: () => import("@/assets/icons/silhouette-male"),
+/** The icons of the lazy styles (A-32), by body: the starter protocol's, and the rest. `icon-set.ts` loads what is needed. */
+export const loadTargetIcons = {
+	silhouette: {
+		male: {
+			starter: () => import("@/assets/icons/silhouette-male-starter"),
+			rest: () => import("@/assets/icons/silhouette-male"),
+		},
+		female: {
+			starter: () => import("@/assets/icons/silhouette-female-starter"),
+			rest: () => import("@/assets/icons/silhouette-female"),
+		},
 	},
-	female: {
-		starter: () => import("@/assets/icons/silhouette-female-starter"),
-		rest: () => import("@/assets/icons/silhouette-female"),
+	anatomic: {
+		male: {
+			starter: () => import("@/assets/icons/anatomic-male-starter"),
+			rest: () => import("@/assets/icons/anatomic-male"),
+		},
+		female: {
+			starter: () => import("@/assets/icons/anatomic-female-starter"),
+			rest: () => import("@/assets/icons/anatomic-female"),
+		},
 	},
 };

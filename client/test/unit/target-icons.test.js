@@ -24,7 +24,7 @@ describe("target icon sets", () => {
 	});
 
 	// "constructor" is the one inherited name the key pattern allows
-	it.each(["contour", "silhouette"])(
+	it.each(["contour", "silhouette", "anatomic"])(
 		"P-26: %s has a question mark for unknown keys",
 		async (style) => {
 			await icons.loadIconSet(choice(style));
@@ -54,6 +54,23 @@ describe("target icon sets", () => {
 		);
 	});
 
+	it("A-32, A-26: both Anatomic sets load independently, with every Silhouette key", async () => {
+		await icons.loadIconSet(choice("silhouette"));
+		const original = icons.getIconSet(choice("silhouette"));
+		expect(icons.getIconSet(choice("anatomic"))).toBe(icons.LOADING_SET);
+		await icons.loadIconSet(choice("anatomic"));
+		expect(icons.getIconSet(choice("anatomic", "female"))).toBe(icons.LOADING_SET);
+		await icons.loadIconSet(choice("anatomic", "female"));
+		const male = icons.getIconSet(choice("anatomic"));
+		const female = icons.getIconSet(choice("anatomic", "female"));
+		expect(male.keys).toEqual(original.keys);
+		expect(female.keys).toEqual(original.keys);
+		expect(male.get("cardio").url).toBe(female.get("cardio").url);
+		expect(male.get("chest").url).not.toBe(female.get("chest").url);
+		expect(male.get("chest").url).not.toBe(original.get("chest").url);
+		expect(icons.getIconSet(choice("silhouette"))).toBe(original);
+	});
+
 	it("A-32: every icon is the same placeholder until its own file has loaded", async () => {
 		const get = (key) => icons.getIconSet(choice("silhouette")).get(key);
 		expect(get("chest")).toBe(icons.LOADING_ICON);
@@ -68,12 +85,20 @@ describe("target icon sets", () => {
 		expect(get("squat").url).not.toBe(icons.LOADING_ICON.url);
 	});
 
-	it("A-32: the first file has the icons of the starter protocol's targets", async () => {
-		await icons.loadIconSet(choice("silhouette"), false);
-		const starter = starterProtocol.targets.map(({ icon }) => icon);
-		expect(icons.getIconSet(choice("silhouette")).keys.toSorted()).toEqual(starter.toSorted());
-		expect(icons.STARTER_KEYS.toSorted()).toEqual(starter.toSorted());
-	});
+	it.each([
+		["silhouette", "male"],
+		["silhouette", "female"],
+		["anatomic", "male"],
+		["anatomic", "female"],
+	])(
+		"A-32: the first %s %s file has the icons of the starter protocol's targets",
+		async (style, body) => {
+			await icons.loadIconSet(choice(style, body), false);
+			const starter = starterProtocol.targets.map(({ icon }) => icon);
+			expect(icons.getIconSet(choice(style, body)).keys.toSorted()).toEqual(starter.toSorted());
+			expect(icons.STARTER_KEYS.toSorted()).toEqual(starter.toSorted());
+		}
+	);
 
 	it("A-17, A-32: once the app has started, a newly chosen body loads whole", async () => {
 		icons.preloadIcons();

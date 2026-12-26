@@ -3,9 +3,9 @@
 // that the set has no drawing for gets a question mark, so nothing breaks: Contour has only a few icons, and a key can
 // also come from a newer app version or a hand-made protocol.
 //
-// Contour is part of the app's code. A Silhouette set is two lazy files, the starter protocol's icons and the others,
-// instead of 164 images: the service worker would fetch those one after another, and their addresses alone would exceed the
-// budget of the first load (ADR 0031).
+// Contour is part of the app's code. A Silhouette or Anatomic set is two lazy files, the starter protocol's icons and the
+// others, instead of 164 images: the service worker would fetch those one after another, and their addresses alone would
+// exceed the budget of the first load (ADR 0031).
 import femaleBackIcon from "./target/contour/female/back.svg?no-inline";
 import femaleChestIcon from "./target/contour/female/chest.svg?no-inline";
 import femaleCoreIcon from "./target/contour/female/core.svg?no-inline";
@@ -67,7 +67,7 @@ export const CONTOUR_SETS = {
 	female: toIconSet(new Map(Object.entries({ ...CONTOUR_ICONS, ...FEMALE_CONTOUR_ICONS }))),
 };
 
-/** The icons in a Silhouette set's first file: the starter protocol's, which are Contour's too. */
+/** The icons in the first file of a Silhouette or Anatomic set: the starter protocol's, which are Contour's too. */
 export const STARTER_KEYS = CONTOUR_SETS.male.keys;
 
 const toUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -81,7 +81,7 @@ export const LOADING_ICON: TargetIcon = {
 export const LOADING_SET: IconSet = { keys: [], isPartial: true, get: () => LOADING_ICON };
 
 /** The set of the lazy files' icons (`silhouette-male.ts`): SVG text by path. `missing` stands for every other key. */
-export function toSilhouetteSet(
+export function toSvgSet(
 	files: Record<string, string>,
 	missing: TargetIcon,
 	isPartial = false

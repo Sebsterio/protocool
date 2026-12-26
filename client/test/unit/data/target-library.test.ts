@@ -4,9 +4,9 @@ import type { LibraryCategory } from "@/data/target-library.ts";
 import { DATA_LIMITS, ProtocolData } from "@app/shared";
 import { describe, expect, it } from "vitest";
 
-import { loadSilhouettes } from "@/containers/pages.ts";
+import { loadTargetIcons } from "@/containers/pages.ts";
 
-import { UNKNOWN_ICON, toSilhouetteSet } from "@/assets/icons/target-icons.ts";
+import { UNKNOWN_ICON, toSvgSet } from "@/assets/icons/target-icons.ts";
 
 const targetsOf = (categories: LibraryCategory[]) =>
 	categories.flatMap(({ sections }) => sections.flatMap(({ targets }) => targets));
@@ -36,15 +36,18 @@ describe("the target library", () => {
 		expect(new Set(all.map(({ name }) => name.toLowerCase())).size).toBe(all.length);
 	});
 
-	it("P-39, A-32: every target has a Silhouette icon in both bodies, and every icon a target", async () => {
-		const keys = all.map(({ key }) => key).sort();
-		for (const { starter, rest } of [loadSilhouettes.male, loadSilhouettes.female]) {
-			const files = [(await starter()).default, (await rest()).default];
-			const found = files.flatMap((part) => toSilhouetteSet(part, UNKNOWN_ICON).keys);
-			// Sorted, not a set: an icon in both files would load twice
-			expect(found.sort()).toEqual(keys);
+	it.each(["silhouette", "anatomic"] as const)(
+		"P-39, A-32: every target has a %s icon in both bodies, and every icon a target",
+		async (style) => {
+			const keys = all.map(({ key }) => key).sort();
+			for (const { starter, rest } of Object.values(loadTargetIcons[style])) {
+				const files = [(await starter()).default, (await rest()).default];
+				const found = files.flatMap((part) => toSvgSet(part, UNKNOWN_ICON).keys);
+				// Sorted, not a set: an icon in both files would load twice
+				expect(found.sort()).toEqual(keys);
+			}
 		}
-	});
+	);
 
 	it("P-39: an added target has the library's values, and new ids each time", () => {
 		const cycling = all.find(({ key }) => key === "cycling")!;
