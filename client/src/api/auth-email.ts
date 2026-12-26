@@ -33,7 +33,7 @@ export const requestPasswordReset = (email: string) =>
 
 // A new password whose answer got lost ends here too, when it is sent again
 const DEAD_LINK =
-	"This link doesn't work any more. If you have just set a password with it, log in with that one. A link works once, for 1 hour. To get a new one, log out and use Forgot your password? in the log in form.";
+	"This link doesn't work any more. If you have just set a password with it, log in with that one. A link works once, for 1 hour. To get a new one, use Forgot your password? in the log in form (log out first if you're logged in).";
 
 /** Sets a new password with the token from the email. Every session of the account ends. */
 export const resetPassword = (token: string, newPassword: string) =>

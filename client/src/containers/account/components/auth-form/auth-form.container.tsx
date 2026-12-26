@@ -59,7 +59,11 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 			})}
 			forgot={act(async ({ email }) => {
 				announce(TAKES_SECONDS);
-				await requestPasswordReset(email);
+				try {
+					await requestPasswordReset(email);
+				} catch (error) {
+					if (!isClosed.current) throw error;
+				}
 				if (isClosed.current) return; // what they do by now has alerts of its own
 				showAlert(
 					"If this address belongs to an account and is confirmed, an email with a link is on its way. The link works for 1 hour."

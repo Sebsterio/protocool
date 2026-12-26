@@ -208,30 +208,33 @@ describe("A forgotten password", () => {
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
-	it("A-38: a slow answer doesn't close a form that was opened since", async () => {
-		const { promise, resolve } = Promise.withResolvers();
-		let isAnswered = false;
-		server.use(
-			http.post("*/api/auth/request-password-reset", async () => {
-				await promise;
-				isAnswered = true;
-				return HttpResponse.json({ status: true });
-			})
-		);
-		await renderApp("/account");
-		await click("Log in");
-		await click("Forgot your password?");
-		await click("Send link");
-		expect(await screen.findByText("This takes a few seconds.")).toBeVisible();
-		await click("Back");
-		await click("Log in");
-		await userEvent.type(screen.getByLabelText("Password"), "typed");
-		resolve();
-		await waitFor(() => expect(isAnswered).toBe(true));
-		await act(flushIo);
-		expect(screen.getByLabelText("Password")).toHaveValue("typed");
-		expect(screen.queryByText(/If this address belongs/)).toBeNull();
-	});
+	it.each([200, 503])(
+		"A-38: a slow answer (%i) doesn't close a form that was opened since",
+		async (status) => {
+			const { promise, resolve } = Promise.withResolvers();
+			let isAnswered = false;
+			server.use(
+				http.post("*/api/auth/request-password-reset", async () => {
+					await promise;
+					isAnswered = true;
+					return HttpResponse.json({ message: "Late" }, { status });
+				})
+			);
+			await renderApp("/account");
+			await click("Log in");
+			await click("Forgot your password?");
+			await click("Send link");
+			expect(await screen.findByText("This takes a few seconds.")).toBeVisible();
+			await click("Back");
+			await click("Log in");
+			await userEvent.type(screen.getByLabelText("Password"), "typed");
+			resolve();
+			await waitFor(() => expect(isAnswered).toBe(true));
+			await act(flushIo);
+			expect(screen.getByLabelText("Password")).toHaveValue("typed");
+			expect(screen.queryByText(/If this address belongs|Late/)).toBeNull();
+		}
+	);
 });
 
 describe("The pages of the links, while the server is slow or away", () => {
