@@ -35,6 +35,23 @@ export class TrackerPage {
 			.toBe(0);
 	}
 
+	/** The icon picker has a different image for every icon: none is a placeholder, a question mark or a stand-in (A-32). */
+	async expectWholeIconSet() {
+		await this.target("arms").click();
+		await this.page.getByRole("button", { name: "Icon", exact: true }).click();
+		const icons = this.page.getByRole("group", { name: "Icon", exact: true }).locator("img");
+		await expect
+			.poll(() =>
+				icons.evaluateAll((all) => {
+					const drawn = all.filter((icon) => icon.naturalWidth).map((icon) => icon.src);
+					return { repeated: all.length - new Set(drawn).size, isWhole: all.length > 100 };
+				})
+			)
+			.toEqual({ repeated: 0, isWhole: true });
+		await this.page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(icons).toHaveCount(0);
+	}
+
 	iconUrl(name) {
 		return this.target(name).locator("img").getAttribute("src");
 	}
