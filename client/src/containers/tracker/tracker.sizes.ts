@@ -23,7 +23,7 @@ const WIDE_SCREEN = 700;
 /** The selected cell's pill and its date get this much wider (T-16, T-17), */
 const SELECTED_WIDTH = 1.12;
 /** and the pill up to this much, so that 99999·100·100 fits on a phone at the full text size (T-16). */
-const SELECTED_MAX_WIDTH = 1.65;
+const SELECTED_MAX_WIDTH = 1.75;
 /** The pill and its row's header get this much higher. */
 const SELECTED_HEIGHT = 1.15;
 /** A row of one line is so low that its header needs more, for the name and a larger icon (T-17). */

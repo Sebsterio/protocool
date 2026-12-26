@@ -27,9 +27,9 @@ it("T-16: the selected cell's lines are 22 px high for its larger text, and foll
 	});
 });
 
-it("T-16: on a phone the selected cell can grow to 1.65 times its width", () => {
+it("T-16: on a phone the selected cell can grow to 1.75 times its width", () => {
 	expect(sizeStyles(trackerSizes(100, 1, "vivid"))).toMatchObject({
-		"--selected-max-width": "max(1.65 * 102px, 25vw)",
+		"--selected-max-width": "max(1.75 * 102px, 25vw)",
 	});
 });
 

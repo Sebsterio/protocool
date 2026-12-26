@@ -76,8 +76,8 @@
   *(derived)*
 - **T-8** The cell's text shows its lines, one per line, with the values joined by dots, as in `3·10·20` (user,
   2026-12-24), and checkboxes as Y or N. There is a little space around the dots, as in 3 · 10 · 20 (user,
-  2026-12-26). On a phone, a longer line has less of it, dots counted: half at 8 characters, such as `10·10·10`, about a
-  quarter at 9, and none from 10 on (user, 2026-12-26). From 10 characters on, such as `100·10·100`, a line's text is
+  2026-12-26). On a phone, a longer line has less of it, dots counted: half at 8 characters, such as `10·10·10`, a
+  trace at 9, and none from 10 on (user, 2026-12-26). From 10 characters on, such as `100·10·100`, a line's text is
   also smaller, in steps, each line by its own length; the selected cell's text never is (T-16) (user, 2026-12-26). In
   Classic, whose days are as narrow on a wide screen, both apply there too, except in the selected cell. *(derived)* The
   text is in the middle of the pill. Beside a speech bubble or a count of hidden lines it moves to the left, halfway to
@@ -128,7 +128,7 @@
   rows are lower, one. Its text is 30% larger than in the other cells (user, 2026-12-26). The 1.12, the 1.15, the 25%
   and the 30% are each one value in the code. (user, 2026-12-24, and 2026-12-25 for the 1.12 and the 1.15; *how many
   lines fit is derived*) *(everything below is derived)* Where 25% of the screen is less than that, as for the width
-  on a phone or the height of a phone on its side, the pill can grow to 1.65 times the cell's width, so that
+  on a phone or the height of a phone on its side, the pill can grow to 1.75 times the cell's width, so that
   even `99999·100·100` fits without smaller text (user, 2026-12-26), and to 1.15 times its height. A cell under the mouse grows too, but less than the selected one. An
   entry with many lines can cover all of the cell below it. It never shows fewer lines than it would unselected, so on
   a low screen it can be a little higher than that. What still doesn't fit is cut and signed as in T-8. The pill stays

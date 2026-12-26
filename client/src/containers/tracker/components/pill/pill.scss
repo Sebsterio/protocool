@@ -3,7 +3,7 @@
 // By a line's number of characters: the space around its dots, and its text's size (T-8)
 $long-lines: (
 	8 0.1em 14px,
-	9 0.04em 14px,
+	9 0.03em 14px,
 	10 0em 12.5px,
 	11 0em 11.5px,
 	12 0em 10.5px,
@@ -69,9 +69,10 @@ $long-lines: (
 		background: var(--color-planned);
 	}
 
-	// Its inset shadow falls on the speech bubble too (T-13), but not on the count, which would be harder to read. A
-	// planned level's signs cover its border instead
+	// Its inset shadow falls on the speech bubble too (T-13), but not on the lines and the count, which would be harder to
+	// read. A planned level's signs cover its border instead
 	&--done &__exercise,
+	&--done &__details,
 	&--done &__more {
 		z-index: 1;
 	}

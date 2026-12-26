@@ -138,6 +138,15 @@ export class TrackerDays {
 		await expect.poll(fontSize).toBeCloseTo(size, 1);
 	}
 
+	/** How far the first line's middle is to the right of the pill's, in px (T-8). */
+	async textShift(target, offset) {
+		return this.cell(target, offset).evaluate((cell) => {
+			const middle = ({ left, right }) => (left + right) / 2;
+			const line = cell.querySelector(".pill__line").getBoundingClientRect();
+			return middle(line) - middle(cell.getBoundingClientRect());
+		});
+	}
+
 	/** No line runs under the count or the speech bubble (T-8, T-13). */
 	async expectSignsClear(target, offset) {
 		const covered = await this.cell(target, offset).evaluate((cell) => {
