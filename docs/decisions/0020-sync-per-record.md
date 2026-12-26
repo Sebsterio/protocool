@@ -1,7 +1,7 @@
 # 0020. Sync: our own per-record sync
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-24 and 2026-12-25 (see the amendments). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
+- Status: Accepted, amended 2026-12-24, 2026-12-25 and 2026-12-26 (see the amendments). Superseded in part by [0032](0032-entry-model.md): the wire format's record names, and the shapes
   of the log entry, the program and the published copy.
 
 ## Context
@@ -214,12 +214,15 @@ From [#438](https://github.com/Sebsterio/protocool/issues/438). A device's stamp
 clock that was far ahead, all its later edits had stamps in the future too, so they could win over later ones from another
 device (M-26), long after the clock was right again. *(Claude's provisional choice; the alternative was to accept it.)*
 - **The device sets its clock back** at the end of a sync, when its last stamp is more than 60 s ahead of its time, nothing is unsent
-  and there is no further page. It goes back to the newest stamp of its records, which the server has cut by then.
+  and there is no further page. It goes back to the newest stamp of its records, which the server has cut by then. If that has the
+  same time as the clock, as on a device whose time is behind, nothing changes.
 - **It gets a new node id** with that. The server takes a lower stamp from the same node for a retry and ignores it.
 - **The data's generation is stored apart** (`meta.generation`) once the node id changes. Until then the first node id names it. A tab
   with an older version takes the new node id for cleared data, and starts its UI over; nothing stored is lost.
 - **What stays:** edits made between the wrong time and the next complete sync still count as made when they are sent. A change that
-  the server refuses keeps the clock ahead, because it stays unsent.
+  the server refuses keeps the clock ahead, because it stays unsent. So does a deletion that a full account ignored, of a record
+  that the server never had: it keeps its stamp. Text that a tab with an older version keeps while it closes (#437) after the
+  node id has changed is dropped at the next start.
 
 ## Amendment (2026-12-25): a guest logs in to an account with data
 Decided by the user on [#423](https://github.com/Sebsterio/protocool/issues/423): keep both versions of a protocol that both have. Before, the guest's starter protocol could

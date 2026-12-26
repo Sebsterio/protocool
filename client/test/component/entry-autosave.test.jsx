@@ -1,5 +1,6 @@
 // The Entry modal stores every edit by itself (spec: tracker.md, M-20, M-28, M-30). What it does when the entry changes
 // elsewhere: entry-changed.test.jsx; when a write fails on closing: await-commit.test.jsx.
+import { db } from "@/data/db.ts";
 import { holdGeneration, readDevice } from "@/data/device.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -162,6 +163,7 @@ describe("When an edit is stored (M-30)", () => {
 	it("#437: a page that goes away keeps what the database can't store in time, until it is stored", async () => {
 		const { dialog, user } = await open();
 		const kept = () => Object.keys(localStorage).filter((key) => key.startsWith("unsaved-entry:"));
+		const [{ hlc }] = await db.entries.toArray();
 		const release = await holdWrites();
 		await user.type(notesOf(dialog), "!");
 		expect(kept()).toEqual([]);
@@ -172,6 +174,7 @@ describe("When an edit is stored (M-30)", () => {
 			targetId: SQUATS.id,
 			edits: { notes: "before!" },
 			expected: [{ notes: "before" }],
+			seen: hlc,
 		});
 		await release();
 		await waitFor(() => expect(kept()).toEqual([])); // the page lived on, and stored it itself

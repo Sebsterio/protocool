@@ -183,6 +183,9 @@ export async function applyResponse(
  * Only once the server has answered for everything and sent it back: the records then hold the stamps that it stored, which
  * it has cut to its own time, and the clock goes back to the newest of them. The device goes on as a new node, because the
  * server takes a lower stamp of the same node for a retry (`server/sync/replay.ts`).
+ *
+ * A device whose time is behind has a clock ahead of it too, from the others' stamps. The newest record then has the
+ * clock's time, and nothing changes.
  */
 async function setClockBack(clock: Hlc) {
 	if (parseHlc(clock).wall <= Date.now() + HLC_MAX_DRIFT_MS || (await db.outbox.count())) return;
@@ -191,7 +194,7 @@ async function setClockBack(clock: Hlc) {
 		await db.recordTables[type].each(({ hlc }) => {
 			if (hlc > newest) newest = hlc;
 		});
-	if (!newest || newest >= clock) return;
+	if (!newest || parseHlc(newest).wall >= parseHlc(clock).wall) return;
 	await setMeta("generation", (await readGeneration(db))!, db);
 	await setMeta("node", randomHex(), db);
 	await setMeta("clock", newest, db);

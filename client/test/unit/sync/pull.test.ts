@@ -3,8 +3,10 @@
 // clock. See push.test.ts for the service's API. The server's answers are scripted (support/fake-sync-server.ts); which
 // changes the real server sends is tested in test/api/sync.test.js.
 import { db } from "@/data/db.ts";
-import { readDevice } from "@/data/device.ts";
+import { holdGeneration, readDevice, watchDevice } from "@/data/device.ts";
+import type { SeenDevice } from "@/data/device.ts";
 import { readEntry } from "@/data/entries.ts";
+import { partsOf } from "@/data/entry-utils.ts";
 import { countPending, getClock, getCursor, getNode, setCursor } from "@/data/meta.ts";
 import { deleteTargetFrom } from "@/data/protocol-edits.ts";
 import {
@@ -13,12 +15,15 @@ import {
 	getProtocol,
 	listSavedProtocols,
 } from "@/data/protocols.ts";
+import { recoverUnsaved } from "@/data/recover-edits.ts";
+import { keepUnsaved, newUnsavedKey } from "@/data/unsaved-edits.ts";
 import { syncNow } from "@/sync/sync-service.ts";
-import { clampHlc, parseHlc } from "@app/shared";
-import type { Hlc, PulledChange, SyncRequest, SyncResponse } from "@app/shared";
+import { PulledChange, clampHlc, parseHlc } from "@app/shared";
+import type { Hlc, SyncRequest, SyncResponse } from "@app/shared";
 import { liveQuery } from "dexie";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { flushIo } from "../support/async.ts";
 import {
 	ID_A,
 	ID_B,
@@ -56,6 +61,8 @@ const gone = (rev: number, id: string, hlc: Hlc): PulledChange => ({
 	deleted: true,
 	rev,
 });
+
+const DAY = "2026-12-04";
 
 /** Starts the service on a server that answers the first pull with these changes, then has nothing new. */
 async function syncFirstPull(changes: PulledChange[], cursor: number) {
@@ -339,7 +346,6 @@ describe("applying a pulled change: last write wins by stamp", () => {
 	});
 
 	it("M-17: #135: the app's own entry coming back, also with a clamped stamp, is no change", async () => {
-		const DAY = "2026-12-04";
 		const mine = entryData(DAY, TARGET_X, { notes: "mine" });
 		await saveEntry(DAY, TARGET_X, mine);
 		const { stamp } = await readEntry(DAY, TARGET_X);
@@ -424,26 +430,114 @@ describe("applying a pulled change: last write wins by stamp", () => {
 			await syncNow();
 		});
 
-		it("ADR 0020: stays ahead while a change is unsent, or more is to come", async () => {
+		it("#222: what is open goes on: tabs see the same data, and can write and recover edits", async () => {
+			const cell = entryData(DAY, TARGET_X, { notes: "before" });
+			setTime(right + DAYS);
+			await saveProtocol(ID_A, protocolData());
+			await saveEntry(DAY, TARGET_X, cell);
+			setTime(right);
+			const { generation } = await readDevice();
+			holdGeneration(generation);
+			onTestFinished(() => holdGeneration(undefined));
+			const seen: SeenDevice[] = [];
+			onTestFinished(watchDevice((device) => seen.push(device), vi.fn()));
+			localStorage.clear();
+			keepUnsaved(newUnsavedKey(), {
+				date: DAY,
+				targetId: TARGET_X,
+				generation,
+				at: right,
+				edits: { notes: "typed" },
+				expected: [partsOf(cell)],
+			});
+			fake.push(0, storedCut);
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(await getNode()).not.toBe(generation); // it was set back
+
+			fake.push(2, storedFrom(3));
+			fake.nothingNewAfter(3);
+			await saveProtocol(ID_B, protocolData("Goes on"));
+			await syncNow();
+			await flushIo();
+			expect(new Set(seen.map((device) => device.generation))).toEqual(new Set([generation]));
+
+			fake.push(3, storedFrom(4));
+			fake.nothingNewAfter(4);
+			await recoverUnsaved();
+			expect((await readEntry(DAY, TARGET_X)).entry).toMatchObject({ notes: "typed" });
+			await syncNow();
+		});
+
+		it("ADR 0020: isn't set back while more is to come", async () => {
 			await editAhead();
-			const clock = await getClock();
-			const isAhead = async () => (await getClock())! >= clock!;
+			const node = await getNode();
+			fake.push(0, (request) => ({ ...storedCut(request), more: true }));
+			fake.pull(1, async () => {
+				expect(await getNode()).toBe(node);
+				return page([], 1);
+			});
+			fake.nothingNewAfter(1);
+			harness.start();
+			await syncNow();
+			expect(await getNode()).not.toBe(node);
+		});
+
+		it("ADR 0020: isn't set back while a change is unsent", async () => {
+			await editAhead();
+			const node = await getNode();
 			fake.push(0, async (request) => {
 				await saveProtocol(ID_B, protocolData("During the push"));
-				return { ...storedCut(request), more: true };
+				return storedCut(request);
 			});
 			fake.pull(1, async () => {
-				expect(await isAhead()).toBe(true); // more was to come
+				expect(await getNode()).toBe(node);
 				return page([], 1);
 			});
 			fake.push(1, async (request) => {
-				expect(await isAhead()).toBe(true); // a change was unsent
+				expect(await getNode()).toBe(node);
 				return storedCut(request);
 			});
 			fake.nothingNewAfter(1);
 			harness.start();
 			await syncNow();
-			expect(await isAhead()).toBe(false);
+			expect(await getNode()).not.toBe(node);
+		});
+
+		it.each([
+			["protocol", ID_B],
+			["entry", `${DAY}:${TARGET_X}`],
+			["settings", "settings"],
+			["archivedTarget", TARGET_X],
+		] as const)("ADR 0020: goes back to the newest record, also a %s", async (type, id) => {
+			await editAhead();
+			const hlc = remoteStamp(0, 0, right + 3_600_000);
+			fake.push(0, (request) => {
+				const answer = storedCut(request);
+				const newest = PulledChange.parse({ type, id, hlc, deleted: true, rev: 2 });
+				return { ...answer, changes: [...answer.changes, newest], cursor: 2 };
+			});
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(await getClock()).toBe(hlc);
+		});
+
+		it("ADR 0020: a device whose time is behind keeps its clock and node", async () => {
+			setTime(right - DAYS);
+			await saveProtocol(ID_A, protocolData("Mine"));
+			const node = await getNode();
+			fake.push(0, (request) => {
+				const answer = storedCut(request);
+				const theirs = live(2, ID_B, "Theirs", remoteStamp(0, 0, right));
+				return { ...answer, changes: [...answer.changes, theirs], cursor: 2 };
+			});
+			fake.nothingNewAfter(2);
+			harness.start();
+			await syncNow();
+			expect(parseHlc((await getClock())!).wall).toBe(right);
+			expect(await getNode()).toBe(node);
 		});
 
 		it("ADR 0020: a clock that is still ahead isn't set back", async () => {
@@ -541,7 +635,6 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		});
 
 		it("M-17: another device's entry that won is a change", async () => {
-			const DAY = "2026-12-04";
 			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
 			await saveEntry(DAY, TARGET_X, mine);
 			const { stamp } = await readEntry(DAY, TARGET_X);
@@ -566,7 +659,6 @@ describe("applying a pulled change: last write wins by stamp", () => {
 		});
 
 		it("M-17: its own entry coming back on a later page is no change, and another device's edit is", async () => {
-			const DAY = "2026-12-04";
 			const mine = entryData(DAY, TARGET_X, { notes: "mine" });
 			await saveEntry(DAY, TARGET_X, mine);
 			const { stamp } = await readEntry(DAY, TARGET_X);
@@ -665,7 +757,6 @@ describe("applying a pulled change: last write wins by stamp", () => {
 	});
 
 	it("M-17: an entry pulled from another device is a change", async () => {
-		const DAY = "2026-12-04";
 		await saveEntry(DAY, TARGET_X, entryData(DAY, TARGET_X));
 		const { stamp } = await readEntry(DAY, TARGET_X);
 		fake.push(0, storedFrom(1));

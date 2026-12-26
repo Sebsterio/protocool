@@ -119,6 +119,15 @@ describe("recoverUnsaved", () => {
 			expect(kept()).toEqual([]);
 		});
 
+		it("this device's own later version is no other device's, and gets the typed part", async () => {
+			vi.useFakeTimers({ toFake: ["Date"], now: closedAt });
+			await leave({ notes: "typed" }, partsOf(undefined));
+			vi.setSystemTime(closedAt + 60_000); // another tab
+			await saveEntry(DAY, TARGET_X, WITHOUT_NOTES);
+			await recoverUnsaved();
+			expect(await cell()).toEqual({ ...WITHOUT_NOTES, notes: "typed" });
+		});
+
 		it("an earlier edit keeps its parts, and gets the typed one", async () => {
 			await leave({ notes: "typed" }, partsOf(undefined));
 			await bring(stampAt(closedAt - 60_000), WITHOUT_NOTES);
@@ -236,15 +245,21 @@ describe("recoverUnsaved", () => {
 		expect(kept()).toEqual([]);
 	});
 
-	it("#437: keeps them for the next start when the database fails", async () => {
-		await leave({ notes: "typed" }, partsOf(undefined));
-		const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(new Dexie.QuotaExceededError());
-		await recoverUnsaved();
-		fail.mockRestore();
-		expect(kept()).toHaveLength(1);
-		await recoverUnsaved();
-		expect(await cell()).toMatchObject({ notes: "typed" });
-	});
+	it.each([
+		["Dexie's", new Dexie.QuotaExceededError()],
+		["the browser's", new DOMException("The disk failed", "UnknownError")],
+	])(
+		"#437: keeps them for the next start when the database fails with %s error",
+		async (_, error) => {
+			await leave({ notes: "typed" }, partsOf(undefined));
+			const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(error);
+			await recoverUnsaved();
+			fail.mockRestore();
+			expect(kept()).toHaveLength(1);
+			await recoverUnsaved();
+			expect(await cell()).toMatchObject({ notes: "typed" });
+		}
+	);
 
 	it.each([
 		"{",

@@ -5,7 +5,7 @@ import Dexie from "dexie";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { readEntry, replaceParts } from "./entries.ts";
+import { replaceParts } from "./entries.ts";
 import type { CellId } from "./entries.ts";
 import { getMeta, readGeneration } from "./meta.ts";
 import { listSavedProtocols } from "./protocols.ts";
@@ -38,9 +38,10 @@ const recoverEntryParts = (
  * (M-26). A version that the modal knew is none, whatever its time: that device's clock may be fast.
  */
 async function isOvertaken(database: AppDatabase, cell: CellId, at: number, seen?: string) {
-	const { stamp } = await readEntry(cell.date, cell.targetId, database);
-	if (!stamp || stamp.hlc === seen) return false;
-	const { wall, node } = parseHlc(stamp.hlc);
+	const row = await database.entries.get(`${cell.date}:${cell.targetId}`);
+	// Only this device's own versions have `stampedAs`. The node id in it can be an earlier one (`setClockBack`)
+	if (!row || row.stampedAs || row.hlc === seen) return false;
+	const { wall, node } = parseHlc(row.hlc);
 	return wall > at && node !== (await getMeta("node", database));
 }
 
