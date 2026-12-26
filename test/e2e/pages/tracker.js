@@ -500,6 +500,24 @@ export class TrackerPage {
 		return cell.evaluate((button) => Number(globalThis.getComputedStyle(button).opacity));
 	}
 
+	/** Back at the left end, the tick at the right end, and Custom's inputs whole and centred between them (Q-8). */
+	async expectCustomRow() {
+		await this.quickBar.evaluate((bar) =>
+			Promise.all(bar.getAnimations({ subtree: true }).map((animation) => animation.finished))
+		);
+		const bar = await this.quickBar.boundingBox();
+		const back = await this.quickButton("Back").boundingBox();
+		const tick = await this.quickButton("Save level").boundingBox();
+		const first = await this.quickButton("−1 Intensity").boundingBox();
+		const last = await this.quickButton("+1 Recovery").boundingBox();
+		const row = this.quickBar.locator(".entry-level__row");
+		expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+		expect(back.x - bar.x).toBeCloseTo(bar.x + bar.width - tick.x - tick.width, 0);
+		expect((first.x + last.x + last.width) / 2).toBeCloseTo(bar.x + bar.width / 2, 0);
+		// They don't spread over a wide bar
+		expect(last.x + last.width - first.x).toBeLessThan(280);
+	}
+
 	/** Presses a control of the bar, after the time in which it would count as a double press. */
 	async pressQuick(control) {
 		await this.page.waitForTimeout(450);

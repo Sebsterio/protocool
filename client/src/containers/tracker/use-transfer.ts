@@ -34,7 +34,9 @@ function summary(
 	const day = (date: string) => fromLocalDate(date).toDateString();
 	const name = result.destination.name;
 	if (result.status === "empty")
-		return `Nothing was ${done}: ${name} has no metric for these values.`;
+		return result.hadLines
+			? `Nothing was ${done}: ${name} has no metric for these values.`
+			: `Nothing was ${done}: the entry holds nothing to plan.`;
 	const from = `${result.source.name}, ${day(source.date)}`;
 	const text = `${kind === "move" ? "Moved" : "Copied"} ${from} to ${name}, ${day(to.date)}.`;
 	return result.skipped.length

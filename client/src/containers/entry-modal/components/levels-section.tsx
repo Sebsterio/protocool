@@ -39,6 +39,8 @@ interface LevelsSectionProps {
 	onTap: (level: EntryLevel | null) => void;
 	/** Custom's button: shows the inputs, or saves them and brings the levels back (M-15). */
 	onCustom: () => void;
+	/** The inputs show alone, between buttons that the caller has beside them (Q-8). */
+	hasInputsAlone?: boolean;
 	/** The state a level set now takes (M-12, M-15). */
 	done: boolean;
 }
@@ -56,13 +58,21 @@ export const LevelsSection = ({
 	setCustom,
 	onTap,
 	onCustom,
+	hasInputsAlone,
 	done,
 }: LevelsSectionProps) => {
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
+	// Without Custom's button, the group says what the button would: the level's state (M-16)
+	const hiddenState = hasInputsAlone && custom.open && !known && levelState(level);
+
 	return (
-		<div className="entry-level" role="group" aria-label="Level">
+		<div
+			className="entry-level"
+			role="group"
+			aria-label={hiddenState ? `Level (${hiddenState})` : "Level"}
+		>
 			{day === "today" && setLogging && (
 				<div className="entry-level__switch">
 					<span aria-hidden="true">Planning</span>
@@ -81,12 +91,14 @@ export const LevelsSection = ({
 			)}
 
 			<div className="entry-level__row">
-				<LevelButton
-					label="Custom"
-					expanded={custom.open}
-					state={known ? null : levelState(level)}
-					onTap={onCustom}
-				/>
+				{!(hasInputsAlone && custom.open) && (
+					<LevelButton
+						label="Custom"
+						expanded={custom.open}
+						state={known ? null : levelState(level)}
+						onTap={onCustom}
+					/>
+				)}
 				<div className="entry-level__panels">
 					<div className="entry-level__panel" inert={custom.open} aria-hidden={custom.open}>
 						<LevelButton
@@ -121,7 +133,7 @@ export const LevelsSection = ({
 								setValue={(value) => setCustom({ ...custom, [id]: value })}
 							/>
 						))}
-						{level && !known && !level.done && day !== "future" && (
+						{!hasInputsAlone && level && !known && !level.done && day !== "future" && (
 							<Button text="Mark done" handler={() => onTap({ ...level, done: true })} />
 						)}
 					</div>

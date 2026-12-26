@@ -6,7 +6,7 @@ interface LevelButtonProps {
 	expanded?: boolean;
 	/** The choice of no level, which is neither planned nor done. */
 	isNone?: boolean;
-	/** Whether this is the entry's level, and its state: half-selected for planned, fully for done (M-11). */
+	/** Whether this is the entry's level, and its state: a dashed line for planned, filled for done (M-11). */
 	state: "planned" | "done" | null;
 	onTap: () => void;
 }

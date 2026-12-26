@@ -2,6 +2,7 @@ import type { Target } from "@/data/protocol-targets";
 import type { EntryData, EntryLevel, Line } from "@app/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, FocusEvent, MouseEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { Button, Fieldset, Glyph } from "@/components";
 import type { GlyphName } from "@/components";
@@ -91,33 +92,60 @@ interface LevelViewProps {
 	level: EntryLevel | null;
 	setLevel: (level: EntryLevel | null) => void;
 	onBack: () => void;
+	/** Other controls have come in under the finger. */
+	onSwap: () => void;
 }
 
-// The modal's level row without its switch (Q-8)
-const LevelView = ({ target, day, level, setLevel, onBack }: LevelViewProps) => {
+// The modal's level row without its switch. Custom's inputs replace the whole row, between Back and a tick (Q-8)
+const LevelView = ({ target, day, level, setLevel, onBack, onSwap }: LevelViewProps) => {
 	const done = doneOn(day, true);
-	const { known, custom, setCustom, customLevel, toggleCustom } = useLevelDraft(
+	const { known, custom, setCustom, confirmedLevel, toggleCustom } = useLevelDraft(
 		target,
 		level,
 		done
 	);
+	const form = useRef<HTMLFormElement>(null);
+	const swap = () => {
+		flushSync(() => toggleCustom());
+		onSwap();
+		// Custom's button is gone, or back
+		const next = custom.open ? "[aria-expanded]" : "button";
+		form.current?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
+	};
 	return (
-		<>
-			<Button compact aria-label="Back" handler={onBack}>
+		<form
+			ref={form}
+			className="quick-bar__form"
+			noValidate // the inputs are cut to their limits (M-15)
+			onSubmit={(e) => {
+				e.preventDefault();
+				if (!custom.open) return;
+				// Saving leaves this view. If it fails, the inputs are still there
+				const confirmed = confirmedLevel();
+				if (confirmed) setLevel(confirmed);
+				else onBack();
+			}}
+		>
+			<Button type="button" compact aria-label="Back" handler={custom.open ? swap : onBack}>
 				<Glyph name="back" />
 			</Button>
 			<LevelsSection
 				{...{ target, day, level, known, custom, setCustom, done }}
+				hasInputsAlone
 				// None without a level has nothing to store
 				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
-				// Saving leaves this view. If it fails, the inputs are still there
-				onCustom={() => {
-					const typed = customLevel();
-					if (typed) setLevel(typed);
-					else toggleCustom();
-				}}
+				onCustom={swap}
 			/>
-		</>
+			{custom.open && (
+				<button
+					type="submit"
+					className="button button--primary button--compact"
+					aria-label="Save level"
+				>
+					<Glyph name="check" />
+				</button>
+			)}
+		</form>
 	);
 };
 
@@ -265,14 +293,15 @@ const QuickBar = ({
 	// clicks have no `detail`
 	const lastSeen = useRef(view);
 	const changedAt = useRef(-Infinity);
+	const guardPresses = () => (changedAt.current = performance.now());
 	useLayoutEffect(() => {
 		if (lastSeen.current === view) return;
 		lastSeen.current = view;
-		changedAt.current = performance.now();
+		guardPresses();
 	}, [view]);
 	const dropDoublePress = (e: MouseEvent) => {
 		if (!e.detail || performance.now() - changedAt.current >= DOUBLE_PRESS_MS) return;
-		e.preventDefault(); // OK would submit
+		e.preventDefault(); // a click on OK would submit
 		e.stopPropagation();
 	};
 
@@ -310,6 +339,7 @@ const QuickBar = ({
 				<div
 					className={`quick-bar__content ${view === "actions" || view === "more" ? "quick-bar__content--actions" : ""}`}
 					onClickCapture={dropDoublePress}
+					onMouseDownCapture={dropDoublePress} // it would focus an input
 				>
 					{view === "actions" && (
 						<>
@@ -368,6 +398,7 @@ const QuickBar = ({
 							level={entry?.level ?? null}
 							setLevel={setLevel}
 							onBack={goBack}
+							onSwap={guardPresses}
 						/>
 					)}
 					{view === "note" && !isLoading && noteBox}

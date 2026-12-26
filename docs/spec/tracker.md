@@ -249,10 +249,11 @@ Level:
   how it opened. *(the meaning of changed is derived)* When the target no longer has the entry's level (it was
   deleted, or the entry was copied from another target, D-2), the modal shows it as Custom, prefilled with its
   intensity and recovery, and saving it unchanged keeps it as it was.
-- **M-11** An entry has at most one level, either planned or done. The selected level's button shows which:
-  half-selected for planned, fully selected for done. A level that has no button of its own (a custom one, or one the
-  target no longer has, M-21) shows on the Custom button in the same way (user, 2026-12-14). The level has no Done
-  box.
+- **M-11** An entry has at most one level, either planned or done. The selected level's button shows which: a dashed
+  line at its edge for planned, as on a planned pill (T-6), and filled for done (user, 2026-12-26). A level that has
+  no button of its own (a custom one, or one the target no longer has, M-21) shows on the Custom button in the same
+  way (user, 2026-12-14). Where the quick bar hides that button, only assistive technology gets the state (Q-8, M-16).
+  *(derived)* The level has no Done box.
 - **M-12** Tapping a level sets it as the entry's level, saves it (with any other edits) and closes the modal.
   The day decides the level's state:
 
@@ -272,13 +273,14 @@ Level:
   no level, and a tap then only closes the modal. (user, 2026-12-25; it replaces Clear level, the "×") If the entry then
   holds nothing (no lines, no notes), it is deleted. *(the last sentence is derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of None and the level
-  buttons, in the same row. Tapping Custom again saves them and brings the level buttons back, and the modal stays open
-  (user, 2026-12-25). Closing the modal while the inputs show saves them too. *(derived)* If the inputs are as they
-  opened, the tap writes nothing and only brings the level buttons back. *(derived)* There is no button that discards
-  what was typed there (user, 2026-12-25). Each input has an arrow on its left and on its right, for −1 and +1 (user,
-  2026-12-25). *(the rest of this paragraph is derived)* The arrows stop at the input's limits, an empty input counts as
-  0, and each arrow's name says the number that it changes. One tap on an input opens the on-screen keyboard: no row of
-  buttons needs room there, unlike in M-31.
+  buttons, in the same row. In the quick bar, Q-8 says how they are saved. Tapping Custom again saves them and brings
+  the level buttons back, and the modal stays open (user, 2026-12-25). Closing the modal while the inputs show saves
+  them too. *(derived)* If the inputs are as they opened, the tap writes nothing and only brings the level buttons
+  back. *(derived)* The modal has no button that discards what was typed there (user, 2026-12-25). Each input has an
+  arrow on its left and on its right, for −1 and +1 (user, 2026-12-25), without a border (user, 2026-12-26). *(the
+  rest of this paragraph is derived)* The arrows stop at the input's limits, an empty input counts as 0, and each
+  arrow's name says the number that it changes. One tap on an input opens the on-screen keyboard: no row of buttons
+  needs room there, unlike in M-31.
 
   The change slides: None and the levels move out to and in from the right, the inputs to and from the left, and the
   Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* The
@@ -327,10 +329,11 @@ Buttons:
 - **M-22** An entry with no lines, no level and no notes is never stored. An empty cell that stays empty writes nothing,
   and an entry that has become empty is deleted. Lines that hold only values of removed metrics (M-21) still count, so
   such an entry can be deleted even when its cell shows no text. *(derived)*
-- **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the target
-  no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its intensity
-  and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal, and what was typed in the Custom
-  inputs is dropped. *(derived)* It sits in the level row, after the Recovery input (user, 2026-12-14).
+- **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
+  target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
+  intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal, and what was typed in
+  the Custom inputs is dropped. *(derived)* It sits in the level row, after the Recovery input (user, 2026-12-14). In
+  the quick bar, the tick does this instead (Q-8).
 - **M-27** On a phone the sections are in one column: Notes, Details, Level. On a wide screen each is a card, with
   Details on the left and Notes and Level on the right. (user, 2026-12-24)
 
@@ -353,14 +356,15 @@ Buttons:
 - **D-6** When a copy skipped values (D-2), its toast (D-7) also says which (user, 2026-12-12).
 - **D-7** Picking a destination writes the copy there at once. A toast with **Undo** follows, which restores the
   destination as it was. A destination that already holds an entry asks first (D-3). (user, 2026-12-24, for the quick
-  bar; *derived* for the modal) *(everything below is derived)* D-4's rule for a future day applies. If the destination
-  changed again after that, Undo writes nothing and the toast says so (M-17). The copy is of the source as it is when it
-  is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its values were skipped,
-  nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
-  ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
-  destination is selected. When Undo then takes the write back while the destination is still selected, the destination
-  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*. When the
-  source's day is too far away to be drawn, no cell is selected. *(derived)*
+  bar; *derived* for the modal) *(everything below is derived)* D-4's rule for a future day applies. If the
+  destination changed again after that, Undo writes nothing and the toast says so (M-17). The copy is of the source as
+  it is when it is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its
+  values were skipped or its level can't be planned (D-4), nothing is written, the destination stays as it is and the
+  toast says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is
+  selected, or its modal returns (D-1). After the write, the destination is selected. When Undo then takes the write
+  back while the destination is still selected, the destination is deselected (user, 2026-12-24) and the source is
+  selected again *(optional: user, 2026-12-24)*. When the source's day is too far away to be drawn, no cell is
+  selected. *(derived)*
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
@@ -385,12 +389,18 @@ A bar with quick actions for the selected cell.
   and for an entry with only a note, because a done level counts as training (S-3). The level row marks such a level
   on the Custom button, as any level without a button of its own (M-11), but opens on the level buttons and not on
   Custom's inputs, so that a real level is one tap away.
-- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15, M-23), without the
+- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15), without the
   Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
   saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
-  *(everything below is derived)* Lines and notes stay as they are, and a back button on the left, before Custom,
-  returns without a change. None without a level does the same. A second tap on Custom that has something to save counts
-  as setting a level, so it brings the quick actions back; otherwise it brings the level buttons back.
+  *(derived)* Lines and notes stay as they are, and a back button on the left, before Custom, returns without a change.
+  None without a level does the same.
+
+  Custom's inputs take the whole row: the back button at the left end, a tick at the right end, and the inputs centred
+  between them, with a fixed gap. The Custom button is hidden meanwhile. The tick saves the inputs and brings the quick
+  actions back. (user, 2026-12-26) *(everything below is derived)* It does so also when there is nothing to save. A
+  planned level becomes done with it, on today and past days, so there is no Mark done button (M-23). Two emptied inputs
+  leave the stored level as it is (M-15). Enter in an input does the same as the tick. The back button returns to the
+  level buttons and drops what was typed, and a second press on it returns to the quick actions.
 - **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
   far left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
   actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a
