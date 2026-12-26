@@ -196,7 +196,7 @@
 
 		// Clear of the signs on the right. The count is as wide as its digits and the plus
 		&--signed {
-			padding-right: calc((2.5px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+			padding-right: calc((2.5px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 			box-sizing: border-box;
 		}
 	}
@@ -250,6 +250,10 @@
 		overflow-x: clip;
 		text-overflow: ellipsis;
 
+		&--long {
+			--separator-space: 0;
+		}
+
 		&--plan {
 			color: var(--color-cell-plan);
 			font-style: italic;
@@ -261,6 +265,22 @@
 			text-shadow:
 				-1px -1px 1px var(--color-log-shadow),
 				1px 1px 1px var(--color-log-highlight);
+		}
+	}
+
+	&__separator {
+		margin-inline: var(--separator-space, 0.2em);
+		font-size: inherit;
+	}
+
+	&--selected &__line {
+		font-size: calc(var(--selected-text) * 14px * var(--tracker-scale));
+		line-height: var(--selected-line-height);
+
+		&--long {
+			@include min-width("s") {
+				--separator-space: 0.2em;
+			}
 		}
 	}
 }

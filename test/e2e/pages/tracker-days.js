@@ -130,6 +130,14 @@ export class TrackerDays {
 		expect(cut).toEqual([]);
 	}
 
+	/** The size of the selected cell's text, in px (T-16). */
+	async expectSelectedText(target, offset, size) {
+		const line = this.cell(target, offset).locator(".pill__line").first();
+		const fontSize = () =>
+			line.evaluate((e) => parseFloat(globalThis.getComputedStyle(e).fontSize));
+		await expect.poll(fontSize).toBeCloseTo(size, 1);
+	}
+
 	/** No line runs under the count or the speech bubble (T-8, T-13). */
 	async expectSignsClear(target, offset) {
 		const covered = await this.cell(target, offset).evaluate((cell) => {

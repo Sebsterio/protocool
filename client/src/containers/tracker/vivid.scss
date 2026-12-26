@@ -210,6 +210,13 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	// The days are wide enough there
+	.pill__line--long {
+		@include min-width("s") {
+			--separator-space: 0.2em;
+		}
+	}
+
 	.pill__line--log {
 		font-weight: 600;
 	}
@@ -241,7 +248,7 @@
 
 	// Clear of its signs, which are further in than Classic's
 	.pill--done:not(.pill--selected) .pill__details--signed {
-		padding-right: calc((4px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+		padding-right: calc((4px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 	}
 
 	// As near the pill's edge as Classic's, border included: 12·10·100 just fits beside them in a phone's narrow days
@@ -249,19 +256,14 @@
 		right: calc(2.5px * var(--tracker-scale) - 1px);
 	}
 
-	// Clear of the dashed border
-	.pill--planned {
-		--sign-inset: calc(8px * var(--tracker-scale));
-
-		.pill__note,
-		.pill__more {
-			background: var(--color-vivid-planned);
-		}
+	.pill--planned :is(.pill__note, .pill__more),
+	.pill--planned:not(.pill--selected) .pill__details--signed .pill__line--long {
+		background: var(--color-vivid-planned);
 	}
 
+	// Clear of the signs. A long line needs the border's room on the left, so there the border stops at the text
 	.pill--planned:not(.pill--selected) .pill__details--signed {
-		padding-left: calc(6px * var(--tracker-scale));
-		padding-right: calc((8px + 6.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+		padding-right: calc((4px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
 	}
 
 	// ---------------- Recovery tails (T-7) ----------------

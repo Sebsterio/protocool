@@ -229,18 +229,26 @@ for (const width of [1280, 360]) {
 		await account.goto();
 		await account.continueAsGuest();
 		await new TrackerPage(page).expectVisible();
-		await days.open("chest", 0);
-		for (let i = 0; i < 4; i++) {
-			await modal.addLog();
-			for (const [label, value] of [
-				["sets", 12],
-				["reps", 10],
-				["kg", 100],
-			])
-				await modal.fillMetric(i, label, value);
+		// Without a level, with a planned one, whose dashed border takes room, and with a done one (#453)
+		for (const [offset, level] of [
+			[0, null],
+			[1, "Hard"],
+			[-1, "Hard"],
+		]) {
+			await days.open("chest", offset);
+			for (let i = 0; i < 4; i++) {
+				await (offset > 0 ? modal.addPlan() : modal.addLog());
+				for (const [label, value] of [
+					["sets", 12],
+					["reps", 10],
+					["kg", 100],
+				])
+					await modal.fillMetric(i, label, value);
+			}
+			await modal.notes.fill("Heavy day");
+			await (level ? modal.tapLevel(level) : modal.close());
+			await modal.expectClosed();
 		}
-		await modal.close();
-		await modal.expectClosed();
 		for (const lines of [1, 2, 3]) {
 			await settings.open();
 			await settings.setCellHeight(lines);
@@ -251,10 +259,16 @@ for (const width of [1280, 360]) {
 				await expect(settings.trackerScale).toHaveValue(String(scale));
 				await new App(page).goTo("Tracker");
 				await new TrackerPage(page).expectVisible();
-				await days.expectLines("chest", 0, Array(lines).fill(["log", "12·10·100"]));
-				await days.expectHidden("chest", 0, 4 - lines);
+				for (const offset of [0, 1, -1]) {
+					const kind = offset > 0 ? "plan" : "log";
+					await days.expectLines("chest", offset, Array(lines).fill([kind, "12·10·100"]));
+					await days.expectHidden("chest", offset, 4 - lines);
+					await days.expectTextFits("chest", offset);
+					await days.expectSignsClear("chest", offset);
+				}
+				await days.press("chest", 0);
+				await days.expectSelectedText("chest", 0, (14 * 1.3 * scale) / 100);
 				await days.expectTextFits("chest", 0);
-				await days.expectSignsClear("chest", 0);
 			}
 		}
 
