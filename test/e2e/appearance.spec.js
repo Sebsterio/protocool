@@ -372,6 +372,47 @@ for (const trackerSkin of ["vivid", "classic"]) {
 	});
 }
 
+test("T-13, T-16: in the Vivid skin the signs are in the same place in every cell, and the speech bubble is larger in the selected one", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).startWith({ ...LOW_CELLS, trackerSkin: "vivid" });
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	// Without a level, planned and done
+	for (const [offset, level] of [
+		[0, null],
+		[1, "Hard"],
+		[-1, "Hard"],
+	]) {
+		await days.open("chest", offset);
+		for (let i = 0; i < 3; i++) await (offset > 0 ? modal.addPlan() : modal.addLog());
+		await modal.notes.fill("A note");
+		await (level ? modal.tapLevel(level) : modal.close());
+		await modal.expectClosed();
+	}
+	await page.mouse.move(0, 0); // a hovered cell is larger
+	const signs = { noteSize: 13, moreSize: 11, more: [4.5, 4] };
+	const expectSigns = (offset, expected) =>
+		expect.poll(() => days.signs("chest", offset)).toEqual(expected);
+	await expectSigns(0, { ...signs, note: [4.5, 4] });
+	await expectSigns(-1, { ...signs, note: [4.5, 4] });
+	await expectSigns(1, { ...signs, note: [3.5, 2.5] });
+
+	await days.press("chest", -1);
+	await expect.poll(async () => (await days.signs("chest", -1)).noteSize).toBe(15.6);
+	await page.keyboard.press("Escape");
+
+	// A phone's narrow days, where the signs of a cell without a level are nearer the side
+	await page.setViewportSize({ width: 390, height: 740 });
+	await expectSigns(0, { ...signs, note: [3.5, 4], more: [3.5, 4] });
+	await expectSigns(-1, { ...signs, note: [4.5, 4] });
+});
+
 test("A-19: on a phone the days reach both edges while scrolling, at the largest scale", async ({
 	page,
 }) => {

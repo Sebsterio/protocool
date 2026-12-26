@@ -13,8 +13,10 @@ import { Day, Side, TrackerTable, TrackerTitle } from "./components";
 import type { TrackerSizes } from "./tracker.sizes";
 import type { ColumnRange } from "./tracker.utils";
 import { visibleTargets } from "./tracker.utils";
+import { useAim } from "./use-aim";
 import { useGridFocus } from "./use-grid-focus";
 import { useToday } from "./use-today";
+import type { PreviewOf } from "./use-transfer";
 
 import "./vivid.scss";
 
@@ -41,6 +43,10 @@ interface TrackerPageProps {
 	isPickingDate: boolean;
 	/** The only row that can be picked from, by target (D-8); null for any. */
 	pickRow: string | null;
+	/** The cell whose entry is copied or moved. */
+	pickSource: CellRef | null;
+	/** What a press on a cell would leave there in the pick mode. */
+	previewOf: PreviewOf;
 }
 
 const TrackerPage = ({
@@ -54,6 +60,8 @@ const TrackerPage = ({
 	moveSelection,
 	isPickingDate,
 	pickRow,
+	pickSource,
+	previewOf,
 }: TrackerPageProps) => {
 	const { cellWidth } = sizes;
 	const [cols, setCols] = useState(0); // N of cols loaded
@@ -137,6 +145,7 @@ const TrackerPage = ({
 		today,
 		onMove: moveSelection,
 	});
+	const { aimed, aimAt, leave: leaveAim } = useAim();
 	const selectedTarget = targets.find((target) => target.id === selected?.targetId);
 
 	return (
@@ -182,6 +191,11 @@ const TrackerPage = ({
 						longPressCell={longPressCell}
 						isPickingDate={isPickingDate}
 						pickRow={pickRow}
+						pickSourceTargetId={pickSource?.date === date ? pickSource.targetId : null}
+						previewOf={previewOf}
+						aimedTargetId={isPickingDate && aimed?.date === date ? aimed.targetId : null}
+						aimAt={aimAt}
+						leaveAim={leaveAim}
 						lineCount={sizes.lines}
 						selectedLines={selectedLines}
 						selectedTargetId={selected?.date === date ? (selectedTarget?.id ?? null) : null}

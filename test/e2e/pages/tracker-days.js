@@ -163,6 +163,25 @@ export class TrackerDays {
 		expect(covered).toEqual([]);
 	}
 
+	/** The speech bubble's and the count's distances from the pill's edges, and their sizes, in px. */
+	async signs(target, offset) {
+		return this.cell(target, offset).evaluate((cell) => {
+			const pill = cell.getBoundingClientRect();
+			const round = (px) => Math.round(px * 10) / 10;
+			const [note, more] = [".pill__note", ".pill__more"].map((name) => cell.querySelector(name));
+			const noteBox = note.getBoundingClientRect();
+			const result = {
+				note: [round(pill.right - noteBox.right), round(noteBox.top - pill.top)],
+				noteSize: round(noteBox.width),
+			};
+			if (!more) return result;
+			const moreBox = more.getBoundingClientRect();
+			result.more = [round(pill.right - moreBox.right), round(pill.bottom - moreBox.bottom)];
+			result.moreSize = round(parseFloat(globalThis.getComputedStyle(more).fontSize));
+			return result;
+		});
+	}
+
 	// A line that is too long, here because its characters are made wide, starts inside the cell and is trimmed at its end
 	async expectCutAtEnd(target, offset, text) {
 		const line = this.cell(target, offset).locator("[data-line]").first();
