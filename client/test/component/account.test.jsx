@@ -113,7 +113,11 @@ describe("Account page", () => {
 		await startGuest();
 		await setMeta("accountId", "u1");
 		await db.outbox.clear();
-		expect(await askToLeave()).toHaveTextContent("Unsent changes: none.");
+		const dialog = await askToLeave();
+		expect(dialog).toHaveTextContent("Unsent changes: none.");
+		expect(dialog).toHaveTextContent(
+			"this may be the last copy of its data: cancel, and stay in guest mode to use it."
+		);
 	});
 
 	it("A-9: the confirmation closes when the device leaves guest mode meanwhile", async () => {

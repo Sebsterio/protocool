@@ -864,7 +864,9 @@ describe("Clear this device", () => {
 		await signedOut();
 		const unsent = await countPending();
 		expect(unsent).toBeGreaterThan(0);
-		expect(await openDialog()).toHaveTextContent(`Unsent changes: ${unsent}.`);
+		const dialog = await openDialog();
+		expect(dialog).toHaveTextContent(`Unsent changes: ${unsent}.`);
+		expect(dialog).toHaveTextContent("cancel, and continue as guest to use it."); // #439
 		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 		expect(await db.protocols.get(P1)).toBeDefined();
 	});

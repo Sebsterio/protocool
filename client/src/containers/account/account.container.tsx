@@ -106,9 +106,9 @@ const AccountPageContainer = () => {
 						<p>
 							This includes an account's data.{" "}
 							{unsent > 0 ? `Unsent changes: ${unsent}. They can't be recovered.` : NONE_UNSENT} To
-							keep it on this device, cancel and log in to that account first.
-							{asking.action === "clear" &&
-								" If that account doesn't exist any more, this may be the last copy of its data: cancel, and continue as guest to use it."}
+							keep it on this device, cancel and log in to that account first. If that account
+							doesn't exist any more, this may be the last copy of its data: cancel, and{" "}
+							{asking.action === "clear" ? "continue as guest" : "stay in guest mode"} to use it.
 						</p>
 					) : (
 						<p>To keep them, cancel and create an account or log in first.</p>
