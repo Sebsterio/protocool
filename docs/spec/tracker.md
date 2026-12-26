@@ -229,7 +229,8 @@ Details:
 - **M-5** An empty cell opens with no lines. Lines are optional: an entry can have a level and no lines.
 - **M-6** Under the list, **Add log** shows on today and past days, and **Add plan** on today and future days. A new
   line is added at the end of the list, with the metrics' default values, and with Done ticked (log) or unticked (plan).
-  *(the position is derived)*
+  *(the position is derived)* When the lines are too many for the screen, the modal then scrolls until these buttons
+  are fully visible (user, 2026-12-26).
 - **M-7** Each line can be removed, with a button at the left end of its row (user, 2026-12-24). *(that it can is
   derived from the 2020 app)* Each Remove button is named for its line ("Remove line 2"), so assistive technology can
   tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14), drawn as
