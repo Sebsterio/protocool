@@ -82,17 +82,32 @@ describe("confirming an address", () => {
 		expect(emails[0]).toMatchObject({ to: "ann@example.test" });
 		expect(emails[0].text).toContain(`${ORIGIN}/confirm-email#token=`);
 
+		const user = { id: res.body.user.id, token: cookieHeader(res) };
 		const token = tokenIn(emails[0]);
-		expect((await post("/confirm-email", { token })).body).toEqual({ status: true });
-		expect((await userOf(res.body.user)).emailVerified).toBe(true);
-		// A second click, or a mail program that opens links
-		expect((await post("/confirm-email", { token })).status).toBe(200);
+		expect((await post("/confirm-email", { token }, { user })).body).toEqual({ status: true });
+		expect((await userOf(user)).emailVerified).toBe(true);
+		expect((await post("/confirm-email", { token }, { user })).status).toBe(200); // a second click
 	});
 
-	it("#468: confirming signs nobody in", async () => {
-		await signUp();
-		const res = await post("/confirm-email", { token: tokenIn(emails[0]) });
-		expect(res.headers["set-cookie"]).toBeUndefined();
+	it("#468: whoever gets the email for a mistyped address can't confirm it, and so can't get into the account", async () => {
+		const res = await signUp();
+		const token = tokenIn(emails[0]);
+		const stranger = await registerUser();
+		expect((await post("/confirm-email", { token })).status).toBe(401);
+		const other = await post("/confirm-email", { token }, { user: stranger });
+		expect(other.status).toBe(403);
+		expect(other.body.code).toBe("OTHER_ACCOUNT");
+		expect((await userOf(res.body.user)).emailVerified).toBe(false);
+	});
+
+	it("#468: the email of a new account counts, so signing up again and again sends no more of them", async () => {
+		const res = await signUp();
+		const user = { id: res.body.user.id, token: cookieHeader(res) };
+		const again = await post("/send-verification-email", { email: "ann@example.test" }, { user });
+		expect(again.status).toBe(429);
+		await post("/delete-user", { password: "password-ann" }, { user });
+		expect((await signUp()).status).toBe(200);
+		expect(emails).toHaveLength(1);
 	});
 
 	it("#468: a sign-up goes through when the email can't be sent", async () => {
@@ -109,7 +124,7 @@ describe("confirming an address", () => {
 		expect((await ask()).status).toBe(429);
 		expect(emails).toHaveLength(1);
 		expect((await later(LATER, ask)).status).toBe(200);
-		await post("/confirm-email", { token: tokenIn(emails[0]) });
+		await post("/confirm-email", { token: tokenIn(emails[0]) }, { user });
 		expect((await userOf(user)).emailVerified).toBe(true);
 	});
 
@@ -136,20 +151,22 @@ describe("confirming an address", () => {
 		await post("/send-verification-email", { email: user.email }, { user });
 		const token = tokenIn(emails[0]);
 		const refused = async (sent) => {
-			const res = await post("/confirm-email", { token: sent });
+			const res = await post("/confirm-email", { token: sent }, { user });
 			expect(res.status).toBe(400);
 			expect(res.body.message).toMatch(/^This link doesn't work any more/);
 		};
 		await refused("nonsense");
 		await refused(`${token}x`);
-		const other = await registerUser();
-		const ask = () => post("/send-verification-email", { email: other.email }, { user: other });
-		await later(-25 * 3_600_000, ask);
+		await collection("networkAttempts").deleteMany({});
+		// The session must be older still, and Better Auth's own limits are counted from now
+		await collection("rateLimit").deleteMany({});
+		const ask = () => post("/send-verification-email", { email: user.email }, { user });
+		expect((await later(-25 * 3_600_000, ask)).status).toBe(200);
 		await refused(tokenIn(emails[1]));
 		await confirm(user);
 		await refused(await resetToken(user));
 		await post("/delete-user", { password: user.password }, { user });
-		await refused(token);
+		expect((await post("/confirm-email", { token }, { user })).status).toBe(401);
 	});
 });
 
@@ -178,14 +195,70 @@ describe("asking for a new password", () => {
 		expect(log).toContain("An email wasn't sent");
 	});
 
-	it("#468, #37: takes the same time for a known and an unknown address", async () => {
-		const user = await confirmedUser();
-		const slow = createApp({ sendEmail, resetAnswerMs: 700 });
-		for (const email of [user.email, "nobody@example.test"]) {
+	it("#468, #37: takes the same time for each kind of address, with a slow sender and one that fails", async () => {
+		const [known, second, unconfirmed] = [
+			await confirmedUser(),
+			await confirmedUser(),
+			await registerUser(),
+		];
+		const slow = createApp({
+			logger,
+			resetAnswerMs: 700,
+			sendEmail: async ({ to }) => {
+				await new Promise((resolve) => setTimeout(resolve, 400));
+				if (to === second.email) throw new Error("The email provider answered 500");
+			},
+		});
+		const addresses = [known.email, second.email, unconfirmed.email, "nobody@example.test"];
+		await askReset("warm-up@example.test", { to: slow });
+		for (const email of addresses) {
 			const start = performance.now();
-			await askReset(email, { to: slow });
-			expect(performance.now() - start).toBeGreaterThan(680);
+			expect((await askReset(email, { to: slow })).status).toBe(200);
+			const took = performance.now() - start;
+			expect(took).toBeGreaterThan(680);
+			expect(took).toBeLessThan(1000); // 1100 if the wait came on top of the sender's
 		}
+	});
+
+	it("#468: a request that is refused doesn't keep the owner waiting", async () => {
+		const user = await confirmedUser();
+		for (const redirectTo of [null, 0, false, "/x"]) {
+			const res = await post("/request-password-reset", { email: user.email, redirectTo });
+			expect(res.status).toBe(400);
+		}
+		expect((await askReset(user.email)).status).toBe(200);
+		expect(emails).toHaveLength(1);
+	});
+
+	it("#468: asking again too early doesn't count for the network", async () => {
+		const ip = uniqueIp();
+		for (let i = 0; i < 8; i++) {
+			await collection("rateLimit").deleteMany({});
+			await askReset("nobody@example.test", { ip });
+		}
+		await collection("rateLimit").deleteMany({});
+		expect((await askReset("somebody@example.test", { ip })).status).toBe(200);
+	});
+
+	it("#468, #39: an account that is deleted meanwhile gets no email, and leaves no link", async () => {
+		const user = await confirmedUser();
+		const links = collection("verification");
+		const { insertOne } = Object.getPrototypeOf(links);
+		let isDeleted = false;
+		const insert = vi
+			.spyOn(Object.getPrototypeOf(links), "insertOne")
+			.mockImplementation(async function (...args) {
+				if (this.collectionName === "verification") {
+					await collection("user").deleteOne({ _id: new mongoose.Types.ObjectId(user.id) });
+					isDeleted = true;
+				}
+				return insertOne.apply(this, args);
+			});
+		expect((await askReset(user.email)).status).toBe(200);
+		insert.mockRestore();
+		expect(isDeleted).toBe(true);
+		expect(emails).toEqual([]);
+		expect(await links.countDocuments()).toBe(0);
 	});
 
 	it("#468: one email a minute for an address, whether it has an account or not", async () => {
@@ -247,6 +320,31 @@ describe("setting a new password with the link", () => {
 		expect(res.status).toBe(400);
 	});
 
+	it("#468: a new password set on the Account page ends the links too", async () => {
+		const user = await confirmedUser();
+		const token = await resetToken(user);
+		const change = { currentPassword: user.password, newPassword: NEW, revokeOtherSessions: true };
+		expect((await post("/change-password", change, { user })).status).toBe(200);
+		const res = await post("/reset-password", { token, newPassword: "another-password-1" });
+		expect(res.status).toBe(400);
+	});
+
+	it("#468: only one of several uses at the same moment works", async () => {
+		const token = await resetToken(await confirmedUser());
+		const uses = ["first-password-1", "second-password-2", "third-password-3"].map((newPassword) =>
+			post("/reset-password", { token, newPassword })
+		);
+		const statuses = (await Promise.all(uses)).map(({ status }) => status);
+		expect(statuses.sort()).toEqual([200, 400, 400]);
+	});
+
+	it("#468, #423: takes the token in the body only", async () => {
+		const token = await resetToken(await confirmedUser());
+		const res = await post(`/reset-password?token=${token}`, { newPassword: NEW });
+		expect(res.status).toBe(400);
+		expect((await post("/reset-password", { token, newPassword: NEW })).status).toBe(200);
+	});
+
 	it("#468: not after an hour, and not with a changed token", async () => {
 		const user = await confirmedUser();
 		const token = await resetToken(user);
@@ -291,7 +389,7 @@ describe("what is stored and logged", () => {
 	it("#468, B2-05: no token, link or address is in the log, and only a hash of the token in the database", async () => {
 		const user = await registerUser();
 		await post("/send-verification-email", { email: user.email }, { user });
-		await post("/confirm-email", { token: tokenIn(emails[0]) });
+		await post("/confirm-email", { token: tokenIn(emails[0]) }, { user });
 		const token = await resetToken(user);
 		await post("/reset-password", { token, newPassword: NEW });
 		failing = true;

@@ -96,7 +96,7 @@ export const confirmationEmail = (to: string, appOrigin: string, token: string):
 		action: "Confirm my email address",
 		link: `${appOrigin}/confirm-email#token=${token}`,
 		outro:
-			"The link works for 24 hours. If you haven't created an account at Protocool, please ignore this email, and don't open the link.",
+			"The link works for 24 hours. If you haven't created an account at Protocool, please ignore this email.",
 	});
 
 export const resetEmail = (to: string, appOrigin: string, token: string): Email =>

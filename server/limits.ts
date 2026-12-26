@@ -68,10 +68,14 @@ export const NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, MINUTE, MINUTE, MINUTE,
 export const SIGN_UP_WAITS: Waits = [0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
 
 /**
- * Emails for one address: a new password, or the confirmation of the address. The wait stays short, because a stranger can
- * ask for a new password for any address, and must not keep its owner from getting one.
+ * Emails for one address. For a new password the wait stays short, because a stranger can ask for one for any address, and
+ * must not keep its owner from getting one. Only the account itself asks for a confirmation, maybe with a stranger's
+ * address, so that wait grows to a day.
  */
-export const EMAIL_WAITS: Waits = [MINUTE, 5 * MINUTE, 15 * MINUTE, HOUR];
+export const EMAIL_WAITS: Record<"confirmation" | "reset", Waits> = {
+	confirmation: [MINUTE, 10 * MINUTE, HOUR, DAY],
+	reset: [MINUTE, 5 * MINUTE, 15 * MINUTE, HOUR],
+};
 
 /** Requests for a new password from one network, for any address: 5 are free. */
 export const RESET_NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];

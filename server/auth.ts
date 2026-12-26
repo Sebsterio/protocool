@@ -8,7 +8,13 @@ import { ACCOUNT_HEADER, cleanString, isReadableName } from "@app/shared";
 import { betterAuth } from "better-auth";
 import type { AuthContext } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError, createAuthEndpoint, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+	APIError,
+	createAuthEndpoint,
+	createAuthMiddleware,
+	isAPIError,
+	sessionMiddleware,
+} from "better-auth/api";
 import { verifyJWT } from "better-auth/crypto";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
@@ -165,14 +171,26 @@ export interface AuthOptions {
 
 /**
  * Confirms an address with the token from the email. Better Auth's own endpoint is a GET with the token in the query, which
- * the hosting logs. This takes the same token in the body. It signs nobody in, and works again until the token expires.
+ * the hosting logs. This takes the same token in the body, and works again until the token expires. It needs a session of
+ * the account: the owner of a mistyped address gets the email too, and must not be able to confirm it, because a confirmed
+ * address can set a new password.
  */
 const confirmEmail = createAuthEndpoint(
 	"/confirm-email",
-	{ method: "POST", body: z.object({ token: z.string().max(2000) }) },
+	{
+		method: "POST",
+		body: z.object({ token: z.string().max(2000) }),
+		use: [sessionMiddleware],
+	},
 	async (ctx) => {
 		const payload = await verifyJWT(ctx.body.token, ctx.context.secret);
 		const { success, data } = Confirmation.safeParse(payload);
+		const { user: holder } = ctx.context.session;
+		if (success && data.userId !== holder.id)
+			throw new APIError("FORBIDDEN", {
+				code: "OTHER_ACCOUNT",
+				message: "This link belongs to another account. Please log in to that one first.",
+			});
 		const user = success ? await ctx.context.internalAdapter.findUserById(data.userId) : null;
 		if (!success || !user || user.email.toLowerCase() !== data.email)
 			throw new APIError("BAD_REQUEST", {
@@ -199,6 +217,7 @@ const ACCOUNT_BOUND_PATHS = [
 	"/change-password",
 	"/revoke-other-sessions",
 	"/send-verification-email",
+	"/confirm-email",
 ];
 
 /**
@@ -292,7 +311,8 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 			// The user can't know that it failed: that would tell that the address has an account
 			sendResetPassword: async ({ user, token }) => {
 				// Only a confirmed address (user, 2026-12-26): the owner of a mistyped one would get into the account
-				if (!user.emailVerified) return forgetResetLinks(user.id);
+				const isThere = await touchOwner(new mongoose.Types.ObjectId(user.id));
+				if (!user.emailVerified || !isThere) return forgetResetLinks(user.id);
 				await deliver("reset", resetEmail(user.email, appOrigin, token)).catch(() => undefined);
 			},
 			onPasswordReset: async ({ user }, request) => {
@@ -314,8 +334,14 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 		emailVerification: {
 			sendOnSignUp: !!sendEmail,
 			expiresIn: CONFIRMATION_SECONDS,
-			sendVerificationEmail: ({ user, token }) =>
-				deliver("confirmation", confirmationEmail(user.email, appOrigin, token)),
+			sendVerificationEmail: async ({ user, token }, request) => {
+				// The hook below has counted a request for one, but not the email of a new account
+				if (request && new URL(request.url).pathname.endsWith("/sign-up/email")) {
+					const key = keys.emails("confirmation", user.email);
+					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS.confirmation))) return;
+				}
+				await deliver("confirmation", confirmationEmail(user.email, appOrigin, token));
+			},
 		},
 		// Only a hash of a link's token is stored, so neither the database nor a backup opens an account
 		verification: { storeIdentifier: "hashed" },
@@ -424,7 +450,7 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				/** At most so many emails for one address, whether it has an account or not. */
 				const countEmailOrRefuse = async (kind: EmailKind, to: string) => {
 					const key = keys.emails(kind, to);
-					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS)))
+					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS[kind])))
 						refuseFor(
 							"We have just sent an email to this address, if we could.",
 							await waitFor(NetworkAttempt, key)
@@ -439,18 +465,24 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				}
 				if (ctx.path === "/request-password-reset") {
 					if (ctx.request) resetsSince.set(ctx.request, Date.now());
-					const to: unknown = ctx.body?.email;
-					if (isAddress(to)) {
-						const key = keys.resets(networkOf(ipOf(ctx.headers)));
-						if (!(await countAttempt(NetworkAttempt, key, RESET_NETWORK_WAITS)))
-							refuseFor(
-								"Too many requests for a new password from this network.",
-								await waitFor(NetworkAttempt, key)
-							);
-						await countEmailOrRefuse("reset", to);
-					}
+					const { email: to, ...others }: Record<string, unknown> = ctx.body ?? {};
+					// What Better Auth would refuse mustn't count: it would keep the owner waiting without an email
+					if (!isAddress(to) || Object.keys(others).length > 0)
+						throw new APIError("BAD_REQUEST", { message: "A valid email address is required" });
+					const key = keys.resets(networkOf(ipOf(ctx.headers)));
+					const refuseNetwork = (wait: number) =>
+						refuseFor("Too many requests for a new password from this network.", wait);
+					const wait = await waitFor(NetworkAttempt, key);
+					if (wait) refuseNetwork(wait);
+					// The address comes first, so that asking again too early doesn't count for the whole network
+					await countEmailOrRefuse("reset", to);
+					if (!(await countAttempt(NetworkAttempt, key, RESET_NETWORK_WAITS)))
+						refuseNetwork(await waitFor(NetworkAttempt, key));
 				}
 				if (ctx.path === "/reset-password") {
+					// Better Auth takes the token from the URL too, which the hosting logs
+					if (ctx.query?.token !== undefined)
+						throw new APIError("BAD_REQUEST", { message: "The token belongs in the body" });
 					const { token, newPassword: chosen }: Record<string, unknown> = ctx.body ?? {};
 					if (typeof token === "string" && typeof chosen === "string") {
 						const link = await ctx.context.internalAdapter.findVerificationValue(
@@ -554,6 +586,8 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				if (ctx.path === "/change-password") {
 					// A sign-in with the old password can have stored its session while the transaction ran
 					await endOtherSessions(session);
+					// Whoever could read the user's mail could otherwise still undo the change
+					await forgetResetLinks(user.id);
 					await forgetAttempts(keys.withSession(user.id), keys.knownBrowser(user.id)).catch(
 						logForgetting
 					);
