@@ -7,6 +7,8 @@ export const ProtocolMenu = lazyPage(() => import("@/containers/protocol-menu"))
 export const Protocols = lazyPage(() => import("@/containers/protocols"));
 export const Settings = lazyPage(() => import("@/containers/settings"));
 export const Statistics = lazyPage(() => import("@/containers/statistics"));
+/** The Entry modal's content. The quick bar shares some of its parts, which stay in the first load. */
+export const EntryModal = lazyPage(() => import("@/containers/entry-modal"));
 /** The target editor, in a dialog. The target library sorts its icons (P-26), and is too much for the first load. */
 export const ProtocolTargetMenu = lazyPage(() => import("@/containers/protocol-target-menu"));
 
@@ -15,7 +17,16 @@ export const ProtocolTargetMenu = lazyPage(() => import("@/containers/protocol-t
  * are gone once a new version has replaced it (A-17).
  */
 export const preloadPages = () => {
-	for (const page of [Account, ProtocolMenu, ProtocolTargetMenu, Protocols, Settings, Statistics])
+	// The Entry modal first: it is what the Tracker opens
+	for (const page of [
+		EntryModal,
+		Account,
+		ProtocolMenu,
+		ProtocolTargetMenu,
+		Protocols,
+		Settings,
+		Statistics,
+	])
 		page.preload();
 };
 

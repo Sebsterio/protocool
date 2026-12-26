@@ -3,8 +3,7 @@ import type { Menu, ModalView, Toast } from "@/contexts/modal";
 import { useCallback, useId, useRef } from "react";
 
 import { ErrorBoundary } from "@/components";
-import EntryModal from "@/containers/entry-modal";
-import { ProtocolTargetMenu } from "@/containers/pages";
+import { EntryModal, ProtocolTargetMenu } from "@/containers/pages";
 import { ProtocolPreview } from "@/containers/protocol-preview";
 import { ANNOUNCER_ID } from "@/utils/announce";
 import { findTrackerCell } from "@/utils/tracker-cell";
@@ -21,8 +20,8 @@ import "./modal.scss";
  * Also shows the toast, outside the dialog
  *************************************************/
 
-// The dialog's name where the menu has no heading of its own to point at
-const LABELS = { "protocol-target": "Target", protocol: "Protocol" };
+// The dialog's name where the menu has no heading of its own to point at. The Entry modal has one, once its code is there
+const LABELS = { entry: "Entry", "protocol-target": "Target", protocol: "Protocol" };
 
 // What a menu edits or shows. It is the menu's React key, so a draft can't move to another record (ADR 0034, section 3)
 const menuKey = (menu: Menu) => {
@@ -78,12 +77,11 @@ const Modal = ({
 				<Dialog
 					onClose={requestClose}
 					isPending={isPending}
-					{...(menu.mode === "entry"
-						? {
-								"aria-labelledby": titleId,
-								opener: findTrackerCell(menu.cell.date, menu.cell.targetId),
-							}
-						: { "aria-label": LABELS[menu.mode] })}
+					aria-label={LABELS[menu.mode]}
+					{...(menu.mode === "entry" && {
+						"aria-labelledby": titleId,
+						opener: findTrackerCell(menu.cell.date, menu.cell.targetId),
+					})}
 				>
 					<ErrorBoundary
 						key={menuKey(menu)}
