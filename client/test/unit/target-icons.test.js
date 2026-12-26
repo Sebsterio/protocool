@@ -1,5 +1,6 @@
 // The target icon sets (client/src/assets/icons/target-icons.ts, client/src/containers/icon-set.ts): a stored icon key is a string the schema accepts
 // (lowercase letters, digits and dashes), which a library protocol can set to anything of that form.
+import { starterProtocol } from "@/data/starter-protocol.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONTOUR_KEYS = ["arms", "back", "calves", "cardio", "chest", "core", "glutes", "quads"];
@@ -53,20 +54,53 @@ describe("target icon sets", () => {
 		);
 	});
 
-	it("A-32: an icon is blank, not a question mark, until its set has loaded", async () => {
-		const blank = icons.getIconSet(choice("silhouette")).get("chest");
-		expect(blank).not.toBe(icons.UNKNOWN_ICON);
+	it("A-32: every icon is the same placeholder until its own file has loaded", async () => {
+		const get = (key) => icons.getIconSet(choice("silhouette")).get(key);
+		expect(get("chest")).toBe(icons.LOADING_ICON);
+		expect(get("squat")).toBe(icons.LOADING_ICON);
+		await icons.loadIconSet(choice("silhouette"), false);
+		const chest = get("chest").url;
+		expect(chest).toMatch(/^data:/);
+		expect(chest).not.toBe(icons.LOADING_ICON.url);
+		expect(get("squat")).toBe(icons.LOADING_ICON);
 		await icons.loadIconSet(choice("silhouette"));
-		expect(icons.getIconSet(choice("silhouette")).get("chest")).not.toBe(blank);
+		expect(get("chest").url).toBe(chest);
+		expect(get("squat").url).not.toBe(icons.LOADING_ICON.url);
 	});
 
-	it("A-32: Contour stands in for a set that fails to load, until a later try succeeds", async () => {
+	it("A-32: the first file has the icons of the starter protocol's targets", async () => {
+		await icons.loadIconSet(choice("silhouette"), false);
+		const starter = starterProtocol.targets.map(({ icon }) => icon);
+		expect(icons.getIconSet(choice("silhouette")).keys.toSorted()).toEqual(starter.toSorted());
+		expect(icons.STARTER_KEYS.toSorted()).toEqual(starter.toSorted());
+	});
+
+	it("A-17, A-32: once the app has started, a newly chosen body loads whole", async () => {
+		icons.preloadIcons();
+		await icons.loadIconSet(choice("silhouette", "female"), false);
+		expect(icons.getIconSet(choice("silhouette", "female")).keys).toContain("squat");
+	});
+
+	it("A-32: a question mark stands in for the icons whose file fails to load, until a later try succeeds", async () => {
 		vi.doMock("@/assets/icons/silhouette-male", () => {
 			throw new Error("offline");
 		});
 		await icons.loadIconSet(choice("silhouette"));
-		expect(icons.getIconSet(choice("silhouette"))).toBe(icons.getIconSet(choice("contour")));
+		const chest = icons.getIconSet(choice("silhouette")).get("chest");
+		expect(chest.url).not.toBe(icons.getIconSet(choice("contour")).get("chest").url);
+		expect(icons.getIconSet(choice("silhouette")).get("squat")).toBe(icons.UNKNOWN_ICON);
 		vi.doUnmock("@/assets/icons/silhouette-male");
+		await icons.loadIconSet(choice("silhouette"));
+		expect(icons.getIconSet(choice("silhouette")).keys).toContain("squat");
+	});
+
+	it("A-32: Contour stands in for a set that fails to load, until a later try succeeds", async () => {
+		vi.doMock("@/assets/icons/silhouette-male-starter", () => {
+			throw new Error("offline");
+		});
+		await icons.loadIconSet(choice("silhouette"));
+		expect(icons.getIconSet(choice("silhouette"))).toBe(icons.getIconSet(choice("contour")));
+		vi.doUnmock("@/assets/icons/silhouette-male-starter");
 		await icons.loadIconSet(choice("silhouette"));
 		expect(icons.getIconSet(choice("silhouette")).keys).toContain("squat");
 	});

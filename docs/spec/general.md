@@ -228,9 +228,12 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   icon for every key, or **Contour**, the line icons from before this setting, which stays incomplete. **Minimal** (simple
   stick figures) and **Anatomic** (more realistic) show as disabled choices until they exist. (user, 2026-12-26; *the
   name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
-  for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). Icons keep their place,
-  blank, while a style loads. Contour stands in for a style that can't be loaded, such as one first chosen in a tab that
-  still runs an old version (A-17). *(derived)*
+  for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). The start doesn't wait
+  for icons that it doesn't show, and one placeholder, the same for every icon, keeps an icon's place until it has loaded
+  (user, 2026-12-26). The start loads the starter protocol's icons; the others follow as soon as one is needed, or
+  else right after the start, for use offline (A-16) and in a tab on an old version (A-17). Contour stands in for a style
+  that can't be loaded, such as one first chosen in such a tab, and the question mark for the other icons when only
+  they can't. *(derived)*
 - **A-33** The text of a button can't be selected (user, 2026-12-26). Nor can the labels of inputs, the words beside a
   switch, the navigation and the tracker's grid. Everything the user may want to copy stays selectable: what is in a
   text box, names and descriptions on pages, statistics, messages and the app's version. *(derived)*

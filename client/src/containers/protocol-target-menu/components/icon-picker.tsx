@@ -1,4 +1,4 @@
-import { groupIconKeys } from "@/data/target-library";
+import { groupIconKeys, libraryIconKeys } from "@/data/target-library";
 
 import { Icon } from "@/components";
 import { useIconSet } from "@/containers/icon-set";
@@ -14,8 +14,10 @@ interface IconPickerProps {
 
 export const IconPicker = ({ icon, setIcon, savedIcon }: IconPickerProps) => {
 	const iconSet = useIconSet();
+	// While icons are still loading, all of them have their places already, so that nothing moves under a press (A-32)
+	const known = iconSet.isPartial ? libraryIconKeys() : iconSet.keys;
 	// The target's own icon can be one that the chosen style has no drawing for. It stays while another one is picked
-	const keys = iconSet.keys.includes(savedIcon) ? iconSet.keys : [savedIcon, ...iconSet.keys];
+	const keys = known.includes(savedIcon) ? known : [savedIcon, ...known];
 	const getClass = (key: string) =>
 		"icon-picker__icon" + (icon === key ? " icon-picker__icon--selected" : "");
 

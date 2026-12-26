@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { TrackerDays } from "./tracker-days.js";
 
 // target-icons.ts
-const BLANK_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')}`;
+const LOADING_ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g opacity=".4"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>')}`;
 
 // The tracker grid: a sticky column of targets on the left and one column per day.
 export class TrackerPage {
@@ -21,15 +21,15 @@ export class TrackerPage {
 		await expect(this.target("arms")).toBeVisible();
 	}
 
-	// Not only their places: the images themselves, and not the blank ones that show while a set loads
+	// Not only their places: the images themselves, and not the placeholder that shows while they load
 	async expectIconsLoaded() {
 		const icons = this.table.locator("img");
 		await expect(icons).not.toHaveCount(0);
 		await expect
 			.poll(() =>
 				icons.evaluateAll(
-					(all, blank) => all.filter((icon) => !icon.naturalWidth || icon.src === blank).length,
-					BLANK_ICON
+					(all, loading) => all.filter((icon) => !icon.naturalWidth || icon.src === loading).length,
+					LOADING_ICON
 				)
 			)
 			.toBe(0);

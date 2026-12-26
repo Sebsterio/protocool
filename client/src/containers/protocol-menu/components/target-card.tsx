@@ -13,7 +13,7 @@ interface CardFrameProps {
 
 // The buttons are beside the name where a phone has room for it, and otherwise under it, as on a wide screen (P-38)
 const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => {
-	const iconSet = useIconSet();
+	const iconSet = useIconSet([icon]);
 	return (
 		<Card label={name}>
 			<div className="target-card">
