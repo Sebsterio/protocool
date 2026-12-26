@@ -17,8 +17,8 @@ import { TrackerPage } from "./pages/tracker.js";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-/** A line in a cell, the dots between its values, and the count (T-8). */
-const CELL_TEXT = /class="pill__(line|separator|more)/;
+/** A line in a cell and the count of the hidden ones (T-8). */
+const CELL_TEXT = /class="pill__(line|more)/;
 
 // What axe leaves unmeasured for a known reason that isn't the colours:
 // - Text over a gradient. The only gradients on the scanned pages are the tracker's cells and a planned level's button,
@@ -29,8 +29,10 @@ const CELL_TEXT = /class="pill__(line|separator|more)/;
 //   level row (M-10). The others are measured. For a single character out of sight, axe says "too short" instead; with a
 //   background found, that would be a measured contrast that's too low.
 // - The lines of the selected cell (T-16), whose pill lies over other cells. They have the colours of the other cells' lines.
+// - The dots in a cell's line, for which axe says "too short". They have the line's colours, and the line is measured.
 // - The date at the edge of the tracker, under the sticky column, or under the pick banner. The other dates are measured.
 const isCoveredElsewhere = (node, selectedCell) =>
+	node.html.includes('class="pill__separator') ||
 	node.any.some(
 		({ data }) =>
 			(selectedCell &&
