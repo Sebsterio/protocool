@@ -5,6 +5,7 @@ import { readDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
 import { partsOf } from "@/data/entry-utils.ts";
 import type { EntryParts } from "@/data/entry-utils.ts";
+import { getNode, setMeta } from "@/data/meta.ts";
 import { recoverUnsaved } from "@/data/recover-edits.ts";
 import { applyResponse } from "@/data/sync-store.ts";
 import { keepUnsaved, newUnsavedKey, watchUnsaved } from "@/data/unsaved-edits.ts";
@@ -117,6 +118,26 @@ describe("recoverUnsaved", () => {
 			await recoverUnsaved();
 			expect(await cell()).toEqual(theirs);
 			expect(kept()).toEqual([]);
+		});
+
+		it("this device's own later version is no other device's, and gets the typed part", async () => {
+			vi.useFakeTimers({ toFake: ["Date"], now: closedAt });
+			await leave({ notes: "typed" }, partsOf(undefined));
+			vi.setSystemTime(closedAt + 60_000); // another tab
+			await saveEntry(DAY, TARGET_X, WITHOUT_NOTES);
+			await recoverUnsaved();
+			expect(await cell()).toEqual({ ...WITHOUT_NOTES, notes: "typed" });
+		});
+
+		it("#438: nor is one from before its clock was set back, which gave it a new node id", async () => {
+			vi.useFakeTimers({ toFake: ["Date"], now: closedAt });
+			await leave({ notes: "typed" }, partsOf(undefined));
+			vi.setSystemTime(closedAt + 60_000); // another tab
+			await saveEntry(DAY, TARGET_X, WITHOUT_NOTES);
+			await setMeta("generation", await getNode());
+			await setMeta("node", "0123456789abcdef");
+			await recoverUnsaved();
+			expect(await cell()).toEqual({ ...WITHOUT_NOTES, notes: "typed" });
 		});
 
 		it("an earlier edit keeps its parts, and gets the typed one", async () => {
@@ -236,15 +257,21 @@ describe("recoverUnsaved", () => {
 		expect(kept()).toEqual([]);
 	});
 
-	it("#437: keeps them for the next start when the database fails", async () => {
-		await leave({ notes: "typed" }, partsOf(undefined));
-		const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(new Dexie.QuotaExceededError());
-		await recoverUnsaved();
-		fail.mockRestore();
-		expect(kept()).toHaveLength(1);
-		await recoverUnsaved();
-		expect(await cell()).toMatchObject({ notes: "typed" });
-	});
+	it.each([
+		["Dexie's", new Dexie.QuotaExceededError()],
+		["the browser's", new DOMException("The disk failed", "NotReadableError")],
+	])(
+		"#437: keeps them for the next start when the database fails with %s error",
+		async (_, error) => {
+			await leave({ notes: "typed" }, partsOf(undefined));
+			const fail = vi.spyOn(db.outbox, "put").mockRejectedValue(error);
+			await recoverUnsaved();
+			fail.mockRestore();
+			expect(kept()).toHaveLength(1);
+			await recoverUnsaved();
+			expect(await cell()).toMatchObject({ notes: "typed" });
+		}
+	);
 
 	it.each([
 		"{",

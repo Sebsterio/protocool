@@ -47,8 +47,12 @@ describe("App startup", () => {
 		const { promise: isGone, resolve: closeTab } = Promise.withResolvers();
 		const open = db.open.bind(db);
 		vi.spyOn(db, "open").mockImplementation(() => isGone.then(open));
-		const read = db.meta.get.bind(db.meta);
-		vi.spyOn(db.meta, "get").mockImplementation((key) => isGone.then(open).then(() => read(key)));
+		for (const method of ["get", "bulkGet"]) {
+			const read = db.meta[method].bind(db.meta);
+			vi.spyOn(db.meta, method).mockImplementation((key) =>
+				isGone.then(open).then(() => read(key))
+			);
+		}
 
 		render(
 			<DeviceBoundary waiting={<DataWaiting />} unopened={() => "unopened"}>

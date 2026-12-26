@@ -1,7 +1,7 @@
 # 0022. Client state: Dexie (IndexedDB) as the store, TanStack Query for server data
 
 - Date: 2026-12-03
-- Status: Accepted, amended 2026-12-24 (see the last addendum). Superseded in part by [0032](0032-entry-model.md): step
+- Status: Accepted, amended 2026-12-24 (see the last addendum) and 2026-12-26 (see [0020](0020-sync-per-record.md)). Superseded in part by [0032](0032-entry-model.md): step
   10's "one value per param", and the table names.
 
 ## Context
@@ -99,7 +99,8 @@ Built in M4 step 10 (#96). Code: `client/src/data/`, `client/src/sync/sync-servi
 Tabs share one database, so a tab can still show, or be about to save, what another tab has cleared since. Code:
 `client/src/data/device.ts`, `write.ts` and `empty-tables.ts`, `client/src/contexts/device.tsx`.
 - **`meta.node` names one generation of the local data.** It is random, and every clear removes it. Joining an account
-  with a guest's data keeps it, so open drafts survive signing in. Nothing new is stored.
+  with a guest's data keeps it, so open drafts survive signing in. Nothing new is stored. *(Since 2026-12-26 the node id can
+  change with the data still there; the generation is then in `meta.generation`. See [0020](0020-sync-per-record.md).)*
 - **A tab writes only to the generation its UI shows.** `write()` compares the two inside the transaction, and refuses
   the write if they differ. Only the starter protocol that the app writes by itself is exempt.
 - **The UI is keyed by the generation.** When any tab clears the data, the others start their UI over, with an alert: an

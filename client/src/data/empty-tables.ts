@@ -2,7 +2,7 @@ import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
-import { getMeta, getMode } from "./meta.ts";
+import { getMode, readGeneration } from "./meta.ts";
 import type { Unsent } from "./meta.ts";
 import { ensureStarterIn } from "./protocols.ts";
 import { forgetAllUnsaved } from "./unsaved-edits.ts";
@@ -20,7 +20,7 @@ async function resetIn(database: AppDatabase) {
 	for (const table of database.allTables) await table.clear();
 	await ensureStarterIn(database);
 	forgetAllUnsaved();
-	database.madeGeneration = await getMeta("node", database);
+	database.madeGeneration = await readGeneration(database);
 }
 
 /**

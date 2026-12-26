@@ -5,9 +5,9 @@ import Dexie from "dexie";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { readEntry, replaceParts } from "./entries.ts";
+import { replaceParts } from "./entries.ts";
 import type { CellId } from "./entries.ts";
-import { getMeta } from "./meta.ts";
+import { getMeta, readGeneration } from "./meta.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { forgetUnsaved, unsavedKeys } from "./unsaved-edits.ts";
 import type { UnsavedEdits } from "./unsaved-edits.ts";
@@ -25,9 +25,9 @@ const recoverEntryParts = (
 	write(
 		database,
 		async () => {
-			if ((await getMeta("node", database)) !== generation) return;
+			if ((await readGeneration(database)) !== generation) return;
 			if (!(await isTargetKept(database, cell.targetId))) return;
-			if (await isOvertaken(database, cell, at, seen)) return;
+			if (await isOvertaken(database, cell, { generation, at, seen })) return;
 			await replaceParts(database, cell, edits, expected, { at });
 		},
 		null
@@ -37,11 +37,17 @@ const recoverEntryParts = (
  * Whether the cell holds a version that another device made after the page went away, which a sync has brought by now
  * (M-26). A version that the modal knew is none, whatever its time: that device's clock may be fast.
  */
-async function isOvertaken(database: AppDatabase, cell: CellId, at: number, seen?: string) {
-	const { stamp } = await readEntry(cell.date, cell.targetId, database);
-	if (!stamp || stamp.hlc === seen) return false;
-	const { wall, node } = parseHlc(stamp.hlc);
-	return wall > at && node !== (await getMeta("node", database));
+async function isOvertaken(
+	database: AppDatabase,
+	cell: CellId,
+	{ generation, at, seen }: Pick<UnsavedEdits, "generation" | "at" | "seen">
+) {
+	const row = await database.entries.get(`${cell.date}:${cell.targetId}`);
+	// Only this device's own versions have `stampedAs`
+	if (!row || row.stampedAs || row.hlc === seen) return false;
+	const { wall, node } = parseHlc(row.hlc);
+	// The generation is the device's first node id, which `setClockBack` replaces
+	return wall > at && node !== generation && node !== (await getMeta("node", database));
 }
 
 /** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */

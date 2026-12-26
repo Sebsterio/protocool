@@ -1,7 +1,7 @@
 // What the sync service (`@/sync/sync-service.ts`) reads and writes on the device: the outbox, the pulled records, the
 // clock and the cursor. Nothing here goes through `write()`, so a sync never triggers another one. Only `sync/` may import
 // this file (ADR 0034).
-import { isNewer, mergeHlc, parseHlc } from "@app/shared";
+import { HLC_MAX_DRIFT_MS, isNewer, mergeHlc, parseHlc } from "@app/shared";
 import type { Change, ChangeRef, Hlc, PulledChange, SyncResponse } from "@app/shared";
 
 import { db, outboxKey } from "./db.ts";
@@ -10,7 +10,7 @@ import { isStill } from "./device.ts";
 import type { Device } from "./device.ts";
 import { isJoining, settleGuestDataIn } from "./guest-data.ts";
 import { startOverIn } from "./local-data.ts";
-import { getMeta, nodeIn, setMeta } from "./meta.ts";
+import { getMeta, nodeIn, randomHex, readGeneration, setMeta } from "./meta.ts";
 import type { Position } from "./meta.ts";
 
 // `write.ts` is private to `data/` (ADR 0034), so the sync service sets its callback from here.
@@ -169,10 +169,33 @@ export async function applyResponse(
 
 		// Stored as given: it can be lower than the cursor sent (the server reset it), and that is right.
 		await setMeta("cursor", response.cursor, db);
+		if (clock && !response.more) await setClockBack(clock);
 		return false;
 	});
 	// Outside the transaction, which an error would undo
 	if (isRestored) throw new ServerRestored();
+}
+
+/**
+ * Sets the clock back when this device's time was ahead once and is right again (#438). Otherwise its edits would carry
+ * stamps from the future until then, and win over later ones from other devices (M-26).
+ *
+ * Only once the server has answered for everything and sent it back: the records then hold the stamps that it stored, which
+ * it has cut to its own time, and the clock goes back to the newest of them. The device goes on as a new node, because the
+ * server takes a lower stamp of the same node for a retry (`server/sync/replay.ts`).
+ *
+ * A device whose time is behind has a clock ahead of it too, from the others' stamps. The newest record then has the
+ * clock's time, and nothing changes.
+ */
+async function setClockBack(clock: Hlc) {
+	if (parseHlc(clock).wall <= Date.now() + HLC_MAX_DRIFT_MS || (await db.outbox.count())) return;
+	let newest: Hlc = "";
+	for (const type of TYPES)
+		for (const { hlc } of await db.recordTables[type].toArray()) if (hlc > newest) newest = hlc;
+	if (!newest || parseHlc(newest).wall >= parseHlc(clock).wall) return;
+	await setMeta("generation", (await readGeneration(db))!, db);
+	await setMeta("node", randomHex(), db);
+	await setMeta("clock", newest, db);
 }
 
 /** The unsent changes of these records, by outbox key. */

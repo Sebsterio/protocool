@@ -271,6 +271,48 @@ test("#135: M-24: a device whose clock is fast takes over a later edit, warns be
 	await expectCell(a, "arms", 0, { notes: "later, from B", lines: 0, level: "Light" });
 });
 
+test("#438, M-26: a device whose clock was ahead once doesn't win over a later edit", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	await page.clock.install({ time: new Date(Date.now() + FIVE_MINUTES) });
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await log(a, "back", 0, { level: "Light" });
+	await a.account.expectSynced();
+	await page.clock.setSystemTime(new Date());
+	await a.tracker.syncByHand();
+
+	await goOffline(a);
+	await log(a, "arms", 0, { level: "Light" });
+	await b.tracker.syncByHand();
+	await log(b, "arms", 0, { level: "Hard" });
+	await b.account.expectSynced();
+	await reconnect(a);
+	await b.tracker.syncByHand();
+	for (const device of [a, b])
+		await expectCell(device, "arms", 0, { notes: "", lines: 0, level: "Hard" });
+});
+
+test("#438: a device's next edit of the same entry counts right after its clock is set back", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	await page.clock.install({ time: new Date(Date.now() + FIVE_MINUTES) });
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await log(a, "back", 0, { level: "Light" });
+	await a.account.expectSynced();
+	await page.clock.setSystemTime(new Date());
+	await a.tracker.syncByHand();
+
+	await log(a, "back", 0, { level: "Hard" });
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
+	for (const device of [a, b])
+		await expectCell(device, "back", 0, { notes: "", lines: 0, level: "Hard" });
+});
+
 test("M-29: the open entry isn't sent until its modal closes, and changes from elsewhere still arrive", async ({
 	page,
 	newContext,

@@ -42,6 +42,16 @@ export async function nodeIn(database: AppDatabase): Promise<string> {
 	return node;
 }
 
+/**
+ * The data's generation (`device.ts`), or undefined on a device without data. One request, because the app shows nothing
+ * until it is read.
+ */
+export async function readGeneration(database: AppDatabase): Promise<string | undefined> {
+	const [generation, node] = await database.meta.bulkGet(["generation", "node"]);
+	// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the table type cannot tie a key to its value type
+	return (generation ?? node)?.value as string | undefined;
+}
+
 /** The device's node id (16 hex): one per database, created once. The transaction makes two tabs agree on it. */
 export const getNode = (database: AppDatabase = db) =>
 	database.transaction("rw", database.meta, () => nodeIn(database));

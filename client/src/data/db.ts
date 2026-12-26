@@ -59,9 +59,12 @@ export interface OutboxEntry {
 	rejected?: 1;
 }
 
-/** What `meta` holds: the device's node id, the last stamp, the sync cursor, the mode and a one-time flag. */
+/** What `meta` holds: the device's node id, the data's generation, the last stamp, the sync cursor, the mode and a one-time flag. */
 export interface MetaValues {
+	/** The end of this device's stamps. It changes when the clock is set back (`setClockBack`). */
 	node: string;
+	/** Names this copy of the data (`device.ts`). Absent as long as it is the same as `node`. */
+	generation: string;
 	clock: Hlc;
 	cursor: number;
 	/** The server's data that `cursor` belongs to (`SyncResponse.epoch`); absent until a server has named it. */
