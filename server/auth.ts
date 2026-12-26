@@ -8,19 +8,48 @@ import { ACCOUNT_HEADER, cleanString, isReadableName } from "@app/shared";
 import { betterAuth } from "better-auth";
 import type { AuthContext } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+	APIError,
+	createAuthEndpoint,
+	createAuthMiddleware,
+	isAPIError,
+	sessionMiddleware,
+} from "better-auth/api";
+import { verifyJWT } from "better-auth/crypto";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import type { Logger } from "pino";
+import { z } from "zod";
 
 import { isCommonPassword } from "./common-passwords.ts";
-import { ACCOUNT_WAITS, NETWORK_WAITS, SIGN_UP_WAITS } from "./limits.ts";
+import {
+	type Email,
+	type EmailKind,
+	EmailRefused,
+	type SendEmail,
+	confirmationEmail,
+	countEmail,
+	emailUnavailable,
+	resetEmail,
+	uncountEmail,
+} from "./email.ts";
+import {
+	ACCOUNT_WAITS,
+	CONFIRMATION_SECONDS,
+	EMAIL_WAITS,
+	FAILED_EMAIL_WAIT_MS,
+	NETWORK_WAITS,
+	RESET_NETWORK_WAITS,
+	RESET_SECONDS,
+	SIGN_UP_WAITS,
+} from "./limits.ts";
 import { HttpError } from "./middleware/errors.ts";
 import NetworkAttempt from "./models/network-attempt.ts";
 import SignInFailure from "./models/sign-in-failure.ts";
-import { deleteAccount, touchOwner } from "./owner.ts";
+import { deleteAccount, forgetResetLinks, touchOwner } from "./owner.ts";
 import { networkOf } from "./rate-limit.ts";
 import { forgetFirstPages } from "./routes/library.ts";
 import {
@@ -35,9 +64,11 @@ import {
 	forgetNetworkAttempts,
 	inWords,
 	isAcceptable,
+	isAddress,
 	isAttempt,
 	isCheckable,
 	knownBrowser,
+	uncountAttempt,
 	waitFor,
 } from "./sign-in-limit.ts";
 
@@ -60,7 +91,14 @@ export const AUTH_PATHS = [
 	"/delete-user",
 	"/change-password",
 	"/revoke-other-sessions",
+	"/send-verification-email",
+	"/confirm-email",
+	"/request-password-reset",
+	"/reset-password",
 ] as const;
+
+/** Those that send an email. */
+export const EMAIL_PATHS = ["/send-verification-email", "/request-password-reset"];
 
 /** The one method the app uses on each of them. Any other method is answered with the JSON 404 before Better Auth sees it. */
 export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
@@ -71,6 +109,10 @@ export const AUTH_METHODS: Record<(typeof AUTH_PATHS)[number], string> = {
 	"/delete-user": "POST",
 	"/change-password": "POST",
 	"/revoke-other-sessions": "POST",
+	"/send-verification-email": "POST",
+	"/confirm-email": "POST",
+	"/request-password-reset": "POST",
+	"/reset-password": "POST",
 };
 
 /**
@@ -125,7 +167,54 @@ export interface AuthOptions {
 	secret: string;
 	/** The app's pino logger: Better Auth's own messages go there instead of stderr. */
 	logger: Logger;
+	/** Without it, no email is sent, and app.ts refuses what needs one. */
+	sendEmail?: SendEmail;
+	/** How long the answer to a request for a new password takes. */
+	resetAnswerMs: number;
 }
+
+/**
+ * Confirms an address with the token from the email. Better Auth's own endpoint is a GET with the token in the query, which
+ * the hosting logs. This takes the same token in the body, and works again until the token expires. It needs a session of
+ * the account: the owner of a mistyped address gets the email too, and must not be able to confirm it, because a confirmed
+ * address can set a new password.
+ */
+const confirmEmail = createAuthEndpoint(
+	"/confirm-email",
+	{
+		method: "POST",
+		body: z.object({ token: z.string().max(2000) }),
+		use: [sessionMiddleware],
+	},
+	async (ctx) => {
+		const payload = await verifyJWT(ctx.body.token, ctx.context.secret);
+		const { success, data } = Confirmation.safeParse(payload);
+		const { user: holder } = ctx.context.session;
+		if (success && data.userId !== holder.id)
+			throw new APIError("FORBIDDEN", {
+				code: "OTHER_ACCOUNT",
+				message: "This link belongs to another account. Please log in to that one first.",
+			});
+		const user = success ? await ctx.context.internalAdapter.findUserById(data.userId) : null;
+		if (!success || !user || user.email.toLowerCase() !== data.email)
+			throw new APIError("BAD_REQUEST", {
+				code: "INVALID_TOKEN",
+				message: "This link doesn't work any more. Please ask for a new one on the Account page.",
+			});
+		if (!user.emailVerified)
+			await ctx.context.internalAdapter.updateUser(user.id, { emailVerified: true });
+		return ctx.json({ status: true });
+	}
+);
+/** What Better Auth signs for the confirmation of an address. Strict, so that no other token of its passes for one. */
+const Confirmation = z.strictObject({
+	email: z.string(),
+	userId: z.string().regex(/^[0-9a-f]{24}$/),
+	iat: z.number(),
+	exp: z.number(),
+});
+
+const JUST_SENT = "We have just sent an email to this address, if we could.";
 
 /** The Better Auth endpoints that act on the session's account, so the request must name it (ACCOUNT_HEADER). */
 const ACCOUNT_BOUND_PATHS = [
@@ -133,6 +222,8 @@ const ACCOUNT_BOUND_PATHS = [
 	"/delete-user",
 	"/change-password",
 	"/revoke-other-sessions",
+	"/send-verification-email",
+	"/confirm-email",
 ];
 
 /**
@@ -155,7 +246,7 @@ export function accountProblem(expected: string | undefined | null, userId: stri
 	return undefined;
 }
 
-function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
+function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: AuthOptions) {
 	const db = mongoose.connection.db;
 	if (!db) throw new HttpError(503, "unavailable", "Database unavailable");
 
@@ -198,6 +289,28 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			.collection("session")
 			.deleteMany({ userId: new mongoose.Types.ObjectId(userId), token: { $ne: token } });
 
+	/**
+	 * Sends an email that counts against the day's number. Rejects when it wasn't sent, after logging why. An email that
+	 * certainly wasn't is taken back from the count, and calls `takeBack`.
+	 */
+	const deliver = async (kind: EmailKind, email: Email, takeBack?: () => Promise<unknown>) => {
+		try {
+			if (!(await countEmail(kind))) {
+				await takeBack?.();
+				throw new Error(`No more emails today: ${kind}`);
+			}
+			await sendEmail?.(email).catch(async (err: unknown) => {
+				if (err instanceof EmailRefused) await Promise.all([uncountEmail(kind), takeBack?.()]);
+				throw err;
+			});
+		} catch (err) {
+			logger.error({ err, component: "email", kind }, "An email wasn't sent");
+			throw emailUnavailable("The email couldn't be sent. Please try again later.");
+		}
+	};
+	/** When the requests for a new password that are under way came in. */
+	const resetsSince = new WeakMap<globalThis.Request, number>();
+
 	return betterAuth({
 		appName: "Protocool",
 		baseURL: appOrigin,
@@ -206,7 +319,58 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 		trustedOrigins: [appOrigin],
 		// The same driver and connection as Mongoose; the client enables Better Auth's transactions.
 		database: mongodbAdapter(db, { client: mongoose.connection.getClient() }),
-		emailAndPassword: { enabled: true },
+		emailAndPassword: {
+			enabled: true,
+			resetPasswordTokenExpiresIn: RESET_SECONDS,
+			revokeSessionsOnPasswordReset: true,
+			// The user can't know that it failed: that would tell that the address has an account
+			sendResetPassword: async ({ user, token }) => {
+				// Only a confirmed address (user, 2026-12-26): the owner of a mistyped one would get into the account
+				const isThere = await touchOwner(new mongoose.Types.ObjectId(user.id));
+				if (!user.emailVerified || !isThere) return forgetResetLinks(user.id);
+				await deliver("reset", resetEmail(user.email, appOrigin, token)).catch(() => undefined);
+			},
+			onPasswordReset: async ({ user }, request) => {
+				// A sign-in with the old password can have stored its session while the transaction ran, and earlier emails
+				// have links of their own
+				await mongoose.connection
+					.collection("session")
+					.deleteMany({ userId: new mongoose.Types.ObjectId(user.id) });
+				await forgetResetLinks(user.id);
+				// Whoever forgot the password has often tried it too many times
+				const { id, email } = user;
+				const network = keys.network(email, networkOf(ipOf(request?.headers)));
+				await Promise.all([
+					forgetAttempts(keys.address(email), keys.knownBrowser(id), keys.withSession(id)),
+					forgetNetworkAttempts(network),
+				]).catch(logForgetting);
+			},
+		},
+		emailVerification: {
+			sendOnSignUp: !!sendEmail,
+			expiresIn: CONFIRMATION_SECONDS,
+			sendVerificationEmail: async ({ user, token }, request) => {
+				const key = keys.emails("confirmation", user.email);
+				// The hook below has counted a request for one, but not the email of a new account
+				if (request && new URL(request.url).pathname.endsWith("/sign-up/email")) {
+					const isAllowed = await countAttempt(NetworkAttempt, key, EMAIL_WAITS.confirmation).catch(
+						(err: unknown) => {
+							logger.error({ err, component: "email" }, "Counting a new account's email failed");
+							return false;
+						}
+					);
+					if (!isAllowed) return;
+				}
+				// The wait doesn't grow to a day for emails that weren't sent. For a new password it does grow: a shorter wait
+				// would tell that the address has an account
+				await deliver("confirmation", confirmationEmail(user.email, appOrigin, token), () =>
+					uncountAttempt(key, FAILED_EMAIL_WAIT_MS)
+				);
+			},
+		},
+		// Only a hash of a link's token is stored, so neither the database nor a backup opens an account
+		verification: { storeIdentifier: "hashed" },
+		plugins: [{ id: "protocool", endpoints: { confirmEmail } }],
 		// Session durations: Better Auth's defaults (7 days, renewed at most once a day), recorded in ADR 0024. Only
 		// /get-session renews one (sessionUser).
 		user: {
@@ -235,6 +399,10 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 			customRules: {
 				"/delete-user": { window: 10, max: 3 },
 				"/change-password": { window: 10, max: 3 },
+				"/send-verification-email": { window: 10, max: 3 },
+				"/request-password-reset": { window: 10, max: 3 },
+				"/reset-password": { window: 10, max: 3 },
+				"/confirm-email": { window: 10, max: 5 },
 			},
 		},
 		advanced: {
@@ -303,6 +471,59 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 						throw new APIError(problem.status === 409 ? "CONFLICT" : "BAD_REQUEST", {
 							message: problem.message,
 						});
+				}
+				/** At most so many emails for one address, whether it has an account or not. */
+				const countEmailOrRefuse = async (kind: EmailKind, to: string) => {
+					const key = keys.emails(kind, to);
+					if (!(await countAttempt(NetworkAttempt, key, EMAIL_WAITS[kind])))
+						refuseFor(JUST_SENT, await waitFor(NetworkAttempt, key));
+				};
+				if (ctx.path === "/send-verification-email") {
+					// Better Auth would send one for any address without a session
+					if (!sessionUser) throw new APIError("UNAUTHORIZED", { message: "Not signed in" });
+					const { email: to, ...others }: Record<string, unknown> = ctx.body ?? {};
+					if (
+						!isAddress(to) ||
+						to.toLowerCase() !== sessionUser.email.toLowerCase() ||
+						Object.keys(others).length > 0
+					)
+						throw new APIError("BAD_REQUEST", {
+							message: "Only the account's own address is accepted",
+						});
+					const holder = await ctx.context.internalAdapter.findUserById(sessionUser.id);
+					if (!holder?.emailVerified) await countEmailOrRefuse("confirmation", sessionUser.email);
+				}
+				if (ctx.path === "/request-password-reset") {
+					if (ctx.request) resetsSince.set(ctx.request, Date.now());
+					const { email: to, ...others }: Record<string, unknown> = ctx.body ?? {};
+					// What Better Auth would refuse mustn't count: it would keep the owner waiting without an email
+					if (!isAddress(to) || Object.keys(others).length > 0)
+						throw new APIError("BAD_REQUEST", { message: "A valid email address is required" });
+					// The address is only looked at first, so that asking again too early doesn't count for the whole network. It
+					// counts last: once it does, the email goes out, so nobody can keep its owner waiting without one
+					const addressWait = await waitFor(NetworkAttempt, keys.emails("reset", to));
+					if (addressWait) refuseFor(JUST_SENT, addressWait);
+					const key = keys.resets(networkOf(ipOf(ctx.headers)));
+					if (!(await countAttempt(NetworkAttempt, key, RESET_NETWORK_WAITS)))
+						refuseFor(
+							"Too many requests for a new password from this network.",
+							await waitFor(NetworkAttempt, key)
+						);
+					await countEmailOrRefuse("reset", to);
+				}
+				if (ctx.path === "/reset-password") {
+					// Better Auth takes the token from the URL too, which the hosting logs
+					if (ctx.query?.token !== undefined)
+						throw new APIError("BAD_REQUEST", { message: "The token belongs in the body" });
+					const { token, newPassword: chosen }: Record<string, unknown> = ctx.body ?? {};
+					if (typeof token === "string" && typeof chosen === "string") {
+						const link = await ctx.context.internalAdapter.findVerificationValue(
+							`reset-password:${token}`
+						);
+						const owner = link && (await ctx.context.internalAdapter.findUserById(link.value));
+						if (owner && isCommonPassword(chosen, owner.email))
+							throw new APIError("BAD_REQUEST", { message: EASY_PASSWORD });
+					}
 				}
 				if (ctx.path === "/delete-user") {
 					const password: unknown = ctx.body?.password;
@@ -380,6 +601,11 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				}
 			}),
 			after: createAuthMiddleware(async (ctx) => {
+				if (ctx.path === "/request-password-reset" && ctx.request) {
+					const since = resetsSince.get(ctx.request);
+					if (since !== undefined)
+						await setTimeout(Math.max(0, since + resetAnswerMs - Date.now()));
+				}
 				if (isAPIError(ctx.context.returned)) return;
 				if (ctx.path === "/delete-user")
 					ctx.setCookie(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookie, maxAge: 0 });
@@ -392,6 +618,8 @@ function buildAuth({ appOrigin, secret, logger }: AuthOptions) {
 				if (ctx.path === "/change-password") {
 					// A sign-in with the old password can have stored its session while the transaction ran
 					await endOtherSessions(session);
+					// Whoever could read the user's mail could otherwise still undo the change
+					await forgetResetLinks(user.id);
 					await forgetAttempts(keys.withSession(user.id), keys.knownBrowser(user.id)).catch(
 						logForgetting
 					);

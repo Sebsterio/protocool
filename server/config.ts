@@ -1,4 +1,5 @@
 // Settings read from the environment, validated at startup.
+import type { EmailSettings } from "./email.ts";
 
 /**
  * Parses TRUST_PROXY_HOPS: how many reverse proxies sit in front of the app (Express's `trust proxy` as a hop count,
@@ -55,4 +56,17 @@ export function parseMongoUri(value: string | undefined): string {
 	if (!/^mongodb(\+srv)?:\/\//.test(value))
 		throw new Error("MONGO_URI must start with mongodb:// or mongodb+srv://");
 	return value;
+}
+
+/**
+ * Parses RESEND_API_KEY and EMAIL_FROM. Undefined when neither is set: the app then sends no email. Throws, naming only the
+ * variables, when just one is, so that a half-made setting doesn't pass for a working one.
+ */
+export function parseEmailSettings(
+	apiKey: string | undefined,
+	from: string | undefined
+): EmailSettings | undefined {
+	if (!apiKey && !from) return undefined;
+	if (!apiKey || !from) throw new Error("RESEND_API_KEY and EMAIL_FROM need each other");
+	return { apiKey, from };
 }

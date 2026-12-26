@@ -64,7 +64,13 @@ describe("GET /api/health", () => {
 				session: expect.arrayContaining(["session_token_uidx", "session_userId_idx"]),
 				account: expect.arrayContaining(["account_userId_idx"]),
 				rateLimit: ["_id_", "rateLimit_key_uidx"],
+				verification: expect.arrayContaining(["verification_identifier_idx"]),
 			});
+			// #468: links to set a new password go away by themselves
+			const links = await mongoose.connection.collection("verification").indexes();
+			expect(links).toContainEqual(
+				expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 })
+			);
 		});
 
 		it("answers 503 while one is being created", async () => {
@@ -89,6 +95,7 @@ describe("GET /api/health", () => {
 					["session", "userId", "session_userId_idx"],
 					["account", "userId", "account_userId_idx"],
 					["rateLimit", "key", "rateLimit_key_uidx"],
+					["verification", "identifier", "verification_identifier_idx"],
 				].map(create)
 			);
 			let isDone = false;

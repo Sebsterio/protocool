@@ -13,6 +13,7 @@ const AUTH_INDEXES: Record<string, string[]> = {
 	session: ["session_token_uidx", "session_userId_idx"],
 	account: ["account_userId_idx"],
 	rateLimit: ["rateLimit_key_uidx"],
+	verification: ["verification_identifier_idx"],
 };
 const LOOK_AGAIN_MS = 50;
 /** The app works without an index, so the server starts after this time all the same. */
@@ -70,6 +71,11 @@ export function createIndexCheck(
 		const all = Promise.all([
 			// The same promise that Mongoose started when it connected
 			...Object.values(mongoose.models).map((model) => model.init().catch(failed)),
+			// Better Auth removes a link that is too old only when somebody opens one, and it holds the user's id
+			mongoose.connection
+				.collection("verification")
+				.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+				.catch(failed),
 			authIndexes(getAuth, giveUp.signal, (names) => (missing = names)).catch(failed),
 		]);
 		await Promise.race([all, tooLate]);

@@ -2,8 +2,8 @@ import mongoose from "mongoose";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-// The log-ins with a wrong password from one network to one address, and the accounts created from one network or browser
-// (sign-in-limit.ts). `_id` is a hash of which, so neither an IP address nor an email address is stored here. A day after the
+// The log-ins with a wrong password from one network to one address, the accounts created from one network or browser, the
+// emails to one address, and the requests for a new password from one network (sign-in-limit.ts). `_id` is a hash of which, so neither an IP address nor an email address is stored here. A day after the
 // last one they are forgotten.
 const schema = new mongoose.Schema(
 	{

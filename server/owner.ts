@@ -20,6 +20,13 @@ import SyncCounter from "./models/sync-counter.ts";
 /** Better Auth's collections that belong to a user. It keys sessions and credentials by `userId`, an ObjectId. */
 const USERS = "user";
 const OWNED_BY_USER = ["session", "account"];
+/** Its collection of links to set a new password. Their `value` is the user's id, as text. */
+const RESET_LINKS = "verification";
+
+/** Makes every link to set a new password for this account useless. */
+export async function forgetResetLinks(userId: string, session?: ClientSession): Promise<void> {
+	await mongoose.connection.collection(RESET_LINKS).deleteMany({ value: userId }, { session });
+}
 
 /**
  * Writes to the account's `user` document, so that this conflicts with a deletion under way. Resolves false when the
@@ -75,6 +82,7 @@ export async function deleteAccount(userId: string): Promise<void> {
 		await mongoose.connection.collection(USERS).deleteOne({ _id: id }, { session });
 		for (const name of OWNED_BY_USER)
 			await mongoose.connection.collection(name).deleteMany({ userId: id }, { session });
+		await forgetResetLinks(userId, session);
 		for (const Model of [ProtocolRecord, EntryRecord, SettingsRecord, ArchivedTargetRecord])
 			await Model.deleteMany({ userId: id }, { session });
 		await SyncCounter.deleteMany({ userId: id }, { session });
