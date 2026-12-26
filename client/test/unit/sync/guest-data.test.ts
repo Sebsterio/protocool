@@ -157,11 +157,12 @@ describe("#423: a guest logs in to an account with a starter protocol of its own
 	});
 
 	it.each([
-		["a large number", { type: "large-number" as const, default: 5 }, true],
-		["a checkbox", { type: "checkbox" as const, default: false }, false],
+		["join", "a large number", { type: "large-number" as const, default: 5 }],
+		["don't join", "a checkbox", { type: "checkbox" as const, default: false }],
 	])(
-		"A-27, P-27: values of a number join the account's target when its metric is %s: %s",
-		async (_, changed, isJoined) => {
+		"A-27, P-27: values of a number %s the account's target when its metric is %s",
+		async (outcome, _, changed) => {
+			const isJoined = outcome === "join";
 			await log("standard-chest", { "chest-reps": 5 });
 			const targets = accounts.targets.map((target) => ({
 				...target,
