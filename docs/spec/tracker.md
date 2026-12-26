@@ -15,7 +15,9 @@
   kept on the device (A-13). An expanded column is at most 30% of the screen's width or 250 px, whichever is lower, and
   its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a
   longer name wraps, and is cut after three lines. The day in the middle stays there when the column changes. *(the
-  last two sentences are derived)* Assistive technology always gets the name (user, 2026-12-14).
+  last two sentences are derived)* At the start, the expanded Tracker's grid shows once the
+  names are there, so that the days don't jump aside. *(derived)* Assistive technology always gets the name (user,
+  2026-12-14).
 - **T-5** Clicking a row header opens that target's editor. *(today)* In Duplicate's or Move's pick mode (D-1,
   D-8), row headers do nothing (user, 2026-12-12).
 - **T-10** Cells and row headers are buttons: the keyboard can reach and activate each one, and each has a name that

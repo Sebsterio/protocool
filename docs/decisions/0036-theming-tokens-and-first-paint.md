@@ -107,7 +107,7 @@ gives the user nothing, and native CSS nesting has no `&__element`, which most o
 - **Section 2, the stored value:** it also holds the icon style ([A-32](../spec/general.md)), which
   `public/appearance.js` skips. A device that saved settings before has none, so it gets the default, Silhouette.
 - **How the icons load:** each Silhouette or Anatomic set, male or female, is two lazy files of SVG text: the starter
-  protocol's eight icons (7 to 13 kB gzipped), and the other 156 (about 155 kB for Silhouette, 275 kB for Anatomic). Only
+  protocol's icons (15 of them since #391, 17 to 19 kB gzipped), and the rest (about 155 kB for Silhouette, 275 kB for Anatomic). Only
   the chosen set loads. The start waits for neither file; the second loads once an icon in it is needed, or else right
   after the start (#506). As separate images, the addresses of the first 242 alone put 4.4 kB in the first load, which
   has a budget ([0031](0031-performance-no-ssr.md)), and the service worker would fetch them one after another. The

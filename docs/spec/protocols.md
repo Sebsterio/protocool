@@ -48,8 +48,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   | Glutes, Quads, Hamstrings, Calves | sets 3, reps 10, kg 20 | 0, 1, 2 |
   | Stretching | mins 15 | 0, 0, 0 |
 
-  Every target has the levels Light, Medium and Hard, with intensity 1 to 3. At cell height 1 (A-20) the targets don't
-  all fit on a phone's screen, so that the Tracker scrolls vertically (user, 2026-12-26). There is one starter: other
+  Every target has the levels Light, Medium and Hard, with intensity 1 to 3. At cell height 1 (A-20), in the Vivid
+  skin, the targets don't all fit on a phone's screen, so that the Tracker scrolls vertically (user, 2026-12-26; *measured
+  on screens up to 440 x 956 and 412 x 1004; Classic's rows are lower, so there only small phones scroll*). There is one starter: other
   ready-made protocols go into the public library (user, 2026-12-26).
 
   Its description says what it is for and how to change it, and each target's names what to do, such as a few

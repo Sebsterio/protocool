@@ -65,6 +65,7 @@ describe("Tracker page", () => {
 	});
 
 	it("T-4, A-20: only rows of 2 or 3 lines have room for a name on hover", async () => {
+		saveAppearance({ targetsExpanded: false });
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await screen.findByText("Shoulders");

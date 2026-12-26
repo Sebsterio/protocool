@@ -512,6 +512,24 @@ for (const [width, height] of [
 	});
 }
 
+for (const [width, height] of [
+	[440, 956],
+	[412, 1004],
+]) {
+	test(`P-8, A-20: the starter protocol's rows scroll on a large phone (${width} x ${height})`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		const account = new AccountPage(page);
+		const tracker = new TrackerPage(page);
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.scrollRows(5000);
+		expect(await tracker.scrolledRows()).toBeGreaterThan(0);
+	});
+}
+
 test("T-3, T-4: the target column's width correction doesn't stop a scroll in progress", async ({
 	page,
 }) => {
