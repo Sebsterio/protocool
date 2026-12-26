@@ -268,6 +268,7 @@ describe("Back while a dialog is open (A-22)", () => {
 		await userEvent.keyboard("{Escape}");
 		await closed("dialog");
 		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+		await userEvent.click(screen.getByRole("button", { name: "Custom target" }));
 		await screen.findByRole("dialog");
 		await userEvent.keyboard("{Escape}");
 		await closed("dialog");

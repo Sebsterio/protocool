@@ -87,10 +87,11 @@ describe("Protocol editor: Add target (P-17)", () => {
 	};
 	const modal = () => within(globalThis.document.querySelector(".modal"));
 
-	it("P-17: Add target adds a blank one at the end and opens it", async () => {
+	it("P-17: Add target's Custom target adds one at the end and opens it", async () => {
 		await openEditor();
 		const add = screen.getByRole("button", { name: "Add target" });
 		await userEvent.click(add);
+		await userEvent.click(screen.getByRole("button", { name: "Custom target" }));
 		await screen.findByRole("button", { name: "Metrics" }); // the target editor is open
 		const name = screen.getByLabelText("name");
 		await userEvent.clear(name);
@@ -110,6 +111,7 @@ describe("Protocol editor: Add target (P-17)", () => {
 		await openEditor();
 		const before = globalThis.document.querySelectorAll(".card").length;
 		await userEvent.click(screen.getByRole("button", { name: "Add target" }));
+		await userEvent.click(screen.getByRole("button", { name: "Custom target" }));
 		await screen.findByRole("button", { name: "Metrics" });
 		await userEvent.click(modal().getByRole("button", { name: "Cancel" }));
 

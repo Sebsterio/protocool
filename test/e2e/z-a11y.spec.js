@@ -122,6 +122,12 @@ test("Edit Target modal", async ({ page }) => {
 		await editor.openTargetTab(tab);
 		expect(await violatedRules(page, `edit-target, ${tab}`)).toEqual([]);
 	}
+	await editor.cancelTarget();
+	await editor.openLibrary();
+	// Few enough to be in sight together: axe can't measure the text of the ones that are scrolled out
+	await editor.searchLibrary("chest");
+	await editor.tickReadyMade("Upper chest");
+	expect(await violatedRules(page, "target-library")).toEqual([]);
 });
 
 test("A-14: Settings page", async ({ page }) => {

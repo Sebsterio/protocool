@@ -74,8 +74,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-16** The target list shows each target's icon and name, with Edit, Duplicate, Up, Down and Delete. Up and Down
   swap a target with its neighbour, and do nothing at either end. *(today; the 2024 app wrapped around)* They step over
   hidden targets, which keep their places, so every move visibly changes the list (user, 2026-12-12).
-- **P-17** **Add target** adds a blank target at the end of the list and opens its target editor. Cancel in that editor
-  discards the new target. *(the discard is derived)*
+- **P-17** **Add target** opens the target library (P-39). Its **Custom target** button opens the target editor with a
+  blank target, which Save adds at the end of the list (user, 2026-12-26). Cancel in that editor discards the new
+  target. *(the discard is derived)*
 - **P-18** Duplicate inserts a copy before the original, named "<name> (copy)", with a new id, so the copy has its own
   history. *(today)* When that name is taken, the copy is named "<name> (copy 2)", and so on (P-25). *(derived)*
 - **P-19** A protocol holds at most 30 targets, hidden ones included. At 30, Add target and Duplicate are disabled.
@@ -88,6 +89,23 @@ publishing. Everything here works in guest mode except publishing (P-31).
 - **P-38** On a phone the editor is one column, with one target per row. On a wide screen the name and the description
   are on the left, and the targets on the right in three columns. Each target shows all of P-16's buttons, and Edit is
   an icon that always shows. (user, 2026-12-24)
+
+## Target library
+- **P-39** The app comes with a library of ready-made targets, each with a name, an icon, a description, metrics and
+  levels. They are in 6 categories: Body, Strength, Cardio, Sports, Mobility and care, and Rest and recovery (user,
+  2026-12-26). *(everything below is derived, except where it says otherwise)*
+  - Each category has sections, such as Muscles and Lifting. The list shows all categories or one, and a search box
+    finds targets by the start of the words in their names and sections. When none match, it looks in the descriptions.
+  - The user ticks several and adds them at once (user, 2026-12-26). They go to the end of the list, in the order they
+    were ticked. Ticks stay while the user searches or changes the category. Cancel, Escape, a press outside and Back
+    add nothing, and don't ask.
+  - An added target is an ordinary target: it can be renamed and edited, and later changes to the library don't change
+    it.
+  - A target whose name the protocol has already, in capitals or not and hidden or not, can't be ticked, and the list
+    says so (P-25). No more can be ticked than the protocol has room for (P-19).
+  - Categories are only in the library: a protocol's own targets have none, and their list keeps the user's order (user,
+    2026-12-26).
+  - It works without a network (A-16).
 
 ## Deleting a target
 - **P-21** Delete asks for confirmation, with four choices:

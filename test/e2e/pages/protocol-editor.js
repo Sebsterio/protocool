@@ -151,6 +151,49 @@ export class ProtocolEditor {
 		await expect(this.page.getByRole("heading", { name: "Edit Target" })).toBeVisible();
 	}
 
+	// ----- Add target's ready-made targets (P-39) -----
+
+	libraryDialog() {
+		return this.page.getByRole("dialog", { name: "Add targets" });
+	}
+
+	async openLibrary() {
+		await this.page.getByRole("button", { name: "Add target", exact: true }).click();
+		await expect(this.libraryDialog()).toBeVisible();
+	}
+
+	async chooseCategory(name) {
+		await this.libraryDialog().getByRole("button", { name, exact: true }).click();
+	}
+
+	async searchLibrary(text) {
+		await this.libraryDialog().getByLabel("Search").fill(text);
+	}
+
+	async tickReadyMade(name) {
+		await this.libraryDialog().getByRole("checkbox", { name, exact: true }).check();
+	}
+
+	async addTicked(count) {
+		await this.libraryDialog().getByRole("button", { name: `Add ${count}`, exact: true }).click();
+		await expect(this.libraryDialog()).toHaveCount(0);
+	}
+
+	async openCustomTarget() {
+		await this.libraryDialog().getByRole("button", { name: "Custom target" }).click();
+		await expect(this.page.getByRole("heading", { name: "Add Target" })).toBeVisible();
+	}
+
+	async expectLibraryClosed() {
+		await expect(this.libraryDialog()).toHaveCount(0);
+		await expect(this.targetDialog()).toHaveCount(0);
+	}
+
+	async expectLibraryButtonsReachable() {
+		for (const name of ["Cancel", "Custom target", /^Add/])
+			await expect(this.libraryDialog().getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+	}
+
 	async archiveTarget(name) {
 		await this.targetRow(name).getByRole("button", { name: "Delete" }).click();
 		await this.page.getByRole("alertdialog").getByRole("button", { name: "Archive" }).click();

@@ -4,6 +4,7 @@ import { errorMessage, useAlert, useCommit, useReport } from "@/contexts/alert";
 import { useAuth } from "@/contexts/auth";
 import { useModal } from "@/contexts/modal";
 import {
+	addTargetsTo,
 	deleteTargetFrom,
 	duplicateTargetIn,
 	hideTargetIn,
@@ -77,6 +78,7 @@ const ProtocolMenuContainer = ({ protocolId }: { protocolId: string }) => {
 			updateProtocol={(changes) => updateProtocol(protocolId, changes)}
 			hideTarget={(id) => hideTargetIn(protocolId, id)}
 			deleteTarget={(id, deleteData) => deleteTargetFrom(protocolId, id, undefined, { deleteData })}
+			addTargets={(targets) => addTargetsTo(protocolId, targets)}
 			// Nothing waits on these three
 			duplicateTarget={(id) => report(() => duplicateTargetIn(protocolId, id))}
 			moveTarget={(id, direction) => report(() => moveTargetIn(protocolId, id, direction))}
