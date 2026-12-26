@@ -32,6 +32,8 @@ Copy-Item .env.example .env
 | `.env` | `NODE_ENV` | no | Set to `production` to serve the built client (see below) |
 | `.env` | `LOG_LEVEL` | no | pino log level for the server's JSON logs, default `info` (`silent` turns them off) |
 | `.env` | `GOOGLE_CLOUD_PROJECT` | no | on Cloud Run only: the project's id, so that Google can tie the log lines of a request together |
+| `.env` | `RESEND_API_KEY` | no | [Resend](https://resend.com)'s key, for the emails that confirm an address or set a new password. Without it and `EMAIL_FROM` the server sends none, and says so |
+| `.env` | `EMAIL_FROM` | no | The sender of those emails, such as `Protocool <hello@example.com>`; the server won't start with only one of the two |
 | `.env` | `TRUST_PROXY_HOPS` | no | Number of proxies in front of the app, default `1`; the server won't start with an invalid value |
 
 Make a `BETTER_AUTH_SECRET` with either of these, and paste the output into `.env` (never commit it or share it):
