@@ -47,7 +47,7 @@ export interface CellRead extends EntryRead {
  * the same transaction (none: it was empty).
  */
 type Written = { status: "written"; stamp: NonNullable<EntryStamp>; replaced?: EntryData };
-type WriteResult = Written | { status: "nothing-to-write" };
+export type WriteResult = Written | { status: "nothing-to-write" };
 
 /** An entry just deleted, as it was then, and the stamp of the deletion, which Undo expects to find (M-17). */
 export interface Deletion {
@@ -110,9 +110,16 @@ export interface CellUndo {
 	stamp: EntryStamp;
 }
 
+/** The user deleted the target together with its data (P-6, P-21), and no protocol has it again, as the starter can. */
+async function isDataDeleted(database: AppDatabase, targetId: string): Promise<boolean> {
+	if (!(await database.archivedTargets.get(targetId))?.deleted) return false;
+	const protocols = await listSavedProtocols(database);
+	return !protocols.some(({ targets }) => targets.some(({ id }) => id === targetId));
+}
+
 /**
  * Undo: puts back what the cells of one write held before it: all of them or none (D-8). Anything newer than
- * that write in one of them stops it, also another deletion (M-17, D-6).
+ * that write in one of them stops it, also another deletion (M-17, D-6), and so does the deletion of a target's data.
  */
 export const restoreEntries = (
 	cells: CellUndo[],
@@ -123,7 +130,8 @@ export const restoreEntries = (
 		for (const cell of cells) {
 			const { date, targetId } = cell;
 			const read = await readEntry(date, targetId, database);
-			if (!isSameVersion(read.stamp, cell.stamp)) return { status: "changed" };
+			if (!isSameVersion(read.stamp, cell.stamp) || (await isDataDeleted(database, targetId)))
+				return { status: "changed" };
 			found.push({ date, targetId, read, entry: storedForm(date, targetId, cell.entry) });
 		}
 		for (const { date, targetId, read, entry } of found) {

@@ -7,6 +7,7 @@
 // (`deleteProtocol(id, db, { deleteData })`, `deleteTargetFrom(protocolId, targetId, db, { deleteData })`). The test data is built
 // here, with the ids of support/builders.ts.
 import { db } from "@/data/db.ts";
+import { deleteEntry, restoreEntries } from "@/data/entries.ts";
 import { getRecoveryLevel } from "@/data/entry-utils.ts";
 import { deleteTargetFrom, hideTargetIn } from "@/data/protocol-edits.ts";
 import { deleteProtocol, getProtocol } from "@/data/protocols.ts";
@@ -402,6 +403,29 @@ describe("ADR 0039: the record of an archived target", () => {
 		expect(record).toMatchObject({ deleted: true });
 		expect(record?.data).toBeUndefined();
 	});
+
+	it.each([
+		[true, "changed"],
+		[false, "written"],
+	])(
+		"M-33, P-6: after a protocol was deleted (its data too: %s), Undo of a cell gives %s",
+		async (deleteData, status) => {
+			await seed();
+			const day = "2026-12-04";
+			await saveEntry(day, TARGET_X, {
+				date: day,
+				targetId: TARGET_X,
+				details: [],
+				level: null,
+				notes: "a",
+			});
+			const deletion = await deleteEntry(day, TARGET_X);
+			await deleteProtocol(ID_A, db, { deleteData });
+			const undo = { date: day, targetId: TARGET_X, ...deletion! };
+			expect(await restoreEntries([undo])).toEqual({ status });
+			expect((await getEntry(day, TARGET_X))?.notes).toBe(deleteData ? undefined : "a");
+		}
+	);
 
 	it("S-8: deleting a protocol with its data leaves the targets archived from it earlier alone", async () => {
 		await seed();

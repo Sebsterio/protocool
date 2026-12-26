@@ -27,6 +27,8 @@ export class EntryModal {
 		this.undoButton = this.toast.getByRole("button", { name: "Undo", exact: true });
 		this.dismissButton = this.toast.getByRole("button", { name: "Dismiss", exact: true });
 
+		this.hideToastButton = this.toast.getByRole("button", { name: "Don't show again" });
+
 		// The toast of an Undo that something newer overtook: only Dismiss is left
 		this.overtakenToast = page.getByRole("status").filter({ hasText: "Undo restored nothing" });
 		this.overtakenDismissButton = this.overtakenToast.getByRole("button", {

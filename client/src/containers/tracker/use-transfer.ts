@@ -8,7 +8,12 @@ import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { copyForDay, dayOf, skippedValues } from "@/containers/entry-modal/entry-modal.utils";
+import {
+	copyForDay,
+	dayOf,
+	shortCellName,
+	skippedValues,
+} from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 import { findTrackerCell, isTrackerCellDrawn } from "@/utils/tracker-cell";
 
@@ -135,7 +140,10 @@ export function useTransfer({ write, select, isSelected }: TransferOptions) {
 				showToast({
 					...to,
 					text: summary(current, to, result),
-					undo: result.status === "written" ? result.undo : undefined,
+					...(result.status === "written" && {
+						undo: result.undo,
+						undone: shortCellName(result.destination, to.date),
+					}),
 					// Back to the source, unless the user has gone on to another cell (D-7)
 					onUndone: () => {
 						if (isSelected(to))

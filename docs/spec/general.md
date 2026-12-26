@@ -47,7 +47,7 @@ spec; before it, the code said program, field, param and log entry).
 | Skin | A look that needs its own stylesheet. A theme is a set of values within a skin. v1 has two skins, Classic and Vivid, for the tracker's grid only ([A-24](#app-wide)). | `trackerSkin` |
 | Wide screen | A window at least 700 px wide, where some pages use more columns *(derived)*. Anything narrower is laid out as on a phone. | none yet |
 | Icon style | How the target icons are drawn: Silhouette, Contour or Anatomic ([A-32](#app-wide)). Not their body, Male or Female ([A-26](#app-wide)). | `iconStyle` |
-| Device settings | Theme, mode, tracker skin, icon style, target icons, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
+| Device settings | Theme, mode, tracker skin, icon style, target icons, tracker scale, cell height, what the presses on a cell do (A-21), whether the tracker's sidebar is expanded (T-4) and whether the "Saved" toast shows (A-36): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Lines and level
@@ -129,17 +129,18 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
   follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
-- **A-13** Theme, mode, tracker skin, icon style (A-32), target icons (A-26), tracker scale, cell height and the presses
-  (A-21) apply at once, without a Save button, and are saved on the device. They survive a reload, signing out and Leave
+- **A-13** Theme, mode, tracker skin, icon style (A-32), target icons (A-26), tracker scale, cell height, the presses
+  (A-21) and the "Saved" message (A-36) apply at once, without a Save button, and are saved on the device. They survive
+  a reload, signing out and Leave
   guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash.
   *(applying at once is derived)* The same goes for the state of the tracker's target column ([T-4](tracker.md)), which
   is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
   and so do the parts of controls needed to recognize them, and a planned pill's dashed border ([T-6](tracker.md))
   against its fill (3:1). *(derived from the WCAG 2.2 AA target)* Classic's planned tail is an exception (T-7).
-- **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has two
-  sections, whose titles stand out from those of the single settings: **Appearance**, and **Tracker presses** for A-21
-  (user, 2026-12-24; *the names are derived*).
+- **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has three
+  sections, whose titles stand out from those of the single settings: **Appearance**, **Tracker presses** for A-21
+  (user, 2026-12-24) and **Messages** for A-36. *(the names are derived)*
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
   0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with
@@ -253,3 +254,6 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   stay as they are. It asks for confirmation first. (user, 2026-12-26) *(everything below is derived)* It applies at
   once, like any change of a setting. Afterwards the device counts as one that never saved a setting, so a later change
   of a default (A-24) applies to it.
+- **A-36** Settings has a switch for the "Saved" toast ([M-28](tracker.md)), which is on by default. The toast's own
+  **Don't show again** turns it off. (user, 2026-12-26) It has no effect on any other message. It is a device setting
+  (A-13). *(derived)*

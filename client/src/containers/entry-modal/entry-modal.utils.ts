@@ -137,6 +137,18 @@ export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): 
 	return `Deleted ${target.name}, ${day}: ${listOf(parts)}.`;
 }
 
+/** A cell in a short message: the target and the day, with the year only when it isn't this one. */
+export function shortCellName(target: Pick<Target, "name">, date: string): string {
+	const day = fromLocalDate(date);
+	const text = day.toDateString();
+	const isThisYear = day.getFullYear() === new Date().getFullYear();
+	return `${target.name}, ${isThisYear ? text.replace(/ \d+$/, "") : text}`;
+}
+
+/** The toast's text after the modal has closed: which cell's edits were stored (M-28). */
+export const savedSummary = (target: Pick<Target, "name">, date: string): string =>
+	`Saved ${shortCellName(target, date)}.`;
+
 /** How many values of which metrics a copy left out, and why (D-6). */
 export function skippedValues(target: Pick<Target, "name">, skipped: SkippedValues[]): string {
 	const parts = skipped.map(

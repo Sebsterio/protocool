@@ -73,7 +73,7 @@ describe("The Entry modal", () => {
 	};
 	const saved = async () => {
 		await gone("dialog");
-		expect(screen.queryByRole("status")).toBeNull(); // no toast (M-28)
+		expect(await screen.findByRole("status")).toHaveTextContent("Saved squats"); // M-28
 	};
 	const picking = async (kind) => {
 		expect(await screen.findByText(`Pick a day to ${kind} to`)).toBeVisible();

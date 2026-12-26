@@ -201,11 +201,21 @@ Saving:
   one level. Storing never blocks the modal. A modal in which nothing was edited writes nothing. When a write fails, the
   app says so and the edits stay in the modal; the next edit, or closing, tries again. When closing fails to store them,
   the app asks, with three buttons: **Try again**, **Close without saving**, and **Cancel**, which returns to the modal.
-- **M-28** After the modal closes, no toast says that the entry was saved (user, 2026-12-26), so its edits have no Undo.
-  *(everything below is derived)* Only when the edits emptied the entry does a toast say what was deleted, with **Undo**
-  and **Dismiss**, as in M-17. Undo restores the entry as it was when the modal opened. It never takes back a change from
-  elsewhere: once the modal shows one in a part, or one was overwritten (M-24), Undo goes back to that version of the
-  part. M-17's rules for Undo apply. Opening the modal ends an earlier toast about the same cell.
+- **M-28** After the modal closes, a toast says that the entry was saved, with **Undo**, **×** and **Don't show again**,
+  which turns this toast off until the user turns it on again in Settings ([A-36](general.md)). When the edits emptied
+  the entry, the toast says what was deleted instead, as in M-17, and can't be turned off. (user, 2026-12-26)
+  *(everything below is derived)* Without an edit there is no toast. Undo restores the entry as it was when the modal
+  opened: all edits of one opening are one step. It never takes back a change from elsewhere: once the modal shows one
+  in a part, or one was overwritten (M-24), Undo goes back to that version of the part. M-17's rules for Undo apply.
+  Opening the modal ends an earlier toast about the same cell.
+- **M-33** Ctrl+Z, or Cmd+Z on a Mac, takes back the last step, one step only, and has no time limit: it works until the
+  next step, also after the toast has gone or without one (user, 2026-12-26). Steps are the edits of one opening of the
+  modal, everything that has a toast with Undo, and Level, Log/Plan and Note in the quick bar, which show no toast. The
+  keys work only on the Tracker. When the step has no toast on screen, a short message then names the cell ("Undone:
+  Chest, Thu Mar 12"). (user, 2026-12-26) *(everything below is derived)* That message never replaces a toast with Undo.
+  Edits that the modal stores before a pick (D-1) are a step too, without a toast.
+  In a text field, and while a dialog is open, the keys take back the typing instead. If the cell has changed since,
+  or its target was deleted with its data (P-6, P-21), M-17's rule applies: nothing is written, and the app says so. A reload, and another account's data, end the step.
 - **M-29** While the modal is open, sync doesn't send its entry. Every other change is sent, and changes from elsewhere
   still arrive. The hold ends when the modal closes, when the app goes to the background and after 30 seconds without
   input. (user, 2026-12-24) *(everything below is derived)* The next input starts it again. When it ends, a sync starts.
@@ -324,11 +334,10 @@ Level:
 Buttons:
 - **M-17** *(the modal's Delete button is retired: Clear in the quick bar does the same, Q-12)* (user, 2026-12-24)
   Deleting an entry never asks. A prominent toast then summarizes what was deleted (its lines, level and notes), with
-  two buttons: **Undo**, which restores the entry, and **Dismiss**, which closes the toast. *(the toast's lifetime is
+  two buttons: **Undo**, which restores the entry, and **×** (Dismiss), which closes the toast. *(the toast's lifetime is
   derived: 10 seconds, or until dismissed; it stays while the mouse is over it or the keyboard focus is in it, and then
-  for another 10 seconds)* While the toast offers Undo, Ctrl+Z, or Cmd+Z on a Mac, does the same as its button (user,
-  2026-12-25). *(derived: in a text field, and while a dialog is open, those keys take back the typing instead; the
-  toast names the shortcut where it works, except on a touch device or a narrow screen)* If something newer has replaced
+  for another 10 seconds)* Ctrl+Z does the same (M-33) (user,
+  2026-12-25). *(derived: the toast names the shortcut where it works, except on a touch device or a narrow screen)* If something newer has replaced
   the deletion by then, such as an entry saved in that cell on another device, Undo writes nothing and the toast says so
   (user, 2026-12-12). A deletion removes the entry as it is at that moment, and the toast and Undo use that version. If
   the entry was already deleted elsewhere, it
@@ -388,7 +397,7 @@ Buttons:
   copied or moved keeps its colours, while the other cells lose most of theirs. *(derived)* From the modal, this closes the modal, and cancelling brings it back. Leaving the Tracker also
   cancels pick mode. (user, 2026-12-12, for Duplicate; 2026-12-24, for Move) *(everything below is derived)* Then the
   modal doesn't return. Row headers do nothing in pick mode (T-5). The modal first stores its edits (M-30), and pick
-  mode starts only once that is done. It shows no toast for them; when the modal returns, the Undo of M-28 still
+  mode starts only once that is done. It shows no toast for them, but Ctrl+Z takes them back (M-33); when the modal returns, the Undo of M-28 still
   goes back to when it first opened.
 - **D-2** A copy takes the source's lines, level (with its state) and notes. In another target's row, each value goes
   to the destination's metric with the same label (case-insensitive) and type, where a number and a large number count

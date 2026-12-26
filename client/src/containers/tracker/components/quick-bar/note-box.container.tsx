@@ -2,6 +2,7 @@ import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef } from "@/contexts/modal";
 import { updateEntry } from "@/data/entries";
+import type { WriteResult } from "@/data/entries";
 import { useState } from "react";
 
 import { ChangedWarning } from "@/containers/entry-modal/components";
@@ -16,7 +17,7 @@ interface NoteBoxContainerProps {
 	note: string;
 	write: Commit;
 	/** The note was saved, or there was nothing to save. */
-	onSaved: (hasWritten: boolean) => void;
+	onSaved: (result?: WriteResult) => void;
 	onBack: () => void;
 }
 
@@ -47,7 +48,7 @@ export const NoteBoxContainer = ({
 		const opener = warned ? warned.opener : document.activeElement;
 		const expected = warned ? warned.note : base;
 		const notes = text.trim() ? text : "";
-		if (notes === base && !warned) return onSaved(false); // nothing to write, so nothing to ask (M-24)
+		if (notes === base && !warned) return onSaved(); // nothing to write, so nothing to ask (M-24)
 		cancelOpening(); // Edit would open the version before the write
 		void write.commit(async () => {
 			let newer: string | null = null;
@@ -62,7 +63,7 @@ export const NoteBoxContainer = ({
 			});
 			if (newer !== null) return setConflict({ note: newer, isAgain: !!warned, opener });
 			setConflict(null);
-			onSaved(result.status === "written");
+			onSaved(result);
 		});
 	};
 

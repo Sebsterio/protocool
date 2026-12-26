@@ -80,6 +80,29 @@ test("D-3, P-6: every button of a confirmation can be reached on a very small sc
 	await protocols.expectDeleteChoicesReachable("Standard protocol (copy)");
 });
 
+for (const width of [320, 360])
+	test(`M-28: on a phone ${width} px wide, the Saved toast and its buttons fit`, async ({
+		page,
+	}) => {
+		const tracker = new TrackerPage(page);
+		const modal = new EntryModal(page);
+		const account = new AccountPage(page);
+		await page.setViewportSize({ width, height: 568 });
+		await account.goto();
+		await account.continueAsGuest();
+		await tracker.expectVisible();
+		await tracker.addEntry({ target: "chest", level: "Medium" });
+		for (const button of [modal.undoButton, modal.dismissButton, modal.hideToastButton]) {
+			await expect(button).toBeInViewport({ ratio: 1 });
+			const { height } = await button.boundingBox();
+			expect(height).toBeGreaterThanOrEqual(44);
+		}
+		const { height } = await modal.toast.boundingBox();
+		expect(height).toBeLessThan(130); // the text on one line, the buttons on another
+		await modal.undo();
+		await expect(modal.toast).toHaveCount(0);
+	});
+
 test("M-17: on a phone, the toast of Clear doesn't cover the next entry's buttons", async ({
 	page,
 }) => {

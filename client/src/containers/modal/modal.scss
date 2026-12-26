@@ -94,8 +94,16 @@
 
 .toast {
 	bottom: calc($spacing-m + var(--quick-bar-height));
-	flex-wrap: wrap;
-	justify-content: flex-end;
+	// × in the corner and the buttons under the text; beside it where there is room
+	display: grid;
+	grid-template: "text close" auto "actions actions" auto / minmax(0, 1fr) auto;
+	gap: $spacing-xxs $spacing-xs;
+	padding-inline: $spacing-m $spacing-xs;
+
+	@media (min-width: 40rem) {
+		grid-template: "text actions close" auto / minmax(0, 1fr) auto auto;
+		column-gap: $spacing-s;
+	}
 
 	// At the bottom it would cover an open dialog's buttons on a phone, and at the top the alert
 	body:has(.modal):not(:has(.alert)) & {
@@ -115,12 +123,13 @@
 		@media (min-width: 40rem) {
 			right: $spacing-m;
 			width: max-content;
-			max-width: 30rem;
+			max-width: 42rem;
 		}
 	}
 
 	&__text {
-		flex: 1 1 14rem;
+		grid-area: text;
+		margin: 0;
 	}
 
 	// The shortcut doesn't work while a dialog is open
@@ -136,7 +145,36 @@
 	}
 
 	&__actions {
+		grid-area: actions;
 		display: flex;
+		align-items: center;
+		justify-content: flex-end;
 		gap: $spacing-xs;
+
+		.button {
+			flex: none;
+			min-height: 2.75rem;
+			padding-inline: $spacing-l;
+		}
+	}
+
+	&__hide {
+		margin-right: auto;
+		min-height: 2.75rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-size: 0.9rem;
+		color: var(--color-text-weak);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
+	.button--compact {
+		grid-area: close;
+		width: 2.75rem;
+		min-height: 2.75rem;
+		border-color: transparent;
 	}
 }

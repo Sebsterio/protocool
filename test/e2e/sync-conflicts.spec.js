@@ -3,6 +3,7 @@
 import { expect, test } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
+import { Appearance } from "./pages/appearance.js";
 import { EntryModal } from "./pages/entry-modal.js";
 import { ApiLog } from "./pages/network.js";
 import { ProtocolEditor } from "./pages/protocol-editor.js";
@@ -40,13 +41,18 @@ const deviceOf = (page) => ({
 	statistics: new StatisticsPage(page),
 });
 
-/** A signs up, B signs in to the same account. Both are on the tracker and in sync. */
+/**
+ * A signs up, B signs in to the same account. Both are on the tracker and in sync. Without the Saved toast (A-36), so that
+ * every message left is about a conflict.
+ */
 async function twoDevices({ page, newContext, watch }) {
+	await new Appearance(page).startWith({ savedToast: false });
 	const a = deviceOf(page);
 	const user = await a.account.signUp("Conflict");
 	await a.account.expectSynced();
 	const pageB = await (await newContext()).newPage();
 	watch(pageB);
+	await new Appearance(pageB).startWith({ savedToast: false });
 	const b = deviceOf(pageB);
 	await b.account.goto();
 	await b.account.login(user);

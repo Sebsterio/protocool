@@ -1,5 +1,6 @@
 import { useCommit } from "@/contexts/alert";
 import type { Menu, ModalView, Toast } from "@/contexts/modal";
+import { saveAppearance } from "@/data/appearance";
 import { useCallback, useId, useRef } from "react";
 
 import { ErrorBoundary } from "@/components";
@@ -39,6 +40,8 @@ export interface ModalProps {
 	view: ModalView;
 	closeMenu: (menu: Menu) => void;
 	toast: Toast | null;
+	/** Ctrl+Z takes back what the toast is about. */
+	hasUndoKey: boolean;
 	undoToast: (toast: Toast) => void;
 	isUndoing: boolean;
 	/** The Tracker is writing without the dialog, and its toast will replace this one (#422). */
@@ -50,6 +53,7 @@ const Modal = ({
 	view,
 	closeMenu,
 	toast,
+	hasUndoKey,
 	undoToast,
 	isUndoing,
 	isQuickWriting,
@@ -125,7 +129,12 @@ const Modal = ({
 						key={`${toast.date}:${toast.targetId}`}
 						toast={toast}
 						onUndo={() => undoToast(toast)}
+						hasUndoKey={hasUndoKey}
 						onDismiss={dismissToast}
+						onHide={() => {
+							saveAppearance({ savedToast: false });
+							dismissToast(toast);
+						}}
 						isPending={isPending || isQuickWriting}
 						isUndoing={isUndoing}
 					/>

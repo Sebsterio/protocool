@@ -1,11 +1,12 @@
+import { OVERTAKEN } from "@/contexts/modal";
 import type { Toast } from "@/contexts/modal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 
-import { Fieldset } from "@/components";
+import { Button, Fieldset } from "@/components";
 import { announce } from "@/utils/announce";
 import { focusFirst } from "@/utils/focus";
-import { isUndoPress, undoKeyName } from "@/utils/undo-key";
+import { undoKeyName } from "@/utils/undo-key";
 
 /** How long the toast stays unless dismissed (M-17). It starts over when the mouse or the keyboard leaves the toast. */
 export const TOAST_MS = 10_000;
@@ -16,8 +17,12 @@ export const TOAST_ID = "toast";
 interface UndoToastProps {
 	toast: Toast;
 	onUndo: () => void;
+	/** Ctrl+Z does the same as Undo now, so the toast names it (M-33). */
+	hasUndoKey: boolean;
 	/** A stable function: a new one restarts the timer. */
 	onDismiss: (toast: Toast) => void;
+	/** "Don't show again", which only the "Saved" toast has (M-28). */
+	onHide: () => void;
 	/** A write is under way, here, in the dialog under the toast or in the quick bar: the buttons are blocked. */
 	isPending: boolean;
 	/** The write is this toast's Undo. */
@@ -28,7 +33,15 @@ interface UndoToastProps {
 // nothing was written), and Dismiss. It closes by itself, but not during an Undo: if that fails, the toast is
 // usable again, for its whole time. An Undo that was overtaken wrote nothing, and the toast says so, also for its whole
 // time.
-export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: UndoToastProps) => {
+export const UndoToast = ({
+	toast,
+	onUndo,
+	hasUndoKey,
+	onDismiss,
+	onHide,
+	isPending,
+	isUndoing,
+}: UndoToastProps) => {
 	const [isHovered, setHovered] = useState(false);
 	const [isFocused, setFocused] = useState(false);
 	const isHeld = isHovered || isFocused;
@@ -56,18 +69,6 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 
 	const { text, undo, isOvertaken } = toast;
 	const canUndo = !!undo && !isOvertaken;
-	// From the page, Tab takes too long to reach the button before the toast closes (M-17)
-	useEffect(() => {
-		if (!canUndo || isPending) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			// In a dialog the browser's own Ctrl+Z takes back the typing, also after the focus has left the field
-			if (!isUndoPress(e) || document.querySelector(".modal")) return;
-			e.preventDefault();
-			onUndo();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [canUndo, isPending, onUndo]);
 
 	// `innerText` is without the shortcut where that is hidden; jsdom has none
 	const message = useRef<HTMLParagraphElement>(null);
@@ -131,22 +132,30 @@ export const UndoToast = ({ toast, onUndo, onDismiss, isPending, isUndoing }: Un
 		>
 			<p className="toast__text" ref={message}>
 				{text}
-				{isOvertaken &&
-					" Undo restored nothing: the entry has changed since in another tab or on another device."}
-				{canUndo && <span className="toast__key"> {undoKeyName()} undoes it.</span>}
+				{isOvertaken && ` ${OVERTAKEN}`}
+				{canUndo && hasUndoKey && <span className="toast__key"> {undoKeyName()} undoes it.</span>}
 			</p>
-			<div className="toast__actions">
-				<Fieldset disabled={isPending}>
-					{canUndo && (
+			<Fieldset disabled={isPending}>
+				{canUndo && (
+					<div className="toast__actions">
+						{toast.isSaved && (
+							<button type="button" className="toast__hide" onClick={onHide}>
+								Don&apos;t show again
+							</button>
+						)}
 						<button type="button" className="button button--primary" onClick={onUndo}>
 							Undo
 						</button>
-					)}
-					<button type="button" className="button" ref={dismiss} onClick={() => onDismiss(toast)}>
-						Dismiss
-					</button>
-				</Fieldset>
-			</div>
+					</div>
+				)}
+				<Button
+					compact
+					glyph="cross"
+					aria-label="Dismiss"
+					ref={dismiss}
+					handler={() => onDismiss(toast)}
+				/>
+			</Fieldset>
 		</div>
 	);
 };

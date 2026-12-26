@@ -2,11 +2,17 @@ import type { Commit } from "@/contexts/alert";
 import { isCellOf, useModal } from "@/contexts/modal";
 import type { CellRef, TransferKind } from "@/contexts/modal";
 import { deleteEntry, updateEntry, useDayEntries } from "@/data/entries";
+import type { WriteResult } from "@/data/entries";
 import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 import { useEffect } from "react";
 
-import { dayFrom, deletedSummary } from "@/containers/entry-modal/entry-modal.utils";
+import {
+	dayFrom,
+	deletedSummary,
+	savedSummary,
+	shortCellName,
+} from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 import { findTrackerCell } from "@/utils/tracker-cell";
 
@@ -44,7 +50,8 @@ const QuickBarContainer = ({
 	transfer,
 }: QuickBarContainerProps) => {
 	const { date, targetId } = cell;
-	const { toast, showToast, dismissToast, openCell, cancelOpening, isUndoing } = useModal();
+	const { toast, showToast, recordStep, dismissToast, openCell, cancelOpening, isUndoing } =
+		useModal();
 	const { isPending, commit } = write;
 	const today = useToday();
 	const isWide = useIsWide();
@@ -58,10 +65,19 @@ const QuickBarContainer = ({
 	if (!target) return null; // hidden or removed, here or on another device
 	const cellName = `${target.name}, ${fromLocalDate(date).toDateString()}`;
 
-	const leaveView = (hasWritten: boolean) => {
+	const undone = shortCellName(target, date);
+	const leaveView = (result?: WriteResult) => {
 		setView("actions");
+		if (result?.status !== "written") return;
+		// The change shows in the cell, so there is no toast (M-33)
+		recordStep({
+			...cell,
+			text: savedSummary(target, date),
+			undo: [{ date, targetId, entry: result.replaced ?? null, stamp: result.stamp }],
+			undone,
+		});
 		// The Undo of an earlier write is no longer possible
-		if (hasWritten && toast && isCellOf(toast, cell)) dismissToast(toast);
+		if (toast && isCellOf(toast, cell)) dismissToast(toast);
 	};
 
 	// Writes the change, and then takes the next step. A failure shows the alert, and the bar stays as it is
@@ -69,8 +85,7 @@ const QuickBarContainer = ({
 		// Edit may still be reading the cell, and would open what was there before this write
 		cancelOpening();
 		return commit(async () => {
-			const result = await updateEntry(date, targetId, change);
-			leaveView(result.status === "written");
+			leaveView(await updateEntry(date, targetId, change));
 		});
 	};
 
@@ -85,6 +100,7 @@ const QuickBarContainer = ({
 					...cell,
 					text: deletedSummary(target, deletion.entry),
 					undo: [{ date, targetId, ...deletion }],
+					undone,
 				});
 		});
 	};

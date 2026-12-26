@@ -5,8 +5,19 @@ import { readCell, restoreEntries } from "@/data/entries";
 import type { CellRead, CellUndo } from "@/data/entries";
 import type { EntryParts } from "@/data/entry-utils";
 import type { ProtocolSummary } from "@app/shared";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { ReactNode } from "react";
+
+import { announce } from "@/utils/announce";
 
 import { errorMessage, useAlert, useCommit } from "./alert";
 import type { Commit } from "./alert";
@@ -89,15 +100,33 @@ export interface Toast extends CellRef {
 	 * nothing was written.
 	 */
 	undo?: CellUndo[];
+	/** With `undo`: the cell's name in the message that a Ctrl+Z without the toast took the write back. */
+	undone?: string;
 	/** Called once Undo has put everything back. */
 	onUndone?: () => void;
+	/** The "Saved" toast, which the user can turn off (M-28, A-36). */
+	isSaved?: boolean;
 	/** Undo found something newer than that write and wrote nothing: the toast says so. */
 	isOvertaken?: boolean;
+}
+
+/** What follows the toast's text when Undo found something newer (M-17). */
+export const OVERTAKEN = "Undo restored nothing: the entry has changed since.";
+
+/** A write that Undo can take back. */
+export interface UndoStep extends Toast {
+	undo: CellUndo[];
+	undone: string;
 }
 
 interface ModalState {
 	view: ModalView;
 	toast: Toast | null;
+	/**
+	 * The last write that can be taken back, for Ctrl+Z (M-33). It outlives its toast, or never had one. Nothing else
+	 * ends it: once its cell holds something newer, Undo writes nothing.
+	 */
+	step: Toast | null;
 }
 
 interface ModalValue extends ModalState {
@@ -125,8 +154,13 @@ interface ModalValue extends ModalState {
 	startPicking: StartPicking | null;
 	/** For the Tracker, which owns the pick mode: sets `startPicking` while it is on screen. */
 	setStartPicking: (start: StartPicking | null) => void;
-	/** A toast without Undo doesn't replace one with it, which can be the only way back for its entry (M-17, T-22). */
-	showToast: (toast: Toast) => void;
+	/**
+	 * A toast without Undo doesn't replace one with it, which can be the only way back for its entry (M-17, T-22). One
+	 * with Undo is also the last step from now on.
+	 */
+	showToast: (toast: Toast | UndoStep) => void;
+	/** Makes this the last step without a toast: only Ctrl+Z takes it back (M-33). */
+	recordStep: (step: UndoStep) => void;
 	/** Ends this toast; does nothing once another one has replaced it, whose Undo is the only way back for its entry. */
 	dismissToast: (toast: Toast) => void;
 	/**
@@ -134,6 +168,8 @@ interface ModalValue extends ModalState {
 	 * write, it writes nothing, and the toast says so (M-17, D-6). A failure shows the alert, and the toast stays.
 	 */
 	undoToast: (toast: Toast) => void;
+	/** Ctrl+Z: does the same for the last step, and says so when that has no toast on screen (M-33). */
+	undoStep: () => void;
 }
 
 const CLOSED: Closed = { mode: "closed", opening: null };
@@ -161,8 +197,14 @@ const showEntry = (s: ModalState, cell: OpenedCell, resume?: EntryResume): Modal
 	toast: toastAfterOpening(s.toast, cell),
 });
 
+/** A toast without Undo leaves one with Undo alone (T-22). */
+const isKept = (shown: Toast | null, next: Toast) =>
+	!next.undo && !!shown?.undo && !shown.isOvertaken;
+const withToast = (s: ModalState, toast: Toast): ModalState =>
+	isKept(s.toast, toast) ? s : { ...s, toast };
+
 export function ModalProvider({ children }: { children: ReactNode }) {
-	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null });
+	const [state, setState] = useState<ModalState>({ view: CLOSED, toast: null, step: null });
 	const [startPicking, setStart] = useState<StartPicking | null>(null);
 	const opening = openingOf(state.view);
 	const { showAlert } = useAlert();
@@ -202,7 +244,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const openCell = useCallback(
 		({ date, targetId }: CellRef, options?: OpenOptions) =>
 			setState((s) =>
-				isUndoing && isCellOf(s.toast, { date, targetId })
+				isUndoing && [s.toast, s.step].some((undone) => isCellOf(undone, { date, targetId }))
 					? s
 					: withOpening(s, { date, targetId, ...options })
 			),
@@ -223,29 +265,47 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 	const setStartPicking = useCallback((start: StartPicking | null) => setStart(() => start), []);
 	const showToast = useCallback(
 		(toast: Toast) =>
-			setState((s) => (!toast.undo && s.toast?.undo && !s.toast.isOvertaken ? s : { ...s, toast })),
+			setState((s) => (toast.undo ? { ...s, toast, step: toast } : withToast(s, toast))),
 		[]
 	);
+	const recordStep = useCallback((step: UndoStep) => setState((s) => ({ ...s, step })), []);
 	// Only this toast: its timer can still fire between a later toast appearing and React's cleanup of this one
 	const dismissToast = useCallback(
 		(toast: Toast) => setState((s) => (s.toast === toast ? { ...s, toast: null } : s)),
 		[]
 	);
+	const latest = useRef(state);
+	useLayoutEffect(() => {
+		latest.current = state;
+	}, [state]);
 	// A new write with a new stamp, which wins like any later one (ADR 0032), but only over the toast's own write
 	const undoToast = useCallback(
 		(toast: Toast) =>
 			void commitUndo(async () => {
 				if (!toast.undo) return;
 				const result = await restoreEntries(toast.undo);
-				if (result.status === "written") {
-					dismissToast(toast);
-					toast.onUndone?.();
-					return;
+				const isDone = result.status === "written";
+				const { date, targetId, text, undone } = toast;
+				// For a step whose own toast isn't on screen (M-33)
+				const message: Toast = isDone
+					? { date, targetId, text: `Undone: ${undone}.` }
+					: { date, targetId, text, isOvertaken: true };
+				const shown = latest.current.toast;
+				if (shown !== toast && isKept(shown, message)) {
+					if (isDone) announce(message.text);
+					else showAlert(`${text} ${OVERTAKEN}`);
 				}
-				setState((s) => (s.toast === toast ? { ...s, toast: { ...toast, isOvertaken: true } } : s));
+				setState((s) => {
+					const next = s.step === toast ? { ...s, step: null } : s;
+					if (s.toast !== toast) return withToast(next, message);
+					return { ...next, toast: isDone ? null : { ...toast, isOvertaken: true } };
+				});
+				if (isDone) toast.onUndone?.();
 			}),
-		[commitUndo, dismissToast]
+		[commitUndo, showAlert]
 	);
+	const { step } = state;
+	const undoStep = useCallback(() => step && undoToast(step), [step, undoToast]);
 
 	const value = useMemo(
 		() => ({
@@ -262,8 +322,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			startPicking,
 			setStartPicking,
 			showToast,
+			recordStep,
 			dismissToast,
 			undoToast,
+			undoStep,
 		}),
 		[
 			state,
@@ -278,8 +340,10 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 			startPicking,
 			setStartPicking,
 			showToast,
+			recordStep,
 			dismissToast,
 			undoToast,
+			undoStep,
 		]
 	);
 	return <ModalContext.Provider value={value}>{children}</ModalContext.Provider>;

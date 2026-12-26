@@ -1,7 +1,8 @@
 import { errorMessage, useAlert } from "@/contexts/alert";
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
-import type { EntryResume, OpenedCell, TransferKind } from "@/contexts/modal";
+import type { EntryResume, OpenedCell, TransferKind, UndoStep } from "@/contexts/modal";
+import { readAppearance } from "@/data/appearance";
 import { shownGeneration } from "@/data/device";
 import { readEntry, updateEntryParts, useEntryRead } from "@/data/entries";
 import { isEmptyEntry, isSamePart, partsOf } from "@/data/entry-utils";
@@ -26,7 +27,7 @@ import {
 	withWritten,
 } from "./entry-draft";
 import type { EntryDraft } from "./entry-draft";
-import { cleanNotes, deletedSummary } from "./entry-modal.utils";
+import { cleanNotes, deletedSummary, savedSummary, shortCellName } from "./entry-modal.utils";
 import type { Row } from "./entry-modal.utils";
 
 /** Typed text is stored this long after the last key (M-30). */
@@ -84,7 +85,7 @@ export function useEntryDraft({
 	commit,
 }: EntryDraftOptions) {
 	const { date, target } = cell;
-	const { startPicking, showToast } = useModal();
+	const { startPicking, showToast, recordStep } = useModal();
 	const { showAlert, clearAlert } = useAlert();
 	const [draft, setDraft] = useState(() => openDraft(target, cell.entry, resume));
 	const [question, setQuestion] = useState<PartConflict | CloseFailure | null>(null);
@@ -219,30 +220,53 @@ export function useEntryDraft({
 
 	const isFinished = useRef(false);
 
-	/** Closes the modal, and starts the pick. Only an entry that was emptied gets a toast (M-28). */
+	/** All edits since the modal opened, for Undo, or null when nothing has changed (M-28). */
+	const stepOf = ({ stored, baseline }: EntryDraft): UndoStep | null => {
+		const hasChanged = (["details", "level", "notes"] as const).some(
+			(part) => !isSamePart(part, stored, baseline)
+		);
+		if (!hasChanged) return null;
+		const where = { date, targetId: target.id };
+		const before = entryOf(where, baseline);
+		const isSaved = !isEmptyEntry(entryOf(where, stored));
+		return {
+			...where,
+			text: isSaved ? savedSummary(target, date) : deletedSummary(target, before),
+			undo: [{ ...where, entry: isEmptyEntry(before) ? null : before, stamp: stamp.current }],
+			undone: shortCellName(target, date),
+			isSaved,
+		};
+	};
+
+	/** Closes the modal, and starts the pick or makes the edits the last step, with a toast unless it is turned off (M-28). */
 	const finish = (next: Next) => {
 		isFinished.current = true;
 		const { stored, baseline } = latest.current;
 		const where = { date, targetId: target.id };
-		const entry = entryOf(where, stored);
+		const step = stepOf(latest.current);
 		closeModal();
-		if (next !== "stay" && next !== "close" && !isEmptyEntry(entry) && startPicking)
+		if (
+			next !== "stay" &&
+			next !== "close" &&
+			!isEmptyEntry(entryOf(where, stored)) &&
+			startPicking
+		) {
+			// Or Ctrl+Z would take back an older step, in another cell
+			if (step) recordStep(step);
 			return startPicking(next, where, { stored, baseline });
-		const hasChanged = (["details", "level", "notes"] as const).some(
-			(part) => !isSamePart(part, stored, baseline)
-		);
-		if (!hasChanged) return;
-		const before = entryOf(where, baseline);
-		if (!isEmptyEntry(entry) || isEmptyEntry(before)) return;
-		showToast({
-			...where,
-			text: deletedSummary(target, before),
-			undo: [{ ...where, entry: before, stamp: stamp.current }],
-		});
+		}
+		if (!step) return;
+		if (step.isSaved && !readAppearance().savedToast) recordStep(step);
+		else showToast(step);
 	};
 
 	/** The modal is no longer on screen: another page is. */
 	const isGone = useRef(false);
+	/** Then nobody is asked about a part that changed elsewhere: Ctrl+Z takes back only what was stored (M-28, M-33). */
+	const recordStored = () => {
+		const step = stepOf(abandonEdits(latest.current));
+		if (step) recordStep(step);
+	};
 
 	/** Stores every edit, and asks when it can't. `typed`: the level typed in Custom's inputs. */
 	const saveAndFinish = async (
@@ -261,6 +285,7 @@ export function useEntryDraft({
 					latest.current = before;
 					throw error;
 				});
+				if (conflicts.length && isGone.current) return recordStored();
 				if (conflicts.length) return askAbout(conflicts, origin, overwritten);
 				ask(null);
 				finish(origin.next);
@@ -334,9 +359,10 @@ export function useEntryDraft({
 				if (level !== undefined) latest.current = editPart(latest.current, "level", { level });
 				if (!latest.current.edited.size) return;
 				// Nobody is there to ask: an edit that another version would need an answer for is lost (A-22)
-				enqueue(async () => void (await write(latest.current.edited))).catch((error: unknown) =>
-					showAlert(errorMessage(error))
-				);
+				enqueue(async () => {
+					await write(latest.current.edited);
+					recordStored();
+				}).catch((error: unknown) => showAlert(errorMessage(error)));
 			},
 		};
 	});

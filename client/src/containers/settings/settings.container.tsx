@@ -14,6 +14,7 @@ import {
 
 import { Picker } from "@/components";
 
+import { MessageSettings } from "./message-settings";
 import { PressSettings } from "./press-settings";
 import { ResetSettings } from "./reset-settings";
 
@@ -98,7 +99,10 @@ export const Settings = () => {
 					label={(lines) => (lines === 1 ? "1 line" : `${lines} lines`)}
 				/>
 			</section>
-			<PressSettings />
+			<div>
+				<PressSettings />
+				<MessageSettings />
+			</div>
 			<ResetSettings />
 		</div>
 	);
