@@ -6,6 +6,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { TYPING_MS } from "@/containers/entry-modal/use-entry-draft";
 
+import { flushIo } from "../unit/support/async.ts";
+
 import {
 	FUTURE,
 	MEDIUM_LEVEL,
@@ -113,6 +115,50 @@ describe("When an edit is stored (M-30)", () => {
 		vi.restoreAllMocks();
 	});
 
+	const keptItems = () =>
+		Object.keys(localStorage)
+			.filter((key) => key.startsWith("unsaved-entry:"))
+			.map((key) => JSON.parse(localStorage.getItem(key)));
+	const goAway = () => fireEvent(globalThis.window, new globalThis.Event("pagehide"));
+
+	it("#437: a page that goes away during a write keeps what that write leaves as a version, too", async () => {
+		const { dialog, user } = await open();
+		const release = await holdWrites();
+		await user.type(notesOf(dialog), "1");
+		await user.tab(); // this write waits
+		await act(flushIo);
+		await user.type(notesOf(dialog), "2");
+		goAway();
+		expect(keptItems()).toMatchObject([
+			{ edits: { notes: "before12" }, expected: [{ notes: "before" }, { notes: "before1" }] },
+		]);
+		await release();
+		await waitFor(async () => expect((await now()).notes).toBe("before12"));
+	});
+
+	it("#437: keeps only what isn't stored, and forgets it when the page comes back", async () => {
+		const { dialog, user } = await open();
+		await user.click(button(dialog, "Add log"));
+		await waitFor(() => expect(saved(dialog)).toBe(true));
+		await holdWrites();
+		await user.type(notesOf(dialog), "!");
+		goAway();
+		expect(keptItems().map(({ edits }) => edits)).toEqual([{ notes: "before!" }]);
+		fireEvent(globalThis.window, new globalThis.Event("pageshow"));
+		expect(keptItems()).toEqual([]);
+	});
+
+	it("#437, M-30: Close without saving keeps nothing for the next start", async () => {
+		const { dialog, user } = await open();
+		failWrites();
+		await user.type(notesOf(dialog), "!");
+		await user.click(button(dialog, "Done"));
+		const failed = await screen.findByRole("alertdialog");
+		await user.click(button(failed, "Close without saving"));
+		goAway();
+		expect(keptItems()).toEqual([]);
+	});
+
 	it("#437: a page that goes away keeps what the database can't store in time, until it is stored", async () => {
 		const { dialog, user } = await open();
 		const kept = () => Object.keys(localStorage).filter((key) => key.startsWith("unsaved-entry:"));
@@ -125,7 +171,7 @@ describe("When an edit is stored (M-30)", () => {
 			date: dayDate(NOW),
 			targetId: SQUATS.id,
 			edits: { notes: "before!" },
-			expected: { notes: "before" },
+			expected: [{ notes: "before" }],
 		});
 		await release();
 		await waitFor(() => expect(kept()).toEqual([])); // the page lived on, and stored it itself

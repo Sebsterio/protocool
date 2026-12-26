@@ -164,6 +164,27 @@ for (const { order, earlierSyncsFirst } of [
 	});
 }
 
+test("#437, M-26: text that a closed tab couldn't store loses to a later edit on another device", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await a.days.open("arms", 0);
+	await a.modal.notes.fill("typed just before leaving");
+	await page.goto("about:blank");
+
+	await log(b, "arms", 0, { sets: 7, level: "Hard" });
+	await b.tracker.syncByHand();
+	await a.tracker.goto();
+	await a.tracker.expectVisible();
+	await a.tracker.syncByHand();
+	await b.tracker.syncByHand();
+
+	for (const device of [a, b])
+		await expectCell(device, "arms", 0, { notes: "", lines: 1, level: "Hard" });
+});
+
 test("ADR 0020: delete against edit: the later one wins, in both directions", async ({
 	page,
 	newContext,

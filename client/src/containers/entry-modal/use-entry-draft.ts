@@ -111,17 +111,20 @@ export function useEntryDraft({
 		return run;
 	}, []);
 
+	/** What a write under way will leave in the parts it writes. */
+	const underWay = useRef<EntryParts | null>(null);
 	/** Writes these parts as they are now. Returns those that hold another version than expected. */
 	const write = async (parts: ReadonlySet<EntryPart>): Promise<EntryPart[]> => {
 		const values = valuesOf(target, latest.current);
 		const sent = Object.fromEntries([...parts].map((part) => [part, values[part]]));
 		const { expected } = latest.current;
+		underWay.current = { ...expected, ...sent };
 		const result = await updateEntryParts(
 			{ date, targetId: target.id },
 			sent,
 			expected,
 			generation
-		);
+		).finally(() => (underWay.current = null));
 		stamp.current = result.after.stamp;
 		change(withWritten(target, latest.current, sent, result));
 		if (!latest.current.waiting.size) forgetUnsaved(unsavedKey);
@@ -314,7 +317,14 @@ export function useEntryDraft({
 				if (isFinished.current || !waiting.size || !generation) return;
 				const values = valuesOf(target, latest.current);
 				const edits = Object.fromEntries([...waiting].map((part) => [part, values[part]]));
-				keepUnsaved(unsavedKey, { date, targetId: target.id, generation, edits, expected });
+				keepUnsaved(unsavedKey, {
+					date,
+					targetId: target.id,
+					generation,
+					at: Date.now(),
+					edits,
+					expected: underWay.current ? [expected, underWay.current] : [expected],
+				});
 			},
 			storeRest: () => {
 				stopTimer();

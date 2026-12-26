@@ -96,9 +96,10 @@ async function replaceEntry(
 	date: string,
 	targetId: string,
 	entry: EntryData | null,
-	replaced: EntryData | undefined
+	replaced: EntryData | undefined,
+	at?: number
 ): Promise<Written> {
-	const hlc = await putEntry(database, date, targetId, entry);
+	const hlc = await putEntry(database, date, targetId, entry, at);
 	return { status: "written", stamp: { hlc, deleted: !entry }, replaced };
 }
 
@@ -179,48 +180,69 @@ export const updateEntryParts = (
 	generation?: string,
 	database: AppDatabase = db
 ): Promise<PartsResult> =>
-	write(database, () => replaceParts(database, cell, edits, expected, ["level"]), generation);
+	write(
+		database,
+		() => replaceParts(database, cell, edits, [expected], { always: ["level"] }),
+		generation
+	);
+
+/** Edits that a page couldn't store before it went away (`unsaved-edits.ts`). */
+export interface UnsavedEdits extends CellId {
+	/** The data that the edits were made on (`shownGeneration`). */
+	generation: string;
+	/** When the page went away, in Unix ms. */
+	at: number;
+	/** Only the edited parts. */
+	edits: Partial<EntryParts>;
+	/** The versions that the edits may replace: what the modal knew, and what it was writing just then, if anything. */
+	expected: EntryParts[];
+}
 
 /**
- * The same for edits that an earlier page couldn't store any more (#437), except that the level is no exception: it was
- * chosen before whatever has replaced it. Does nothing when the device holds other data by now.
+ * Stores such edits at a later start (#437). They count as made when the page went away, so an edit that another device
+ * has made since wins over them (M-26). The level is no exception here: it was chosen before whatever has replaced it.
+ * Does nothing when the device holds other data by now, or the target is gone with its data (P-21).
  */
 export const recoverEntryParts = (
-	{
-		generation,
-		edits,
-		expected,
-		...cell
-	}: CellId & {
-		generation: string;
-		edits: Partial<EntryParts>;
-		expected: EntryParts;
-	},
+	{ generation, at, edits, expected, ...cell }: UnsavedEdits,
 	database: AppDatabase = db
 ): Promise<void> =>
 	write(
 		database,
 		async () => {
 			if ((await getMeta("node", database)) !== generation) return;
-			await replaceParts(database, cell, edits, expected, []);
+			if (!(await isTargetKept(database, cell.targetId))) return;
+			await replaceParts(database, cell, edits, expected, { at });
 		},
 		null
 	);
 
-/** `always`: the parts that are written whatever the cell holds. Only inside `write`. */
+/** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */
+async function isTargetKept(database: AppDatabase, targetId: string): Promise<boolean> {
+	const protocols = await listSavedProtocols(database);
+	if (protocols.some(({ targets }) => targets.some(({ id }) => id === targetId))) return true;
+	const archived = await database.archivedTargets.get(targetId);
+	return !!archived && !archived.deleted;
+}
+
+/**
+ * Only inside `write`. `expected`: the versions of a part that an edit may replace. `always`: the parts that are written
+ * whatever the cell holds. `at`: when the edits were made, if that was before now.
+ */
 async function replaceParts(
 	database: AppDatabase,
 	{ date, targetId }: CellId,
 	edits: Partial<EntryParts>,
-	expected: EntryParts,
-	always: EntryPart[]
+	expected: EntryParts[],
+	{ always = [], at }: { always?: EntryPart[]; at?: number }
 ): Promise<PartsResult> {
 	const before = await readEntry(date, targetId, database);
 	const found = partsOf(before.entry);
 	const wanted = { ...found, ...edits };
 	const edited = ENTRY_PARTS.filter((part) => !isSamePart(part, wanted, found));
 	const conflicts = edited.filter(
-		(part) => !always.includes(part) && !isSamePart(part, found, expected)
+		(part) =>
+			!always.includes(part) && !expected.some((version) => isSamePart(part, found, version))
 	);
 	if (edited.length === conflicts.length) return { before, after: before, conflicts };
 	const kept = Object.fromEntries(conflicts.map((part) => [part, found[part]]));
@@ -229,7 +251,7 @@ async function replaceParts(
 		...wanted,
 		...kept,
 	});
-	const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry);
+	const { stamp } = await replaceEntry(database, date, targetId, entry, before.entry, at);
 	return { before, after: { entry: entry ?? undefined, stamp }, conflicts };
 }
 

@@ -5,15 +5,21 @@ import { readDevice } from "@/data/device.ts";
 import { resetDevice } from "@/data/empty-tables.ts";
 import { partsOf } from "@/data/entry-utils.ts";
 import type { EntryParts } from "@/data/entry-utils.ts";
-import { keepUnsaved, newUnsavedKey, recoverUnsaved } from "@/data/unsaved-edits.ts";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { keepUnsaved, newUnsavedKey, recoverUnsaved, startRecovery } from "@/data/unsaved-edits.ts";
+import { parseHlc } from "@app/shared";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { TARGET_X, entryData } from "../support/builders.ts";
+import { ID_A, TARGET_X, entryData, protocolData } from "../support/builders.ts";
 import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
+import { saveProtocol } from "../support/save-protocol.ts";
 
 freshDatabasePerTest();
-beforeEach(() => localStorage.clear());
+beforeEach(async () => {
+	localStorage.clear();
+	await saveProtocol(ID_A, protocolData());
+});
+afterEach(() => vi.useRealTimers());
 
 const DAY = "2026-12-04";
 const LEVEL = { intensity: 2, recovery: 1, done: true };
@@ -22,9 +28,16 @@ const kept = () => Object.keys(localStorage);
 const cell = () => getEntry(DAY, TARGET_X);
 
 /** What a modal over `BEFORE` leaves behind. */
-async function leave(edits: Partial<EntryParts>, expected = partsOf(BEFORE)) {
+async function leave(edits: Partial<EntryParts>, ...expected: EntryParts[]) {
 	const { generation } = await readDevice();
-	keepUnsaved(newUnsavedKey(), { date: DAY, targetId: TARGET_X, generation, edits, expected });
+	keepUnsaved(newUnsavedKey(), {
+		date: DAY,
+		targetId: TARGET_X,
+		generation,
+		at: Date.now(),
+		edits,
+		expected: expected.length ? expected : [partsOf(BEFORE)],
+	});
 }
 
 describe("recoverUnsaved", () => {
@@ -64,6 +77,71 @@ describe("recoverUnsaved", () => {
 		await leave(edits);
 		await recoverUnsaved();
 		expect(await cell()).toEqual({ ...BEFORE, ...newer });
+		expect(kept()).toEqual([]);
+	});
+
+	it("#437, M-26: counts as made when the page went away, not at the start that stores it", async () => {
+		const closedAt = Date.now() + 1000; // later than the protocol's stamp
+		vi.useFakeTimers({ toFake: ["Date"], now: closedAt });
+		await leave({ notes: "typed" }, partsOf(undefined));
+		vi.setSystemTime(closedAt + 3_600_000);
+		await recoverUnsaved();
+		const [entry] = await db.entries.toArray();
+		expect(parseHlc(entry!.hlc).wall).toBe(closedAt);
+	});
+
+	it("#437: replaces what the modal itself was writing as the page went away", async () => {
+		await saveEntry(DAY, TARGET_X, { ...BEFORE, notes: "typ" });
+		await leave({ notes: "typed" }, partsOf(BEFORE), partsOf({ ...BEFORE, notes: "typ" }));
+		await recoverUnsaved();
+		expect(await cell()).toMatchObject({ notes: "typed" });
+	});
+
+	it("#437: the tab that closed last wins in the same part", async () => {
+		const start = Date.now();
+		vi.useFakeTimers({ toFake: ["Date"], now: start });
+		const versions = [partsOf(BEFORE), partsOf({ ...BEFORE, notes: "0" })];
+		await saveEntry(DAY, TARGET_X, BEFORE);
+		for (let i = 0; i < 6; i++) {
+			vi.setSystemTime(start + i);
+			versions.push(partsOf({ ...BEFORE, notes: String(i) }));
+			await leave({ notes: String(i) }, ...versions);
+		}
+		await recoverUnsaved();
+		expect(await cell()).toMatchObject({ notes: "5" });
+	});
+
+	it("#437, P-21: makes no entry for a target that is gone", async () => {
+		await leave({ notes: "typed" }, partsOf(undefined));
+		await saveProtocol(ID_A, protocolData("No targets", []));
+		await recoverUnsaved();
+		expect(await cell()).toBeUndefined();
+		expect(kept()).toEqual([]);
+	});
+
+	it("#437: drops what the schema refuses, and goes on", async () => {
+		await leave({ notes: "x".repeat(2000) }, partsOf(undefined));
+		await leave({ level: LEVEL }, partsOf(undefined));
+		await recoverUnsaved();
+		expect(await cell()).toMatchObject({ level: LEVEL });
+		expect(kept()).toEqual([]);
+	});
+
+	it("#437: a tab that is open stores what another one leaves behind", async () => {
+		onTestFinished(startRecovery());
+		await leave({ notes: "typed" }, partsOf(undefined));
+		const [key] = kept();
+		// A browser tells the other tabs; jsdom has none
+		window.dispatchEvent(new StorageEvent("storage", { key, newValue: "{}" }));
+		await vi.waitFor(async () => expect(await cell()).toMatchObject({ notes: "typed" }));
+	});
+
+	it("#437: a browser that lets the site store nothing, or no more, changes nothing", async () => {
+		const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		onTestFinished(() => full.mockRestore());
+		await leave({ notes: "typed" });
 		expect(kept()).toEqual([]);
 	});
 

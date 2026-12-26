@@ -3,22 +3,13 @@
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
 import { recoverEntryParts } from "./entries.ts";
+import type { UnsavedEdits } from "./entries.ts";
 import { ENTRY_PARTS } from "./entry-utils.ts";
-import type { EntryParts } from "./entry-utils.ts";
+import { randomHex } from "./meta.ts";
+import { InvalidData } from "./write.ts";
 
 /** One item per modal, so that two tabs that close together both keep theirs. */
 const PREFIX = "unsaved-entry:";
-
-export interface UnsavedEdits {
-	date: string;
-	targetId: string;
-	/** The data that the edits were made on (`shownGeneration`). */
-	generation: string;
-	/** Only the edited parts. */
-	edits: Partial<EntryParts>;
-	/** What these parts replace: another version isn't overwritten (M-24). */
-	expected: EntryParts;
-}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
@@ -38,8 +29,10 @@ const areParts = (value: unknown, isPartial: boolean) => {
 const isUnsaved = (value: unknown): value is UnsavedEdits =>
 	isObject(value) &&
 	[value.date, value.targetId, value.generation].every((text) => typeof text === "string") &&
+	Number.isInteger(value.at) &&
 	areParts(value.edits, true) &&
-	areParts(value.expected, false);
+	Array.isArray(value.expected) &&
+	value.expected.every((parts) => areParts(parts, false));
 
 function parse(text: string | null): UnsavedEdits | undefined {
 	try {
@@ -51,7 +44,7 @@ function parse(text: string | null): UnsavedEdits | undefined {
 }
 
 /** A key for one modal's edits. */
-export const newUnsavedKey = () => `${PREFIX}${crypto.randomUUID()}`;
+export const newUnsavedKey = () => `${PREFIX}${randomHex()}`;
 
 /** Keeps these edits for the next start. At once, so it works while the page goes away. */
 export function keepUnsaved(key: string, unsaved: UnsavedEdits): void {
@@ -83,15 +76,33 @@ const unsavedKeys = () => {
 export const forgetAllUnsaved = () => unsavedKeys().forEach(forgetUnsaved);
 
 /**
- * Stores what the last pages couldn't. Edits of data that is gone, and of a part that has changed since, are dropped: nobody
- * is there to ask (A-22). When the database fails, they stay for the next start.
+ * Stores what the last pages couldn't, in the order in which they went away. Edits of data or of a target that is gone, and
+ * of a part that has changed since, are dropped: nobody is there to ask (A-22). When the database fails, they stay for
+ * the next start.
  */
 export async function recoverUnsaved(database: AppDatabase = db): Promise<void> {
-	await Promise.all(
-		unsavedKeys().map(async (key) => {
-			const unsaved = parse(localStorage.getItem(key));
-			if (unsaved) await recoverEntryParts(unsaved, database);
-			forgetUnsaved(key);
-		})
-	);
+	const all = unsavedKeys().map((key) => ({ key, unsaved: parse(localStorage.getItem(key)) }));
+	all.sort((a, b) => (a.unsaved?.at ?? 0) - (b.unsaved?.at ?? 0));
+	for (const { key, unsaved } of all) {
+		if (unsaved)
+			await recoverEntryParts(unsaved, database).catch((error: unknown) => {
+				if (!(error instanceof InvalidData)) throw error;
+			});
+		forgetUnsaved(key);
+	}
+}
+
+/**
+ * Recovers now, and whenever another tab leaves edits behind while this one is open. Returns the function that stops it.
+ * A failure is silent: the edits stay for the next start.
+ */
+export function startRecovery(): () => void {
+	const recover = () => void recoverUnsaved().catch(() => undefined);
+	// Only other tabs' changes give this event
+	const onStorage = ({ key, newValue }: StorageEvent) => {
+		if (key?.startsWith(PREFIX) && newValue !== null) recover();
+	};
+	recover();
+	window.addEventListener("storage", onStorage);
+	return () => window.removeEventListener("storage", onStorage);
 }
