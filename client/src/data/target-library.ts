@@ -1008,6 +1008,12 @@ export const TARGET_LIBRARY: LibraryCategory[] = [
 	},
 ];
 
+/** Every icon key that the library has, which are also all the Silhouette icons (P-39). */
+export const libraryIconKeys = () =>
+	TARGET_LIBRARY.flatMap(({ sections }) => sections.flatMap(({ targets }) => targets)).map(
+		({ key }) => key
+	);
+
 /** Sorts icon keys into the library's categories, in its order; keys that aren't in it come first, without a category. */
 export function groupIconKeys(keys: string[]): {
 	category: string | null;

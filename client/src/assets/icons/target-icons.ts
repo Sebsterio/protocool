@@ -4,7 +4,7 @@
 // also come from a newer app version or a hand-made protocol.
 //
 // Contour is part of the app's code. A Silhouette set is two lazy files, the starter protocol's icons and the others,
-// instead of 121 images: the service worker would fetch those one after another, and their addresses alone would exceed the
+// instead of 164 images: the service worker would fetch those one after another, and their addresses alone would exceed the
 // budget of the first load (ADR 0031).
 import femaleBackIcon from "./target/contour/female/back.svg?no-inline";
 import femaleChestIcon from "./target/contour/female/chest.svg?no-inline";
@@ -29,6 +29,8 @@ export interface TargetIcon {
 export interface IconSet {
 	/** The keys it has a drawing for. */
 	keys: string[];
+	/** It will have more, or some couldn't be loaded: `keys` isn't the style's whole list. */
+	isPartial?: boolean;
 	get: (key: string) => TargetIcon;
 }
 
@@ -76,13 +78,17 @@ export const LOADING_ICON: TargetIcon = {
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g opacity=".4"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>'
 	),
 };
-export const LOADING_SET: IconSet = { keys: [], get: () => LOADING_ICON };
+export const LOADING_SET: IconSet = { keys: [], isPartial: true, get: () => LOADING_ICON };
 
 /** The set of the lazy files' icons (`silhouette-male.ts`): SVG text by path. `missing` stands for every other key. */
-export function toSilhouetteSet(files: Record<string, string>, missing: TargetIcon): IconSet {
+export function toSilhouetteSet(
+	files: Record<string, string>,
+	missing: TargetIcon,
+	isPartial = false
+): IconSet {
 	const icons = Object.entries(files).map(([path, svg]): [string, TargetIcon] => [
 		path.slice(path.lastIndexOf("/") + 1, -".svg".length),
 		{ url: toUrl(svg) },
 	]);
-	return toIconSet(new Map(icons), missing);
+	return { ...toIconSet(new Map(icons), missing), isPartial };
 }

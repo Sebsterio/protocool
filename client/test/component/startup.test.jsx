@@ -8,6 +8,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import AppContainer from "@/containers/app";
 import DataWaiting from "@/containers/app/data-waiting";
+import { getIconSet } from "@/containers/icon-set";
 
 import { renderAt } from "./render.jsx";
 import { startAccount, user } from "./seed.js";
@@ -15,6 +16,12 @@ import { server } from "./server.js";
 import { failWrites } from "./writes.js";
 
 describe("App startup", () => {
+	it("A-16, A-17, A-32: loads the icons that nothing shows yet, too", async () => {
+		await renderAt(AppContainer, { url: "/", path: "*" });
+		const icons = () => getIconSet({ iconStyle: "silhouette", targetIcons: "male" });
+		await waitFor(() => expect(icons().keys).toContain("squat"));
+	});
+
 	it("#213: shows the reason when saving the starter protocol fails", async () => {
 		failWrites(db.protocols);
 		await renderAt(AppContainer, { url: "/", path: "*" });

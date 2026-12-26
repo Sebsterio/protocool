@@ -31,13 +31,10 @@ function setFiles(body: Body, part: Part, loaded: Files) {
 	files[body][part] = loaded;
 	const { starter, rest } = files[body];
 	if (!starter) return;
-	silhouettes[body] =
-		starter === "failed"
-			? CONTOUR_SETS[body]
-			: toSilhouetteSet(
-					rest === "failed" ? starter : { ...starter, ...rest },
-					rest ? UNKNOWN_ICON : LOADING_ICON
-				);
+	if (starter === "failed") silhouettes[body] = CONTOUR_SETS[body];
+	else if (rest === "failed") silhouettes[body] = toSilhouetteSet(starter, UNKNOWN_ICON, true);
+	else if (rest) silhouettes[body] = toSilhouetteSet({ ...starter, ...rest }, UNKNOWN_ICON);
+	else silhouettes[body] = toSilhouetteSet(starter, LOADING_ICON, true);
 	for (const listener of listeners) listener();
 }
 
