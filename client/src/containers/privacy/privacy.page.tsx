@@ -35,7 +35,8 @@ const PrivacyPage = () => {
 						As a guest, your entries, protocols and settings are stored in your browser only. The
 						entries and protocols go when you leave guest mode. Everything goes when you clear the
 						browser's data for this site, or when the browser removes it itself. If you create an
-						account or log in, what is on the device is sent to the server and joins that account.
+						account or log in, your entries and protocols are sent to the server and join that
+						account.
 					</p>
 
 					<h3>With an account</h3>
@@ -92,8 +93,8 @@ const PrivacyPage = () => {
 						<li>
 							Your IP address is stored with a count of your latest requests to log in, to manage
 							your account, or to look up whether you are logged in, which the app also does when it
-							opens without an account. It is needed for a minute at most, and is deleted once the
-							app is used again or the server restarts, usually within a day.
+							opens without an account. It is needed for a minute at most, and is deleted when the
+							app is used later, usually within a day.
 						</li>
 					</ul>
 
@@ -155,9 +156,9 @@ const PrivacyPage = () => {
 					<h3>Deleting your account</h3>
 					<p>
 						"Delete account" on the Account page deletes your account at once, with everything it
-						stores on the server and everything you published. Copies in backups, the logs and the
-						counts against misuse follow after the times above. Your other devices keep their copy
-						until you clear it there.
+						stores on the server and everything you published. Copies in backups, the logs, the
+						emails at Resend and the counts against misuse follow after the times above. Your other
+						devices keep their copy until you clear it there.
 					</p>
 
 					<h3>Your rights</h3>
