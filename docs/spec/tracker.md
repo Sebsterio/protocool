@@ -252,7 +252,8 @@ Level:
 - **M-11** An entry has at most one level, either planned or done. The selected level's button shows which: a dashed
   line at its edge for planned, as on a planned pill (T-6), and filled for done (user, 2026-12-26). A level that has
   no button of its own (a custom one, or one the target no longer has, M-21) shows on the Custom button in the same
-  way (user, 2026-12-14). The level has no Done box.
+  way (user, 2026-12-14). Where the quick bar hides that button, only assistive technology gets the state (Q-8, M-16).
+  *(derived)* The level has no Done box.
 - **M-12** Tapping a level sets it as the entry's level, saves it (with any other edits) and closes the modal.
   The day decides the level's state:
 
@@ -275,11 +276,11 @@ Level:
   buttons, in the same row. In the quick bar, Q-8 says how they are saved. Tapping Custom again saves them and brings
   the level buttons back, and the modal stays open (user, 2026-12-25). Closing the modal while the inputs show saves
   them too. *(derived)* If the inputs are as they opened, the tap writes nothing and only brings the level buttons
-  back. *(derived)* There is no button that discards what was typed there (user, 2026-12-25). Each input has an arrow
-  on its left and on its right, for −1 and +1 (user, 2026-12-25), without a border (user, 2026-12-26). *(the rest of
-  this paragraph is derived)* The arrows stop at the input's limits, an empty input counts as 0, and each arrow's name
-  says the number that it changes. One tap on an input opens the on-screen keyboard: no row of buttons needs room
-  there, unlike in M-31.
+  back. *(derived)* The modal has no button that discards what was typed there (user, 2026-12-25). Each input has an
+  arrow on its left and on its right, for −1 and +1 (user, 2026-12-25), without a border (user, 2026-12-26). *(the
+  rest of this paragraph is derived)* The arrows stop at the input's limits, an empty input counts as 0, and each
+  arrow's name says the number that it changes. One tap on an input opens the on-screen keyboard: no row of buttons
+  needs room there, unlike in M-31.
 
   The change slides: None and the levels move out to and in from the right, the inputs to and from the left, and the
   Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* The
@@ -355,14 +356,15 @@ Buttons:
 - **D-6** When a copy skipped values (D-2), its toast (D-7) also says which (user, 2026-12-12).
 - **D-7** Picking a destination writes the copy there at once. A toast with **Undo** follows, which restores the
   destination as it was. A destination that already holds an entry asks first (D-3). (user, 2026-12-24, for the quick
-  bar; *derived* for the modal) *(everything below is derived)* D-4's rule for a future day applies. If the destination
-  changed again after that, Undo writes nothing and the toast says so (M-17). The copy is of the source as it is when it
-  is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its values were skipped,
-  nothing is written, the destination stays as it is and the toast says so. Picking the source itself, Cancel or Escape
-  ends pick mode without a change, and the source is selected, or its modal returns (D-1). After the write, the
-  destination is selected. When Undo then takes the write back while the destination is still selected, the destination
-  is deselected (user, 2026-12-24) and the source is selected again *(optional: user, 2026-12-24)*. When the
-  source's day is too far away to be drawn, no cell is selected. *(derived)*
+  bar; *derived* for the modal) *(everything below is derived)* D-4's rule for a future day applies. If the
+  destination changed again after that, Undo writes nothing and the toast says so (M-17). The copy is of the source as
+  it is when it is written. If the source is gone by then, or the copy would hold nothing (M-22) because all its
+  values were skipped or its level can't be planned (D-4), nothing is written, the destination stays as it is and the
+  toast says so. Picking the source itself, Cancel or Escape ends pick mode without a change, and the source is
+  selected, or its modal returns (D-1). After the write, the destination is selected. When Undo then takes the write
+  back while the destination is still selected, the destination is deselected (user, 2026-12-24) and the source is
+  selected again *(optional: user, 2026-12-24)*. When the source's day is too far away to be drawn, no cell is
+  selected. *(derived)*
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
   the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does

@@ -202,10 +202,9 @@ export const updateEntryParts = (
 	);
 
 /**
- * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds an
- * entry that the user hasn't agreed to replace. `empty`: the copy would hold nothing, because its
- * lines lost their values, or without `hadLines`, because its level can't be planned (D-4). Only `written` changed
- * anything.
+ * What copying or moving an entry did. `gone`: the source holds no entry any more. `occupied`: the destination holds
+ * an entry that the user hasn't agreed to replace. `empty`: the copy would hold nothing, because its lines lost their
+ * values, or without `hadLines`, because its level can't be planned (D-4). Only `written` changed anything.
  */
 export type TransferResult =
 	| { status: "gone" }

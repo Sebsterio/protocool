@@ -293,15 +293,15 @@ const QuickBar = ({
 	// clicks have no `detail`
 	const lastSeen = useRef(view);
 	const changedAt = useRef(-Infinity);
+	const guardPresses = () => (changedAt.current = performance.now());
 	useLayoutEffect(() => {
 		if (lastSeen.current === view) return;
 		lastSeen.current = view;
 		guardPresses();
 	}, [view]);
-	const guardPresses = () => (changedAt.current = performance.now());
 	const dropDoublePress = (e: MouseEvent) => {
 		if (!e.detail || performance.now() - changedAt.current >= DOUBLE_PRESS_MS) return;
-		e.preventDefault(); // OK would submit
+		e.preventDefault(); // a click on OK would submit
 		e.stopPropagation();
 	};
 
@@ -339,6 +339,7 @@ const QuickBar = ({
 				<div
 					className={`quick-bar__content ${view === "actions" || view === "more" ? "quick-bar__content--actions" : ""}`}
 					onClickCapture={dropDoublePress}
+					onMouseDownCapture={dropDoublePress} // it would focus an input
 				>
 					{view === "actions" && (
 						<>

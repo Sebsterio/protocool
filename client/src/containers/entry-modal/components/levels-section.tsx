@@ -64,8 +64,15 @@ export const LevelsSection = ({
 	// Only the snapshot's level id marks a level's button (M-21): a level without a button shows on Custom (M-11)
 	const stateOf = (id: string) => (level?.levelId === id ? levelState(level) : null);
 
+	// Without Custom's button, the group says what the button would: the level's state (M-16)
+	const hiddenState = hasInputsAlone && custom.open && !known && levelState(level);
+
 	return (
-		<div className="entry-level" role="group" aria-label="Level">
+		<div
+			className="entry-level"
+			role="group"
+			aria-label={hiddenState ? `Level (${hiddenState})` : "Level"}
+		>
 			{day === "today" && setLogging && (
 				<div className="entry-level__switch">
 					<span aria-hidden="true">Planning</span>

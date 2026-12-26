@@ -331,6 +331,7 @@ describe("The quick bar", () => {
 			const { user } = await setup([[offset, SQUATS.id, { level }]], offset);
 			await user.click(button("Level"));
 			expect(within(bar()).queryByRole("button", { name: "Mark done" })).toBeNull();
+			expect(within(bar()).getByRole("group", { name: "Level (planned)" })).toBeVisible();
 			// Enter does the same as the tick
 			await user.type(within(bar()).getByRole("spinbutton", { name: "Intensity" }), "{Enter}");
 			await waitFor(() => expect(button("Level")).toHaveFocus());
@@ -343,6 +344,8 @@ describe("The quick bar", () => {
 		await user.click(button("Level"));
 		performance.now.mockReturnValue(1e9);
 		await user.click(button("Custom"));
+		await user.click(within(bar()).getByRole("spinbutton", { name: "Intensity" }));
+		expect(button("Back")).toHaveFocus(); // no keyboard comes up
 		await user.click(button("Back"));
 		expect(button("Save level")).toBeVisible();
 		performance.now.mockReturnValue(2e9);
