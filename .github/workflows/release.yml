@@ -23,6 +23,10 @@ env:
   REGION: europe-west1
   SERVICE: protocool
   IMAGE: europe-west1-docker.pkg.dev/protocool-production/app/protocool
+  # The app's public address, mapped to the service by hand (README, Releases). Logging in and syncing work only there.
+  URL: https://protocool.online
+  # Its domain is verified at Resend, whose key is the secret resend-api-key
+  EMAIL_FROM: Protocool <hello@protocool.online>
 
 jobs:
   # Before the approval, so that its summary shows what would be released
@@ -112,13 +116,21 @@ jobs:
           service=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
           url=$(jq -er .status.url <<< "$service")
           {
-            echo "URL=$url"
+            echo "SERVICE_URL=$url"
             echo "CANDIDATE_URL=https://candidate---${url#https://}"
             echo "REVISION=$SERVICE-${COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             # As update-traffic takes it: <revision>=<percent>,...
             echo "BEFORE_TRAFFIC=$(jq -r '[.status.traffic[] | select((.percent // 0) > 0) | "\(.revisionName)=\(.percent)"] | join(",")' <<< "$service")"
             echo "BEFORE=$(jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | join(", ")' <<< "$service")"
           } >> "$GITHUB_ENV"
+      # With an address that doesn't lead to the app, nobody could log in. A live version that is broken doesn't stop the
+      # release, which may be the fix.
+      - name: Test the public address
+        run: |
+          healthy() { curl -fsS --max-time 30 --retry 3 "$1/api/health" | jq -e '.status == "ok"' > /dev/null; }
+          if healthy "$URL"; then echo "$URL leads to the app"
+          elif healthy "$SERVICE_URL"; then echo "::error::$URL doesn't lead to the app. Nothing has changed."; exit 1
+          else echo "::warning::The live version is unhealthy, so $URL couldn't be checked"; fi
       # Every setting is named, because Cloud Run takes one that isn't from the last deploy. The probe makes the deploy
       # fail when the server doesn't start or can't reach its database; the server gives up after 15 seconds. One
       # instance at most, because the rate limits are counted in its memory (ADR 0038).
@@ -129,8 +141,8 @@ jobs:
             --service-account="app-runtime@$PROJECT.iam.gserviceaccount.com" \
             --port=8080 --cpu=1 --memory=512Mi --concurrency=80 --timeout=60 --min-instances=0 --max-instances=1 \
             --cpu-throttling --cpu-boost \
-            --set-env-vars="APP_URL=$URL,GOOGLE_CLOUD_PROJECT=$PROJECT" \
-            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest" \
+            --set-env-vars="APP_URL=$URL,GOOGLE_CLOUD_PROJECT=$PROJECT,EMAIL_FROM=$EMAIL_FROM" \
+            --set-secrets="MONGO_URI=mongo-uri:latest,BETTER_AUTH_SECRET=better-auth-secret:latest,RESEND_API_KEY=resend-api-key:latest" \
             --startup-probe="httpGet.path=/api/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=60"
       # Reads only: it has the production database. scripts/smoke.mjs, which writes, has tested the same image in CI.
       - name: Test the new version

@@ -8,10 +8,11 @@
 #   bash scripts/setup-gcp.sh <billing account id> <production project id> <previews project id>
 #
 # A project id is unique in all of Google Cloud: 6 to 30 lower-case letters, digits and hyphens. The script asks for the
-# database addresses and shows only their host. It can be run again, with the ids in the same order: it skips what
+# database addresses, of which it shows only the host, and for Resend's key. It can be run again, with the ids in the same order: it skips what
 # exists, and asks again for a secret that has no value yet. It never changes a secret that has one. To replace a wrong
 # one, find its number with `gcloud secrets versions list <secret> --project=<project>`, remove it with
-# `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again.
+# `gcloud secrets versions destroy <number> --secret=<secret> --project=<project>`, and run the script again. Not for
+# resend-api-key while the app uses it: docs/RUNBOOK.md says how.
 #
 # It also creates the alerts, which go to the email address of the account that runs it. Use the same account each time.
 # And it builds the image of the daily backup (backup/) and puts it into use, so run it again after a change to that. An
@@ -201,6 +202,23 @@ ask_secret() { # project, secret, question
 	echo "Stored in $1. The host is $host"
 }
 
+ask_email_key() { # project
+	local value
+	has_value "$1" resend-api-key && return
+	while true; do
+		read -rsp "Resend's API key, which may only send emails (not shown; Enter to skip for now): " value
+		echo
+		if [ -z "$value" ]; then
+			MISSING+="  resend-api-key in $1"$'\n'
+			return
+		fi
+		[[ ! $value =~ ^re_[[:alnum:]_]+$ ]] || break
+		echo "It must start with re_ and have no spaces"
+	done
+	printf %s "$value" | gcloud secrets versions add resend-api-key --project="$1" --data-file=- >/dev/null
+	echo "Stored in $1"
+}
+
 # The service exists before the first release, so that the deployer needs rights to this service only, and none to
 # make a service public.
 create_service() { # project, the service account that deploys
@@ -365,9 +383,11 @@ step "Production: secrets"
 create_secret "$PROD" better-auth-secret "$RUNTIME"
 create_secret "$PROD" mongo-uri "$RUNTIME"
 create_secret "$PROD" mongo-uri-backup backup
+create_secret "$PROD" resend-api-key "$RUNTIME"
 generate_secret "$PROD" better-auth-secret
 ask_secret "$PROD" mongo-uri "Production database address, for the app's user"
 ask_secret "$PROD" mongo-uri-backup "Production database address, for the read-only backup user"
+ask_email_key "$PROD"
 
 step "Production: service"
 create_service "$PROD" releaser
