@@ -728,6 +728,14 @@ describe("Entry modal: level", () => {
 		expect(pressed(dialog, "None")).toBe("true"); // M-11
 	});
 
+	it("M-32, M-11, Q-7: a planned level of only zeros is level 0 once all lines are logs", async () => {
+		const level = { intensity: 0, recovery: 0, done: false };
+		const { container, user } = await setupTracker([withLine(NOW, { level })]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(button(dialog, "Custom")).toHaveAttribute("aria-expanded", "false");
+		expect(pressed(dialog, "None")).toBe("true");
+	});
+
 	it("M-15: returning to the opening values and tapping Custom keeps other edits without writing", async () => {
 		const { container, user } = await setupTracker();
 		const dialog = await openCell(user, container, NOW, ROW.squats);

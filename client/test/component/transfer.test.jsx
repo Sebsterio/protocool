@@ -369,6 +369,14 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect((await stored(NOW, YOGA.id)).level).toEqual({ intensity: 0, recovery: 0, done: true });
 	});
 
+	it("D-4, M-15: a planned level of only zeros isn't copied to a future day", async () => {
+		const level = { intensity: 0, recovery: 0, done: false };
+		const { pick } = await start("Duplicate", [[NOW, SQUATS.id, { level, notes: "x" }]]);
+		await pick(FUTURE);
+		await undo();
+		expect(await stored(FUTURE, SQUATS.id)).toMatchObject({ level: null, notes: "x" });
+	});
+
 	it("D-7, M-21: values of a removed metric don't make a copy of empty lines", async () => {
 		const { pick } = await start("Duplicate", [
 			[NOW, SQUATS.id, { details: [line({ "m-gone": 5 })] }],
