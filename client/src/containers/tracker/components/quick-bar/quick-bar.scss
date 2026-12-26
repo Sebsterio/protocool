@@ -87,24 +87,23 @@
 		flex: 1 1 auto;
 		min-width: 0;
 
-		.entry-lines {
-			&__line {
-				flex: 1 1 auto;
-				min-width: 0;
-			}
+		/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
+		.entry-lines__line {
+			flex: 1 1 auto;
+			min-width: 0;
 
-			// Room for the five digits of a large number, which has no `narrow` box: Done and the gaps get less
-			/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
-			.input--number:not(.input--narrow) .input__input {
-				max-width: 4.5rem;
-			}
-
-			&__line:has(.input--number:not(.input--narrow)) {
+			// Room for the five digits of a large number, whose box isn't narrow: Done and the gaps get less
+			&:has(.input--number:not(.input--narrow)) {
 				gap: 0;
 
 				.input:last-of-type {
 					flex: none;
 				}
+			}
+
+			/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
+			.input--number:not(.input--narrow) .input__input {
+				max-width: 4.5rem;
 			}
 		}
 	}

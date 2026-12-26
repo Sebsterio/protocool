@@ -156,6 +156,24 @@ describe("#423: a guest logs in to an account with a starter protocol of its own
 		expect(sentIds()).not.toContain(`${DAY}:standard-arms`);
 	});
 
+	it.each([
+		["a large number", { type: "large-number" as const, default: 5 }, true],
+		["a checkbox", { type: "checkbox" as const, default: false }, false],
+	])(
+		"A-27, P-27: values of a number join the account's target when its metric is %s: %s",
+		async (_, changed, isJoined) => {
+			await log("standard-chest", { "chest-reps": 5 });
+			const targets = accounts.targets.map((target) => ({
+				...target,
+				metrics: target.metrics.map((m) => (m.id === "chest-reps" ? { ...m, ...changed } : m)),
+			}));
+			accountHas(own, pulledStarter({ ...accounts, targets }));
+			await logIn();
+			expect((await entryIds()).includes(`${DAY}:standard-chest`)).toBe(isJoined);
+			expect(await saved()).toHaveLength(isJoined ? 1 : 2);
+		}
+	);
+
 	it("an unedited starter gets a copy only for entries that the account's has no target for", async () => {
 		await log("standard-chest", { "chest-reps": 5 });
 		accountHas(own, pulledStarter(accounts));

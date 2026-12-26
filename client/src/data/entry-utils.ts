@@ -149,8 +149,9 @@ export const maxValue = (type: Metric["type"]) =>
 
 /**
  * The metric of `to` that takes each metric's values, by the id of the metric in `from`: the one with the same label and
- * type (D-2), where both number types count as one. Labels are compared without case, but nothing stops a target from having two that differ only in case
- * (or not at all), so each metric takes one other's values at most, and the same spelling goes first.
+ * type (D-2), where both number types count as one. Labels are compared without case, but nothing stops a target from
+ * having two that differ only in case (or not at all), so each metric takes one other's values at most, and the same
+ * spelling goes first.
  */
 function matchMetrics(from: Metric[], to: Metric[]): Map<string, string> {
 	const matches = new Map<string, string>();

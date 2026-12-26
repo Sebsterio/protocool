@@ -45,7 +45,10 @@ export const LineInputs = ({ target, day, row, onChange, steps }: LineInputsProp
 						type="number"
 						label={metric.label}
 						column
-						narrow={metric.type === "number"}
+						// A number can still hold a value from when it was a large one (P-27)
+						narrow={
+							metric.type === "number" && !(Number(row.inputs[metric.id]) > maxValue("number"))
+						}
 						min={0}
 						max={maxValue(metric.type)}
 						step={metric.type === "large-number" ? LARGE_KEY_STEP : undefined}

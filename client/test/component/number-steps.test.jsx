@@ -81,7 +81,6 @@ describe("The step buttons for numbers", () => {
 		expect(box(0, "kg")).toHaveValue("5");
 	});
 
-	// The browser opens the on-screen keyboard when a tap gives a box the focus. On an iPhone, only its own focus does
 	it("M-31, P-27: a large number has steps of 10, 100 and 1000, up to 99,999, and the keys change it by 10", async () => {
 		const steps = { id: "m-steps", label: "steps", type: "large-number", default: 500 };
 		const walk = { ...SQUATS, metrics: [steps] };
@@ -113,11 +112,15 @@ describe("The step buttons for numbers", () => {
 	it("M-31, P-27: a number box keeps a value from when its metric was a large number, until it is edited", async () => {
 		const { user, box } = await openLines([line({ "m-sets": 3, "m-reps": 10, "m-kg": 12_000 })]);
 		expect(box(0, "kg")).toHaveValue("12000");
+		// Its box has room for the five digits, as a large number's
+		expect(box(0, "kg").closest(".input")).not.toHaveClass("input--narrow");
+		expect(box(0, "reps").closest(".input")).toHaveClass("input--narrow");
 		await user.click(box(0, "kg"));
 		await user.click(step("−1 kg"));
 		expect(box(0, "kg")).toHaveValue("999");
 	});
 
+	// The browser opens the on-screen keyboard when a tap gives a box the focus. On an iPhone, only its own focus does
 	it("M-31: the first tap doesn't focus the box, the second leaves that to the browser, and the next box starts anew", async () => {
 		const { user, box } = await openLines();
 		const reps = box(0, "reps");
