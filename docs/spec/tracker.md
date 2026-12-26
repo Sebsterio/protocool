@@ -80,8 +80,8 @@
   quarter at 9, and none from 10 on (user, 2026-12-26). From 10 characters on, such as `100·10·100`, a line's text is
   also smaller, in steps, each line by its own length; the selected cell's text never is (T-16) (user, 2026-12-26). In
   Classic, whose days are as narrow on a wide screen, both apply there too, except in the selected cell. *(derived)* The
-  text is in the middle of the pill. Beside a speech bubble or a count of hidden lines it moves to the left by half of
-  their room, and further only if the line needs it. (user, 2026-12-26) A value the line doesn't have
+  text is in the middle of the pill. Beside a speech bubble or a count of hidden lines it moves to the left, halfway to
+  the middle of the room they leave, and further only if the line needs it. (user, 2026-12-26) A value the line doesn't have
   (M-4, M-21) shows as `?`, as in `3·?·20`. Logs and plans use different font styles, for example lighter or thinner
   for plans. As many lines show as the cell height allows (A-20): 1, 2 or 3. The rest are hidden, and a sign in the
   pill's bottom right corner says so; a line that is too long is cut with "…" (user, 2026-12-24). The sign is the
