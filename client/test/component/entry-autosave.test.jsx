@@ -1,9 +1,10 @@
 // The Entry modal stores every edit by itself (spec: tracker.md, M-20, M-28, M-30). What it does when the entry changes
 // elsewhere: entry-changed.test.jsx; when a write fails on closing: await-commit.test.jsx.
+import { readAppearance, resetAppearance, saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
 import { holdGeneration, readDevice } from "@/data/device.ts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { TYPING_MS } from "@/containers/entry-modal/use-entry-draft";
 
@@ -45,6 +46,7 @@ const undo = async (user) => {
 	await waitFor(() => expect(toast()).toBeNull());
 };
 const now = () => stored(NOW, SQUATS.id);
+const pressUndoKey = (user) => user.keyboard("{Control>}z{/Control}");
 
 const open = async (seed = SEED, { timers = false } = {}) => {
 	const setup = await setupTracker(seed ? [[NOW, SQUATS.id, seed]] : []);
@@ -261,15 +263,65 @@ describe("Done and Saved (M-20)", () => {
 });
 
 describe("After closing (M-28)", () => {
-	it("M-28: no toast says that the entry was saved", async () => {
-		const { dialog, user } = await open();
-		await user.type(notesOf(dialog), "!");
-		await user.click(button(dialog, "Add log"));
-		await user.click(levelButton(dialog, "Light"));
+	afterEach(() => resetAppearance());
+
+	const editAndClose = async (setup) => {
+		await setup.user.type(notesOf(setup.dialog), "!");
+		await setup.user.click(button(setup.dialog, "Add log"));
+		await setup.user.click(levelButton(setup.dialog, "Light"));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		await settleIo();
-		expect(toast()).toBeNull();
+	};
+
+	it("M-28: a toast says that the entry was saved, and Undo takes all edits back", async () => {
+		const setup = await open();
+		await editAndClose(setup);
 		expect(await now()).toMatchObject({ notes: "before!", level: { levelId: "l-light" } });
+		expect(toast()).toHaveTextContent("Saved squats, Thu Dec 10.");
+		await undo(setup.user);
+		expect(await now()).toEqual(setup.seeded[0]);
+	});
+
+	it("M-28: Undo empties a cell that was empty", async () => {
+		const { dialog, user } = await open(null);
+		await user.type(notesOf(dialog), "new");
+		await pressDone(user, dialog);
+		await undo(user);
+		expect(await now()).toBeFalsy();
+	});
+
+	it("M-28: closing without a change shows no toast", async () => {
+		const { dialog, user } = await open();
+		await pressDone(user, dialog);
+		await settleIo();
+		expect(toast()).toBeNull();
+	});
+
+	it("M-28, M-33, A-36: Don't show again hides this toast and the next ones, but Ctrl+Z still works", async () => {
+		const setup = await open();
+		const { container, user, seeded } = setup;
+		await editAndClose(setup);
+		await user.click(button(toast(), "Don't show again"));
+		expect(toast()).toBeNull();
+		expect(readAppearance().savedToast).toBe(false);
+		await pressUndoKey(user);
+		await waitFor(async () => expect(await now()).toEqual(seeded[0]));
+		await user.click(button(toast(), "Dismiss"));
+
+		await editAndClose({ user, dialog: await openCell(user, container, NOW, ROW.squats) });
+		expect((await now()).notes).toBe("before!");
+		expect(toast()).toBeNull();
+		await pressUndoKey(user);
+		await waitFor(async () => expect(await now()).toEqual(seeded[0]));
+	});
+
+	it("M-28, A-36: an emptied entry still shows its toast, without Don't show again", async () => {
+		saveAppearance({ savedToast: false });
+		const { dialog, user } = await open({ notes: "before" });
+		await user.clear(notesOf(dialog));
+		await pressDone(user, dialog);
+		expect(toast()).toHaveTextContent("Deleted squats");
+		expect(within(toast()).queryByRole("button", { name: "Don't show again" })).toBeNull();
 	});
 
 	it("M-28, M-21: a toast says that the entry was emptied, and Undo brings it back as it was", async () => {
@@ -295,7 +347,8 @@ describe("After closing (M-28)", () => {
 		expect(toast()).toBeNull();
 	});
 
-	it("M-28: another cell's toast stays", async () => {
+	it("M-28, A-36: without the Saved toast, another cell's toast stays", async () => {
+		saveAppearance({ savedToast: false });
 		const { container, dialog, user } = await open({ notes: "before" });
 		await user.clear(notesOf(dialog));
 		await pressDone(user, dialog);

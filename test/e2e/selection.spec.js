@@ -72,6 +72,7 @@ test("T-16: on a phone the pill grows for its lines and scrolls into view, clear
 	for (let i = 0; i < 9; i++) await modal.addPlan();
 	await modal.close();
 	await modal.expectClosed();
+	await modal.dismiss(); // the Saved toast is over this row on a phone (M-28)
 
 	await days.press("calves", 1);
 	// (25% of 640 px - 18 px of padding) / 22 px a line

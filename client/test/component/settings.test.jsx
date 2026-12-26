@@ -26,7 +26,7 @@ it("A-15: redirects /options to Settings", async () => {
 	expect(getPath()).toBe("/settings");
 });
 
-it("A-15: has the sections Appearance and Tracker presses", async () => {
+it("A-15: has the sections Appearance, Tracker presses and Messages", async () => {
 	await renderApp("/settings");
 	const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
 	expect(
@@ -37,7 +37,9 @@ it("A-15: has the sections Appearance and Tracker presses", async () => {
 	expect(appearance.getByRole("slider", { name: "Tracker scale" })).toBeVisible();
 	const presses = within(screen.getByRole("region", { name: "Tracker presses" }));
 	expect(presses.getAllByRole("combobox")).toHaveLength(3);
-	expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+	const messages = within(screen.getByRole("region", { name: "Messages" }));
+	expect(messages.getAllByRole("checkbox")).toHaveLength(1);
+	expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
 });
 
 it("A-13: Theme and Mode show the current choices and apply and save each change", async () => {
@@ -58,6 +60,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		trackerScale: 100,
 		cellHeight: 3,
 		targetsExpanded: false,
+		savedToast: true,
 		...PRESS_DEFAULTS,
 	});
 	await userEvent.click(mode.getByRole("radio", { name: "Dark" }));
@@ -71,6 +74,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		trackerScale: 100,
 		cellHeight: 3,
 		targetsExpanded: false,
+		savedToast: true,
 		...PRESS_DEFAULTS,
 	});
 	expect(theme.getByRole("radio", { name: "Mint" })).toBeChecked();
@@ -196,6 +200,18 @@ it("A-21, T-19: what three presses do can be chosen, each from its own list, and
 		expect(JSON.parse(localStorage.getItem("appearance"))[key]).toBe(saved);
 		expect(select).toHaveDisplayValue(choice);
 	}
+});
+
+it("A-36, A-13: the Saved toast can be turned off and on, and is on by default", async () => {
+	await renderApp("/settings");
+	const box = await screen.findByRole("checkbox", { name: "Show “Saved” with Undo" });
+	expect(box).toBeChecked();
+	await userEvent.click(box);
+	expect(box).not.toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).savedToast).toBe(false);
+	await userEvent.click(box);
+	expect(box).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).savedToast).toBe(true);
 });
 
 it("A-35: Reset asks first, and then puts every setting back and stores none", async () => {

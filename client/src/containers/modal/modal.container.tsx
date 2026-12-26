@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router";
 
 import Modal from "./modal";
+import { useUndoKey } from "./use-undo-key";
 
 const ModalContainer = () => {
 	const modal = useModal();
@@ -18,11 +19,21 @@ const ModalContainer = () => {
 		closeModal();
 	}, [key, closeModal]);
 
+	// Only on the Tracker, where the change shows. Not while a cell is read: the modal would open on what Undo replaces
+	const { view, step, startPicking, isUndoing, quickWrite } = modal;
+	const isOnTracker = !!startPicking;
+	const isReading = view.mode === "closed" && !!view.opening;
+	useUndoKey(
+		isOnTracker && !!step && !isReading && !isUndoing && !quickWrite.isPending,
+		modal.undoStep
+	);
+
 	return (
 		<Modal
 			view={modal.view}
 			closeMenu={modal.closeMenu}
 			toast={modal.toast}
+			hasUndoKey={isOnTracker && modal.toast === step}
 			undoToast={modal.undoToast}
 			isUndoing={modal.isUndoing}
 			isQuickWriting={modal.quickWrite.isPending}

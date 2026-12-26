@@ -1,4 +1,4 @@
-// The device settings (A-13, ADR 0036, ADR 0040): theme, mode, target icons and their style, and the tracker's skin, scale, cell height, presses and sidebar, as one JSON value
+// The device settings (A-13, ADR 0036, ADR 0040): theme, mode, target icons and their style, and the tracker's skin, scale, cell height, presses, sidebar and "Saved" toast, as one JSON value
 // in localStorage. Nothing else reads or writes it, except public/appearance.js, which sets the theme, the mode and
 // the skin before the first paint as applyAppearance() does: the key, the allowed values and the defaults are repeated there. The rest
 // only the app draws. The cell size that A-19 and A-20 replaced can still be stored; it is ignored.
@@ -48,6 +48,8 @@ export interface Appearance {
 	targetIcons: (typeof TARGET_ICON_SETS)[number];
 	/** The tracker's target column shows the names next to the icons (T-4). */
 	targetsExpanded: boolean;
+	/** A toast with Undo says that the Entry modal saved something (M-28, A-36). */
+	savedToast: boolean;
 	/** The presses on a cell that can be set (T-19, A-21): on the selected one, */
 	secondPress: SecondPressFunction;
 	/** a long one on a cell that isn't selected, */
@@ -65,6 +67,7 @@ const DEFAULTS: Appearance = {
 	trackerScale: 100,
 	cellHeight: 3, // For now: 1 again once the starter protocol fills a phone's screen (A-20, #391)
 	targetsExpanded: false,
+	savedToast: true,
 	secondPress: "deselect",
 	longPress: "edit",
 	longPressSelected: "edit",
@@ -99,6 +102,7 @@ function loadAppearance(): Appearance {
 		iconStyle: ICON_STYLES.find((style) => style === stored.iconStyle) ?? DEFAULTS.iconStyle,
 		targetIcons: TARGET_ICON_SETS.find((set) => set === stored.targetIcons) ?? DEFAULTS.targetIcons,
 		targetsExpanded: stored.targetsExpanded === true,
+		savedToast: stored.savedToast !== false,
 		secondPress:
 			SECOND_PRESS_FUNCTIONS.find((name) => name === stored.secondPress) ?? DEFAULTS.secondPress,
 		longPress: PRESS_FUNCTIONS.find((name) => name === stored.longPress) ?? DEFAULTS.longPress,

@@ -55,6 +55,7 @@ const APP_DEFAULTS = {
 	trackerScale: 100,
 	cellHeight: 3,
 	targetsExpanded: false,
+	savedToast: true,
 	...PRESS_DEFAULTS,
 };
 const themes = ["sky", "mint", "ember"];
@@ -219,6 +220,18 @@ describe("A-13: the saved appearance", () => {
 			...APP_DEFAULTS,
 		});
 		expect(root.dataset).toMatchObject({ theme: "ember", mode: "light" });
+	});
+
+	it("A-36: only a stored false turns the Saved toast off", () => {
+		for (const [saved, isOff] of [
+			['{"savedToast":false}', true],
+			['{"savedToast":0}', false],
+			['{"theme":"mint"}', false],
+		] as const) {
+			localStorage.setItem("appearance", saved);
+			startAppearance();
+			expect(readAppearance().savedToast).toBe(!isOff);
+		}
 	});
 
 	it("A-35: a reset brings back every default, the target column's included, also when storage is blocked", () => {

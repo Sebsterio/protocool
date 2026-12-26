@@ -242,6 +242,7 @@ test("#135: M-24: a device whose clock is fast takes over a later edit, warns be
 	await a.modal.notes.fill("fast, saved again");
 	await a.modal.close();
 	await a.modal.expectClosed();
+	await a.modal.dismiss(); // only the Saved toast (M-28)
 	await expectNoMessage(a);
 	await a.account.expectSynced();
 

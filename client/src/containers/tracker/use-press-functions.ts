@@ -8,7 +8,7 @@ import { useCurrentProtocol } from "@/data/protocols";
 import type { EntryData } from "@app/shared";
 import { useCallback, useMemo } from "react";
 
-import { dayOf } from "@/containers/entry-modal/entry-modal.utils";
+import { dayOf, shortCellName } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { fromLocalDate } from "@/utils/date";
 
@@ -104,6 +104,7 @@ export function usePressFunctions({ write, startTransfer, openNote }: PressFunct
 					...cell,
 					text: `${edit.done(written, target)}: ${cellName}.`,
 					undo: [{ ...cell, entry: result.replaced ?? null, stamp: result.stamp }],
+					undone: shortCellName(target, cell.date),
 				});
 			});
 		},

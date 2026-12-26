@@ -362,7 +362,7 @@ test("D-1, D-2, D-6: Duplicate to another row copies the matching values, and it
 	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
 });
 
-test("M-20, M-28, M-30: the modal stores each edit by itself, and no toast follows, except when it emptied the entry", async ({
+test("M-20, M-28, M-30, M-33: the modal stores each edit by itself, and its toast or Ctrl+Z takes them back", async ({
 	page,
 }) => {
 	const days = new TrackerDays(page);
@@ -372,7 +372,8 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and no toast follo
 	await addLogWith(modal, 0, [3, 10, 20]);
 	await modal.close();
 	await days.expectLines(TARGET, -1, [["log", "3·10·20"]]);
-	await expect(modal.toast).toHaveCount(0);
+	await expect(modal.toast).toContainText("Saved arms");
+	await modal.dismiss();
 
 	// Stored while the modal is open, after a pause in typing or on leaving the field: the cell behind it shows it
 	await days.open(TARGET, -1);
@@ -393,6 +394,16 @@ test("M-20, M-28, M-30: the modal stores each edit by itself, and no toast follo
 	await modal.expectSaved();
 	await modal.notes.fill("Kept");
 	await page.keyboard.press("Escape");
+	await modal.expectClosed();
+	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
+	await modal.hideToastButton.click();
+	await expect(modal.toast).toHaveCount(0);
+	await page.keyboard.press("Control+z");
+	await days.expectLines(TARGET, -1, [["log", "5·10·20"]]);
+	await days.open(TARGET, -1);
+	await modal.fillMetric(0, "sets", 6);
+	await modal.notes.fill("Kept");
+	await modal.close();
 	await modal.expectClosed();
 	await days.expectLines(TARGET, -1, [["log", "6·10·20"]]);
 	await expect(modal.toast).toHaveCount(0);
