@@ -69,8 +69,10 @@ stays, but it can't add more while it is over a limit. Never write in the repo o
   by `userId`.
 - **"I can't log in since the restore":** look for their address, in lower case, in the database:
   `db.user.findOne({ email: "<address>" })`.
-  - **It is there:** the restore has brought back the password they had at the time of the backup. That one works.
-  - **It isn't:** the account was made after the backup, so it is gone. A device on which they haven't logged out still has
-    the data. On its Account page, **Continue as guest** makes it usable there. They must not agree to delete it, which
-    signing up on that device asks for. It can't be moved into a new account yet
+  - **It is there, with a `createdAt` from before the backup:** the restore has brought back the password they had then.
+    That one works.
+  - **It isn't, or its `createdAt` is after the restore** (they have signed up again): the account they had was made after
+    the backup, so it is gone. A device on which they haven't logged out still has the data. On its Account page,
+    **Continue as guest** makes it usable there. They must not agree to delete it, which signing up or logging in to a new
+    account on that device asks for. It can't be moved into a new account yet
     ([#439](https://github.com/Sebsterio/protocool/issues/439)).
