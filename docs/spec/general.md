@@ -45,7 +45,8 @@ spec; before it, the code said program, field, param and log entry).
 | Mode | Whether the app shows light or dark colours: System, Light or Dark ([A-11](#app-wide)). Not guest mode, nor Duplicate's pick mode. | `colorMode` |
 | Skin | A look that needs its own stylesheet. A theme is a set of values within a skin. v1 has two skins, Classic and Vivid, for the tracker's grid only ([A-24](#app-wide)). | `trackerSkin` |
 | Wide screen | A window at least 700 px wide, where some pages use more columns *(derived)*. Anything narrower is laid out as on a phone. | none yet |
-| Device settings | Theme, mode, tracker skin, target icons, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
+| Icon style | How the target icons are drawn: Silhouette or Contour ([A-32](#app-wide)). Not their body, Male or Female ([A-26](#app-wide)). | `iconStyle` |
+| Device settings | Theme, mode, tracker skin, icon style, target icons, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
 ## Two independent systems
@@ -124,9 +125,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-11** Settings offers the mode as an explicit choice of **System**, **Light** or **Dark**. System is the default and
   follows the device, also when the device changes while the app is open. (user, 2026-12-13; *the last part is derived*)
 - **A-12** *(retired)* The cell size setting. Replaced by A-19 and A-20 (user, 2026-12-24).
-- **A-13** Theme, mode, tracker skin, target icons (A-26), tracker scale, cell height and the presses (A-21) apply at
-  once, without a Save button, and are saved on the device. They survive a reload, signing out and Leave guest mode
-  (A-9), and they don't sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash.
+- **A-13** Theme, mode, tracker skin, icon style (A-32), target icons (A-26), tracker scale, cell height and the presses
+  (A-21) apply at once, without a Save button, and are saved on the device. They survive a reload, signing out and Leave
+  guest mode (A-9), and they don't sync (user, 2026-12-14). The first paint already uses them: the wrong colours never flash.
   *(applying at once is derived)* The same goes for the state of the tracker's target column ([T-4](tracker.md)), which
   is switched on the tracker itself (user, 2026-12-22).
 - **A-14** In every theme, mode and tracker skin, text meets the WCAG 2.2 AA contrast (4.5:1, or 3:1 for large text),
@@ -193,9 +194,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
   choice to Claude, 2026-12-24)*
 - **A-26** Settings offers the **target icons** as a choice of **Male** or **Female**. It changes the icons of all targets
-  together, wherever they show, and the saved protocols stay as they are. Chest, core, back and glutes have a version for
-  each; arms, quads, calves and cardio look the same in both. (user, 2026-12-24) It is a device setting (A-13), and Male,
-  the icons before this setting, is the default. *(derived)*
+  together, wherever they show, and the saved protocols stay as they are. In the Contour style (A-32), only chest, core,
+  back and glutes have a version for each; arms, quads, calves and cardio look the same in both. (user, 2026-12-24) It is
+  a device setting (A-13), and Male is the default. *(derived)*
 - **A-27** A device holds one account's data at a time. Logging in to another account, or creating one, while the device
   holds an account's data always asks first, also when nothing is unsent, because this may be the last copy
   ([#348](https://github.com/Sebsterio/protocool/issues/348)). The question says that all entries and protocols on the
@@ -223,3 +224,10 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-31** The app shows its version, such as 0.9.14, immediately beneath the logo, tiny and greyer than the logo, and at
   the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
   [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).
+- **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures with an
+  icon for every key, or **Contour**, the line icons from before this setting, which stays incomplete. **Minimal** (simple
+  stick figures) and **Anatomic** (more realistic) show as disabled choices until they exist. (user, 2026-12-26; *the
+  name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
+  for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). Icons keep their place,
+  blank, while a style loads. Contour stands in for a style that can't be loaded, such as one first chosen in a tab that
+  still runs an old version (A-17). *(derived)*

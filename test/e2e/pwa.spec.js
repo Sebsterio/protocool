@@ -4,6 +4,7 @@ import { test as base, expect, watchConsole } from "./fixtures.js";
 import { AccountPage } from "./pages/account.js";
 import { App } from "./pages/app.js";
 import { ProtocolsPage } from "./pages/protocols.js";
+import { SettingsPage } from "./pages/settings.js";
 import { TrackerPage } from "./pages/tracker.js";
 
 const ISSUE = "https://github.com/Sebsterio/protocool/issues/30";
@@ -57,6 +58,18 @@ test.describe("without a network", () => {
 		const tracker = new TrackerPage(page);
 		await tracker.expectVisible();
 		await tracker.expectIconsLoaded();
+
+		// Both Silhouette sets, not Contour, which stands in for one that doesn't load. Its male icons are PNG files
+		const male = await tracker.iconUrl("arms");
+		expect(male).toMatch(/^data:image\/svg/);
+		const settings = new SettingsPage(page);
+		await settings.open();
+		await settings.radio("Female").check();
+		await app.goTo("Tracker");
+		await tracker.expectIconsLoaded();
+		const female = await tracker.iconUrl("arms");
+		expect(female).toMatch(/^data:image\/svg/);
+		expect(female).not.toBe(male);
 	});
 });
 

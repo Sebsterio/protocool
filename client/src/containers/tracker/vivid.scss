@@ -208,12 +208,12 @@
 		color: inherit;
 		text-shadow: none;
 		font-variant-numeric: tabular-nums;
-	}
+		padding-inline: 0; // it has no shadow
 
-	// The days are wide enough there
-	.pill__line--long {
+		// The days are wide enough there
 		@include min-width("s") {
 			--separator-space: 0.2em;
+			--text-size: 14px;
 		}
 	}
 
@@ -247,8 +247,8 @@
 	}
 
 	// Clear of its signs, which are further in than Classic's
-	.pill--done:not(.pill--selected) .pill__details--signed {
-		padding-right: calc((4px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+	.pill--done .pill__details--signed {
+		--signs-inset: 4px;
 	}
 
 	// As near the pill's edge as Classic's, border included: 12·10·100 just fits beside them in a phone's narrow days
@@ -266,8 +266,8 @@
 	}
 
 	// Clear of the signs. A line can need the border's room on the left, so there the border stops at the text
-	.pill--planned:not(.pill--selected) .pill__details--signed {
-		padding-right: calc((4px + 7.5px * (1 + var(--count-digits))) * var(--tracker-scale));
+	.pill--planned .pill__details--signed {
+		--signs-inset: 4px;
 	}
 
 	// ---------------- Recovery tails (T-7) ----------------

@@ -1,10 +1,8 @@
-import { useAppearance } from "@/data/appearance";
 import type { Target } from "@/data/protocol-targets";
 import type { ReactNode } from "react";
 
 import { Button, Card, IconTile } from "@/components";
-
-import { getTargetIcon } from "@/assets/icons/target-icons";
+import { useIconSet } from "@/containers/icon-set";
 
 import "./target-card.scss";
 
@@ -15,11 +13,11 @@ interface CardFrameProps {
 
 // The buttons are beside the name where a phone has room for it, and otherwise under it, as on a wide screen (P-38)
 const CardFrame = ({ target: { icon, name }, children }: CardFrameProps) => {
-	const { targetIcons } = useAppearance();
+	const iconSet = useIconSet();
 	return (
 		<Card label={name}>
 			<div className="target-card">
-				<IconTile large icon={icon ? getTargetIcon(icon, targetIcons) : undefined} name={name} />
+				<IconTile large icon={icon ? iconSet.get(icon) : undefined} name={name} />
 				<h4 className="target-card__name">{name}</h4>
 				<div className="target-card__actions">{children}</div>
 			</div>

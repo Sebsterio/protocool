@@ -9,13 +9,15 @@ import {
 	shownLines,
 } from "@/containers/tracker/components/pill/pill.utils";
 
-it("T-8: a line of more than 7 characters is long, so that it gets no space around its dots on a phone", () => {
+it("T-8: a line says how many characters it has, dots included, up to the longest that the styles know", () => {
 	const target = { metrics: ["sets", "reps", "kg"].map((id) => ({ id })) };
-	const isLong = (sets, reps, kg) =>
+	const lengthOf = (sets, reps, kg) =>
 		shownLines(target, { details: [{ done: true, values: { sets, reps, kg } }] }, 1).shown[0]
-			.isLong;
-	expect(isLong(3, 10, 20)).toBe(false);
-	expect(isLong(10, 10, 10)).toBe(true);
+			.length;
+	expect(lengthOf(3, 10, 20)).toBe(7);
+	expect(lengthOf(10, 10, 10)).toBe(8);
+	expect(lengthOf(99_999, 100, 100)).toBe(13);
+	expect(lengthOf(99_999, 99_999, 100)).toBe(13);
 });
 
 describe("cellName", () => {
