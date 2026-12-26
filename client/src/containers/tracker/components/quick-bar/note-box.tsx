@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
-import { Glyph } from "@/components";
+import { Button } from "@/components";
 
 interface NoteBoxProps {
 	text: string;
@@ -32,14 +32,13 @@ export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 				onSave();
 			}}
 		>
-			<button
+			<Button
 				type="button"
-				className="button button--compact"
+				compact
+				glyph="cross"
 				aria-label="Discard changes to the note"
-				onClick={onBack}
-			>
-				<Glyph name="cross" />
-			</button>
+				handler={onBack}
+			/>
 			<textarea
 				ref={box}
 				className="quick-bar__note"
@@ -52,13 +51,7 @@ export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 				}}
 				onChange={(e) => onChange(e.target.value)}
 			/>
-			<button
-				type="submit"
-				className="button button--primary button--compact"
-				aria-label="Save note"
-			>
-				<Glyph name="check" />
-			</button>
+			<Button primary compact glyph="check" aria-label="Save note" />
 		</form>
 	);
 };

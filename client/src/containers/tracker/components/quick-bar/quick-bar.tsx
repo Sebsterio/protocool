@@ -138,15 +138,7 @@ const LevelView = ({ target, day, level, setLevel, onBack, onSwap }: LevelViewPr
 				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
 				onCustom={swap}
 			/>
-			{custom.open && (
-				<button
-					type="submit"
-					className="button button--primary button--compact"
-					aria-label="Save level"
-				>
-					<Glyph name="check" />
-				</button>
-			)}
+			{custom.open && <Button primary compact glyph="check" aria-label="Save level" />}
 		</form>
 	);
 };
@@ -173,14 +165,7 @@ const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 				addLine(lineOf(target, row));
 			}}
 		>
-			<button
-				type="button"
-				className="button button--compact"
-				aria-label="Discard line"
-				onClick={onBack}
-			>
-				<Glyph name="cross" />
-			</button>
+			<Button type="button" compact glyph="cross" aria-label="Discard line" handler={onBack} />
 			<div
 				className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}
 				// Only with a phone's keyboard: a physical one's Enter saves the line, as in any form
@@ -191,14 +176,7 @@ const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 				<LineInputs {...{ target, day, row, steps }} onChange={setRow} />
 			</div>
 			<LineSteps {...{ target, row, steps }} onChange={setRow} />
-			<button
-				ref={save}
-				type="submit"
-				className="button button--primary button--compact"
-				aria-label="Save line"
-			>
-				<Glyph name="check" />
-			</button>
+			<Button ref={save} primary compact glyph="check" aria-label="Save line" />
 		</form>
 	);
 };

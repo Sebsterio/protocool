@@ -52,20 +52,18 @@ export const watchLostFocus = () => {
 	};
 };
 
-/** Until Enter is let go, its repeats would press the button that has just got the focus, or send its form. */
+/**
+ * Until Enter is let go, its repeats would press the button that has just got the focus, or send its form. In the
+ * capture phase, which this Enter has passed already.
+ */
 const dropHeldEnter = () => {
-	const holding = new AbortController();
-	const options = { capture: true, signal: holding.signal };
-	window.addEventListener(
-		"keydown",
-		(e) => {
-			if (!e.repeat) return holding.abort();
-			e.preventDefault();
-			e.stopPropagation();
-		},
-		options
-	);
-	window.addEventListener("keyup", (e) => e.key === "Enter" && holding.abort(), options);
+	const drop = (e: globalThis.KeyboardEvent) => {
+		if (e.repeat) e.preventDefault();
+		else if (e.type === "keydown" || e.key === "Enter")
+			for (const type of ["keydown", "keyup"] as const)
+				window.removeEventListener(type, drop, true);
+	};
+	for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, drop, true);
 };
 
 /**
@@ -76,12 +74,12 @@ const dropHeldEnter = () => {
 export const moveOnEnter = (e: KeyboardEvent<HTMLElement>, end: HTMLElement | null) => {
 	const { target: box, currentTarget: group, nativeEvent } = e;
 	if (e.key !== "Enter" || !(box instanceof HTMLInputElement) || box.type !== "text") return;
-	// The Enter that accepts an input method's text. Safari ends the composition before it, and only the code 229 tells
-	if (nativeEvent.isComposing || nativeEvent.keyCode === 229) return;
+	// The Enter that accepts an input method's text. Not `isComposing`: Safari has ended the composition by then
+	if (nativeEvent.keyCode === 229) return;
 	e.preventDefault();
-	const fields = [...group.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
-		(field) => field === box || (!field.matches(":disabled") && !field.closest("[inert]"))
-	);
+	const fields = [
+		...group.querySelectorAll<HTMLElement>(":is(input, select, textarea):enabled:not([inert] *)"),
+	];
 	(fields[fields.indexOf(box) + 1] ?? end)?.focus();
 	dropHeldEnter();
 };
