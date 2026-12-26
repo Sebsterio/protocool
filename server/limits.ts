@@ -67,6 +67,31 @@ export const NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, MINUTE, MINUTE, MINUTE,
 /** New accounts from one network, and from one browser: 3 are free. A gym or a mobile provider can share one network. */
 export const SIGN_UP_WAITS: Waits = [0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
 
+/**
+ * Emails for one address: a new password, or the confirmation of the address. The wait stays short, because a stranger can
+ * ask for a new password for any address, and must not keep its owner from getting one.
+ */
+export const EMAIL_WAITS: Waits = [MINUTE, 5 * MINUTE, 15 * MINUTE, HOUR];
+
+/** Requests for a new password from one network, for any address: 5 are free. */
+export const RESET_NETWORK_WAITS: Waits = [0, 0, 0, 0, MINUTE, 10 * MINUTE, HOUR, DAY];
+
+/** Emails a day by kind, over all accounts. Together they stay below the 100 a day of Resend's free plan. */
+export const EMAILS_PER_DAY = { confirmation: 55, reset: 40 };
+
+/** How long a link in an email works, in seconds. */
+export const CONFIRMATION_SECONDS = 24 * 60 * 60;
+export const RESET_SECONDS = 60 * 60;
+
+/** How long the email provider may take. */
+export const EMAIL_TIMEOUT_MS = 5000;
+
+/**
+ * Each answer to a request for a new password takes this long, so that the time doesn't tell whether the address has an
+ * account. Longer than sending an email takes at worst.
+ */
+export const RESET_ANSWER_MS = EMAIL_TIMEOUT_MS + 500;
+
 /** The server keeps the first page of the library for this long, so that many readers cost one read. */
 export const LIBRARY_CACHE_MS = 60_000;
 

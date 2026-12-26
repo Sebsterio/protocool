@@ -37,12 +37,15 @@ export const isCheckable = (password: unknown): password is string =>
 export const isAcceptable = (password: unknown): password is string =>
 	isCheckable(password) && password.length >= MIN_NEW_PASSWORD_LENGTH;
 
-/** An attempt that Better Auth will check. What it refuses unchecked isn't counted, so it leaves no record. */
-export const isAttempt = (email: unknown, password: unknown): email is string =>
+/** An email address that Better Auth accepts, and mail can be sent to. */
+export const isAddress = (email: unknown): email is string =>
 	typeof email === "string" &&
 	email.length <= MAX_EMAIL_LENGTH &&
-	z.email().safeParse(email).success && // Better Auth's own check
-	isCheckable(password);
+	z.email().safeParse(email).success; // Better Auth's own check
+
+/** An attempt that Better Auth will check. What it refuses unchecked isn't counted, so it leaves no record. */
+export const isAttempt = (email: unknown, password: unknown): email is string =>
+	isAddress(email) && isCheckable(password);
 
 /** The prefix keeps these apart from the signatures of cookies, which use the same secret. */
 const hash = (secret: string, ...parts: string[]) =>
@@ -71,6 +74,9 @@ export const attemptKeys = (secret: string) => ({
 	/** The accounts created from one network, and by one browser. */
 	signUps: (network: string) => hash(secret, "sign-ups", network),
 	signUpsOf: (browser: string) => hash(secret, "sign-ups-browser", browser),
+	/** The emails for one address, by kind, and the requests for a new password from one network. */
+	emails: (kind: string, email: string) => hash(secret, "emails", kind, email.toLowerCase()),
+	resets: (network: string) => hash(secret, "resets", network),
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;

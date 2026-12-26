@@ -15,13 +15,21 @@ import path from "node:path";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 
-import { AUTH_METHODS, AUTH_PATHS, CLIENT_IP_HEADER, createAuthProvider } from "./auth.ts";
-import { parseAppUrl, parseAuthSecret, parseTrustProxyHops } from "./config.ts";
+import {
+	AUTH_METHODS,
+	AUTH_PATHS,
+	CLIENT_IP_HEADER,
+	EMAIL_PATHS,
+	createAuthProvider,
+} from "./auth.ts";
+import { parseAppUrl, parseAuthSecret, parseEmailSettings, parseTrustProxyHops } from "./config.ts";
+import { type SendEmail, createResendSender, emailUnavailable } from "./email.ts";
 import { createIndexCheck } from "./indexes.ts";
 import {
 	ANSWER_TIMEOUT_MS,
 	MAX_ANONYMOUS_REQUESTS_PER_MINUTE,
 	MAX_REQUESTS_PER_MINUTE,
+	RESET_ANSWER_MS,
 } from "./limits.ts";
 import {
 	createLogger,
@@ -79,9 +87,18 @@ export interface AppOptions {
 	maxAnonymousRequestsPerMinute?: number;
 	/** Default ANSWER_TIMEOUT_MS. */
 	answerTimeoutMs?: number;
+	/** Sends the emails; default Resend with RESEND_API_KEY and EMAIL_FROM, and none without them. */
+	sendEmail?: SendEmail;
+	/** Default RESET_ANSWER_MS. */
+	resetAnswerMs?: number;
 	/** The folder of the client build to serve; default client/dist in production, and none otherwise. */
 	clientDist?: string;
 	routes?: (app: Express) => void;
+}
+
+function defaultSender(): SendEmail | undefined {
+	const settings = parseEmailSettings(process.env.RESEND_API_KEY, process.env.EMAIL_FROM);
+	return settings && createResendSender(settings);
 }
 
 /**
@@ -113,11 +130,19 @@ export function createApp({
 	maxRequestsPerMinute = MAX_REQUESTS_PER_MINUTE,
 	maxAnonymousRequestsPerMinute = MAX_ANONYMOUS_REQUESTS_PER_MINUTE,
 	answerTimeoutMs = ANSWER_TIMEOUT_MS,
+	sendEmail = defaultSender(),
+	resetAnswerMs = RESET_ANSWER_MS,
 	clientDist = process.env.NODE_ENV === "production" ? CLIENT_DIST : undefined,
 	routes,
 }: AppOptions = {}): Express {
 	const app = express();
-	const getAuth = createAuthProvider({ appOrigin, secret: authSecret, logger });
+	const getAuth = createAuthProvider({
+		appOrigin,
+		secret: authSecret,
+		logger,
+		sendEmail,
+		resetAnswerMs,
+	});
 
 	// A hop count, never `true`: with `true` a client could pick its own req.ip through X-Forwarded-For.
 	app.set("trust proxy", trustProxyHops);
@@ -170,6 +195,8 @@ export function createApp({
 		if (hasOtherBody(req))
 			return next(new HttpError(415, "unsupported_media_type", "Unsupported media type"));
 		if (!hasUsableUrl(req)) return next(new HttpError(400, "bad_request", "Bad request"));
+		if (!sendEmail && EMAIL_PATHS.some((p) => req.path === `/api/auth${p}`))
+			return next(emailUnavailable("This server can't send emails"));
 		if (req.path === "/api/auth/sign-up/email") {
 			await requireOn("signUp", logger);
 			if (res.headersSent) return; // as below
