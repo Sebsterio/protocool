@@ -65,7 +65,9 @@
   | Done | the pill's relief (how raised it looks), with a thin solid border *(user, 2026-12-25)* | a strong fill, with an inset shadow that gets deeper |
   | Planned | the same relief; the dashed border keeps one thickness *(derived)* | a pale fill without relief; the dashed border gets thicker |
 
-  (user, 2026-12-24) Intensity 0 has the weakest look, and everything above 3 looks like 3. *(derived)*
+  (user, 2026-12-24) Intensity 0 has the weakest look, and everything above 3 looks like 3. *(derived)* The state is
+  the one of M-32, so a cell with a log always looks done. A done cell that still has a plan also has a thin dashed line
+  inside the pill, over the done colour *(open: the user is choosing between this and M-32's alternative)*.
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
   cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour
@@ -98,12 +100,12 @@
   both signs (user, 2026-12-26). On a phone the signs of a cell without a level are 1 px nearer the side, so that
   12·10·100 fits beside them. *(derived)*
 - **T-23** In the Vivid skin (A-24), the days' month shows as a bold title over the grid, with a **Today** button that
-  brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with lines
-  but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
-  circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move (D-1),
-  every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because the
-  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. The tile under the mouse is
-  in a pale tone of the theme's colour (D-1; user, 2026-12-26, who chose the drawing). *(everything below is
+  brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with plans
+  but no level has a thin dashed outline (a log gives it a level, M-32), the dates are larger, and today's is on a
+  filled circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move
+  (D-1), every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because
+  the others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. The tile under the
+  mouse is in a pale tone of the theme's colour (D-1; user, 2026-12-26, who chose the drawing). *(everything below is
   derived)* The month is that of the day in the middle, with the year when it isn't this year's. The columns are 102 px
   wide at 100%, and 146 px on a wide screen; Classic keeps A-19's 90 px.
 - **T-24** The navigation bar stays on the screen while the Tracker scrolls, also on a phone, whose browser hides its
@@ -169,17 +171,16 @@ What the presses that the user can set do (T-19). Each function works on the pre
 - **T-20** The functions are (user, 2026-12-24):
   - **Cycle level:** T-21.
   - **Done all:** the same as the quick bar's Done (Q-7), its level included. *(the level is derived)*
-  - **Done next:** ticks the entry's first line that isn't done. It doesn't change the level. *(the second sentence is
-    derived)*
+  - **Done next:** ticks the entry's first line that isn't done. So the cell is done from the first one on (M-32).
   - **Duplicate** and **Move:** D-7 and D-8.
   - **Note:** Q-13.
   - **Edit:** opens the Entry modal.
 - **T-21** **Cycle level** changes the entry's level by one step and leaves its lines and notes as they are. It takes
   over the rules of the retired Quick level mode. *(derived)*
   - On today or a past day, a planned level becomes done.
-  - Otherwise it goes to the target's next level in order, and after the last one to no level. From no level, or from a
-    level that isn't one of the target's (M-21), it goes to the first.
-  - The new level is done on today and past days, and planned on future days (M-12).
+  - Otherwise it goes to the target's next level in order, and after the last one to None (M-14). From no level, from
+    level 0 (M-32), or from a level that isn't one of the target's (M-21), it goes to the first.
+  - The new level is done on today and past days, and planned on future days, as with a normal press (M-12).
   - For a target without levels, a planned level still becomes done on today or a past day. Otherwise there is nothing to
     do (T-22).
 - **T-22** Cycle level, Done all and Done next show a toast that says what changed, with **Undo**, as in Q-11. Undo takes
@@ -270,29 +271,36 @@ Level:
   how it opened. *(the meaning of changed is derived)* When the target no longer has the entry's level (it was
   deleted, or the entry was copied from another target, D-2), the modal shows it as Custom, prefilled with its
   intensity and recovery, and saving it unchanged keeps it as it was.
-- **M-11** An entry has at most one level, either planned or done. The selected level's button shows which: a dashed
-  line at its edge for planned, as on a planned pill (T-6), and filled for done (user, 2026-12-26). A level that has
-  no button of its own (a custom one, or one the target no longer has, M-21) shows on the Custom button in the same
-  way (user, 2026-12-14). Where the quick bar hides that button, only assistive technology gets the state (Q-8, M-16).
-  *(derived)* The level has no Done box.
-- **M-12** Tapping a level sets it as the entry's level, saves it (with any other edits) and closes the modal.
-  The day decides the level's state:
+- **M-11** An entry has at most one level, either planned or done (M-32). The selected level's button shows which: a
+  dashed line at its edge for planned, as on a planned pill (T-6), and filled for done (user, 2026-12-26). A level that
+  has no button of its own (a custom one, or one the target no longer has, M-21) shows on the Custom button in the same
+  way (user, 2026-12-14), except level 0 (M-32), which shows on None *(derived)*. Where the quick bar hides that button,
+  only assistive technology gets the state (Q-8, M-16). *(derived)* The level has no Done box.
+- **M-12** Pressing a level sets it as the entry's level, saves it (with any other edits) and closes the modal. The day
+  and the press decide the level's state (user, 2026-12-26):
 
-  | Day | A tap sets the level as |
-  |---|---|
-  | Past | done |
-  | Today | planned or done, as the switch says (M-13) |
-  | Future | planned |
+  | Day | A press sets the level as | A long press sets it as |
+  |---|---|---|
+  | Past | done | planned |
+  | Today | done | planned |
+  | Future | planned | planned |
 
-  Levels can't be planned for the past or done in the future. A level planned earlier stays planned after its day
-  passes, like plans in the details; tapping a level then logs it as done. *(the last part is derived)* Other edits
-  leave the level's state as it is, for a custom level too. *(derived)* For a planned level that has no
-  button to tap, see M-23.
-- **M-13** On today's cells only, the section has a **Planning / Logging** switch. It starts at Logging each time the
-  modal opens. *(the starting position is derived)*
+  A level can't be done in the future. It can be planned for the past, for example to prepare an entry there before
+  moving or duplicating it to a future day (user, 2026-12-26). *(everything below is derived)* Both presses work on the
+  selected level too, so they switch it between done and planned. The lines don't change. While the entry has a log, the
+  level shows as done, also after a long press (M-32). A level planned earlier stays planned after its day passes, like
+  plans in the details; a press then logs it as done. Other edits leave the state that was set as it is, for a custom
+  level too. A long press is as long as in the grid (T-14), and moving the finger to scroll the row cancels it.
+  Shift+Enter does the same on the keyboard, as in T-19.
+- **M-13** *(the Planning / Logging switch is retired: a long press replaces it, M-12)* A short note under the level row
+  says that a long press plans the level. Only the modal has it, not the quick bar, and there is none on a future day.
+  (user, 2026-12-26) *(everything below is derived)* It shows on past days too, because the long press works there, and
+  not while the entry has a log, because the level is done then (M-32).
 - **M-14** A **None** button removes the entry's level, saves and closes the modal. It is selected while the entry has
   no level, and a tap then only closes the modal. (user, 2026-12-25; it replaces Clear level, the "×") If the entry then
-  holds nothing (no lines, no notes), it is deleted. *(the last sentence is derived)*
+  holds nothing (no lines, no notes), it is deleted. *(derived)* While the entry has a log, None means "not rated": the
+  cell gets level 0 (M-32) (user, 2026-12-26). None is selected for level 0 too, filled as a done level, and a tap also
+  removes the level 0 that Done gave a cell without lines (Q-7). *(derived)*
 - **M-15** **Custom** shows inputs for an intensity (0–10) and a recovery (0–14 days) instead of None and the level
   buttons, in the same row. In the quick bar, Q-8 says how they are saved. Tapping Custom again saves them and brings
   the level buttons back, and the modal stays open (user, 2026-12-25). Closing the modal while the inputs show saves
@@ -305,11 +313,13 @@ Level:
 
   The change slides: None and the levels move out to and in from the right, the inputs to and from the left, and the
   Custom button doesn't move (user, 2026-12-14). Nothing slides when the device asks for reduced motion. *(derived)* The
-  state of a level set here follows M-12: past done, future planned, today as the switch says. *(derived)* If one of the
-  two inputs is left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays *(today)*, and
-  the tap on Custom brings the level buttons back *(derived)*. None (M-14) is how to remove a level.
-- **M-16** Assistive technology announces the selected level, whether it is planned or done, and the switch's position.
-  *(derived from the WCAG 2.2 AA target)*
+  state of a level set here follows M-12: done today and on past days, planned on future ones. A long press on Custom
+  while the inputs show saves it as planned, also with unchanged numbers. A custom level with intensity 0 and no
+  recovery is level 0 (M-32) when it is done, and no level when it is planned. *(derived)* If one of the two inputs is
+  left empty, it is saved as 0 (user, 2026-12-12); with both empty, the stored level stays *(today)*, and the tap on
+  Custom brings the level buttons back *(derived)*. None (M-14) is how to remove a level.
+- **M-16** Assistive technology announces the selected level and whether it is planned or done, and the level buttons'
+  description says how to plan one, in the quick bar too. *(derived from the WCAG 2.2 AA target)*
 
 Buttons:
 - **M-17** *(the modal's Delete button is retired: Clear in the quick bar does the same, Q-12)* (user, 2026-12-24)
@@ -350,11 +360,21 @@ Buttons:
 - **M-22** An entry with no lines, no level and no notes is never stored. An empty cell that stays empty writes nothing,
   and an entry that has become empty is deleted. Lines that hold only values of removed metrics (M-21) still count, so
   such an entry can be deleted even when its cell shows no text. *(derived)*
+- **M-32** **A log makes the level done.** An entry with at least one log always has a done level: the planned one, now
+  done, or, without a level, *level 0*: intensity 0 and no recovery, which means that the effort wasn't rated. It doesn't
+  matter how the log came: a ticked plan, a new log, Done (Q-7) or Done next (T-20). A plan never needs a level, a level
+  never needs lines, and setting or completing a level never changes the lines. Adding a plan to a done cell leaves it
+  done. (user, 2026-12-26) That the first log does it, also while other plans are open, is Claude's proposal *(open: the
+  alternative is the last ticked plan)*. *(everything below is derived)* The app stores the level as it was set, and
+  works out from the lines that it is done. So when the last log is unticked or removed, the level is again what it was
+  set to: planned, done or none. Everything that shows or counts a level's state uses the worked-out one: the pill
+  (T-6), the tail (T-7, T-9), the cell's name (T-10), the level row (M-11), copies (D-4) and the streak (S-3). Entries
+  from before this rule follow it too.
 - **M-23** When the entry's level is planned and isn't one of the target's levels (a custom level, or a level the
   target no longer has, M-21), a **Mark done** button next to it, on today and past days, marks it done and keeps its
   intensity and recovery (user, 2026-12-12). Like a level tap, it saves and closes the modal, and what was typed in
   the Custom inputs is dropped. *(derived)* It sits in the level row, after the Recovery input (user, 2026-12-14). In
-  the quick bar, the tick does this instead (Q-8).
+  the quick bar, the tick does this instead (Q-8). A long press on Custom does the opposite (M-15). *(derived)*
 - **M-27** On a phone the sections are in one column: Notes, Details, Level. On a wide screen each is a card, with
   Details on the left and Notes and Level on the right. (user, 2026-12-24)
 
@@ -375,7 +395,8 @@ Buttons:
   it is written, D-7)*
 - **D-3** If the destination already holds an entry, the app asks before it replaces it.
 - **D-4** The copy keeps every state, except on a future day, where logs become plans and a done level becomes
-  planned, or goes when nobody rated it (Q-7). *(derived)*
+  planned, or goes when it is level 0 (M-32). A copy that loses its lines, because the destination's target has no
+  metrics, keeps its level as it showed. *(derived)*
 - **D-5** *(retired: M-30 and D-1 replace it)*
 - **D-6** When a copy skipped values (D-2), its toast (D-7) also says which (user, 2026-12-12).
 - **D-7** Picking a destination writes the copy there at once. A toast with **Undo** follows, which restores the
@@ -405,26 +426,24 @@ A bar with quick actions for the selected cell.
   all nine are in one row, without More. The second view has a back button on the left, as Level has (Q-8), and Clear
   brings the quick actions back. More is disabled on an empty cell, where none of the three can be used (Q-12). A row
   that doesn't fit scrolls sideways. Clear, Done, Note, Level and Log/Plan leave the cell selected.
-- **Q-7** **Done** sets all of the entry's lines and its level to done. It is disabled and grey on an empty cell and on
-  a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) An entry with
-  lines and without a level gets a done one with intensity 0 and no recovery, mainly for the done colour: it means
-  that the effort wasn't rated, unlike no level at all (user, 2026-12-26). *(everything below is derived)* So Done
-  also works when all lines are done, as long as there is no level. It is disabled when there is nothing left to set,
-  and for an entry with only a note, because a done level counts as training (S-3). The level row marks such a level
-  on the Custom button, as any level without a button of its own (M-11), but opens on the level buttons and not on
-  Custom's inputs, so that a real level is one tap away.
-- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15), without the
-  Planning / Logging switch. A level set here is done today and on past days, and planned on future days. Setting one
-  saves it and brings the quick actions back. (user, 2026-12-24; *the past and future days are derived from M-12*)
-  *(derived)* Lines and notes stay as they are, and a back button on the left, before Custom, returns without a change.
-  None without a level does the same.
+- **Q-7** **Done** completes what the cell holds: it ticks all lines, and so makes the level done (M-32). It is disabled
+  and grey on a future day (M-8, M-12). A toast with **Undo** follows, as after Clear (M-17). (user, 2026-12-24) Without
+  lines it makes a planned level done, and an empty cell gets level 0 (user, 2026-12-26). *(everything below is derived)*
+  So does a cell with only a note. It is disabled when there is nothing left to set: every line is ticked and the level
+  is done. When it ticks lines, it leaves the level as it was set, so that unticking them brings a planned level back.
+  Level 0 opens the level row on the buttons and not on Custom's inputs, so that a real level is one tap away.
+- **Q-8** **Level** replaces the bar's content with the modal's level row (M-10, M-11, M-14, M-15). A press and a long
+  press set a level's state as in M-12, but the modal's note about it (M-13) isn't here (user, 2026-12-26). Setting one
+  saves it and brings the quick actions back. (user, 2026-12-24) *(derived)* Lines and notes stay as they are, and a
+  back button on the left, before Custom, returns without a change. None without a level does the same.
 
   Custom's inputs take the whole row: the back button at the left end, a tick at the right end, and the inputs centred
   between them, with a fixed gap. The Custom button is hidden meanwhile. The tick saves the inputs and brings the quick
   actions back. (user, 2026-12-26) *(everything below is derived)* It does so also when there is nothing to save. A
-  planned level becomes done with it, on today and past days, so there is no Mark done button (M-23). Two emptied inputs
-  leave the stored level as it is (M-15). Enter in an input does the same as the tick. The back button returns to the
-  level buttons and drops what was typed, and a second press on it returns to the quick actions.
+  planned level becomes done with it, on today and past days, so there is no Mark done button (M-23), and a long press
+  on the tick saves the level as planned. Two emptied inputs leave the stored level as it is (M-15). Enter in an input
+  does the same as the tick. The back button returns to the level buttons and drops what was typed, and a second press
+  on it returns to the quick actions.
 - **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
   far left and a tick on the far right. The tick adds the line to the entry and saves it; × discards it. Both bring the
   quick actions back. Today, Done starts unticked. (user, 2026-12-24) The inputs are centred between the two buttons

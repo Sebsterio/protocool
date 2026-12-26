@@ -37,7 +37,8 @@ spec; before it, the code said program, field, param and log entry).
 | Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `EntryData`, `entries` |
 | Details | An entry's lines. | `details` |
 | Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
-| Planned / done level | An entry's level is either planned (intended) or done (performed). | `EntryLevel` (`done`) |
+| Planned / done level | An entry's level is either planned (intended) or done (performed). A log makes it done ([M-32](tracker.md)). | `EntryLevel` (`done`) |
+| Level 0 | A done level with intensity 0 and no recovery: the effort wasn't rated. An entry with a log and no level set has it ([M-32](tracker.md)). | `UNRATED` |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
 | Target library | The ready-made targets that come with the app, by category ([P-39](protocols.md)). Not the Library, which holds protocols. | `target-library.ts` |
@@ -49,11 +50,13 @@ spec; before it, the code said program, field, param and log entry).
 | Device settings | Theme, mode, tracker skin, icon style, target icons, tracker scale, cell height, what the presses on a cell do (A-21) and whether the tracker's sidebar is expanded (T-4): saved on the device, not in the account ([A-13](#app-wide)). | `appearance` |
 | Guest mode | Using the app without an account; the data stays on the device. Its button reads "Continue as guest". | `mode: "guest"`, `isGuest` |
 
-## Two independent systems
-An entry records two things that don't depend on each other: its **details** and its **level**. Each has its own
-section below, and they can be developed separately.
-- A cell can hold lines and no level, a level and no lines, or both.
-- Ticking a line never changes the level's state, and the level's state never changes a line.
+## Lines and level
+An entry records two things: its **details** and its **level**. Each has its own section below. They were independent
+until 2026-12-26; now one rule connects them, in one direction (user, 2026-12-26):
+- **A log makes the level done** ([M-32](tracker.md)): the planned level, or level 0 (not rated) if there is none.
+- A level never changes a line, whether it is planned or done.
+- A cell can hold plans and no level, a level and no lines, or both. Tracking only levels, for their recovery, is a use
+  of its own.
 
 ### Details
 - **Records** what was done or is planned, in the target's metrics (sets, reps, kg…).
@@ -70,7 +73,7 @@ section below, and they can be developed separately.
 - **Shown as** the cell's style (colour, elevation…) and the recovery tail after it ([T-6, T-7,
   T-9](tracker.md)).
 - **Statistics:** the streak, from done levels and their recovery days ([S-3](statistics.md)).
-- **Requirements:** M-10 to M-16, M-21 and M-23, and from the Tracker Q-7, Q-8, T-20 and T-21
+- **Requirements:** M-10 to M-16, M-21, M-23 and M-32, and from the Tracker Q-7, Q-8, T-20 and T-21
   ([tracker.md](tracker.md)); levels: P-28.
 
 ## Naming

@@ -2,7 +2,8 @@
 
 - Date: 2026-12-05
 - Status: Accepted. Superseded in part by [0033](0033-targets-per-protocol.md): the rules that existed because
-  another protocol could hold the same target.
+  another protocol could hold the same target. Also by [0042](0042-a-log-makes-the-level-done.md): details and level are
+  no longer independent. The stored shapes stay.
 - Supersedes in part: [0020](0020-sync-per-record.md) (the wire format's record names, and the shapes of the log
   entry, the program and the published copy), [0021](0021-database-mongodb.md) (the collection names, and the
   `programs`, `logEntries` and `publicPrograms` rows) and [0022](0022-state-dexie.md) (step 10's "one value per
@@ -90,7 +91,7 @@ EntryLevel = {
     that the same target in another protocol might still have that level, went with
     [0033](0033-targets-per-protocol.md).)*
 - **No level is `null`,** never intensity 0: intensity 0 is a valid level (P-28).
-- **Details and level are independent** ([general.md](../spec/general.md#two-independent-systems)). The lines' `done`
+- *(Superseded by [0042](0042-a-log-makes-the-level-done.md).)* **Details and level are independent** ([general.md](../spec/general.md#lines-and-level)). The lines' `done`
   and `level.done` are separate fields, and no write derives one from the other: ticking a line leaves the level alone,
   and setting, changing or clearing the level leaves the lines alone (also Q-5).
 - **An empty entry is never stored** (M-22): no lines, `level: null` and no notes. The data layer turns a write of an
