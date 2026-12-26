@@ -149,7 +149,8 @@ test("A-32: the icon style applies to the tracker, and stays after a reload", as
 	const tracker = new TrackerPage(page);
 	await account.goto();
 	await account.continueAsGuest();
-	await tracker.goto();
+	// It leads to the Tracker (A-30). A page load right after the click could come before the choice is saved
+	await tracker.expectVisible();
 	await tracker.expectIconsLoaded();
 	const silhouette = await tracker.iconUrl("chest");
 	await settings.open();
