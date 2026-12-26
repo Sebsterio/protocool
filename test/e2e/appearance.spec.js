@@ -271,6 +271,11 @@ for (const width of [1280, 360]) {
 				await days.press("chest", 0);
 				await days.expectSelectedText("chest", 0, (14 * 1.3 * scale) / 100);
 				await days.expectTextFits("chest", 0);
+				await days.expectSignsClear("chest", 0);
+				await days.press("chest", 1);
+				await days.expectSelectedText("chest", 1, (14 * 1.3 * scale) / 100);
+				await days.expectTextFits("chest", 1);
+				await days.expectSignsClear("chest", 1);
 			}
 		}
 
