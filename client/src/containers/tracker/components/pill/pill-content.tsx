@@ -1,4 +1,4 @@
-import { SEPARATOR } from "@/data/entry-utils";
+import { SEPARATOR, effectiveLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
 import { Fragment } from "react";
@@ -15,7 +15,7 @@ interface PillContentProps {
 
 /** What a pill shows of its entry: the intensity, the lines and the signs (T-6, T-8, T-13). */
 export const PillContent = ({ target, entry, lineCount }: PillContentProps) => {
-	const level = entry?.level;
+	const level = entry && effectiveLevel(entry);
 	const lines = shownLines(target, entry, lineCount);
 	const hasNote = !!entry?.notes;
 	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {

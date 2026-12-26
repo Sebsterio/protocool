@@ -81,7 +81,6 @@ const PAIRS = [
 		3,
 	],
 	["focus", [...SURFACES, "error-surface"], 3],
-	["toggle-thumb", ["background"], 3],
 	["spinner-indicator", ["background"], 3],
 	// A planned pill's dashed border (T-6), and a planned tail's line in Vivid (T-7)
 	["cell-plan", ["planned"], 3],

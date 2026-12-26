@@ -1,4 +1,5 @@
 import type { OpenedCell } from "@/contexts/modal";
+import { effectiveLevel, hasOnlyLogs } from "@/data/entry-utils";
 import { useId, useRef } from "react";
 
 import { Button, Fieldset, Glyph, Input, Menu, Text } from "@/components";
@@ -21,11 +22,6 @@ interface EntryModalProps {
 	isPending: boolean;
 	entryDraft: ReturnType<typeof useEntryDraft>;
 	levelDraft: ReturnType<typeof useLevelDraft>;
-	/** The Planning / Logging switch (M-13). */
-	logging: boolean;
-	setLogging: (logging: boolean) => void;
-	/** The state a level set now takes. */
-	done: boolean;
 }
 
 // The Entry modal (spec: tracker.md, M-1 to M-30). It stores every edit by itself (`useEntryDraft`)
@@ -36,14 +32,12 @@ const EntryModal = ({
 	isPending,
 	entryDraft,
 	levelDraft,
-	logging,
-	setLogging,
-	done,
 }: EntryModalProps) => {
 	const notesId = useId();
 	const doneButton = useRef<HTMLButtonElement>(null);
 	const { draft, isStored, setNotes, setRows, setLevel, leaveField, touch, close } = entryDraft;
-	const { known, custom, setCustom, customLevel, toggleCustom, followTap } = levelDraft;
+	const { known, custom, setCustom, customLevel, plannedLevel, toggleCustom, followTap } =
+		levelDraft;
 	const { rows, notes, level } = draft;
 	const isEmpty = !rows.length && !level && !notes.trim() && !customLevel();
 
@@ -71,7 +65,11 @@ const EntryModal = ({
 	const footer = (
 		<div className="entry-modal__footer">
 			{/* Always there, so that nothing moves when it shows. It is announced once per opening (M-20) */}
-			<span className="entry-saved" data-shown={isStored && !customLevel()} aria-hidden="true">
+			<span
+				className="entry-saved"
+				data-shown={isStored && customLevel() === undefined}
+				aria-hidden="true"
+			>
 				<Glyph name="check" />
 				Saved
 			</span>
@@ -125,17 +123,19 @@ const EntryModal = ({
 						<section className="entry-modal__section entry-modal__section--level">
 							<h3>Level</h3>
 							<LevelsSection
-								{...{ target, day, level, known, logging, setLogging, custom, setCustom, done }}
+								{...{ target, day, known, custom, setCustom }}
+								level={effectiveLevel({ details: rows, level })}
+								canPlan={!hasOnlyLogs(rows)}
 								onTap={(tapped) => {
 									followTap(tapped);
 									// None without a level has nothing to store
 									if (tapped || level) close("close", tapped);
 									else close();
 								}}
-								onCustom={() => {
-									const typed = customLevel();
+								onCustom={(isPlanned) => {
+									const typed = isPlanned ? plannedLevel() : customLevel();
 									toggleCustom(typed);
-									if (typed) setLevel(typed);
+									if (typed !== undefined) setLevel(typed);
 								}}
 							/>
 						</section>

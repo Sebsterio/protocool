@@ -243,7 +243,7 @@ interface TransferOptions {
 
 /**
  * What a copy of `source` stores in a cell, or null when it would hold nothing: lines that have lost all their values are
- * worth nothing either (D-7).
+ * worth nothing either (D-7), and neither is the level 0 that only they gave the source (D-4).
  */
 export function entryFromCopy(
 	source: EntryData,
@@ -255,7 +255,11 @@ export function entryFromCopy(
 	const hasValues = (line: Line) => Object.keys(line.values).length > 0;
 	const hasLostAll =
 		source.details.some(hasValues) &&
-		isEmptyEntry({ ...entry, details: entry.details.filter(hasValues) });
+		isEmptyEntry({
+			...entry,
+			details: entry.details.filter(hasValues),
+			level: source.level && entry.level,
+		});
 	return hasLostAll ? null : entry;
 }
 

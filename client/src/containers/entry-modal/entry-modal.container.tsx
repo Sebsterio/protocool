@@ -1,11 +1,11 @@
 import type { Commit } from "@/contexts/alert";
 import type { EntryResume, OpenedCell } from "@/contexts/modal";
 import type { EntryLevel } from "@app/shared";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { ChangedWarning, SaveFailed } from "./components";
 import EntryModal from "./entry-modal";
-import { dayOf, doneOn } from "./entry-modal.utils";
+import { dayOf } from "./entry-modal.utils";
 import { useEntryDraft } from "./use-entry-draft";
 import { useLevelDraft } from "./use-level-draft";
 
@@ -33,13 +33,10 @@ const EntryModalContainer = ({
 }: EntryModalContainerProps) => {
 	const { date, target } = cell;
 	const day = dayOf(date);
-	// The switch starts at Logging each time the modal opens (M-13)
-	const [logging, setLogging] = useState(true);
-	const done = doneOn(day, logging);
-	const typedLevel = useRef<() => EntryLevel | undefined>(() => undefined);
+	const typedLevel = useRef<() => EntryLevel | null | undefined>(() => undefined);
 	const entryDraft = useEntryDraft({ cell, resume, closeModal, typedLevel, isPending, commit });
 	const { draft, question, close } = entryDraft;
-	const levelDraft = useLevelDraft(target, draft.level, done);
+	const levelDraft = useLevelDraft(target, draft.level, day);
 
 	useLayoutEffect(() => {
 		typedLevel.current = levelDraft.customLevel;
@@ -56,9 +53,6 @@ const EntryModalContainer = ({
 				isPending={isPending}
 				entryDraft={entryDraft}
 				levelDraft={levelDraft}
-				logging={logging}
-				setLogging={setLogging}
-				done={done}
 			/>
 			{question?.kind === "changed" && (
 				// A new dialog per question, so a second one is announced like the first, and has the focus on Cancel again

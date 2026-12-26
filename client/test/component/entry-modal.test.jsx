@@ -21,6 +21,7 @@ import {
 	entryLevel,
 	entryRecords,
 	fixToday,
+	hold,
 	levelButton,
 	line,
 	lineItems,
@@ -52,6 +53,7 @@ const exposes = (dialog, label, word) => {
 	return among({ name: has }) || among({ description: has });
 };
 
+const PLAN = { ...SQUATS_LINE, done: false };
 const withLine = (offset = NOW, extra = {}) => [
 	offset,
 	SQUATS.id,
@@ -451,18 +453,91 @@ describe("Entry modal: level", () => {
 		);
 	});
 
-	it("M-12: today a tap sets the level as the switch says", async () => {
-		const { container, user } = await setupTracker();
-		let dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(levelButton(dialog, "Light"));
-		await closed();
-		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level.done).toBe(true));
+	it.each([
+		["today", NOW],
+		["a past day", PAST],
+	])(
+		"M-12, M-13: on %s a press sets the level as done, a long press as planned",
+		async (_, day) => {
+			const { container, user } = await setupTracker([withLine(day, { details: [PLAN] })]);
+			let dialog = await openCell(user, container, day, ROW.squats);
+			expect(within(dialog).queryByRole("switch")).toBeNull();
+			await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "both store it");
+			hold(levelButton(dialog, "Medium"));
+			await closed();
+			expect(await stored(day, SQUATS.id)).toMatchObject({
+				notes: "both store it",
+				details: [PLAN],
+				level: { ...MEDIUM_LEVEL, done: false },
+			});
 
-		dialog = await openCell(user, container, NOW, ROW.stretch);
-		await user.click(within(dialog).getByRole("switch"));
-		await user.click(levelButton(dialog, "Easy"));
+			// The selected level's button switches it between the two
+			dialog = await openCell(user, container, day, ROW.squats);
+			await user.click(levelButton(dialog, "Medium"));
+			await closed();
+			expect((await stored(day, SQUATS.id)).level).toEqual(MEDIUM_LEVEL);
+			dialog = await openCell(user, container, day, ROW.squats);
+			levelButton(dialog, "Medium").focus();
+			await user.keyboard("{Shift>}{Enter}{/Shift}");
+			await closed();
+			expect((await stored(day, SQUATS.id)).level.done).toBe(false);
+		}
+	);
+
+	it("M-12: a long press plans on a future day too, and moving the finger cancels it", async () => {
+		const { container, user } = await setupTracker();
+		const dialog = await openCell(user, container, FUTURE, ROW.squats);
+		const hard = levelButton(dialog, "Hard");
+		fireEvent.pointerDown(hard, { isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+		fireEvent.pointerMove(hard, { clientX: 11, clientY: 0 });
+		await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+		expect(dialog).toBeVisible();
+		hold(hard);
 		await closed();
-		await waitFor(async () => expect((await stored(NOW, STRETCH.id)).level.done).toBe(false));
+		expect((await stored(FUTURE, SQUATS.id)).level).toMatchObject({
+			levelId: "l-hard",
+			done: false,
+		});
+	});
+
+	it("M-32: ticking the last plan shows the level as done, and unticking it as it was set", async () => {
+		const planned = { ...MEDIUM_LEVEL, done: false };
+		const { container, user } = await setupTracker([
+			withLine(NOW, { details: [PLAN], level: planned }),
+		]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(pressed(dialog, "Medium")).toBe("mixed");
+		await user.click(done(lineItems(dialog)[0]));
+		expect(pressed(dialog, "Medium")).toBe("true");
+		await waitFor(async () =>
+			expect(await stored(NOW, SQUATS.id)).toMatchObject({
+				details: [SQUATS_LINE],
+				level: planned, // no change to the lines writes it
+			})
+		);
+		await user.click(done(lineItems(dialog)[0]));
+		expect(pressed(dialog, "Medium")).toBe("mixed");
+	});
+
+	it("M-32, M-14, M-11: with only logs and no level, None is selected, and a tap only closes", async () => {
+		const { container, user } = await setupTracker([withLine(NOW)]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(pressed(dialog, "None")).toBe("true");
+		expect(pressed(dialog, "Custom")).toBe("false");
+		const writes = countEntryWrites();
+		await user.click(button(dialog, "None"));
+		await closed();
+		expect(writes).toHaveLength(0);
+	});
+
+	it("M-14: None removes a stored level 0", async () => {
+		const level = { intensity: 0, recovery: 0, done: true };
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { level }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		expect(pressed(dialog, "None")).toBe("true");
+		await user.click(button(dialog, "None"));
+		await closed();
+		await waitFor(async () => expect(await stored(NOW, SQUATS.id)).toBeFalsy());
 	});
 
 	it("M-12: a level planned earlier stays planned; a tap logs it done", async () => {
@@ -498,26 +573,30 @@ describe("Entry modal: level", () => {
 		expect((await stored(PAST, SQUATS.id)).level).not.toHaveProperty("levelId");
 	});
 
-	it("M-13: today's cells only: the switch starts at Logging each open", async () => {
-		const { container, user } = await setupTracker();
-
-		let dialog = await openCell(user, container, NOW, ROW.squats);
-		const group = within(dialog).getByRole("group", { name: "Level" });
-		const toggle = within(group).getByRole("switch", { name: /Logging/ });
-		expect(toggle).toHaveAttribute("aria-checked", "true");
-		await user.click(toggle);
-		expect(toggle).toHaveAttribute("aria-checked", "false");
-		await pressDone(user, dialog);
-
-		dialog = await openCell(user, container, NOW, ROW.squats);
-		expect(within(dialog).getByRole("switch")).toHaveAttribute("aria-checked", "true");
-		await pressDone(user, dialog);
-
-		for (const offset of [PAST, FUTURE]) {
-			dialog = await openCell(user, container, offset, ROW.squats);
-			expect(within(dialog).queryByRole("switch")).toBeNull();
-			await pressDone(user, dialog);
+	it("M-13, M-16: a note on the long press, but not on a future day or while all lines are logs", async () => {
+		const { container, user } = await setupTracker([
+			withLine(PAST, { details: [PLAN] }),
+			withLine(NOW, { details: [PLAN] }),
+			withLine(FUTURE, { details: [PLAN] }),
+		]);
+		const note = (dialog) => within(dialog).queryByText(/Long press a level to plan it/);
+		for (const day of [PAST, FUTURE, NOW]) {
+			const dialog = await openCell(user, container, day, ROW.squats);
+			if (day === FUTURE) {
+				expect(note(dialog)).toBeNull();
+				expect(levelButton(dialog, "Medium")).toHaveAccessibleDescription("");
+			} else {
+				expect(note(dialog)).toBeVisible();
+				expect(levelButton(dialog, "Medium")).toHaveAccessibleDescription(
+					"Long press a level to plan it, or press Shift+Enter."
+				);
+			}
+			if (day !== NOW) await pressDone(user, dialog);
 		}
+		const dialog = screen.getByRole("dialog");
+		await user.click(done(lineItems(dialog)[0]));
+		expect(note(dialog)).not.toBeVisible();
+		expect(levelButton(dialog, "Medium")).toHaveAccessibleDescription("");
 	});
 
 	it("M-14: None removes the level, saves and closes", async () => {
@@ -570,30 +649,32 @@ describe("Entry modal: level", () => {
 	])(
 		"M-23: Mark done logs a planned %s level on %s, saves the edits and closes",
 		async (_kind, _day, offset, level) => {
-			const { container, user } = await setupTracker([withLine(offset, { level })]);
+			const { container, user } = await setupTracker([
+				withLine(offset, { details: [PLAN], level }),
+			]);
 			const dialog = await openCell(user, container, offset, ROW.squats);
 			await user.type(within(dialog).getByRole("textbox", { name: "Notes" }), "edited");
 			await user.click(button(dialog, "Mark done"));
 			await closed();
 			expect(await stored(offset, SQUATS.id)).toMatchObject({
 				notes: "edited",
-				details: [SQUATS_LINE],
+				details: [PLAN],
 			});
 			expect((await stored(offset, SQUATS.id)).level).toEqual({ ...level, done: true });
 		}
 	);
 
-	it("M-23, M-13: Mark done marks it done with the switch at Planning too", async () => {
+	it("M-23, M-32: no Mark done while all lines are logs: the level is done then", async () => {
 		const { container, user } = await setupTracker([withLine(NOW, { level: CUSTOM_PLAN })]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		await user.click(within(dialog).getByRole("switch"));
-		await user.click(button(dialog, "Mark done"));
-		await closed();
-		expect((await stored(NOW, SQUATS.id)).level).toEqual({ ...CUSTOM_PLAN, done: true });
+		expect(button(dialog, "Custom (done)")).toBeVisible();
+		expect(within(dialog).queryByRole("button", { name: "Mark done" })).toBeNull();
 	});
 
 	it("#215: Mark done keeps the planned values, not what was typed in Custom", async () => {
-		const { container, user } = await setupTracker([withLine(PAST, { level: CUSTOM_PLAN })]);
+		const { container, user } = await setupTracker([
+			withLine(PAST, { details: [PLAN], level: CUSTOM_PLAN }),
+		]);
 		const dialog = await openCell(user, container, PAST, ROW.squats);
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "2");
 		await user.click(button(dialog, "Mark done"));
@@ -609,7 +690,7 @@ describe("Entry modal: level", () => {
 		["a planned level of the target", NOW, { ...MEDIUM_LEVEL, done: false }],
 		["no level", NOW, null],
 	])("M-23: no Mark done for %s", async (_name, offset, level) => {
-		const { container, user } = await setupTracker([withLine(offset, { level })]);
+		const { container, user } = await setupTracker([withLine(offset, { details: [PLAN], level })]);
 		const dialog = await openCell(user, container, offset, ROW.squats);
 		expect(within(dialog).queryByRole("button", { name: "Mark done" })).toBeNull();
 	});
@@ -619,7 +700,7 @@ describe("Entry modal: level", () => {
 		["lost", LOST_PLAN],
 	])("M-11, M-16, M-21: Custom announces a %s level open and closed", async (_kind, plan) => {
 		const { container, user } = await setupTracker([
-			withLine(NOW, { level: plan }),
+			withLine(NOW, { details: [PLAN], level: plan }),
 			withLine(PAST, { level: { ...plan, done: true } }),
 		]);
 		for (const [offset, name, value] of [
@@ -643,7 +724,8 @@ describe("Entry modal: level", () => {
 			withLine(NOW, { level: { intensity: 0, recovery: 0, done: true } }),
 		]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
-		expect(button(dialog, "Custom (done)")).toHaveAttribute("aria-expanded", "false");
+		expect(button(dialog, "Custom")).toHaveAttribute("aria-expanded", "false");
+		expect(pressed(dialog, "None")).toBe("true"); // M-11
 	});
 
 	it("M-15: returning to the opening values and tapping Custom keeps other edits without writing", async () => {
@@ -662,7 +744,9 @@ describe("Entry modal: level", () => {
 	});
 
 	it("M-15: with both inputs emptied, Custom keeps the stored level and brings it back", async () => {
-		const { container, user } = await setupTracker([withLine(NOW, { level: LOST_PLAN })]);
+		const { container, user } = await setupTracker([
+			withLine(NOW, { details: [PLAN], level: LOST_PLAN }),
+		]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(within(dialog).queryByRole("button", { name: "None" })).toBeNull();
 		await user.clear(field(dialog, "Intensity"));
@@ -753,7 +837,7 @@ describe("Entry modal: level", () => {
 		});
 	});
 
-	it("M-15: a custom level is planned in future, follows switch today", async () => {
+	it("M-15: a custom level is planned on a future day and done today", async () => {
 		const { container, user } = await setupTracker();
 
 		let dialog = await openCell(user, container, FUTURE, ROW.squats);
@@ -769,17 +853,69 @@ describe("Entry modal: level", () => {
 		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
 		await pressDone(user, dialog);
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level.done).toBe(true));
-
-		dialog = await openCell(user, container, NOW, ROW.stretch);
-		await user.click(within(dialog).getByRole("switch"));
-		await user.click(button(dialog, "Custom"));
-		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Intensity" }), "4");
-		await setNumber(user, within(dialog).getByRole("spinbutton", { name: "Recovery" }), "2");
-		await pressDone(user, dialog);
-		await waitFor(async () => expect((await stored(NOW, STRETCH.id)).level.done).toBe(false));
 	});
 
-	it("M-16: selected level and switch are exposed to assistive tech", async () => {
+	it("M-15: a long press on Custom saves its inputs as planned, also unchanged ones", async () => {
+		const level = { intensity: 4, recovery: 2, done: true };
+		const { container, user } = await setupTracker([[NOW, SQUATS.id, { level }]]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		hold(button(dialog, "Custom (done)"));
+		const custom = await within(dialog).findByRole("button", { name: "Custom (planned)" });
+		expect(custom).toHaveAttribute("aria-expanded", "false"); // the levels are back, and the modal stays
+		const level4 = { ...level, done: false };
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toEqual(level4));
+
+		await user.click(custom);
+		await setNumber(user, field(dialog, "Intensity"), "5");
+		hold(custom);
+		await waitFor(async () =>
+			expect((await stored(NOW, SQUATS.id)).level).toEqual({ ...level4, intensity: 5 })
+		);
+	});
+
+	it("M-15, M-32: Custom with only zeros is level 0 when done, and no level when planned", async () => {
+		const { container, user } = await setupTracker([
+			withLine(NOW, { details: [], level: MEDIUM_LEVEL, notes: "kept" }),
+			withLine(FUTURE, { details: [], level: null, notes: "kept" }),
+		]);
+		const typeZeros = async (dialog) => {
+			await user.click(button(dialog, /^Custom/));
+			await setNumber(user, field(dialog, "Intensity"), "0");
+			await setNumber(user, field(dialog, "Recovery"), "0");
+		};
+		let dialog = await openCell(user, container, NOW, ROW.squats);
+		await typeZeros(dialog);
+		await user.click(button(dialog, "Custom"));
+		await waitFor(async () =>
+			expect((await stored(NOW, SQUATS.id)).level).toEqual({
+				intensity: 0,
+				recovery: 0,
+				done: true,
+			})
+		);
+		expect(pressed(dialog, "None")).toBe("true");
+		await user.click(button(dialog, "Custom"));
+		hold(button(dialog, "Custom"));
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
+		await pressDone(user, dialog);
+
+		dialog = await openCell(user, container, FUTURE, ROW.squats);
+		await typeZeros(dialog);
+		const writes = countEntryWrites();
+		await pressDone(user, dialog);
+		expect(writes).toHaveLength(0);
+	});
+
+	it("M-32, M-15: ticking the last plan leaves Custom's open inputs open and empty", async () => {
+		const { container, user } = await setupTracker([withLine(NOW, { details: [PLAN] })]);
+		const dialog = await openCell(user, container, NOW, ROW.squats);
+		await user.click(button(dialog, "Custom"));
+		await user.click(done(lineItems(dialog)[0]));
+		expect(button(dialog, "Custom")).toHaveAttribute("aria-expanded", "true");
+		expect(field(dialog, "Intensity")).toHaveValue("");
+	});
+
+	it("M-16: the selected level's state is exposed to assistive tech", async () => {
 		const planned = { ...MEDIUM_LEVEL, done: false };
 		const { container, user } = await setupTracker([
 			withLine(NOW, { details: [], level: planned }),
@@ -789,7 +925,6 @@ describe("Entry modal: level", () => {
 		let dialog = await openCell(user, container, NOW, ROW.squats);
 		expect(pressed(dialog, "Medium")).toBe("mixed");
 		expect(exposes(dialog, "Medium", "planned")).toBe(true);
-		expect(within(dialog).getByRole("switch")).toHaveAttribute("aria-checked", "true");
 		await pressDone(user, dialog);
 
 		dialog = await openCell(user, container, PAST, ROW.squats);

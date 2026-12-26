@@ -8,10 +8,12 @@ import {
 	FUTURE,
 	NOW,
 	PAST,
+	PLAIN,
 	PROTOCOL_ID,
 	ROW,
 	SECRET,
 	SQUATS,
+	SQUATS_LINE,
 	STRETCH,
 	TWINS,
 	YOGA,
@@ -339,14 +341,14 @@ describe("Tracker cells: text", () => {
 	});
 });
 
-describe("Tracker cells: details and level are independent", () => {
+describe("Tracker cells: the lines and the level", () => {
 	it("T-6, T-8: a line's style comes from the line, the cell's from the level", async () => {
 		const { container } = await setupTracker([
 			[
 				NOW,
 				SQUATS.id,
 				{
-					details: [line({ "m-sets": 3, "m-reps": 10, "m-kg": 20 })],
+					details: [SQUATS_LINE, { ...SQUATS_LINE, done: false }],
 					level: entryLevel({ done: false }),
 				},
 			],
@@ -362,11 +364,29 @@ describe("Tracker cells: details and level are independent", () => {
 
 		const logUnderPlan = cellWrapper(container, NOW, ROW.squats);
 		expect(attrOf(logUnderPlan, "data-level")).toBe("planned");
-		expect(lines(logUnderPlan).map((l) => l.getAttribute("data-line"))).toEqual(["log"]);
+		expect(lines(logUnderPlan).map((l) => l.getAttribute("data-line"))).toEqual(["log", "plan"]);
 
 		const planUnderDone = cellWrapper(container, NOW, ROW.stretch);
 		expect(attrOf(planUnderDone, "data-level")).toBe("done");
 		expect(lines(planUnderDone).map((l) => l.getAttribute("data-line"))).toEqual(["plan"]);
+	});
+
+	it("M-32, T-6, T-7, T-23: a cell with only logs has a done level, and its tail is done", async () => {
+		const planned = entryLevel({ intensity: 2, recovery: 1, done: false });
+		const { container } = await setupTracker([
+			[NOW, SQUATS.id, { details: [SQUATS_LINE], level: planned }],
+			[NOW, STRETCH.id, { details: [line({ "m-mins": 5 })] }],
+			[NOW, PLAIN.id, { details: [line({ "m-reps": 5 }, false)] }],
+		]);
+		const cell = (offset, row) => cellWrapper(container, offset, ROW[row]);
+		expect(attrOf(cell(NOW, "squats"), "data-level")).toBe("done");
+		expect(attrOf(cell(NOW, "squats"), "data-intensity")).toBe("2");
+		expect(attrOf(cell(FUTURE, "squats"), "data-tail")).toBe("done");
+		expect(attrOf(cell(NOW, "stretch"), "data-level")).toBe("done");
+		expect(attrOf(cell(NOW, "stretch"), "data-intensity")).toBe("0");
+		expect(attrOf(cell(NOW, "stretch"), "data-lines")).toBeFalsy();
+		expect(attrOf(cell(NOW, "plain"), "data-level")).toBeFalsy();
+		expect(attrOf(cell(NOW, "plain"), "data-lines")).toBe("planned");
 	});
 });
 

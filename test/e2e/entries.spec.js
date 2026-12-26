@@ -123,25 +123,24 @@ test("#437, M-30: what was typed just before the tab is closed is stored", async
 	await expect(new EntryModal(next).notes).toHaveValue("typed at the last moment");
 });
 
-test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan with the switch, then a log, then None", async ({
+test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a planned level with a long press, then a done one, then None", async ({
 	page,
 }) => {
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
 
-	// Today offers both Add log and Add plan; the switch starts at Logging (M-13, M-16)
+	// Today offers both Add log and Add plan; a note tells of the long press (M-13)
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Add entry");
 	await expect(modal.addLogButton).toBeVisible();
 	await expect(modal.addPlanButton).toBeVisible();
-	await modal.expectLogging(true);
+	await expect(modal.planNote).toBeVisible();
 
-	// A plan is an unticked line; with the switch at Planning the tapped level is planned
+	// A plan is an unticked line; a long press on a level plans it, and its release does nothing else (M-12)
 	await modal.addPlan();
 	await expect(modal.done(0)).not.toBeChecked();
-	await modal.switchTo("Planning");
-	await modal.tapLevel("Medium");
+	await modal.longPressLevel("Medium");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
@@ -149,13 +148,12 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await days.expectTail(TARGET, 1, "planned");
 	await days.expectTail(TARGET, 0, null);
 
-	// Reopened, the switch is back at Logging and the level shows as planned (M-11, M-13)
+	// Reopened, the level shows as planned (M-11)
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Edit entry");
-	await modal.expectLogging(true);
 	await modal.expectLevelState("Medium", "mixed");
 
-	// Add a log, and tap Hard at Logging: the level is now done
+	// Add a log, and tap Hard: the level is now done, with the plan still open
 	await modal.addLog();
 	await expect(modal.lines()).toHaveCount(2);
 	await expect(modal.done(1)).toBeChecked();
@@ -184,6 +182,29 @@ test("M-6, M-11, M-12, M-13, M-14, M-16, T-6, T-7, T-8, T-9: today takes a plan 
 	await modal.expectOpen("Edit entry");
 	await expect(modal.noneButton).toHaveAttribute("aria-pressed", "true");
 	await modal.close();
+});
+
+test("M-32, T-20, T-7: the last tick makes a planned level done, and unticking it plans the level again", async ({
+	page,
+}) => {
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await openAsGuest(page);
+	await days.open(TARGET, 0);
+	await modal.addPlan();
+	await modal.longPressLevel("Medium");
+	await modal.expectClosed();
+	for (const [isTicked, state] of [
+		[true, "done"],
+		[false, "planned"],
+	]) {
+		await days.open(TARGET, 0);
+		await modal.done(0).setChecked(isTicked);
+		await modal.expectLevelState("Medium", isTicked ? "true" : "mixed");
+		await modal.close();
+		await days.expectLevel(TARGET, 0, state);
+		await days.expectTail(TARGET, 1, state);
+	}
 });
 
 test("M-6, M-8, M-9, M-12, M-20, T-8: a future plan stays a plan when the clock moves on, and is then ticked done", async ({
@@ -584,8 +605,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 	await days.open(TARGET, 0);
 	await modal.expectOpen("Add entry");
 	await modal.addPlan();
-	await modal.switchTo("Planning");
-	await modal.tapLevel("Medium");
+	await modal.longPressLevel("Medium");
 	await modal.expectClosed();
 	await days.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 	await days.expectLevel(TARGET, 0, "planned");
@@ -624,7 +644,7 @@ test("M-4, M-11, M-12, M-13, T-6, T-8: lines and the level's state sync across t
 		await daysB.expectLines(TARGET, 0, [["plan", "1·10·20"]]);
 		await daysB.expectLevel(TARGET, 0, "planned");
 
-		// B logs today: ticks the plan done and taps Hard at Logging; the level becomes done
+		// B logs today: ticks the plan done and taps Hard; the level becomes done
 		await daysB.open(TARGET, 0);
 		await modalB.expectOpen("Edit entry");
 		await modalB.expectLevelState("Medium", "mixed");

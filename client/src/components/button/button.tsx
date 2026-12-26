@@ -1,4 +1,4 @@
-import type { MouseEvent, MouseEventHandler, ReactNode, Ref } from "react";
+import type { DOMAttributes, MouseEvent, MouseEventHandler, ReactNode, Ref } from "react";
 
 import { Glyph } from "@/components/glyph";
 import type { GlyphName } from "@/components/glyph";
@@ -18,6 +18,8 @@ interface ButtonProps {
 	iconOnly?: boolean;
 	children?: ReactNode;
 	handler?: MouseEventHandler<HTMLButtonElement>;
+	/** More handlers, such as those of a long press. */
+	handlers?: DOMAttributes<HTMLButtonElement>;
 	/** A data attribute: [name, value] renders `data-name="value"`. */
 	data?: [string, string | number];
 	active?: boolean;
@@ -39,6 +41,7 @@ export const Button = (props: ButtonProps) => {
 	const { text, glyph, iconOnly, children, handler, data } = props;
 
 	const attributes: Record<string, unknown> = {
+		...props.handlers,
 		onClick: props.busy ? (e: MouseEvent) => e.preventDefault() : handler,
 		"aria-disabled": props.busy || undefined,
 		"aria-pressed": props.pressed,

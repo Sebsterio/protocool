@@ -1,3 +1,5 @@
+import { useLongPress } from "@/utils/use-long-press";
+
 import "./level-button.scss";
 
 interface LevelButtonProps {
@@ -8,7 +10,10 @@ interface LevelButtonProps {
 	isNone?: boolean;
 	/** Whether this is the entry's level, and its state: a dashed line for planned, filled for done (M-11). */
 	state: "planned" | "done" | null;
+	/** The id of the note on what a long press does (M-16). */
+	describedBy?: string;
 	onTap: () => void;
+	onLongPress?: () => void;
 }
 
 // aria-pressed: "mixed" for a planned level, "true" for a done one, and the state is part of the name (M-16)
@@ -18,8 +23,11 @@ export const LevelButton = ({
 	state,
 	expanded,
 	isNone,
+	describedBy,
 	onTap,
+	onLongPress,
 }: LevelButtonProps) => {
+	const pressHandlers = useLongPress(onTap, onLongPress);
 	let classes = "level-button";
 	if (state) classes += ` level-button--${state}`;
 
@@ -29,7 +37,8 @@ export const LevelButton = ({
 			type="button"
 			className={classes}
 			aria-pressed={state === "done" ? "true" : state === "planned" ? "mixed" : "false"}
-			onClick={onTap}
+			aria-describedby={describedBy}
+			{...pressHandlers}
 		>
 			<span className="level-button__label">{label}</span>{" "}
 			{recovery !== undefined && (

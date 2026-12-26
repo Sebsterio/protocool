@@ -236,7 +236,10 @@ describe("M-21: the level snapshot survives a change of the level", () => {
 	});
 
 	it("M-21: a custom level (no levelId) is stored as the two numbers", async () => {
-		const custom = entryOf(DAY, TARGET_X, { level: { intensity: 7, recovery: 4, done: false } });
+		const custom = entryOf(DAY, TARGET_X, {
+			details: [],
+			level: { intensity: 7, recovery: 4, done: false },
+		});
 		await saveEntry(DAY, TARGET_X, custom, db);
 		expect(await getEntry(DAY, TARGET_X, db)).toEqual(custom);
 		expect(getRecoveryLevel(NEXT_DAY, [custom], 14)).toEqual({
@@ -340,7 +343,7 @@ describe("T-7 and T-9: the recovery tail", () => {
 
 	it("T-9: an entry on the day without a level doesn't hide a tail", () => {
 		const earlier = cast(2, 6, true);
-		const noLevel = entryOf(TODAY, TARGET_X, { details: [line()], level: null });
+		const noLevel = entryOf(TODAY, TARGET_X, { details: [line({}, false)], level: null });
 		expect(tail([earlier, noLevel])).toMatchObject({ today: 5, initial: 6, done: true });
 	});
 

@@ -141,7 +141,11 @@ describe("What changes elsewhere shows in the open modal (M-24)", () => {
 		const custom = { intensity: 4, recovery: 3, done: true };
 		const { dialog, user } = await open({ ...SEED, level: custom });
 		await user.click(within(dialog).getByRole("button", { name: "Custom (done)" }));
-		await changeElsewhere({ level: { ...custom, done: false } });
+		// With a plan, or the level would show as done (M-32)
+		await changeElsewhere({
+			details: [{ ...SQUATS_LINE, done: false }],
+			level: { ...custom, done: false },
+		});
 		const button = await within(dialog).findByRole("button", { name: "Custom (planned)" });
 		expect(button).toHaveAttribute("aria-expanded", "false");
 	});

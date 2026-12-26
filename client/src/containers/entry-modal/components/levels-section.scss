@@ -7,36 +7,10 @@
 	align-items: center;
 	gap: $spacing-xs;
 
-	&__switch {
-		user-select: none; // the words beside the switch (A-33)
-		display: flex;
-		align-items: center;
-		gap: $spacing-xs;
-	}
-
-	&__toggle {
-		position: relative;
-		width: 2.5rem;
-		height: 1.5rem;
-		padding: 0;
-		border: 1px solid var(--color-border);
-		border-radius: 1rem;
-		background: transparent;
-
-		&[aria-checked="true"] > :first-child {
-			left: calc(100% - 1.3rem);
-		}
-	}
-
-	&__thumb {
-		position: absolute;
-		top: 0.075rem;
-		left: 0.075rem;
-		width: 1.2rem;
-		height: 1.2rem;
-		border-radius: 50%;
-		background: var(--color-toggle-thumb);
-		transition: left $duration-short;
+	&__note {
+		margin: 0;
+		font-size: 0.75rem;
+		color: var(--color-text-weak);
 	}
 
 	&__row {

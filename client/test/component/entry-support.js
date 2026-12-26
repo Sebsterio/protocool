@@ -32,6 +32,19 @@ export const fixToday = ({ also = [] } = {}) => {
 	afterEach(() => vi.useRealTimers());
 };
 
+/** Touches a button for `ms`; `during` runs while the finger is down. For files that use `fixToday`. */
+export const hold = (button, ms = 375, during = () => {}) => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	fireEvent.pointerDown(button, { isPrimary: true, button: 0, pointerType: "touch" });
+	during();
+	act(() => vi.advanceTimersByTime(ms));
+	vi.useRealTimers();
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(TODAY);
+	fireEvent.pointerUp(button, { isPrimary: true });
+	fireEvent.click(button, { detail: 1 });
+};
+
 /** The local date `offset` days from today: `YYYY-MM-DD`. The test tracker renders yesterday, today and tomorrow. */
 export const dayDate = (offset) => {
 	const date = new Date(TODAY);

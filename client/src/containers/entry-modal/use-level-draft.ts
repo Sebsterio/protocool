@@ -1,16 +1,17 @@
-import { isSamePart } from "@/data/entry-utils";
+import { isSamePart, isUnrated } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryLevel } from "@app/shared";
 import { useState } from "react";
 
 import type { CustomInputs } from "./components";
-import { isUnrated } from "./entry-modal.utils";
+import { doneOn } from "./entry-modal.utils";
+import type { Day } from "./entry-modal.utils";
 
 /**
- * The level row's draft (M-15, M-21), for the Entry modal and the quick bar. `level` is the entry's, and `done` the state
- * that a level set now takes.
+ * The level row's draft (M-15, M-21), for the Entry modal and the quick bar. `level` is the entry's as it was set, not
+ * as its lines make it (M-32).
  */
-export function useLevelDraft(target: Target, level: EntryLevel | null, done: boolean) {
+export function useLevelDraft(target: Target, level: EntryLevel | null, day: Day) {
 	// A custom level, or one the target no longer has, opens in Custom, prefilled with its snapshot (M-21), except Done's own (Q-7)
 	const known = isLevelOf(target, level);
 	const [shownLevel, setShownLevel] = useState(level);
@@ -28,11 +29,14 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 		}
 	}
 	const changed = differsFrom(level);
-	const customLevel = (): EntryLevel | undefined => {
+	/** What the inputs would store: null for no level, and undefined when there is nothing to store. */
+	const customLevel = (done = doneOn(day)): EntryLevel | null | undefined => {
 		if (!custom.open || !changed) return undefined;
-		const { intensity, recovery } = custom;
-		if (intensity === undefined && recovery === undefined) return undefined;
-		return { intensity: intensity ?? 0, recovery: recovery ?? 0, done };
+		const { intensity = 0, recovery = 0 } = custom;
+		if (custom.intensity === undefined && custom.recovery === undefined) return undefined;
+		// Without either there is nothing to plan (M-15)
+		if (!done && !intensity && !recovery) return level ? null : undefined;
+		return { intensity, recovery, done };
 	};
 	return {
 		known,
@@ -40,12 +44,20 @@ export function useLevelDraft(target: Target, level: EntryLevel | null, done: bo
 		setCustom,
 		customLevel,
 		/** What the quick bar's tick stores (Q-8): unchanged inputs keep the level, and mark a planned one done. */
-		confirmedLevel: (): EntryLevel | undefined =>
-			changed ? customLevel() : level && done && !level.done ? { ...level, done } : undefined,
-		/** Custom's button shows or hides the inputs. `saved` is the level that they have just set (M-15). */
-		toggleCustom: (saved?: EntryLevel) =>
+		confirmedLevel: () => {
+			if (changed) return customLevel();
+			return level && !level.done && doneOn(day) ? { ...level, done: true } : undefined;
+		},
+		/** What a long press on Custom or on the tick stores (M-15, Q-8): the level as planned, also with unchanged inputs. */
+		plannedLevel: () => {
+			if (changed) return customLevel(false);
+			if (!level?.done) return undefined;
+			return isUnrated(level) ? null : { ...level, done: false };
+		},
+		/** Custom's button shows or hides the inputs. `saved` is the level that they have just set, or null for none (M-15). */
+		toggleCustom: (saved: EntryLevel | null = level) =>
 			// Two emptied inputs go back to the stored level
-			setCustom({ ...customInputs(target, saved ?? level), open: !custom.open }),
+			setCustom({ ...customInputs(target, saved), open: !custom.open }),
 		/** Another level was tapped, or this one marked done: what was typed in the inputs goes (M-23). */
 		followTap: (tapped: EntryLevel | null) => setCustom(customInputs(target, tapped)),
 	};

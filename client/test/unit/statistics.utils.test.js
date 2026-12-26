@@ -65,6 +65,14 @@ describe("getStreak", () => {
 		});
 	});
 
+	it("S-3, M-32: a level is also done when all of its entry's lines are logs", () => {
+		const planned = level(1, false);
+		const { current } = streakOf(entry("2026-12-22", [log], planned));
+		expect(current).toEqual({ from: "2026-12-22", to: "2026-12-23", days: 2 });
+		const partly = streakOf(entry("2026-12-21", [log, plan], planned));
+		expect(partly).toMatchObject({ current: null, longest: { days: 1 } });
+	});
+
 	it("S-3: today doesn't end it before the day is over, but an empty yesterday does", () => {
 		expect(streakOf(entry("2026-12-22", [log])).current?.days).toBe(1);
 		expect(streakOf(entry("2026-12-21", [log])).current).toBeNull();

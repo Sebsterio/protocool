@@ -1,7 +1,7 @@
 // What the presses on a cell do that can be set (spec: tracker.md, T-19 to T-22; the settings themselves: settings.test.jsx).
 import { saveAppearance } from "@/data/appearance.ts";
 import { db } from "@/data/db.ts";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -16,6 +16,7 @@ import {
 	clearCell,
 	entryRecords,
 	fixToday,
+	hold,
 	line,
 	settleIo,
 	setupTracker,
@@ -38,21 +39,6 @@ const undo = () => screen.findByRole("button", { name: "Undo" });
 const noDialog = () => expect(screen.queryByRole("dialog")).toBeNull();
 const expectSelected = (cell) =>
 	expect([...globalThis.document.querySelectorAll(".pill--selected")]).toEqual(cell ? [cell] : []);
-/** Touches the cell for `ms`; `during` runs while the finger is down. */
-const hold = (cell, ms = 375, during = () => {}) => {
-	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-	fireEvent.pointerDown(cell, { isPrimary: true, button: 0, pointerType: "touch" });
-	during();
-	act(() => vi.advanceTimersByTime(ms));
-	vi.useRealTimers();
-	fixClock();
-	fireEvent.pointerUp(cell, { isPrimary: true });
-	fireEvent.click(cell, { detail: 1 });
-};
-const fixClock = () => {
-	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(new Date(2026, 11, 10, 12));
-};
 const setup = async (entries = [], presses = {}) => {
 	saveAppearance(presses);
 	const tracker = await setupTracker(entries);
@@ -177,16 +163,8 @@ describe("What the functions write", () => {
 	const DAYS = { [PAST]: "Wed Dec 09 2026", [NOW]: "Thu Dec 10 2026", [FUTURE]: "Fri Dec 11 2026" };
 	it.each([
 		["doneNext", { details: [PLAN, PLAN], level: PLANNED }, { details: [LOG, PLAN] }],
-		[
-			"doneAll",
-			{ details: [PLAN, PLAN], level: PLANNED },
-			{ details: [LOG, LOG], level: MEDIUM_LEVEL },
-		],
-		[
-			"doneAll",
-			{ details: [PLAN], level: null },
-			{ details: [LOG], level: { intensity: 0, recovery: 0, done: true } },
-		],
+		["doneAll", { details: [PLAN, PLAN], level: PLANNED }, { details: [LOG, LOG] }],
+		["doneAll", { details: [], level: null }, { level: { intensity: 0, recovery: 0, done: true } }],
 		["cycleLevel", { details: [PLAN], level: PLANNED }, { level: MEDIUM_LEVEL }],
 	])("T-20 to T-22: %s, and its Undo", async (longPress, before, change) => {
 		const { user, seeded, cell } = await setup([[NOW, SQUATS.id, { ...before, notes: "x" }]], {
@@ -217,7 +195,7 @@ describe("What the functions write", () => {
 		["doneNext", NOW, { details: [LOG], level: PLANNED }, "No line to tick"],
 		["doneNext", FUTURE, { details: [PLAN] }, "No line to tick"],
 		["doneAll", NOW, { details: [LOG], level: MEDIUM_LEVEL }, "Nothing to set to done"],
-		["doneAll", NOW, { notes: "x" }, "Nothing to set to done"],
+		["doneAll", NOW, { details: [LOG] }, "Nothing to set to done"],
 		["doneAll", FUTURE, { details: [PLAN] }, "Nothing to set to done"],
 	])(
 		"T-22: %s with nothing to do writes nothing: day %i, %j",

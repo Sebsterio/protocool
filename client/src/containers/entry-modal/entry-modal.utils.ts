@@ -1,5 +1,6 @@
 // The Entry modal's rules that don't need React (spec: tracker.md, M-4 to M-24; ADR 0032, "The entry"): the day rules,
 // the lines' inputs and what is stored from them, the notes' text, and the toast's text.
+import { effectiveLevel, isUnrated } from "@/data/entry-utils";
 import type { SkippedValues } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import { DATA_LIMITS } from "@app/shared";
@@ -25,25 +26,16 @@ export const dayFrom = (date: string, today: string): Day =>
 /** The same by the device's calendar now. */
 export const dayOf = (date: string): Day => dayFrom(date, toLocalDate(new Date()));
 
-/** A level set now is done on a past day, planned on a future one, and as the switch says today (M-12, M-15). */
-export const doneOn = (day: Day, logging: boolean): boolean =>
-	day === "past" || (day === "today" && logging);
+/** Whether a press on a level sets it as done: on every day but a future one. A long press always plans it (M-12, M-15). */
+export const doneOn = (day: Day): boolean => day !== "future";
 
 /** How a level button or a cell shows a level (M-11, T-6). */
 export const levelState = (level: EntryLevel | null | undefined) =>
 	level ? (level.done ? "done" : "planned") : null;
 
-/** What Done sets when an entry has no level: it was done, and nobody rated the effort (Q-7). */
-export const UNRATED = { intensity: 0, recovery: 0 } as const;
-export const isUnrated = (level: EntryLevel): boolean =>
-	level.done &&
-	!level.levelId &&
-	level.intensity === UNRATED.intensity &&
-	level.recovery === UNRATED.recovery;
-
 /**
- * A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). A level that nobody
- * rated goes, because there is nothing in it to plan.
+ * A copy as `day` takes it: on a future one, its logs become plans and a done level a planned one (D-4). Level 0 goes,
+ * because there is nothing in it to plan.
  */
 export function copyForDay<T extends Pick<EntryData, "details" | "level">>(copy: T, day: Day): T {
 	if (day !== "future") return copy;
@@ -139,7 +131,7 @@ export function deletedSummary(target: Pick<Target, "name">, entry: EntryData): 
 	const parts: string[] = [];
 	const lines = entry.details.length;
 	if (lines) parts.push(`${lines} ${lines === 1 ? "line" : "lines"}`);
-	if (entry.level) parts.push(`a ${levelState(entry.level)} level`);
+	if (entry.level) parts.push(`a ${levelState(effectiveLevel(entry))} level`);
 	if (entry.notes) parts.push("notes");
 	const day = fromLocalDate(entry.date).toDateString();
 	return `Deleted ${target.name}, ${day}: ${listOf(parts)}.`;

@@ -1,4 +1,5 @@
 import type { CellRef } from "@/contexts/modal";
+import { effectiveLevel } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
@@ -7,9 +8,9 @@ import type { CSSProperties, FocusEvent, PointerEvent } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
 import { trackerCellId } from "@/utils/tracker-cell";
+import { useLongPress } from "@/utils/use-long-press";
 
 import type { AimSource } from "../../use-aim";
-import { useLongPress } from "../../use-long-press";
 import { useRevealSelected } from "../../use-reveal-selected";
 import type { PreviewOf } from "../../use-transfer";
 
@@ -79,7 +80,7 @@ const Pill = ({
 	isTabStop,
 	onFocus,
 }: PillProps) => {
-	const level = entry?.level ?? null;
+	const level = entry ? effectiveLevel(entry) : null;
 	const state = levelState(level);
 	// A cell with its own level shows no tail (T-9)
 	const tail = level ? null : recoveryLevel;
@@ -163,7 +164,7 @@ interface PreviewProps {
 
 // The copy as it would be in the cell, faded: a pill in the pill (D-1). The cell's name doesn't tell of it
 const Preview = ({ target, entry, lineCount }: PreviewProps) => {
-	const state = levelState(entry.level);
+	const state = levelState(effectiveLevel(entry));
 	return (
 		<span
 			className={`pill pill--preview ${state ? `pill--activity pill--${state}` : ""}`}

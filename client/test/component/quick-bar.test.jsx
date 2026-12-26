@@ -17,6 +17,7 @@ import {
 	entryLevel,
 	entryRecords,
 	fixToday,
+	hold,
 	holdCellRead,
 	line,
 	seedEntry,
@@ -44,7 +45,7 @@ const button = (name) => within(bar()).getByRole("button", { name });
 /** Its name depends on the day (Q-9). */
 const INPUT = /^(Log|Plan|Log\/Plan)$/;
 const isDisabled = (name) => button(name).getAttribute("aria-disabled") === "true";
-/** Done takes no press until the cell's entry has been read. */
+/** Done takes no press while the entry that the bar has read has nothing left to do. */
 const pressDone = async (user) => {
 	await waitFor(() => expect(isDisabled("Done")).toBe(false));
 	await user.click(button("Done"));
@@ -86,11 +87,11 @@ describe("The quick bar", () => {
 		expect(bar()).toBe(before);
 		expect(bar()).toHaveAccessibleName("Quick actions: squats, Wed Dec 09 2026");
 		// Already before the day's entries have loaded: today's plan isn't yesterday's
-		expect(isDisabled("Done")).toBe(true);
+		expect(isDisabled("Clear")).toBe(true);
 		await settleIo();
-		expect(isDisabled("Done")).toBe(true);
+		expect(isDisabled("Clear")).toBe(true);
 		await user.keyboard("{ArrowRight}");
-		await waitFor(() => expect(isDisabled("Done")).toBe(false));
+		await waitFor(() => expect(isDisabled("Clear")).toBe(false));
 		expect(await entryRecords()).toHaveLength(1);
 		expect(await stored(NOW, SQUATS.id)).toEqual(seeded[0]);
 	});
@@ -168,7 +169,7 @@ describe("The quick bar", () => {
 		expect((await stored(NOW, SQUATS.id)).details).toEqual([LOG]);
 	});
 
-	it("Q-7: Done sets the lines and the level to done; Undo puts back what was there", async () => {
+	it("Q-7, M-32: Done ticks the lines, which makes the level done; Undo puts back what was there", async () => {
 		const { user, seeded } = await setup([
 			[
 				NOW,
@@ -181,9 +182,9 @@ describe("The quick bar", () => {
 			expect(await stored(NOW, SQUATS.id)).toEqual({
 				...seeded[0],
 				details: [LOG, LOG, LOG],
-				level: { ...MEDIUM_LEVEL, done: true },
 			})
 		);
+		await screen.findByRole("button", { name: /^squats, Thu Dec 10 2026, today, done level/ });
 		expect(await screen.findByText("Set to done: squats, Thu Dec 10 2026.")).toBeVisible();
 		await waitFor(() => expect(isDisabled("Done")).toBe(true)); // nothing is left
 		expect(button("Done")).toHaveFocus();
@@ -194,31 +195,34 @@ describe("The quick bar", () => {
 	});
 
 	it.each([
-		["lines that are all done", { details: [LOG] }],
-		["a plan", { details: [PLAN] }],
-	])("Q-7: Done gives an entry with %s a done level with intensity 0", async (_, data) => {
-		const { user, seeded } = await setup([[NOW, SQUATS.id, data]]);
+		["an empty cell", []],
+		["an entry with only notes", [[NOW, SQUATS.id, { notes: "x" }]]],
+	])("Q-7: Done gives %s level 0, which opens the level row on the buttons", async (_, entries) => {
+		const { user, seeded } = await setup(entries);
+		const level0 = { intensity: 0, recovery: 0, done: true };
 		await pressDone(user);
 		await waitFor(async () =>
-			expect(await stored(NOW, SQUATS.id)).toEqual({
-				...seeded[0],
-				details: [LOG],
-				level: { intensity: 0, recovery: 0, done: true },
-			})
+			expect(await stored(NOW, SQUATS.id)).toMatchObject({ ...seeded[0], level: level0 })
 		);
 		await waitFor(() => expect(isDisabled("Done")).toBe(true));
-		// The level buttons show, not Custom's inputs
 		await user.click(button("Level"));
-		expect(button("Custom (done)")).toHaveAttribute("aria-expanded", "false");
-		await user.click(button(/^Medium /));
-		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toEqual(MEDIUM_LEVEL));
+		expect(button("Custom")).toHaveAttribute("aria-expanded", "false");
+		expect(button("None")).toHaveAttribute("aria-pressed", "true");
+		// Nobody rated it: one tap on a level does, and one on None takes it away (M-14)
+		await user.click(button("None"));
+		await waitFor(async () => expect((await stored(NOW, SQUATS.id))?.level ?? null).toBeNull());
 	});
 
 	it.each([
-		["an empty cell", [], NOW],
-		["an entry with only notes", [[NOW, SQUATS.id, { notes: "x" }]], NOW],
+		["only logs", [[NOW, SQUATS.id, { details: [LOG] }]], NOW],
+		[
+			"only logs with a level set as planned",
+			[[NOW, SQUATS.id, { details: [LOG], level: { ...MEDIUM_LEVEL, done: false } }]],
+			NOW,
+		],
 		["an entry that is done", [[NOW, SQUATS.id, { details: [LOG], level: MEDIUM_LEVEL }]], NOW],
 		["a future day", [[FUTURE, SQUATS.id, { details: [PLAN] }]], FUTURE],
+		["an empty future day", [], FUTURE],
 	])("Q-7: Done is disabled for %s", async (_, entries, offset) => {
 		const { user } = await setup(entries, offset);
 		const before = await entryRecords();
@@ -276,6 +280,33 @@ describe("The quick bar", () => {
 		await user.click(button("Back"));
 		await user.click(button("None"));
 		await waitFor(async () => expect((await stored(NOW, SQUATS.id)).level).toBeNull());
+	});
+
+	it("Q-8, M-12, M-16: a long press on a level plans it, and only its description says so", async () => {
+		const { user } = await setup([[NOW, SQUATS.id, { details: [PLAN], level: MEDIUM_LEVEL }]]);
+		await user.click(button("Level"));
+		expect(button(/^Medium /)).toHaveAccessibleDescription(/Long press a level to plan it/);
+		expect(within(bar()).getByText(/Long press a level/)).not.toBeVisible();
+		hold(button(/^Medium /));
+		await waitFor(() => expect(button("Level")).toBeVisible());
+		expect((await stored(NOW, SQUATS.id)).level).toEqual({ ...MEDIUM_LEVEL, done: false });
+	});
+
+	it.each([
+		["unchanged inputs", undefined, { intensity: 3, recovery: 1, done: false }],
+		["another number", "5", { intensity: 5, recovery: 1, done: false }],
+	])("Q-8, M-15: a long press on the tick plans the level with %s", async (_, typed, planned) => {
+		const level = { intensity: 3, recovery: 1, done: true };
+		const { user } = await setup([[NOW, SQUATS.id, { level }]]);
+		await user.click(button("Level"));
+		const intensity = within(bar()).getByRole("spinbutton", { name: "Intensity" });
+		if (typed) {
+			await user.clear(intensity);
+			await user.type(intensity, typed);
+		}
+		hold(button("Save level"));
+		await waitFor(() => expect(button("Level")).toBeVisible());
+		expect((await stored(NOW, SQUATS.id)).level).toEqual(planned);
 	});
 
 	it("Q-8: Custom's inputs are alone between Back and the tick, and Back drops what was typed", async () => {
