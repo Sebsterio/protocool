@@ -29,6 +29,9 @@
 
 	&--compact {
 		flex: none;
+		display: inline-flex;
+		justify-content: center;
+		align-items: center;
 		padding: 0;
 		width: 2rem;
 		min-height: 2rem;

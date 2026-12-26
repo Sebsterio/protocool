@@ -226,7 +226,8 @@ Details:
   *(the position is derived)*
 - **M-7** Each line can be removed, with a button at the left end of its row (user, 2026-12-24). *(that it can is
   derived from the 2020 app)* Each Remove button is named for its line ("Remove line 2"), so assistive technology can
-  tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14).
+  tell them apart (user, 2026-12-12). On screen it is always "×" (user, 2026-12-14), drawn as
+  an icon, here and in the quick bar (user, 2026-12-26).
 - **M-31** A tap on a line's number box shows one row of buttons for it: **−5**, **−1**, **+1** and **+5**. For a
   large number (P-27) they are **−1000**, **−100**, **−10**, **+10**, **+100** and **+1000** (user, 2026-12-26). A
   second tap on the box opens the on-screen keyboard. No arrows above or below a number, and no swiping to change it.
@@ -417,8 +418,9 @@ A bar with quick actions for the selected cell.
   leave the stored level as it is (M-15). Enter in an input does the same as the tick. The back button returns to the
   level buttons and drops what was typed, and a second press on it returns to the quick actions.
 - **Q-9** **Log/Plan** replaces the bar's content with one new line, as in the modal's Details (M-4), with "×" on the
-  far left and **OK** on the far right. OK adds the line to the entry and saves it; × discards it. Both bring the quick
-  actions back. Today, Done starts unticked. (user, 2026-12-24) *(everything below is derived)* It starts ticked on a
+  far left and a tick on the far right. The tick adds the line to the entry and saves it; × discards it. Both bring the
+  quick actions back. Today, Done starts unticked. (user, 2026-12-24) The inputs are centred between the two buttons
+  (user, 2026-12-26). *(everything below is derived)* On a wide bar they stay together in the middle. It starts ticked on a
   past day, and is unticked and disabled on a future one (M-8). The metrics start at their default values. The
   button is disabled for a target without metrics and for an entry that already has 20 lines (M-4). It reads "Log" on a
   past day, "Plan" on a future one and "Log/Plan" today.
@@ -431,17 +433,18 @@ A bar with quick actions for the selected cell.
   mode (D-7, D-8). **Edit** opens the Entry modal. (the actions: user, 2026-12-24) Clear, Move and Duplicate are
   disabled on an empty cell. *(what Clear removes and when they are disabled is derived)*
 - **Q-13** **Note**, in the quick bar (Q-6) or as a press function (T-20), replaces the bar's content with a text box
-  that holds the entry's note, with "×" on the far left and **OK** on the far right, as in Q-9 (user, 2026-12-24).
-  *(everything below is derived)* OK saves the note, also an emptied one (M-22), and × discards the change. Both bring
+  that holds the entry's note, with "×" on the far left and a tick on the far right, as in Q-9 (user, 2026-12-24;
+  *the tick is derived from Q-9*).
+  *(everything below is derived)* The tick saves the note, also an emptied one (M-22), and × discards the change. Both bring
   the quick actions back. The box shows several lines, up to 1000 characters (M-3). If the note changed elsewhere since
-  the box opened, OK warns before overwriting it, because a note can be long: this is the exception to Q-11. The warning
+  the box opened, the tick warns before overwriting it, because a note can be long: this is the exception to Q-11. The warning
   has M-24's Overwrite and Cancel.
 - **Q-14** **Close**, at the right end of the bar, deselects the cell, and so the bar leaves (user, 2026-12-24; *the
   name is derived*). It is there so that the finger can stay at the bar after a quick action (user, 2026-12-24).
   *(everything below is derived)* So every action that leaves a cell selected ends with the quick actions, and Close in
-  the same place: also Clear in the second view, a level that was set, and OK or "×" in a new line or the note. After a
+  the same place: also Clear in the second view, a level that was set, and the tick or "×" in a new line or the note. After a
   Duplicate or Move, the bar returns for the destination. Close never scrolls out of sight when the row doesn't fit. A
-  double tap on OK, which is in the same place, doesn't also press Close. A double tap on Close, Move or Duplicate
+  double tap on the tick, which is in the same place, doesn't also press Close. A double tap on Close, Move or Duplicate
   presses nothing that was under the bar. Close changes nothing in the entry, and works on an empty cell too. The focus
   goes to the cell.
 

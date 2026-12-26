@@ -92,9 +92,25 @@
 			flex: 1 1 auto;
 			min-width: 0;
 
+			// Together in the middle, and not spread over the bar (Q-9). A label is cut only when there is no room (M-25)
+			.input {
+				max-width: max-content;
+			}
+
+			@media (min-width: $screen-s) {
+				gap: $spacing-l;
+			}
+
+			/* stylelint-disable-next-line selector-class-pattern -- the BEM name of a component */
+			.input--number .input__input {
+				text-align: center;
+			}
+
 			// Room for the five digits of a large number, whose box isn't narrow: Done and the gaps get less
 			&:has(.input--number:not(.input--narrow)) {
-				gap: 0;
+				@media (max-width: #{$screen-s - 0.02px}) {
+					gap: 0;
+				}
 
 				.input:last-of-type {
 					flex: none;
@@ -118,11 +134,6 @@
 		font: inherit;
 		font-size: max(1rem, 16px); // Safari on iOS zooms in on smaller text
 		resize: none;
-	}
-
-	&__ok {
-		flex: none;
-		min-width: 3.5rem;
 	}
 
 	&__action {
@@ -165,11 +176,13 @@
 	}
 
 	.button--compact {
-		display: flex;
-		justify-content: center;
-		align-items: center;
 		width: 2.75rem;
 		height: 2.75rem;
+
+		> .glyph {
+			width: 1.75rem;
+			height: 1.75rem;
+		}
 	}
 
 	.entry-level {

@@ -530,6 +530,52 @@ export class TrackerPage {
 		expect(last.x + last.width - first.x).toBeLessThan(280);
 	}
 
+	/** × at the left end, the tick at the right end, and the new line's inputs centred and together between them (Q-9). */
+	async expectLineRow() {
+		await this.quickBar.evaluate((bar) =>
+			Promise.all(bar.getAnimations({ subtree: true }).map((animation) => animation.finished))
+		);
+		const bar = await this.quickBar.boundingBox();
+		const cross = await this.quickButton("Discard line").boundingBox();
+		const tick = await this.quickButton("Save line").boundingBox();
+		const inputs = await this.quickBar.locator(".input").evaluateAll((all) =>
+			all.map((input) => {
+				const { left, right } = input.getBoundingClientRect();
+				return { left, right };
+			})
+		);
+		expect(cross.x - bar.x).toBeCloseTo(bar.x + bar.width - tick.x - tick.width, 0);
+		const [first, last] = [inputs[0], inputs.at(-1)];
+		expect((first.left + last.right) / 2).toBeCloseTo(bar.x + bar.width / 2, 0);
+		expect(last.right - first.left).toBeLessThan(440);
+	}
+
+	/** Draws another text as a label in the bar, for its layout. */
+	async relabel(label, text) {
+		await this.quickBar
+			.locator("label", { hasText: label })
+			.evaluate((element, text) => (element.textContent = text), text);
+	}
+
+	/** Whether a label in the bar is cut with "…" (M-25). */
+	async expectLabelCut(label, isCut) {
+		const cut = await this.quickBar
+			.locator("label", { hasText: label })
+			.evaluate((element) => element.scrollWidth > element.clientWidth);
+		expect(cut).toBe(isCut);
+	}
+
+	/** What Select all would copy from the page. */
+	selectAllText() {
+		return this.page.evaluate(() => {
+			const selection = globalThis.getSelection();
+			selection.selectAllChildren(globalThis.document.body);
+			const text = selection.toString();
+			selection.removeAllRanges();
+			return text;
+		});
+	}
+
 	/** Presses a control of the bar, after the time in which it would count as a double press. */
 	async pressQuick(control) {
 		await this.page.waitForTimeout(450);

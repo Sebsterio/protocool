@@ -43,7 +43,7 @@ export const NoteBoxContainer = ({
 	const [base] = useState(opening);
 
 	const save = (warned?: Conflict) => {
-		// Before the write: it disables OK, which then loses the focus
+		// Before the write: it disables the tick, which then loses the focus
 		const opener = warned ? warned.opener : document.activeElement;
 		const expected = warned ? warned.note : base;
 		const notes = text.trim() ? text : "";

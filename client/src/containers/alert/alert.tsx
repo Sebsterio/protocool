@@ -1,5 +1,7 @@
 import { useRef } from "react";
 
+import { Glyph } from "@/components";
+
 import "./alert.scss";
 
 interface AlertProps {
@@ -43,7 +45,7 @@ const Alert = ({ errorMessage, clearError }: AlertProps) => {
 						onFocus={(e) => (cameFrom.current = e.relatedTarget)}
 						onClick={dismiss}
 					>
-						X
+						<Glyph name="cross" />
 					</button>
 				</div>
 			)}

@@ -316,8 +316,14 @@ describe("Entry modal: details", () => {
 		]);
 		const dialog = await openCell(user, container, NOW, ROW.squats);
 		const [first, next] = lineItems(dialog);
-		expect(within(first).getByRole("button", { name: "Remove line 1" })).toHaveTextContent("×");
-		expect(within(next).getByRole("button", { name: "Remove line 2" })).toHaveTextContent("×");
+		for (const [row, name] of [
+			[first, "Remove line 1"],
+			[next, "Remove line 2"],
+		]) {
+			const remove = within(row).getByRole("button", { name });
+			expect(remove).toHaveTextContent("");
+			expect(remove.querySelector("svg")).toBeVisible();
+		}
 	});
 
 	it("M-7: each line can be removed", async () => {
