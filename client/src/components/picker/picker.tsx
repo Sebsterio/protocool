@@ -8,6 +8,8 @@ interface PickerProps<T extends string | number> {
 	value: T;
 	onChange: (value: T) => void;
 	label: (value: T) => ReactNode;
+	/** The names of choices that a later version will have: shown after the options, but disabled. */
+	upcoming?: readonly string[];
 }
 
 export function Picker<T extends string | number>({
@@ -16,6 +18,7 @@ export function Picker<T extends string | number>({
 	value,
 	onChange,
 	label,
+	upcoming = [],
 }: PickerProps<T>) {
 	const name = useId();
 	return (
@@ -31,6 +34,12 @@ export function Picker<T extends string | number>({
 						onChange={() => onChange(id)}
 					/>
 					{label(id)}
+				</label>
+			))}
+			{upcoming.map((text) => (
+				<label key={text} className="picker__item">
+					<input type="radio" name={name} disabled />
+					{text} (coming soon)
 				</label>
 			))}
 		</fieldset>

@@ -20,6 +20,8 @@ interface TabProps {
 	setDescription: (description: string) => void;
 	icon: string;
 	setIcon: (icon: string) => void;
+	/** The icon that the target had when the editor opened. */
+	savedIcon: string;
 	metrics: Metric[];
 	setMetrics: (metrics: Metric[]) => void;
 	levels: Level[];
@@ -148,6 +150,7 @@ const ProtocolTargetMenu = ({
 						setDescription: (text) => setDescription(cleanInput(text, { multiline: true })),
 						icon,
 						setIcon,
+						savedIcon: target.icon,
 						metrics,
 						setMetrics,
 						levels,

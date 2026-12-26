@@ -1,18 +1,23 @@
-// The target icons. A target stores a key (`^[a-z0-9-]{1,30}$`, ADR 0021), never an image URL; this maps the key to the
-// bundled image and the size it looks right at. An unknown key (from a newer app version, or a hand-made protocol) gets
-// the default icon, so nothing breaks. Some icons have a female version, which a device setting chooses (A-26).
-import absIcon from "./target/abs.png";
-import armsIcon from "./target/arms.png";
-import backIcon from "./target/back.png";
-import calvesIcon from "./target/calves.png";
-import cardioIcon from "./target/cardio.png";
-import chestIcon from "./target/chest.png";
-import femaleBackIcon from "./target/female/back.svg";
-import femaleChestIcon from "./target/female/chest.svg";
-import femaleCoreIcon from "./target/female/core.svg";
-import femaleGlutesIcon from "./target/female/glutes.svg";
-import glutesIcon from "./target/glutes.png";
-import quadsIcon from "./target/quads.png";
+// The target icons. A target stores a key (`^[a-z0-9-]{1,30}$`, ADR 0021), never an image URL; an icon set maps the key to
+// an image and the size it looks right at. Device settings choose the set, by its style and its body (A-26, A-32). A key
+// that the set has no drawing for gets a question mark, so nothing breaks: Contour has only a few icons, and a key can
+// also come from a newer app version or a hand-made protocol.
+//
+// Contour is part of the app's code. A Silhouette set is one lazy file instead of 121 images: the service worker would
+// fetch those one after another, and their addresses alone would exceed the budget of the first load (ADR 0031).
+import femaleBackIcon from "./target/contour/female/back.svg";
+import femaleChestIcon from "./target/contour/female/chest.svg";
+import femaleCoreIcon from "./target/contour/female/core.svg";
+import femaleGlutesIcon from "./target/contour/female/glutes.svg";
+import absIcon from "./target/contour/male/abs.png";
+import armsIcon from "./target/contour/male/arms.png";
+import backIcon from "./target/contour/male/back.png";
+import calvesIcon from "./target/contour/male/calves.png";
+import cardioIcon from "./target/contour/male/cardio.png";
+import chestIcon from "./target/contour/male/chest.png";
+import glutesIcon from "./target/contour/male/glutes.png";
+import quadsIcon from "./target/contour/male/quads.png";
+import unknownIcon from "./target/unknown.svg";
 
 export interface TargetIcon {
 	url: string;
@@ -20,7 +25,21 @@ export interface TargetIcon {
 	size?: string;
 }
 
-const TARGET_ICONS: Record<string, TargetIcon> = {
+export interface IconSet {
+	/** The keys it has a drawing for. */
+	keys: string[];
+	get: (key: string) => TargetIcon;
+}
+
+export const DEFAULT_ICON_KEY = "cardio";
+
+export const UNKNOWN_ICON: TargetIcon = { url: unknownIcon, size: "85%" };
+
+function toIconSet(icons: Map<string, TargetIcon>): IconSet {
+	return { keys: [...icons.keys()], get: (key) => icons.get(key) ?? UNKNOWN_ICON };
+}
+
+const CONTOUR_ICONS: Record<string, TargetIcon> = {
 	cardio: { url: cardioIcon },
 	arms: { url: armsIcon, size: "75%" },
 	chest: { url: chestIcon },
@@ -32,19 +51,30 @@ const TARGET_ICONS: Record<string, TargetIcon> = {
 };
 
 /** The icons that differ in the female set; it shares the others. */
-const FEMALE_ICONS: Record<string, TargetIcon> = {
+const FEMALE_CONTOUR_ICONS: Record<string, TargetIcon> = {
 	chest: { url: femaleChestIcon, size: "88%" },
 	core: { url: femaleCoreIcon, size: "88%" },
 	back: { url: femaleBackIcon, size: "88%" },
 	glutes: { url: femaleGlutesIcon, size: "88%" },
 };
 
-export const DEFAULT_ICON_KEY = "cardio";
+/** By body. */
+export const CONTOUR_SETS = {
+	male: toIconSet(new Map(Object.entries(CONTOUR_ICONS))),
+	female: toIconSet(new Map(Object.entries({ ...CONTOUR_ICONS, ...FEMALE_CONTOUR_ICONS }))),
+};
 
-export const iconKeys = Object.keys(TARGET_ICONS);
+const BLANK_ICON: TargetIcon = {
+	url: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')}`,
+};
+/** Keeps the icons' places while their set loads. */
+export const LOADING_SET: IconSet = { keys: [], get: () => BLANK_ICON };
 
-export function getTargetIcon(key: string | undefined, set: "male" | "female"): TargetIcon {
-	// Own keys only: a key like "constructor" (valid by the schema) would otherwise find an inherited function
-	const known = key && Object.hasOwn(TARGET_ICONS, key) ? key : DEFAULT_ICON_KEY;
-	return (set === "female" && FEMALE_ICONS[known]) || TARGET_ICONS[known]!;
+/** The set of a lazy file's icons (`silhouette-male.ts`): SVG text by path. */
+export function toSilhouetteSet(files: Record<string, string>): IconSet {
+	const icons = Object.entries(files).map(([path, svg]): [string, TargetIcon] => [
+		path.slice(path.lastIndexOf("/") + 1, -".svg".length),
+		{ url: `data:image/svg+xml,${encodeURIComponent(svg)}` },
+	]);
+	return toIconSet(new Map(icons));
 }

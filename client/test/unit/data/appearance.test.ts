@@ -45,6 +45,7 @@ const PRESS_DEFAULTS = {
 };
 /** The settings that the first-paint script doesn't know. */
 const APP_DEFAULTS = {
+	iconStyle: "silhouette",
 	targetIcons: "male",
 	trackerScale: 100,
 	cellHeight: 3,
@@ -115,6 +116,17 @@ describe("A-13: the saved appearance", () => {
 		localStorage.setItem("appearance", JSON.stringify({ targetIcons }));
 		startAppearance();
 		expect(readAppearance().targetIcons).toBe(expected);
+	});
+
+	it.each([
+		["silhouette", "silhouette"],
+		["contour", "contour"],
+		["minimal", "silhouette"],
+		[undefined, "silhouette"],
+	])("A-32: a saved icon style of %j loads as %j", (iconStyle, expected) => {
+		localStorage.setItem("appearance", JSON.stringify({ theme: "mint", iconStyle }));
+		startAppearance();
+		expect(readAppearance()).toMatchObject({ theme: "mint", iconStyle: expected });
 	});
 
 	it("A-19: a cell size saved before the tracker scale is ignored, and goes with the next save", () => {

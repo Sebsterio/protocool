@@ -33,7 +33,7 @@ it("A-15: has the sections Appearance and Tracker presses", async () => {
 		appearance
 			.getAllByRole("group")
 			.map((group) => within(group).getByText(/./, { selector: "legend" }).textContent)
-	).toEqual(["Theme", "Mode", "Tracker skin", "Target icons", "Cell height"]);
+	).toEqual(["Theme", "Mode", "Tracker skin", "Icon style", "Target icons", "Cell height"]);
 	expect(appearance.getByRole("slider", { name: "Tracker scale" })).toBeVisible();
 	const presses = within(screen.getByRole("region", { name: "Tracker presses" }));
 	expect(presses.getAllByRole("combobox")).toHaveLength(3);
@@ -53,6 +53,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "system",
 		trackerSkin: "vivid",
+		iconStyle: "silhouette",
 		targetIcons: "male",
 		trackerScale: 100,
 		cellHeight: 3,
@@ -65,6 +66,7 @@ it("A-13: Theme and Mode show the current choices and apply and save each change
 		theme: "mint",
 		colorMode: "dark",
 		trackerSkin: "vivid",
+		iconStyle: "silhouette",
 		targetIcons: "male",
 		trackerScale: 100,
 		cellHeight: 3,
@@ -122,6 +124,22 @@ it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved im
 	await userEvent.click(icons.getByRole("radio", { name: "Female" }));
 	expect(icons.getByRole("radio", { name: "Female" })).toBeChecked();
 	expect(JSON.parse(localStorage.getItem("appearance")).targetIcons).toBe("female");
+});
+
+it("A-32, A-13: Icon style is Silhouette or Contour, and shows the coming styles disabled", async () => {
+	await renderApp("/settings");
+	const style = within(await screen.findByRole("group", { name: "Icon style" }));
+	expect(style.getAllByRole("radio")).toHaveLength(4);
+	expect(style.getByRole("radio", { name: "Silhouette" })).toBeChecked();
+	for (const name of ["Minimal (coming soon)", "Anatomic (coming soon)"]) {
+		const coming = style.getByRole("radio", { name });
+		expect(coming).toBeDisabled();
+		await userEvent.click(coming);
+		expect(coming).not.toBeChecked();
+	}
+	await userEvent.click(style.getByRole("radio", { name: "Contour" }));
+	expect(style.getByRole("radio", { name: "Contour" })).toBeChecked();
+	expect(JSON.parse(localStorage.getItem("appearance")).iconStyle).toBe("contour");
 });
 
 it("A-20, A-13: Cell height is 1, 2 or 3 lines, 3 by default, and is saved immediately", async () => {
