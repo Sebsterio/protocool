@@ -34,8 +34,8 @@ export const TrackerTarget = ({
 	isTabStop,
 	onFocus,
 }: TrackerTargetProps) => {
-	const iconSet = useIconSet();
 	const { id, icon, name } = target;
+	const iconSet = useIconSet([icon]);
 	const iconImage = icon && iconSet.get(icon);
 
 	let nameClass = "tracker-target__name";

@@ -37,8 +37,14 @@ export const recoverEdits = () =>
 		() => undefined
 	);
 
-/** The Silhouette icons (A-32), by body. Only the chosen set is loaded (`icon-set.ts`). */
+/** The Silhouette icons (A-32), by body: the starter protocol's, and the rest. `icon-set.ts` loads what is needed. */
 export const loadSilhouettes = {
-	male: () => import("@/assets/icons/silhouette-male"),
-	female: () => import("@/assets/icons/silhouette-female"),
+	male: {
+		starter: () => import("@/assets/icons/silhouette-male-starter"),
+		rest: () => import("@/assets/icons/silhouette-male"),
+	},
+	female: {
+		starter: () => import("@/assets/icons/silhouette-female-starter"),
+		rest: () => import("@/assets/icons/silhouette-female"),
+	},
 };

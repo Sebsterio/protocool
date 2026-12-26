@@ -43,12 +43,13 @@ export const ProtocolCard = ({
 	remove,
 	duplicate,
 }: ProtocolCardProps) => {
-	const iconSet = useIconSet();
 	const { id, name } = protocol;
 	const author = "author" in protocol ? protocol.author : undefined;
 	const targets: { id?: string; name: string; icon: string }[] = protocol.targets.filter(
 		(target) => !("hidden" in target && target.hidden)
 	);
+
+	const iconSet = useIconSet(targets.map(({ icon }) => icon));
 
 	const reset = isReset(id, protocolsLength);
 	const noSavedProtocols = id === "standard" && protocolsLength === 1;
