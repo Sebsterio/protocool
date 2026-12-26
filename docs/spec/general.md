@@ -227,11 +227,14 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures with an
   icon for every key, **Contour**, the original line icons, which stay incomplete, or **Anatomic**, shaded anatomical
   drawings for every Silhouette key. Anatomic highlights the worked muscles and uses the same drawing for both bodies
-  when there is no person. **Minimal** (simple stick figures) stays disabled until it exists. (user, 2026-12-26,
-  *the name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
-  for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). Icons keep their place,
-  blank, while a style loads. Contour stands in for a style that can't be loaded, such as one first chosen in a tab that
-  still runs an old version (A-17). *(derived)*
+  when there is no person. **Minimal** (simple stick figures) stays disabled until it exists. (user, 2026-12-26; *the
+  name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
+  for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). The start doesn't wait
+  for icons that it doesn't show, and one placeholder, the same for every icon, keeps an icon's place until it has loaded
+  (user, 2026-12-26). The start loads the starter protocol's icons; the others follow as soon as one is needed, or
+  else right after the start, for use offline (A-16) and in a tab on an old version (A-17). Contour stands in for a style
+  that can't be loaded, such as one first chosen in such a tab, and the question mark for the other icons when only
+  they can't. *(derived)*
 - **A-33** The text of a button can't be selected (user, 2026-12-26). Nor can the labels of inputs, the words beside a
   switch, the navigation and the tracker's grid. Everything the user may want to copy stays selectable: what is in a
   text box, names and descriptions on pages, statistics, messages and the app's version. *(derived)*

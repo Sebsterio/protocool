@@ -7,6 +7,8 @@ import { memo } from "react";
 import getDateInfo, { fromLocalDate } from "@/utils/date";
 import { trackerGridCellId } from "@/utils/tracker-cell";
 
+import type { AimSource } from "../../use-aim";
+import type { PreviewOf } from "../../use-transfer";
 import { Column } from "../column";
 import { Pill } from "../pill";
 
@@ -23,6 +25,13 @@ interface DayProps {
 	isPickingDate: boolean;
 	/** The only row that can be picked from (D-8); null for any. */
 	pickRow: string | null;
+	/** The target whose cell on this day is copied or moved. */
+	pickSourceTargetId: string | null;
+	previewOf: PreviewOf;
+	/** The target whose cell on this day the mouse or the keyboard points at while the user picks. */
+	aimedTargetId: string | null;
+	aimAt: (cell: CellRef, source: AimSource) => void;
+	leaveAim: (cell: CellRef) => void;
 	/** How many lines a pill has room for (A-20). */
 	lineCount: number;
 	/** The same for the selected pill (T-16). */
@@ -44,6 +53,11 @@ const Day = ({
 	longPressCell,
 	isPickingDate,
 	pickRow,
+	pickSourceTargetId,
+	previewOf,
+	aimedTargetId,
+	aimAt,
+	leaveAim,
 	lineCount,
 	selectedLines,
 	selectedTargetId,
@@ -72,6 +86,11 @@ const Day = ({
 						pressCell={pressCell}
 						longPressCell={longPressCell}
 						isPickingDate={isPickingDate}
+						isPickSource={target.id === pickSourceTargetId}
+						previewOf={previewOf}
+						isAimed={target.id === aimedTargetId}
+						aimAt={aimAt}
+						leaveAim={leaveAim}
 						isDisabled={pickRow !== null && target.id !== pickRow}
 						isSelected={target.id === selectedTargetId}
 						lineCount={target.id === selectedTargetId ? selectedLines : lineCount}

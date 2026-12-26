@@ -8,6 +8,7 @@ import { watchUnsaved } from "@/data/unsaved-edits";
 import { startSync, syncNow } from "@/sync/sync-service";
 import { useEffect } from "react";
 
+import { preloadIcons } from "@/containers/icon-set";
 import { preloadPages, recoverEdits } from "@/containers/pages";
 
 import App from "./app";
@@ -56,7 +57,9 @@ const AppContainer = () => {
 
 	// After the session lookup, which would otherwise wait for a free connection
 	useEffect(() => {
-		if (!isLoading) preloadPages();
+		if (isLoading) return;
+		preloadPages();
+		preloadIcons();
 	}, [isLoading]);
 
 	return (

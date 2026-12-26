@@ -16,7 +16,7 @@ import "@/style/global/index.scss";
 import "@/style/tokens.css";
 
 startAppearance();
-void loadIconSet(readAppearance());
+void loadIconSet(readAppearance(), false);
 
 createRoot(document.getElementById("root")!).render(
 	<React.StrictMode>

@@ -92,13 +92,18 @@
   left wins. On a tie, the most recent entry's tail wins. *(the tie is today)*
 - **T-13** The coloured box inside a cell is its *pill*. An entry with a note shows a speech bubble in the pill's top
   right corner (user, 2026-12-24), also when it has nothing else. *(the last part is derived)* A done level's inset
-  shadow falls on the speech bubble too (user, 2026-12-26).
+  shadow falls on the speech bubble too (user, 2026-12-26). In Vivid the speech bubble and the count of hidden lines (T-8)
+  are at the same distances from the edges in every cell that isn't selected, 4.5 px from the side and 4 px from the top
+  or bottom, except that a planned level's speech bubble is nearer the corner, on the dashed border, which stops before
+  both signs (user, 2026-12-26). On a phone the signs of a cell without a level are 1 px nearer the side, so that
+  12·10·100 fits beside them. *(derived)*
 - **T-23** In the Vivid skin (A-24), the days' month shows as a bold title over the grid, with a **Today** button that
   brings today's column back to the middle. Empty cells have no box, a thin line separates the rows, a cell with lines
   but no level has a thin outline, dashed while a line isn't done, the dates are larger, and today's is on a filled
   circle. (user, 2026-12-24, who approved the drawing) While the user picks a destination for Duplicate or Move (D-1),
   every empty cell shows a neutral grey tile (user, 2026-12-24); for Move only in the entry's own row, because the
-  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. *(everything below is
+  others can't be picked (D-8), and a recovery tail stays visible over the tile *(derived)*. The tile under the mouse is
+  in a pale tone of the theme's colour (D-1; user, 2026-12-26, who chose the drawing). *(everything below is
   derived)* The month is that of the day in the middle, with the year when it isn't this year's. The columns are 102 px
   wide at 100%, and 146 px on a wide screen; Classic keeps A-19's 90 px.
 - **T-24** The navigation bar stays on the screen while the Tracker scrolls, also on a phone, whose browser hides its
@@ -129,7 +134,8 @@
   and the 30% are each one value in the code. (user, 2026-12-24, and 2026-12-25 for the 1.12 and the 1.15; *how many
   lines fit is derived*) *(everything below is derived)* Where 25% of the screen is less than that, as for the width
   on a phone or the height of a phone on its side, the pill can grow to 1.75 times the cell's width, so that
-  even `99999·100·100` fits without smaller text (user, 2026-12-26), and to 1.15 times its height. A cell under the mouse grows too, but less than the selected one. An
+  even `99999·100·100` fits without smaller text (user, 2026-12-26), and to 1.15 times its height. In Vivid its speech bubble is 20% larger
+  than in the other cells and its count 10% (user, 2026-12-26). A cell under the mouse grows too, but less than the selected one. An
   entry with many lines can cover all of the cell below it. It never shows fewer lines than it would unselected, so on
   a low screen it can be a little higher than that. What still doesn't fit is cut and signed as in T-8. The pill stays
   below the dates, and the grid scrolls as far as needed to show it in full, clear of the sidebar and the quick bar.
@@ -355,7 +361,9 @@ Buttons:
 ## Duplicate and Move
 - **D-1** Duplicate and Move put the grid in pick mode, from the modal (M-18), the quick bar (Q-12) or a press function
   (T-20); the next cell clicked is the destination. Pick mode shows a banner ("Pick a day to copy to") with **Cancel**;
-  Escape also cancels. From the modal, this closes the modal, and cancelling brings it back. Leaving the Tracker also
+  Escape also cancels. The cell under the mouse has a ring in the theme's colour, and an empty one also shows a faded
+  preview of the entry as it would be there (user, 2026-12-26; *for the keyboard's focus too: derived*). The entry that is
+  copied or moved keeps its colours, while the other cells lose most of theirs. *(derived)* From the modal, this closes the modal, and cancelling brings it back. Leaving the Tracker also
   cancels pick mode. (user, 2026-12-12, for Duplicate; 2026-12-24, for Move) *(everything below is derived)* Then the
   modal doesn't return. Row headers do nothing in pick mode (T-5). The modal first stores its edits (M-30), and pick
   mode starts only once that is done. It shows no toast for them; when the modal returns, the Undo of M-28 still
@@ -383,7 +391,7 @@ Buttons:
   selected. *(derived)*
 - **D-8** **Move** works as D-7, and also removes the entry from the source, in the same step. An entry moves only to
   another day of the same target: not to another target's row (user, 2026-12-24). *(everything below is derived)* While
-  the user picks, the other rows' cells are dimmed and disabled, also for assistive technology, and a press on one does
+  the user picks, the other rows' cells are dimmed, don't answer the mouse and are disabled, also for assistive technology, and a press on one does
   nothing. So a move never skips values. The banner reads "Pick a day to move to". Undo restores both cells; if something
   newer has replaced either of them, it writes nothing and the toast says so.
 

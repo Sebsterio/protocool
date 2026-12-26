@@ -1,9 +1,11 @@
 import type { Commit } from "@/contexts/alert";
 import { useModal } from "@/contexts/modal";
 import type { CellRef, EntryResume, OpenedCell, TransferKind } from "@/contexts/modal";
-import { transferEntry } from "@/data/entries";
+import { entryFromCopy, transferEntry, useCellRead } from "@/data/entries";
 import type { EntryStamp, TransferResult } from "@/data/entries";
 import { copyEntry } from "@/data/entry-utils";
+import type { Target } from "@/data/protocol-targets";
+import type { EntryData } from "@app/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { copyForDay, dayOf, skippedValues } from "@/containers/entry-modal/entry-modal.utils";
@@ -22,6 +24,13 @@ interface Transfer {
 	/** The user agreed to replace an entry that has changed since. */
 	isAgain?: boolean;
 }
+
+/** The source's entry as another cell takes it (D-2, D-4). */
+const copyTo = (from: { target: Target; entry: EntryData }, target: Target, date: string) =>
+	copyForDay(copyEntry(from, target), dayOf(date));
+
+/** The entry that a press on this cell would leave there, or null if it would leave none. */
+export type PreviewOf = (target: Target, date: string) => EntryData | null;
 
 /** What the toast says about a transfer that is over. */
 function summary(
@@ -114,7 +123,7 @@ export function useTransfer({ write, select, isSelected }: TransferOptions) {
 				const result = await transferEntry(source, to, {
 					isMove: kind === "move",
 					replacing,
-					copy: (from, target) => copyForDay(copyEntry(from, target), dayOf(to.date)),
+					copy: (from, target) => copyTo(from, target, to.date),
 				});
 				if (result.status === "occupied")
 					return change({
@@ -165,7 +174,19 @@ export function useTransfer({ write, select, isSelected }: TransferOptions) {
 		change({ kind, source, resume });
 	}, [change]);
 
-	return { transfer, start, pickCell, cancel, confirmReplace, cancelReplace };
+	// Read here, because the source can be scrolled out of the table. The same function as long as the source is the same
+	const source = useCellRead(transfer?.source);
+	const previewOf = useCallback<PreviewOf>(
+		(target, date) => {
+			if (!source?.entry) return null;
+			const { entry } = source;
+			const copy = copyTo({ target: source.target, entry }, target, date);
+			return entryFromCopy(entry, copy, { date, targetId: target.id });
+		},
+		[source]
+	);
+
+	return { transfer, start, pickCell, cancel, confirmReplace, cancelReplace, previewOf };
 }
 
 function focusCell({ date, targetId }: CellRef) {

@@ -3,12 +3,13 @@
 // that the set has no drawing for gets a question mark, so nothing breaks: Contour has only a few icons, and a key can
 // also come from a newer app version or a hand-made protocol.
 //
-// Contour is part of the app's code. Each full set is one lazy file instead of separate images: the service worker would
-// fetch those one after another, and their addresses alone would exceed the budget of the first load (ADR 0031).
-import femaleBackIcon from "./target/contour/female/back.svg";
-import femaleChestIcon from "./target/contour/female/chest.svg";
-import femaleCoreIcon from "./target/contour/female/core.svg";
-import femaleGlutesIcon from "./target/contour/female/glutes.svg";
+// Contour is part of the app's code. A Silhouette or Anatomic set is two lazy files, the starter protocol's icons and the
+// others, instead of 164 images: the service worker would fetch those one after another, and their addresses alone would
+// exceed the budget of the first load (ADR 0031).
+import femaleBackIcon from "./target/contour/female/back.svg?no-inline";
+import femaleChestIcon from "./target/contour/female/chest.svg?no-inline";
+import femaleCoreIcon from "./target/contour/female/core.svg?no-inline";
+import femaleGlutesIcon from "./target/contour/female/glutes.svg?no-inline";
 import absIcon from "./target/contour/male/abs.png";
 import armsIcon from "./target/contour/male/arms.png";
 import backIcon from "./target/contour/male/back.png";
@@ -28,6 +29,8 @@ export interface TargetIcon {
 export interface IconSet {
 	/** The keys it has a drawing for. */
 	keys: string[];
+	/** It will have more, or some couldn't be loaded: `keys` isn't the style's whole list. */
+	isPartial?: boolean;
 	get: (key: string) => TargetIcon;
 }
 
@@ -35,8 +38,8 @@ export const DEFAULT_ICON_KEY = "cardio";
 
 export const UNKNOWN_ICON: TargetIcon = { url: unknownIcon, size: "85%" };
 
-function toIconSet(icons: Map<string, TargetIcon>): IconSet {
-	return { keys: [...icons.keys()], get: (key) => icons.get(key) ?? UNKNOWN_ICON };
+function toIconSet(icons: Map<string, TargetIcon>, missing = UNKNOWN_ICON): IconSet {
+	return { keys: [...icons.keys()], get: (key) => icons.get(key) ?? missing };
 }
 
 const CONTOUR_ICONS: Record<string, TargetIcon> = {
@@ -64,17 +67,28 @@ export const CONTOUR_SETS = {
 	female: toIconSet(new Map(Object.entries({ ...CONTOUR_ICONS, ...FEMALE_CONTOUR_ICONS }))),
 };
 
-const BLANK_ICON: TargetIcon = {
-	url: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')}`,
-};
-/** Keeps the icons' places while their set loads. */
-export const LOADING_SET: IconSet = { keys: [], get: () => BLANK_ICON };
+/** The icons in the first file of a Silhouette or Anatomic set: the starter protocol's, which are Contour's too. */
+export const STARTER_KEYS = CONTOUR_SETS.male.keys;
 
-/** The set of a lazy file's icons (`silhouette-male.ts`): SVG text by path. */
-export function toSvgSet(files: Record<string, string>): IconSet {
+const toUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+/** Three faint dots, in the place of every icon that is still loading (A-32). */
+export const LOADING_ICON: TargetIcon = {
+	url: toUrl(
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g opacity=".4"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>'
+	),
+};
+export const LOADING_SET: IconSet = { keys: [], isPartial: true, get: () => LOADING_ICON };
+
+/** The set of the lazy files' icons (`silhouette-male.ts`): SVG text by path. `missing` stands for every other key. */
+export function toSvgSet(
+	files: Record<string, string>,
+	missing: TargetIcon,
+	isPartial = false
+): IconSet {
 	const icons = Object.entries(files).map(([path, svg]): [string, TargetIcon] => [
 		path.slice(path.lastIndexOf("/") + 1, -".svg".length),
-		{ url: `data:image/svg+xml,${encodeURIComponent(svg)}` },
+		{ url: toUrl(svg) },
 	]);
-	return toIconSet(new Map(icons));
+	return { ...toIconSet(new Map(icons), missing), isPartial };
 }

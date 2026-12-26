@@ -100,7 +100,7 @@ it("A-10: every theme sets the same colours, each for light and dark", () => {
 		"done",
 		"planned",
 	];
-	names.push("vivid-done", "vivid-planned", "on-vivid-planned", "vivid-tail");
+	names.push("vivid-done", "vivid-planned", "on-vivid-planned", "vivid-tail", "vivid-aimed");
 	for (const theme of THEMES) expect(Object.keys(themeTokens[theme]), theme).toEqual(names);
 });
 
