@@ -162,6 +162,27 @@ describe("Edit Target modal", () => {
 describe("Edit Target modal: the spec's metric rules (#163)", () => {
 	const savedTarget = async () => (await savedProtocol("p1")).data.targets[0];
 
+	it("P-27: a number becomes a large number, with its id, and takes a default up to 99,999", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+		const type = screen.getByLabelText("Metric 1 type");
+		expect([...type.options].map((o) => o.text)).toEqual(["Number", "Large number", "Checkbox"]);
+		await userEvent.selectOptions(type, "Large number");
+		const value = screen.getByLabelText("Metric 1 default");
+		expect(value).toHaveValue("3");
+		await userEvent.clear(value);
+		await userEvent.type(value, "123456");
+		await userEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(async () =>
+			expect((await savedTarget()).metrics[0]).toEqual({
+				id: "p-sets",
+				label: "sets",
+				type: "large-number",
+				default: 99_999,
+			})
+		);
+	});
+
 	it("P-29: Save refuses a target with neither a level nor a metric", async () => {
 		const oneMetric = target("standard-arms", "arms", {
 			levels: [],

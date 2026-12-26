@@ -1,10 +1,12 @@
+import { maxValue } from "@/data/entry-utils";
 import type { MouseEvent } from "react";
 
 import { Button, Input, Row, Stack, Table } from "@/components";
-import type { InputTarget } from "@/components/input/input";
+import type { InputProps, InputTarget } from "@/components/input/input";
 
 import {
 	LIMITS,
+	METRIC_TYPES,
 	getSplicedArray,
 	getUpdatedArray,
 	getValueFromInput,
@@ -12,6 +14,8 @@ import {
 	withType,
 } from "../protocol-target-menu.utils";
 import type { Metric } from "../protocol-target-menu.utils";
+
+import "./metrics-section.scss";
 
 interface MetricsSectionProps {
 	metrics: Metric[];
@@ -39,12 +43,11 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		const checked = target instanceof HTMLInputElement && target.checked;
 		const { index } = dataset;
 		const newValue = getValueFromInput(type, checked, value);
-		if (name === "type")
-			return setMetrics(
-				metrics.map((p, i) =>
-					i === Number(index) ? withType(p, newValue === "checkbox" ? "checkbox" : "number") : p
-				)
-			);
+		if (name === "type") {
+			const chosen = METRIC_TYPES.find(([type]) => type === newValue)?.[0];
+			if (!chosen) return;
+			return setMetrics(metrics.map((p, i) => (i === Number(index) ? withType(p, chosen) : p)));
+		}
 		// Labels are checked for repeats at Save (validateTarget), so a label can grow through another's prefix
 		setMetrics(getUpdatedArray(metrics, index, name, newValue));
 	};
@@ -56,7 +59,7 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		type: string,
 		value: string | number | boolean,
 		i: number,
-		options?: [string, string][]
+		{ max, options }: Pick<InputProps, "max" | "options"> = {}
 	) => (
 		<Input
 			key={name}
@@ -65,7 +68,7 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 			aria-label={`Metric ${i + 1} ${name}`}
 			value={value}
 			checked={type === "checkbox" ? !!value : undefined}
-			max={type === "number" ? LIMITS.metricValue : undefined}
+			max={max}
 			emptyIsZero
 			data={["index", i]}
 			handler={(text, target) => updateMetric(type, text, target)}
@@ -85,11 +88,10 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 				data={["index", i]}
 			/>,
 			MetricInput("label", "text", label, i),
-			MetricInput("type", "select", type, i, [
-				["number", "Number"],
-				["checkbox", "Checkbox"],
-			]),
-			MetricInput("default", type, defaultValue ?? (type === "checkbox" ? false : 0), i),
+			MetricInput("type", "select", type, i, { options: METRIC_TYPES }),
+			type === "checkbox"
+				? MetricInput("default", "checkbox", defaultValue ?? false, i)
+				: MetricInput("default", "number", defaultValue ?? 0, i, { max: maxValue(type) }),
 		];
 	};
 
@@ -97,11 +99,13 @@ export const MetricsSection = ({ metrics, setMetrics }: MetricsSectionProps) => 
 		<Stack compact>
 			<Row center>
 				{!!metrics.length && (
-					<Table
-						emptyCornerCell
-						headCells={["Label", "Type", "Default"]}
-						bodyRows={metrics.map((metric, i) => getTableRow(metric, i))}
-					/>
+					<div className="metrics-table">
+						<Table
+							emptyCornerCell
+							headCells={["Label", "Type", "Default"]}
+							bodyRows={metrics.map((metric, i) => getTableRow(metric, i))}
+						/>
+					</div>
 				)}
 			</Row>
 			<Row>

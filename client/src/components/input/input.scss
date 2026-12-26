@@ -50,4 +50,10 @@
 	&--narrow &__input {
 		max-width: 50px;
 	}
+
+	// Room for the five digits of a large number (P-27), three of them beside each other on a phone
+	/* stylelint-disable-next-line selector-class-pattern -- its own modifiers, inside :not() */
+	&--number#{&}--column:not(#{&}--narrow) &__input {
+		padding-inline: 2px;
+	}
 }

@@ -51,7 +51,7 @@ EntryData = {
   notes?: string;            // 1 to 1000 characters (M-3), not only whitespace (M-22)
 };
 Line = {
-  values: Record<MetricId, number | boolean>; // at most 3 keys; numbers are whole, 0 to 999 (M-4, P-27)
+  values: Record<MetricId, number | boolean>; // at most 3 keys; numbers are whole, 0 to 99,999 (M-4, P-27)
   done: boolean;             // true: a log; false: a plan (M-4)
 };
 EntryLevel = {
@@ -121,6 +121,7 @@ Target = {
 Level = { id: LevelId; label: string; intensity: number; recovery: number }; // 1–30 chars; whole 0–10, 0–14 (P-28)
 Metric = { id: MetricId; label: string } &   // label 1–30 characters (P-27)
   ({ type: "number"; default: number }       // whole, 0 to 999
+   | { type: "large-number"; default: number } // whole, 0 to 99,999 (added on 2026-12-26, #487)
    | { type: "checkbox"; default: boolean });
 Source = {
   id: Uuid;                  // the published copy it was imported from

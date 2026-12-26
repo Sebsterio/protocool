@@ -127,11 +127,11 @@ export function getPlansCompleted(entries: EntryData[], today: string): PlansCom
 
 // ---- By target (S-5, S-6, S-10) ----
 
-export type NumberMetric = Target["metrics"][number] & { type: "number" };
+export type NumberMetric = Exclude<Target["metrics"][number], { type: "checkbox" }>;
 
 /** The metrics that have values to chart: checkboxes don't count (S-5). */
 export const numberMetrics = (target: Target): NumberMetric[] =>
-	target.metrics.filter((metric) => metric.type === "number");
+	target.metrics.filter((metric) => metric.type !== "checkbox");
 
 /** Undefined for an empty value and for a 0, which both charts leave out. */
 const valueOf = (line: Line, metric: NumberMetric): number | undefined => {

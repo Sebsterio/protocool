@@ -1,3 +1,4 @@
+import { isNumeric, maxValue } from "@/data/entry-utils";
 import { newLocalId } from "@/data/ids";
 import type { TargetChanges } from "@/data/protocol-edits";
 import type { Target } from "@/data/protocol-targets";
@@ -18,8 +19,14 @@ export const LIMITS = {
 	metrics: DATA_LIMITS.metrics,
 	intensity: DATA_LIMITS.intensity,
 	recovery: DATA_LIMITS.recovery,
-	metricValue: DATA_LIMITS.value,
 };
+
+/** The metric types and their names in the menu (P-27). */
+export const METRIC_TYPES: [Metric["type"], string][] = [
+	["number", "Number"],
+	["large-number", "Large number"],
+	["checkbox", "Checkbox"],
+];
 
 export const isUnique = <T extends object>(val: unknown, arr: T[], propName: keyof T) =>
 	arr.every((item) => item[propName] !== val);
@@ -68,21 +75,27 @@ export const newMetric = (metrics: Metric[]): Metric => ({
 	default: 1,
 });
 
-// Changing the type resets the default to the new type's: 1 for a number, unticked for a checkbox (P-27)
-export const withType = (metric: Metric, type: Metric["type"]): Metric =>
-	type === "checkbox"
-		? { id: metric.id, label: metric.label, type, default: false }
-		: { id: metric.id, label: metric.label, type, default: 1 };
+/**
+ * The metric with another type. Its default is reset to the new type's: 1 for a number, unticked for a checkbox (P-27).
+ * Between the two number types it stays, if it is within the new type's limit.
+ */
+export const withType = ({ id, label, default: value }: Metric, type: Metric["type"]): Metric => {
+	if (type === "checkbox") return { id, label, type, default: false };
+	const isKept = typeof value === "number" && value <= maxValue(type);
+	return { id, label, type, default: isKept ? value : 1 };
+};
 
 /**
- * The edited metrics, where a metric whose type differs from its saved version gets a new id, so the values stored
- * under the old type count as a removed metric's (P-27, M-21). Compared at Save, so switching a type and back keeps
- * the id.
+ * The edited metrics, where a metric that changed from a number to a checkbox, or back, gets a new id, so the values
+ * stored under the old type count as a removed metric's (P-27, M-21). Compared at Save, so switching a type and back
+ * keeps the id.
  */
 export const renewRetypedIds = (saved: Metric[], edited: Metric[]): Metric[] =>
 	edited.map((metric) => {
 		const before = saved.find((m) => m.id === metric.id);
-		return before && before.type !== metric.type ? { ...metric, id: newLocalId() } : metric;
+		return before && isNumeric(before) !== isNumeric(metric)
+			? { ...metric, id: newLocalId() }
+			: metric;
 	});
 
 /** The fields the menu edits, as it holds them: no description is an empty one. */

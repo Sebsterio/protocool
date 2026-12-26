@@ -24,6 +24,15 @@ describe("renewRetypedIds", () => {
 		expect(renewRetypedIds([kg], [back])[0].id).toBe(kg.id);
 	});
 
+	it("P-27: a change between number and large number keeps the id, and the default within the new limit", () => {
+		const large = withType(kg, "large-number");
+		expect(large).toEqual({ ...kg, type: "large-number" });
+		expect(renewRetypedIds([kg], [large])[0].id).toBe(kg.id);
+		expect(renewRetypedIds([large], [kg])[0].id).toBe(kg.id);
+		expect(withType({ ...large, default: 5000 }, "number")).toMatchObject({ default: 1 });
+		expect(renewRetypedIds([large], [withType(large, "checkbox")])[0].id).not.toBe(kg.id);
+	});
+
 	it("P-27: an edit other than the type keeps the id, and a new metric is left as it is", () => {
 		const added = { id: "m-new", label: "sets", type: "number", default: 1 };
 		const result = renewRetypedIds([kg], [{ ...kg, label: "lbs", default: 40 }, added]);

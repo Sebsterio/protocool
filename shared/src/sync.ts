@@ -116,6 +116,7 @@ export const DATA_LIMITS = {
 	intensity: 10,
 	recovery: 14, // days
 	value: 999, // M-4, P-27
+	largeValue: 99_999, // of a large number (M-4, P-27)
 	lines: 20, // M-4
 	notes: 1000, // M-3
 } as const;
@@ -137,6 +138,11 @@ const Metric = z.discriminatedUnion("type", [
 		...metricBase,
 		type: z.literal("number"),
 		default: z.int().min(0).max(DATA_LIMITS.value),
+	}),
+	z.strictObject({
+		...metricBase,
+		type: z.literal("large-number"),
+		default: z.int().min(0).max(DATA_LIMITS.largeValue),
 	}),
 	z.strictObject({ ...metricBase, type: z.literal("checkbox"), default: z.boolean() }),
 ]);
@@ -266,10 +272,13 @@ export type OwnPublished = z.infer<typeof OwnPublished>;
 /** An entry's date: the user's local calendar date. */
 export const LocalDate = z.iso.date(); // YYYY-MM-DD
 
-/** One log or plan: values by metric id (at most 3, whole numbers 0 to 999 or booleans). */
+/**
+ * One log or plan: values by metric id (at most 3, whole numbers 0 to 99,999 or booleans). The line doesn't know its
+ * metrics' types, so a value over 999 passes for every metric.
+ */
 const Line = z.strictObject({
 	values: z
-		.record(MetricId, z.union([z.int().min(0).max(DATA_LIMITS.value), z.boolean()]))
+		.record(MetricId, z.union([z.int().min(0).max(DATA_LIMITS.largeValue), z.boolean()]))
 		.refine(
 			(values) => Object.keys(values).length <= DATA_LIMITS.metrics,
 			`A line holds at most ${DATA_LIMITS.metrics} values`

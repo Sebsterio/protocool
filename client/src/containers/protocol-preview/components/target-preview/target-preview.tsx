@@ -15,7 +15,11 @@ export const TargetPreview = ({ target }: { target: Target }) => {
 						headCells={["Label", "Type", "Default"]}
 						bodyRows={metrics.map((metric) => {
 							const { label, type, default: defaultValue } = metric;
-							return [label, type, defaultValue === undefined ? "" : String(defaultValue)];
+							return [
+								label,
+								type.replace("-", " "),
+								defaultValue === undefined ? "" : String(defaultValue),
+							];
 						})}
 					/>
 				</Row>

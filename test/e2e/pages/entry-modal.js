@@ -79,6 +79,20 @@ export class EntryModal {
 		return this.details.getByRole("button", { name, exact: true });
 	}
 
+	/** Every number box, and every step button, shows its whole text and is inside the screen (M-31, P-27). */
+	async expectNumbersFit(area = this.details) {
+		const cut = await area.evaluate((group) =>
+			[...group.querySelectorAll("input[role=spinbutton], .number-steps__button")]
+				.filter((element) => {
+					const { left, right } = element.getBoundingClientRect();
+					const isInside = left >= 0 && right <= globalThis.innerWidth;
+					return !isInside || element.scrollWidth > element.clientWidth;
+				})
+				.map((element) => element.value || element.textContent)
+		);
+		expect(cut).toEqual([]);
+	}
+
 	done(index) {
 		return this.line(index).getByRole("checkbox", { name: "Done", exact: true });
 	}
