@@ -36,7 +36,7 @@ const ENTRY = { details: [LOG], level: MEDIUM_LEVEL, notes: "Slow" };
 
 const bar = () => screen.queryByRole("region", { name: /^Quick actions: / });
 const box = () => screen.queryByRole("textbox", { name: "Note" });
-const ok = () => within(bar()).getByRole("button", { name: "OK" });
+const ok = () => within(bar()).getByRole("button", { name: "Save note" });
 const discard = () => within(bar()).getByRole("button", { name: "Discard changes to the note" });
 const warning = () => screen.findByRole("alertdialog");
 const inWarning = async (name) => within(await warning()).getByRole("button", { name });
@@ -67,8 +67,8 @@ describe("The note in the quick bar", () => {
 		expect(
 			within(bar())
 				.getAllByRole("button")
-				.map((button) => button.textContent)
-		).toEqual(["×", "OK"]);
+				.map((button) => button.getAttribute("aria-label"))
+		).toEqual(["Discard changes to the note", "Save note"]);
 		await user.keyboard(" and{Enter}steady");
 		expect(box()).toHaveValue("Slow and\nsteady");
 		await user.click(ok());
@@ -129,7 +129,7 @@ describe("The note in the quick bar", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("Q-13, Q-12: OK right after a long press set to Edit keeps the modal closed", async () => {
+	it("Q-13, Q-12: the tick right after a long press set to Edit keeps the modal closed", async () => {
 		const { user, cell } = await setup(ENTRY);
 		await user.keyboard("er");
 		act(() => saveAppearance({ longPressSelected: "edit" }));
@@ -164,7 +164,7 @@ describe("The note in the quick bar", () => {
 		expect(await stored(NOW, SQUATS.id)).toBeFalsy();
 	});
 
-	it("Q-13, M-22: OK on an empty cell with nothing written writes nothing", async () => {
+	it("Q-13, M-22: the tick on an empty cell with nothing written writes nothing", async () => {
 		const { user } = await setup();
 		await user.click(ok());
 		expect(box()).toBeNull();
@@ -177,7 +177,7 @@ describe("The note in the quick bar", () => {
 		expect(box().value).toHaveLength(1000);
 	});
 
-	it("Q-13: OK warns when the note changed elsewhere, Cancel keeps the text, Overwrite saves it", async () => {
+	it("Q-13: the tick warns when the note changed elsewhere, Cancel keeps the text, Overwrite saves it", async () => {
 		const { user } = await setup(ENTRY);
 		await user.keyboard("er");
 		await changeElsewhere({ ...ENTRY, notes: "Fast" });

@@ -1,5 +1,7 @@
+import type { KeyboardEvent } from "react";
+
 /*****************************************************
- * Where the focus goes when the element that had it is gone
+ * Where the focus goes when the element that had it is gone, and with Enter in a box
  *****************************************************/
 
 /** The element, then each focusable ancestor, nearest first: taken while the element is still on the page. */
@@ -48,4 +50,36 @@ export const watchLostFocus = () => {
 		document.removeEventListener("focusin", remember);
 		observer.disconnect();
 	};
+};
+
+/**
+ * Until Enter is let go, its repeats would press the button that has just got the focus, or send its form. In the
+ * capture phase, which this Enter has passed already.
+ */
+const dropHeldEnter = () => {
+	const drop = (e: globalThis.KeyboardEvent) => {
+		if (e.repeat) e.preventDefault();
+		else if (e.type === "keydown" || e.key === "Enter")
+			for (const type of ["keydown", "keyup"] as const)
+				window.removeEventListener(type, drop, true);
+	};
+	for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, drop, true);
+};
+
+/**
+ * For the keydowns of a group of fields: Enter in a one-line box goes to the next field, or to `end` after the last one
+ * (A-34). Android's keyboard goes to the next text box by itself, and sends Enter only when there is none. A phone's
+ * keyboard closes when the focus goes to anything else.
+ */
+export const moveOnEnter = (e: KeyboardEvent<HTMLElement>, end: HTMLElement | null) => {
+	const { target: box, currentTarget: group, nativeEvent } = e;
+	if (e.key !== "Enter" || !(box instanceof HTMLInputElement) || box.type !== "text") return;
+	// The Enter that accepts an input method's text. Not `isComposing`: Safari has ended the composition by then
+	if (nativeEvent.keyCode === 229) return;
+	e.preventDefault();
+	const fields = [
+		...group.querySelectorAll<HTMLElement>(":is(input, select, textarea):enabled:not([inert] *)"),
+	];
+	(fields[fields.indexOf(box) + 1] ?? end)?.focus();
+	dropHeldEnter();
 };

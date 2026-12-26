@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
+import { Button } from "@/components";
+
 interface NoteBoxProps {
 	text: string;
 	onChange: (text: string) => void;
@@ -8,7 +10,7 @@ interface NoteBoxProps {
 	onBack: () => void;
 }
 
-/** The entry's note in the quick bar, with × and OK (Q-13). */
+/** The entry's note in the quick bar, with × and a tick (Q-13). */
 export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 	// The focus goes to the end of the text, whatever had it: the user asked to write
 	const box = useRef<HTMLTextAreaElement>(null);
@@ -30,14 +32,13 @@ export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 				onSave();
 			}}
 		>
-			<button
+			<Button
 				type="button"
-				className="button button--compact"
+				compact
+				glyph="cross"
 				aria-label="Discard changes to the note"
-				onClick={onBack}
-			>
-				×
-			</button>
+				handler={onBack}
+			/>
 			<textarea
 				ref={box}
 				className="quick-bar__note"
@@ -50,9 +51,7 @@ export const NoteBox = ({ text, onChange, onSave, onBack }: NoteBoxProps) => {
 				}}
 				onChange={(e) => onChange(e.target.value)}
 			/>
-			<button type="submit" className="button button--primary quick-bar__ok">
-				OK
-			</button>
+			<Button primary compact glyph="check" aria-label="Save note" />
 		</form>
 	);
 };

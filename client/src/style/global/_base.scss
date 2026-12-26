@@ -60,6 +60,18 @@ textarea {
 	background-color: var(--color-surface-input);
 }
 
+// A-33: a long press or a drag on a control doesn't select its text. A box's own text stays selectable
+button,
+label,
+nav {
+	user-select: none;
+}
+
+input,
+textarea {
+	user-select: text;
+}
+
 input,
 select,
 textarea {

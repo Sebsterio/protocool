@@ -15,6 +15,8 @@ import {
 import { MAX_LINES, doneOn, lineOf, newRow } from "@/containers/entry-modal/entry-modal.utils";
 import type { Day } from "@/containers/entry-modal/entry-modal.utils";
 import { useLevelDraft } from "@/containers/entry-modal/use-level-draft";
+import { moveOnEnter } from "@/utils/focus";
+import { isKeyboardOpen } from "@/utils/on-screen-keyboard";
 import { scrollDistance } from "@/utils/tracker-cell";
 
 import { canMarkDone } from "../../press-functions";
@@ -136,15 +138,7 @@ const LevelView = ({ target, day, level, setLevel, onBack, onSwap }: LevelViewPr
 				onTap={(tapped) => (tapped || level ? setLevel(tapped) : onBack())}
 				onCustom={swap}
 			/>
-			{custom.open && (
-				<button
-					type="submit"
-					className="button button--primary button--compact"
-					aria-label="Save level"
-				>
-					<Glyph name="check" />
-				</button>
-			)}
+			{custom.open && <Button primary compact glyph="check" aria-label="Save level" />}
 		</form>
 	);
 };
@@ -160,6 +154,7 @@ interface InputViewProps {
 const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 	const [row, setRow] = useState(() => newRow(target, day === "past"));
 	const steps = useNumberSteps();
+	const save = useRef<HTMLButtonElement>(null);
 	return (
 		<form
 			className="quick-bar__form"
@@ -170,21 +165,18 @@ const InputView = ({ target, day, addLine, onBack }: InputViewProps) => {
 				addLine(lineOf(target, row));
 			}}
 		>
-			<button
-				type="button"
-				className="button button--compact"
-				aria-label="Discard line"
-				onClick={onBack}
+			<Button type="button" compact glyph="cross" aria-label="Discard line" handler={onBack} />
+			<div
+				className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}
+				// Only with a phone's keyboard: a physical one's Enter saves the line, as in any form
+				onKeyDown={(e) => {
+					if (isKeyboardOpen()) moveOnEnter(e, save.current);
+				}}
 			>
-				×
-			</button>
-			<div className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}>
 				<LineInputs {...{ target, day, row, steps }} onChange={setRow} />
 			</div>
 			<LineSteps {...{ target, row, steps }} onChange={setRow} />
-			<button type="submit" className="button button--primary quick-bar__ok">
-				OK
-			</button>
+			<Button ref={save} primary compact glyph="check" aria-label="Save line" />
 		</form>
 	);
 };
@@ -289,7 +281,7 @@ const QuickBar = ({
 		toFocus.current = null;
 	}, [view, cellName, isPending, isViewLoading, focusCell]);
 
-	// The second tap of a double tap would press whatever comes in under the finger: a level, OK or Done. The keyboard's
+	// The second tap of a double tap would press whatever comes in under the finger: a level, a tick or Done. The keyboard's
 	// clicks have no `detail`
 	const lastSeen = useRef(view);
 	const changedAt = useRef(-Infinity);
@@ -301,7 +293,7 @@ const QuickBar = ({
 	}, [view]);
 	const dropDoublePress = (e: MouseEvent) => {
 		if (!e.detail || performance.now() - changedAt.current >= DOUBLE_PRESS_MS) return;
-		e.preventDefault(); // a click on OK would submit
+		e.preventDefault(); // a click on a tick would submit
 		e.stopPropagation();
 	};
 

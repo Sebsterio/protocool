@@ -33,7 +33,7 @@ const DetailsLine = ({ target, day, row, number, onChange, onRemove }: DetailsLi
 	return (
 		<li {...steps.group}>
 			<div className={`entry-lines__line entry-lines__line--${row.done ? "log" : "plan"}`}>
-				<Button compact text="×" aria-label={`Remove line ${number}`} handler={onRemove} />
+				<Button compact glyph="cross" aria-label={`Remove line ${number}`} handler={onRemove} />
 				<LineInputs {...{ target, day, row, onChange, steps }} />
 			</div>
 			<LineSteps {...{ target, row, onChange, steps }} />

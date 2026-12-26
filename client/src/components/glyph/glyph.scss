@@ -8,4 +8,10 @@
 		width: 1.25rem;
 		height: 1.25rem;
 	}
+
+	// Nothing beside it, so it is the whole of what the button shows
+	.button--compact > & {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
 }

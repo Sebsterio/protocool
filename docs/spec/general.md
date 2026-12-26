@@ -230,3 +230,12 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). Icons keep their place,
   blank, while a style loads. Contour stands in for a style that can't be loaded, such as one first chosen in a tab that
   still runs an old version (A-17). *(derived)*
+- **A-33** The text of a button can't be selected (user, 2026-12-26). Nor can the labels of inputs, the words beside a
+  switch, the navigation and the tracker's grid. Everything the user may want to copy stays selectable: what is in a
+  text box, names and descriptions on pages, statistics, messages and the app's version. *(derived)*
+- **A-34** Enter in a text box of the Entry modal, the target editor or the quick bar's new line (Q-9) goes to the next
+  field. After the last text box that is a checkbox or a button, and a phone's keyboard closes (user, 2026-12-26).
+  *(everything below is derived)* It is the line's Done box, or, with nothing left to fill in, the button that finishes:
+  Done in the modal, Save in the editor, the tick in the quick bar. It only gets the focus, and isn't pressed, also when
+  Enter is held down. In the quick bar this is only for the on-screen keyboard: a physical one's Enter saves the line. In
+  a text box of several lines, Enter starts a new line.

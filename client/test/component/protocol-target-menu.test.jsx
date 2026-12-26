@@ -1,7 +1,7 @@
 // The "Edit Target" modal (opened from the tracker or the protocol editor; container: containers/protocol-target-menu).
 import { useCommit } from "@/contexts/alert";
 import { saveAppearance } from "@/data/appearance.ts";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
@@ -118,6 +118,24 @@ describe("Edit Target modal", () => {
 			["button", "Remove metric 1"],
 		])
 			expect(screen.getByRole(role, { name })).toBeVisible();
+	});
+
+	it("A-34: Enter goes from field to field, and after the last one to Save", async () => {
+		await renderMenu();
+		await userEvent.click(screen.getByRole("textbox", { name: "name" }));
+		// The Enter that accepts an input method's text, as Safari sends it
+		fireEvent.keyDown(screen.getByRole("textbox", { name: "name" }), {
+			key: "Enter",
+			keyCode: 229,
+		});
+		expect(screen.getByRole("textbox", { name: "name" })).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		expect(screen.getByRole("textbox", { name: "description" })).toHaveFocus();
+		await userEvent.click(screen.getByRole("button", { name: "Levels" }));
+		const boxes = screen.getAllByRole("spinbutton", { name: /recovery$/ });
+		await userEvent.click(boxes.at(-1));
+		await userEvent.keyboard("{Enter}");
+		expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
 	});
 
 	it("P-24: shows the tabs and the target's labelled name and description", async () => {
