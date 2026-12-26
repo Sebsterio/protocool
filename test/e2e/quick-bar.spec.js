@@ -579,7 +579,8 @@ for (const [width, height] of [
 		await expect(modal.stepButton("+1 reps")).toBeVisible();
 		await page.waitForTimeout(700); // the row takes presses
 		const box = modal.metric(1, "reps");
-		await box.scrollIntoViewIfNeeded();
+		// Not at the lower edge, where the step buttons need the room. The day's name moves it: "Sat" is wider than "Fri"
+		await box.evaluate((e) => e.scrollIntoView({ block: "center" }));
 		const { x, y, width: w, height: h } = await box.boundingBox();
 		const point = [x + w / 2, y + h * 0.7];
 		await page.touchscreen.tap(...point);
