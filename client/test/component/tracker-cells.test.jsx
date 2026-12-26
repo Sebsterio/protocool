@@ -44,7 +44,7 @@ describe("Tracker rows", () => {
 		"T-10: %s opens a named row header and cell and Escape restores focus",
 		async (key) => {
 			const { user } = await setupTracker();
-			act(() => screen.getByRole("button", { name: "Show target names" }).focus());
+			act(() => screen.getByRole("button", { name: "Hide target names" }).focus());
 			await user.tab();
 			const header = screen.getByRole("button", { name: "Edit squats" });
 			expect(header).toHaveFocus();
@@ -69,7 +69,7 @@ describe("Tracker rows", () => {
 
 	it("T-12: Tab stops once at the row headers and once at the cells, and returns to the last one", async () => {
 		const { container, user } = await setupTracker();
-		const toggle = screen.getByRole("button", { name: "Show target names" });
+		const toggle = screen.getByRole("button", { name: "Hide target names" });
 		const header = (name) => screen.getByRole("button", { name: `Edit ${name}` });
 		act(() => toggle.focus());
 		await user.tab();

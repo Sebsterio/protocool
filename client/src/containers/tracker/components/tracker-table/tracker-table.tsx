@@ -26,6 +26,8 @@ interface TrackerTableProps {
 	sizes: TrackerSizes;
 	/** There is a cell for the keyboard to go to. */
 	hasCells: boolean;
+	/** The names that give the side column its width are still loading (T-4). */
+	isSideLoading: boolean;
 	/** A pick mode is on (D-1, D-7). */
 	isPicking: boolean;
 	/** The keyboard's way around the cells. */
@@ -44,6 +46,7 @@ const TrackerTable = ({
 	hasCells,
 	handlers,
 	isPicking,
+	isSideLoading,
 }: TrackerTableProps) => {
 	const { cellWidth } = sizes;
 	const TABLE_X_PADDING = 15 * cellWidth;
@@ -151,7 +154,8 @@ const TrackerTable = ({
 	return (
 		<div
 			className={`tracker-table ${isPicking ? "tracker-table--picking" : ""}`}
-			style={sizeStyles(sizes)}
+			// Hidden, or the days would jump aside when the names come (#153)
+			style={{ ...sizeStyles(sizes), visibility: isSideLoading ? "hidden" : undefined }}
 			ref={tableRef}
 			onScroll={handleScroll}
 			role="region"

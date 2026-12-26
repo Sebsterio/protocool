@@ -2,7 +2,7 @@
 export default import.meta.glob<string>(
 	[
 		"./target/anatomic/male/*.svg",
-		"!./target/anatomic/male/{arms,back,calves,cardio,chest,core,glutes,quads}.svg",
+		"!./target/anatomic/male/{balance,back,biceps,calves,cardio,chest,core,glutes,hamstrings,mobility,quads,shoulders,stretching,triceps,walking}.svg",
 	],
 	{ query: "?raw", import: "default", eager: true }
 );

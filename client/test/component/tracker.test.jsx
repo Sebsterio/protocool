@@ -17,6 +17,7 @@ import { pressEdit } from "./entry-support.js";
 import { renderAt } from "./render.jsx";
 import { startGuest } from "./seed.js";
 
+const SHOULDERS_ROW = 6;
 const today = () => toLocalDate(new Date());
 const dayOffset = (offset) => {
 	const date = new Date();
@@ -29,7 +30,7 @@ describe("Tracker page", () => {
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
-		for (const name of ["cardio", "arms", "chest", "back"]) {
+		for (const name of ["Cardio", "Shoulders", "Chest", "Back"]) {
 			expect(await screen.findByText(name)).toBeVisible();
 		}
 	});
@@ -38,7 +39,7 @@ describe("Tracker page", () => {
 		saveAppearance({ targetsExpanded: false });
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
+		await screen.findByText("Shoulders");
 		const side = container.querySelector(".tracker-column--side");
 		const expectExpanded = (expanded) => {
 			expect(side.classList.contains("tracker-column--expanded")).toBe(expanded);
@@ -66,7 +67,7 @@ describe("Tracker page", () => {
 	it("T-4, A-20: only rows of 2 or 3 lines have room for a name on hover", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
+		await screen.findByText("Shoulders");
 		for (const [cellHeight, isIconOnly] of [
 			[1, true],
 			[2, false],
@@ -84,7 +85,7 @@ describe("Tracker page", () => {
 		await loadIconSet({ iconStyle: "silhouette", targetIcons: "male" });
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("chest");
+		await screen.findByText("Chest");
 		const urls = () =>
 			[...container.querySelectorAll(".tracker-target img")].map((img) => img.getAttribute("src"));
 		const male = urls();
@@ -114,7 +115,7 @@ describe("Tracker page", () => {
 		onTestFinished(() => void vi.useRealTimers());
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
+		await screen.findByText("Shoulders");
 		act(() => saveAppearance({ trackerSkin: "classic" }));
 		expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
 		act(() => saveAppearance({ trackerSkin: "vivid" }));
@@ -129,7 +130,7 @@ describe("Tracker page", () => {
 	it("T-2: renders exactly one column for today and no logged entries", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
+		await screen.findByText("Shoulders");
 
 		expect(container.querySelectorAll(".tracker-column--today")).toHaveLength(1);
 		expect(container.querySelectorAll(".pill--activity")).toHaveLength(0);
@@ -139,19 +140,21 @@ describe("Tracker page", () => {
 		await startGuest();
 		await renderAt(Tracker, { url: "/" });
 
-		await userEvent.click(await screen.findByText("arms"));
+		await userEvent.click(await screen.findByText("Shoulders"));
 		await act(() => vi.dynamicImportSettled());
 		expect(await screen.findByRole("heading", { name: "Edit Target" })).toBeVisible();
-		expect(screen.getByLabelText("name")).toHaveValue("arms");
+		expect(screen.getByLabelText("name")).toHaveValue("Shoulders");
 	});
 
 	it("T-8: shows a logged entry in its day's cell and its values as a string", async () => {
 		await startGuest();
-		await saveEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
-			details: [{ values: { "arms-sets": 3, "arms-reps": 10, "arms-kg": 20 }, done: true }],
-			level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
+			targetId: "standard-shoulders",
+			details: [
+				{ values: { "shoulders-sets": 3, "shoulders-reps": 10, "shoulders-kg": 20 }, done: true },
+			],
+			level: { levelId: "shoulders-level-2", intensity: 2, recovery: 1, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
@@ -161,11 +164,11 @@ describe("Tracker page", () => {
 
 	it("T-7: shows the recovery an entry leaves on the following days", async () => {
 		await startGuest();
-		await saveEntry(dayOffset(-1), "standard-arms", {
+		await saveEntry(dayOffset(-1), "standard-shoulders", {
 			date: dayOffset(-1),
-			targetId: "standard-arms",
+			targetId: "standard-shoulders",
 			details: [],
-			level: { levelId: "arms-level-3", intensity: 3, recovery: 2, done: true },
+			level: { levelId: "shoulders-level-3", intensity: 3, recovery: 2, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 
@@ -173,11 +176,11 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(container.querySelectorAll(".pill--recovery")).toHaveLength(2));
 	});
 
-	// Opens today's arms cell in the Entry modal
-	const openArms = async (container) => {
+	// Opens today's shoulders cell in the Entry modal
+	const openShoulders = async (container) => {
 		const cell = container
-			.querySelectorAll(".tracker-column--today .tracker-column__cell")[1]
-			.querySelector(".pill");
+			.querySelectorAll(".tracker-column--today .tracker-column__cell")
+			[SHOULDERS_ROW].querySelector(".pill");
 		await pressEdit(userEvent, cell);
 		await screen.findByRole("heading", { name: /entry$/ });
 	};
@@ -186,9 +189,9 @@ describe("Tracker page", () => {
 	it("M-22, M-30: an untouched new entry writes nothing", async () => {
 		await startGuest();
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await screen.findByText("arms");
+		await screen.findByText("Shoulders");
 
-		await openArms(container);
+		await openShoulders(container);
 		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(await db.entries.count()).toBe(0);
@@ -196,10 +199,10 @@ describe("Tracker page", () => {
 
 	it("M-21: a level left untouched keeps its snapshot, a planned state included", async () => {
 		await startGuest();
-		const level = { levelId: "arms-level-2", intensity: 2, recovery: 1, done: false };
-		await saveEntry(today(), "standard-arms", {
+		const level = { levelId: "shoulders-level-2", intensity: 2, recovery: 1, done: false };
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
+			targetId: "standard-shoulders",
 			details: [],
 			level,
 			notes: "kept",
@@ -207,66 +210,70 @@ describe("Tracker page", () => {
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
 
-		await openArms(container);
+		await openShoulders(container);
 		await userEvent.type(notesBox(), "!");
 		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 
 		await waitFor(async () =>
-			expect((await getEntry(today(), "standard-arms")).notes).toBe("kept!")
+			expect((await getEntry(today(), "standard-shoulders")).notes).toBe("kept!")
 		);
-		expect((await getEntry(today(), "standard-arms")).level).toEqual(level);
+		expect((await getEntry(today(), "standard-shoulders")).level).toEqual(level);
 	});
 
 	it("M-21: a metric added to the target later is not written to the entry by a level tap", async () => {
 		await startGuest();
 		// The entry was saved while the target had two metrics (sets, reps); the third (kg) was added afterwards
-		await saveEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
-			details: [{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true }],
+			targetId: "standard-shoulders",
+			details: [{ values: { "shoulders-sets": 3, "shoulders-reps": 10 }, done: true }],
 			level: null,
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelector(".pill__details")).not.toBeNull());
 
-		await openArms(container);
+		await openShoulders(container);
 		expect(screen.getByLabelText("kg")).toHaveValue("");
 		await userEvent.click(screen.getByRole("button", { name: /^Medium Recovery:/ }));
 
 		await waitFor(async () =>
-			expect((await getEntry(today(), "standard-arms")).level?.levelId).toBe("arms-level-2")
+			expect((await getEntry(today(), "standard-shoulders")).level?.levelId).toBe(
+				"shoulders-level-2"
+			)
 		);
-		expect((await getEntry(today(), "standard-arms")).details).toEqual([
-			{ values: { "arms-sets": 3, "arms-reps": 10 }, done: true },
+		expect((await getEntry(today(), "standard-shoulders")).details).toEqual([
+			{ values: { "shoulders-sets": 3, "shoulders-reps": 10 }, done: true },
 		]);
 	});
 
 	it("M-22: whitespace-only notes are dropped, and an entry left with nothing is removed", async () => {
 		await startGuest();
-		await saveEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
+			targetId: "standard-shoulders",
 			details: [],
 			level: null,
 			notes: "x",
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
-		await openArms(container);
+		await openShoulders(container);
 		const notes = notesBox();
 		await userEvent.clear(notes);
 		await userEvent.type(notes, "   ");
 		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }));
 
-		await waitFor(async () => expect(await getEntry(today(), "standard-arms")).toBeUndefined());
+		await waitFor(async () =>
+			expect(await getEntry(today(), "standard-shoulders")).toBeUndefined()
+		);
 	});
 
 	it("M-17, Q-12: Clear deletes an entry", async () => {
 		await startGuest();
-		await saveEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
+			targetId: "standard-shoulders",
 			details: [],
-			level: { levelId: "arms-level-1", intensity: 1, recovery: 0, done: true },
+			level: { levelId: "shoulders-level-1", intensity: 1, recovery: 0, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
@@ -274,16 +281,18 @@ describe("Tracker page", () => {
 		await userEvent.click(container.querySelector(".pill--activity"));
 		await userEvent.click(await screen.findByRole("button", { name: "Clear" }));
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(0));
-		expect(await getEntry(today(), "standard-arms")).toBeUndefined();
+		expect(await getEntry(today(), "standard-shoulders")).toBeUndefined();
 	});
 
 	it("D-1, D-7: duplicates an entry to another day: pick the day", async () => {
 		await startGuest();
-		await saveEntry(today(), "standard-arms", {
+		await saveEntry(today(), "standard-shoulders", {
 			date: today(),
-			targetId: "standard-arms",
-			details: [{ values: { "arms-sets": 5, "arms-reps": 10, "arms-kg": 20 }, done: true }],
-			level: { levelId: "arms-level-2", intensity: 2, recovery: 1, done: true },
+			targetId: "standard-shoulders",
+			details: [
+				{ values: { "shoulders-sets": 5, "shoulders-reps": 10, "shoulders-kg": 20 }, done: true },
+			],
+			level: { levelId: "shoulders-level-2", intensity: 2, recovery: 1, done: true },
 		});
 		const { container } = await renderAt(Tracker, { url: "/" });
 		await waitFor(() => expect(container.querySelectorAll(".pill--activity")).toHaveLength(1));
@@ -295,17 +304,19 @@ describe("Tracker page", () => {
 		await waitFor(() => expect(globalThis.document.querySelector(".modal")).toBeNull());
 		expect(container.querySelectorAll(".pill--picking").length).toBeGreaterThan(0);
 
-		// Yesterday's arms cell: the column before today's, same row
+		// Yesterday's shoulders cell: the column before today's, same row
 		const todayColumn = container.querySelector(".tracker-column--today");
 		const yesterdayColumn = todayColumn.previousElementSibling;
 		await userEvent.click(
-			yesterdayColumn.querySelectorAll(".tracker-column__cell")[1].querySelector(".pill")
+			yesterdayColumn
+				.querySelectorAll(".tracker-column__cell")
+				[SHOULDERS_ROW].querySelector(".pill")
 		);
 
 		await waitFor(async () =>
-			expect((await getEntry(dayOffset(-1), "standard-arms"))?.details[0].values["arms-sets"]).toBe(
-				5
-			)
+			expect(
+				(await getEntry(dayOffset(-1), "standard-shoulders"))?.details[0].values["shoulders-sets"]
+			).toBe(5)
 		);
 	});
 });

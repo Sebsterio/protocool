@@ -46,21 +46,21 @@ export class StatisticsPage {
 		return this.page.getByRole("button", { name, exact: true });
 	}
 
-	/** Opens the page for a guest who logged "arms", with the same values, on every day of the charts. */
+	/** Opens the page for a guest who logged "Shoulders", with the same values, on every day of the charts. */
 	async openTrainedDaily() {
 		const account = new AccountPage(this.page);
 		const tracker = new TrackerPage(this.page);
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectVisible();
-		await new TrackerDays(this.page).open("arms", 0);
+		await new TrackerDays(this.page).open("Shoulders", 0);
 		const modal = new EntryModal(this.page);
 		await modal.addLog();
 		await modal.tapLevel("Medium");
 		await modal.expectClosed();
 		await this.repeatTodayDaily();
 		await this.open();
-		await this.pickTarget("arms");
+		await this.pickTarget("Shoulders");
 	}
 
 	/** Copies today's entries to every one of the 55 days before, in the database, and opens the page again. */

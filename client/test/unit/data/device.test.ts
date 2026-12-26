@@ -44,7 +44,7 @@ import { freshDatabasePerTest, openTab } from "../support/fresh-db.ts";
 freshDatabasePerTest();
 
 const DATE = "2026-12-04";
-const ARMS = "standard-arms";
+const ARMS = "standard-shoulders";
 const CLEARED = "Nothing was saved: the data on this device was cleared in another tab.";
 const copy: PublicProtocol = {
 	...protocolData("Shared"),

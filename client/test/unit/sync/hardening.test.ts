@@ -435,9 +435,9 @@ describe("defaults never overwrite the account's own records", () => {
 
 	it("a device with an unchanged starter and an entry signs in: the account's edited starter and current protocol survive", async () => {
 		await ensureStarter(); // first start, floor-stamped
-		const entry = entryData(DATE, "standard-arms");
-		await saveEntry(DATE, "standard-arms", entry);
-		const entryId = `${DATE}:standard-arms`;
+		const entry = entryData(DATE, "standard-shoulders");
+		await saveEntry(DATE, "standard-shoulders", entry);
+		const entryId = `${DATE}:standard-shoulders`;
 		const entryStamp = (await db.entries.get(entryId))!.hlc;
 		const floor = await floorOf();
 		await enqueueAll();

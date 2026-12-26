@@ -37,10 +37,10 @@ const renderIcons = async (keys) => {
 const url = (name) => screen.getByRole("img", { name }).getAttribute("src");
 
 it("A-32: the starter protocol's icons load without the rest", async () => {
-	const { LOADING_ICON } = await renderIcons(["chest", "arms"]);
+	const { LOADING_ICON } = await renderIcons(["chest", "walking"]);
 	expect(url("chest")).toBe(LOADING_ICON.url);
 	await waitFor(() => expect(url("chest")).not.toBe(LOADING_ICON.url));
-	expect(url("arms")).not.toBe(LOADING_ICON.url);
+	expect(url("walking")).not.toBe(LOADING_ICON.url);
 	expect(requested).not.toHaveBeenCalled();
 });
 

@@ -26,8 +26,8 @@ for (const [screen, viewport] of [
 		await editor.expectOpen();
 
 		// A save that is refused: the name is another target's (P-25)
-		await editor.editTarget("arms");
-		await editor.targetName().fill("back");
+		await editor.editTarget("Shoulders");
+		await editor.targetName().fill("Back");
 		await editor.targetSaveButton.click();
 		await expect(app.announcement()).toBeVisible();
 		await app.expectAlertOnTop();
@@ -35,7 +35,7 @@ for (const [screen, viewport] of [
 		// With the pointer, where the X used to be under the dialog's backdrop, whose click closes the dialog
 		await app.dismissAlertButton().click();
 		await expect(app.alertText()).toHaveCount(0);
-		await expect(editor.targetName()).toHaveValue("back");
+		await expect(editor.targetName()).toHaveValue("Back");
 
 		// With the keyboard; the focus then returns to the dialog
 		await editor.targetSaveButton.click();
@@ -43,7 +43,7 @@ for (const [screen, viewport] of [
 		await app.tabToDismissAlert();
 		await page.keyboard.press("Enter");
 		await expect(app.alertText()).toHaveCount(0);
-		await expect(editor.targetName()).toHaveValue("back");
+		await expect(editor.targetName()).toHaveValue("Back");
 		await expect(editor.targetDialog()).toBeFocused();
 
 		// The draft can still be fixed and saved
@@ -65,10 +65,10 @@ test("M-17, A-4: on a phone, the toast of Clear doesn't cover the alert over a d
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await new TrackerDays(page).clear("arms", 0);
-	await tracker.target("arms").click();
-	await editor.targetName().fill("back");
+	await tracker.addEntry({ target: "Shoulders", level: "Medium" });
+	await new TrackerDays(page).clear("Shoulders", 0);
+	await tracker.target("Shoulders").click();
+	await editor.targetName().fill("Back");
 	await editor.targetSaveButton.click();
 	await expect(app.announcement()).toBeVisible();
 	await app.expectAlertOnTop();

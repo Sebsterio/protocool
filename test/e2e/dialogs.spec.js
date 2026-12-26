@@ -36,14 +36,14 @@ test("A-8: Tab can't reach the page behind a dialog, and Escape gives the focus 
 	await protocols.edit("Standard protocol (copy)");
 	await editor.expectOpen();
 
-	await editor.editTarget("arms");
+	await editor.editTarget("Shoulders");
 	await app.expectTabStaysIn(editor.targetDialog());
 	await page.keyboard.press("Escape");
 	await expect(editor.targetDialog()).toHaveCount(0);
-	await expect(editor.editButton("arms")).toBeFocused();
+	await expect(editor.editButton("Shoulders")).toBeFocused();
 
 	// The row goes, and the focus stays in the page
-	await editor.archiveTarget("arms");
+	await editor.archiveTarget("Shoulders");
 	await app.expectFocusInPage();
 });
 
@@ -60,7 +60,7 @@ test("A-22: Done right after the target editor closed leaves the page", async ({
 	await editor.expectOpen();
 	await page.goto(page.url()); // with nothing to go back to, Done opens the list
 	await editor.expectOpen();
-	await editor.editTarget("arms");
+	await editor.editTarget("Shoulders");
 	await editor.cancelTargetAndDone();
 	await protocols.expectOpen();
 	await app.expectNoDialogStep();
@@ -91,7 +91,7 @@ for (const width of [320, 360])
 		await account.goto();
 		await account.continueAsGuest();
 		await tracker.expectVisible();
-		await tracker.addEntry({ target: "chest", level: "Medium" });
+		await tracker.addEntry({ target: "Chest", level: "Medium" });
 		for (const button of [modal.undoButton, modal.dismissButton, modal.hideToastButton]) {
 			await expect(button).toBeInViewport({ ratio: 1 });
 			const { height } = await button.boundingBox();
@@ -114,9 +114,9 @@ test("M-17: on a phone, the toast of Clear doesn't cover the next entry's button
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await tracker.addEntry({ target: "arms", level: "Medium" });
-	await days.clear("arms", 0);
-	await days.open("chest", 0);
+	await tracker.addEntry({ target: "Shoulders", level: "Medium" });
+	await days.clear("Shoulders", 0);
+	await days.open("Chest", 0);
 	await modal.addLog();
 	await modal.addLog();
 	await modal.doneButton.click({ trial: true, timeout: 5000 });

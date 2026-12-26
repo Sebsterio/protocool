@@ -55,7 +55,7 @@ describe("Protocols page, private list", () => {
 		expect(card.getByRole("button", { name: "Edit" })).toBeVisible();
 		expect(
 			screen.getByRole("img", {
-				name: "Targets: cardio, arms, chest, core, back, glutes, quads, calves",
+				name: "Targets: Walking, Mobility, Balance, Cardio, Chest, Back, Shoulders, Biceps, Triceps, Core, Glutes, Quads, Hamstrings, Calves, Stretching",
 			})
 		).toBeVisible();
 	});

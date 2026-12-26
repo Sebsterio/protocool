@@ -58,7 +58,7 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	).toBe(200);
 
 	// Edit one target's description through the "Edit Target" modal
-	await editor.editTarget("arms");
+	await editor.editTarget("Shoulders");
 	await editor.targetDescription().fill(armsNote);
 	await editor.saveTarget();
 	expect(
@@ -66,7 +66,7 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 			await api.waitForPush(
 				(c) =>
 					c.type === "protocol" &&
-					c.data?.targets.some((f) => f.name === "arms" && f.description === armsNote)
+					c.data?.targets.some((f) => f.name === "Shoulders" && f.description === armsNote)
 			)
 		).status
 	).toBe(200);
@@ -77,7 +77,7 @@ test("P-5, P-15, P-25: duplicate the standard protocol, rename it, change descri
 	await editor.expectOpen();
 	await expect(editor.nameInput).toHaveValue(copyName);
 	await expect(editor.descriptionInput).toHaveValue(description);
-	await editor.editTarget("arms");
+	await editor.editTarget("Shoulders");
 	await expect(editor.targetDescription()).toHaveValue(armsNote);
 	await editor.cancelTarget();
 	expect((await api.waitFor("POST", "/api/sync", { after: beforeReload })).status).toBeLessThan(
@@ -119,9 +119,9 @@ test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one
 	await expect(there.descriptionInput).toHaveValue("Described there");
 
 	// The target open here is archived there
-	await here.editTarget("arms");
+	await here.editTarget("Shoulders");
 	await here.targetDescription().fill("My draft");
-	await there.archiveTarget("arms");
+	await there.archiveTarget("Shoulders");
 	await here.targetSaveButton.click();
 	await here.expectAlert(
 		"This target was removed in another tab or on another device. Nothing was changed."
@@ -130,8 +130,8 @@ test("#213: P-15, P-30: edits in two tabs both stay, and a target deleted in one
 	// The editor was blocked during the save; the keyboard is back where it was
 	await expect(here.targetSaveButton).toBeFocused();
 	await here.cancelTarget();
-	await expect(here.targetRow("arms")).toHaveCount(0);
-	await expect(there.targetRow("arms")).toHaveCount(0);
+	await expect(here.targetRow("Shoulders")).toHaveCount(0);
+	await expect(there.targetRow("Shoulders")).toHaveCount(0);
 });
 
 test("P-37, P-38, A-25: one column on a phone; on a wide screen two protocols, and three targets, beside each other", async ({
@@ -159,15 +159,15 @@ test("P-37, P-38, A-25: one column on a phone; on a wide screen two protocols, a
 	await editor.expectOpen();
 	await editor.expectTargetColumns(3);
 	await editor.expectTargetsBeside(true);
-	await editor.expectTargetButtonsReachable("calves");
+	await editor.expectTargetButtonsReachable("Stretching");
 	await page.setViewportSize(phone);
 	await editor.expectTargetColumns(1);
 	await editor.expectTargetsBeside(false);
-	await editor.expectTargetButtonsReachable("calves");
+	await editor.expectTargetButtonsReachable("Stretching");
 	// The way back stays in view, wherever the page is scrolled to
 	await expect(editor.doneButton).toBeInViewport({ ratio: 1 });
 	await editor.expectDoneKeepsScroll();
-	await editor.expectHeaderClearOfFocus("calves");
+	await editor.expectHeaderClearOfFocus("Stretching");
 });
 
 test("P-17, P-39, A-22: on a phone, adds ready-made targets from two categories, and a custom one closes with Back", async ({

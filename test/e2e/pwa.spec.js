@@ -60,7 +60,7 @@ test.describe("without a network", () => {
 		await tracker.expectIconsLoaded();
 
 		// Both Silhouette sets, not Contour, which stands in for one that doesn't load. Its male icons are PNG files
-		const male = await tracker.iconUrl("arms");
+		const male = await tracker.iconUrl("Shoulders");
 		expect(male).toMatch(/^data:image\/svg/);
 		await tracker.expectWholeIconSet();
 		const settings = new SettingsPage(page);
@@ -68,7 +68,7 @@ test.describe("without a network", () => {
 		await settings.radio("Female").check();
 		await app.goTo("Tracker");
 		await tracker.expectIconsLoaded();
-		const female = await tracker.iconUrl("arms");
+		const female = await tracker.iconUrl("Shoulders");
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
 		await tracker.expectWholeIconSet();
@@ -81,7 +81,7 @@ test.describe("without a network", () => {
 		await openAsGuest(page);
 		const tracker = new TrackerPage(page);
 		await tracker.expectIconsLoaded();
-		const original = await tracker.iconUrl("arms");
+		const original = await tracker.iconUrl("Shoulders");
 		await deployed.goOffline();
 
 		const settings = new SettingsPage(page);
@@ -89,7 +89,7 @@ test.describe("without a network", () => {
 		await settings.radio("Anatomic").check();
 		await tracker.goto();
 		await tracker.expectIconsLoaded();
-		const male = await tracker.iconUrl("arms");
+		const male = await tracker.iconUrl("Shoulders");
 		expect(male).toMatch(/^data:image\/svg/);
 		await tracker.expectWholeIconSet();
 		expect(male).not.toBe(original);
@@ -98,13 +98,13 @@ test.describe("without a network", () => {
 		await settings.radio("Female").check();
 		await tracker.goto();
 		await tracker.expectIconsLoaded();
-		const female = await tracker.iconUrl("arms");
+		const female = await tracker.iconUrl("Shoulders");
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
 		await tracker.expectWholeIconSet();
 		await page.reload();
 		await tracker.expectIconsLoaded();
-		expect(await tracker.iconUrl("arms")).toBe(female);
+		expect(await tracker.iconUrl("Shoulders")).toBe(female);
 	});
 });
 

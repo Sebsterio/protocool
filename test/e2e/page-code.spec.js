@@ -85,14 +85,14 @@ test("ADR 0031, A-4, A-8: the Entry modal closes while its code loads, says so w
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 
-	await days.open("arms", 0);
+	await days.open("Shoulders", 0);
 	// Its heading names it once the code is there
 	await expect(modal.dialog).toHaveAccessibleName("Entry");
 	await page.keyboard.press("Escape");
 	await expect(modal.dialog).toHaveCount(0);
-	await expect(days.cell("arms", 0)).toBeFocused();
+	await expect(days.cell("Shoulders", 0)).toBeFocused();
 
-	await days.open("arms", 0);
+	await days.open("Shoulders", 0);
 	release();
 	const app = new App(page);
 	await expect(app.dialogFailed()).toBeVisible();

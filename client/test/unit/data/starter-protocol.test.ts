@@ -1,10 +1,10 @@
-// M4 step 10 (#96): the starter protocol is a constant with fixed ids (converted from state/programs/standardProgram.js,
-// no shortid), and ensureStarter writes it on the first start.
+// M4 step 10 (#96): the starter protocol is a constant with fixed ids, and ensureStarter writes it on the first start. #391
+// chose its targets.
 //
 // Contract these tests fix:
 //   @/data/starter-protocol.ts  STARTER_PROTOCOL_ID = "standard"; starterProtocol: ProtocolData (a constant; the record's
 //                              data, without the id). Target ids are `standard-<letters>`, level and metric ids are fixed
-//                              strings (the same on every start and on every device); icon keys are strings like "arms".
+//                              strings (the same on every start and on every device); icon keys are strings like "chest".
 //   @/data/protocols.ts         ensureStarter(database = db): writes the starter protocol record and the settings record
 //                              pointing to it, both stamped and queued, when no protocol is saved; otherwise does nothing.
 import { db } from "@/data/db.ts";
@@ -29,43 +29,45 @@ describe("the starter protocol constant", () => {
 		expect(starterProtocol.name).toBe("Standard protocol");
 	});
 
-	it("P-8: has today's eight targets in today's order, with fixed ids standard-<letters>", () => {
-		expect(starterProtocol.targets.map((f) => [f.id, f.name])).toEqual([
-			["standard-cardio", "cardio"],
-			["standard-arms", "arms"],
-			["standard-chest", "chest"],
-			["standard-core", "core"],
-			["standard-back", "back"],
-			["standard-glutes", "glutes"],
-			["standard-quads", "quads"],
-			["standard-calves", "calves"],
+	/** Name, metrics with their defaults, and the recovery days of Light, Medium and Hard. */
+	const strength = (kg: number) => ({ sets: 3, reps: 10, kg });
+	const TARGETS: [string, Record<string, number>, number[]][] = [
+		["Walking", { steps: 5000, mins: 45 }, [0, 0, 0]],
+		["Mobility", { mins: 15 }, [0, 0, 0]],
+		["Balance", { mins: 15 }, [0, 0, 0]],
+		["Cardio", { mins: 30, km: 3 }, [0, 0, 1]],
+		["Chest", strength(20), [0, 1, 2]],
+		["Back", strength(20), [0, 1, 2]],
+		["Shoulders", strength(20), [0, 1, 2]],
+		["Biceps", strength(10), [0, 1, 2]],
+		["Triceps", strength(10), [0, 1, 2]],
+		["Core", { sets: 3, reps: 10 }, [0, 1, 2]],
+		["Glutes", strength(20), [0, 1, 2]],
+		["Quads", strength(20), [0, 1, 2]],
+		["Hamstrings", strength(20), [0, 1, 2]],
+		["Calves", strength(20), [0, 1, 2]],
+		["Stretching", { mins: 15 }, [0, 0, 0]],
+	];
+
+	it("P-8: has the 15 targets in the order of a day, with fixed ids standard-<letters>", () => {
+		expect(starterProtocol.targets.map((t) => [t.id, t.name])).toEqual(
+			TARGETS.map(([name]) => [`standard-${name.toLowerCase()}`, name])
+		);
+	});
+
+	it.each(TARGETS)("P-8: %s has the metrics %j and recovers in %j days", (name, metrics, days) => {
+		const target = starterProtocol.targets.find((t) => t.name === name)!;
+		expect(target.metrics.map((m) => [m.label, m.default])).toEqual(Object.entries(metrics));
+		expect(target.levels.map((l) => [l.label, l.intensity, l.recovery])).toEqual([
+			["Light", 1, days[0]],
+			["Medium", 2, days[1]],
+			["Hard", 3, days[2]],
 		]);
 	});
 
-	it("P-8: keeps today's levels: Light, Medium and Hard with intensities 1 to 3; cardio recovers in 0-0-1 days, the others in 0-1-2", () => {
-		for (const f of starterProtocol.targets) {
-			expect(f.levels.map((l) => [l.label, l.intensity])).toEqual([
-				["Light", 1],
-				["Medium", 2],
-				["Hard", 3],
-			]);
-			expect(f.levels.map((l) => l.recovery)).toEqual(f.name === "cardio" ? [0, 0, 1] : [0, 1, 2]);
-		}
-	});
-
-	it("P-8: has sets, reps and kg (1, 10, 20) for strength and mins and km (20, 2) for cardio, and no done metric", () => {
-		const cardio = starterProtocol.targets[0]!;
-		expect(cardio.metrics.map((p) => [p.label, p.type, p.default])).toEqual([
-			["mins", "number", 20],
-			["km", "number", 2],
-		]);
-		for (const f of starterProtocol.targets.slice(1)) {
-			expect(f.metrics.map((p) => [p.label, p.type, p.default])).toEqual([
-				["sets", "number", 1],
-				["reps", "number", 10],
-				["kg", "number", 20],
-			]);
-		}
+	it("P-8, P-27: steps are a large number, and every other metric a number", () => {
+		for (const { label, type } of starterProtocol.targets.flatMap((t) => t.metrics))
+			expect(type).toBe(label === "steps" ? "large-number" : "number");
 	});
 
 	it("P-8, P-27: no target has a metric called done (Done belongs to the line)", () => {
@@ -78,7 +80,7 @@ describe("the starter protocol constant", () => {
 	});
 
 	it("gives every target an icon key the client's icon set can look up (the lowercase target name)", () => {
-		for (const f of starterProtocol.targets) expect(f.icon).toBe(f.name);
+		for (const f of starterProtocol.targets) expect(f.icon).toBe(f.name.toLowerCase());
 	});
 
 	it("has unique level and metric ids within each target", () => {

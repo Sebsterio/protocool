@@ -161,8 +161,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   90 px wide in the Classic skin ([T-23](tracker.md) has the widths in Vivid), a single value in the code. Everyone
   starts at 100%, whatever cell size they had. (user, 2026-12-24) The range is 70% to 150% in steps of 10. *(derived)*
 - **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
-  ([T-8](tracker.md)). The default is 3 for now; it goes back to 1 once the starter protocol has enough targets to fill
-  a phone's screen ([#391](https://github.com/Sebsterio/protocool/issues/391)). (user, 2026-12-24)
+  ([T-8](tracker.md)). The default is 1 (user, 2026-12-24; in use since the starter protocol fills a phone's screen,
+  P-8).
 - **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
   that isn't selected and a long press on the selected cell. The choices and defaults are in [T-19](tracker.md). (user,
   2026-12-24) They are device settings (A-13), because a phone and a computer can need different ones. *(derived)*

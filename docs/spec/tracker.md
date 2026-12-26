@@ -7,10 +7,10 @@
   is clicked: the click opens the day that was clicked. *(derived)*
 - **T-3** The timeline scrolls horizontally without end, in both directions.
 - **T-4** Rows are the current protocol's targets, in protocol order, except hidden ones (P-22). Each row header shows
-  the target's icon and name. *(derived)* The column has two states: narrow, the default, and expanded, where every
-  name shows next to its icon. In the narrow one, the cell height (A-20) decides when a target with an icon shows its
-  name (user, 2026-12-24): at height 1 never, at heights 2 and 3 on hover, when the icon shrinks to make room, and for
-  the selected cell's row as T-17 says. The corner cell above the row headers holds the button that switches between
+  the target's icon and name. *(derived)* The column has two states: expanded, the default (user, 2026-12-26), where
+  every name shows next to its icon, and narrow. In the narrow one, the cell height (A-20) decides when a target with
+  an icon shows its name (user, 2026-12-24): at height 1 never, at heights 2 and 3 on hover, when the icon shrinks to
+  make room, and for the selected cell's row as T-17 says. The corner cell above the row headers holds the button that switches between
   them; its icon is two chevrons that point apart (expand) or at each other (collapse) (user, 2026-12-23). The state is
   kept on the device (A-13). An expanded column is at most 30% of the screen's width or 250 px, whichever is lower, and
   its icons have 70% of their size in the narrow one. (user, 2026-12-22) It is no wider than its longest name needs; a

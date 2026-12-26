@@ -18,7 +18,7 @@ export class TrackerPage {
 	}
 
 	async expectVisible() {
-		await expect(this.target("arms")).toBeVisible();
+		await expect(this.target("Shoulders")).toBeVisible();
 	}
 
 	// Not only their places: the images themselves, and not the placeholder that shows while they load
@@ -37,7 +37,7 @@ export class TrackerPage {
 
 	/** The icon picker has a different image for every icon: none is a placeholder, a question mark or a stand-in (A-32). */
 	async expectWholeIconSet() {
-		await this.target("arms").click();
+		await this.target("Shoulders").click();
 		await this.page.getByRole("button", { name: "Icon", exact: true }).click();
 		const icons = this.page.getByRole("group", { name: "Icon", exact: true }).locator("img");
 		await expect

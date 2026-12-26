@@ -25,10 +25,10 @@ for (const viewport of [
 		const days = new TrackerDays(page);
 		await page.setViewportSize(viewport);
 		await openAsGuest(page);
-		await days.press("chest", 0);
+		await days.press("Chest", 0);
 		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 		await tracker.pressQuick(tracker.quickButton("Save line"));
-		await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
+		await days.expectLines("Chest", 0, [["plan", "3·10·20"]]);
 
 		const { bar, sync } = await tracker.bottomBoxes();
 		expect(bar.bottom).toBeCloseTo(viewport.height, 0);
@@ -37,7 +37,7 @@ for (const viewport of [
 		expect(sync.bottom).toBeLessThan(bar.top);
 
 		await tracker.pressQuick(tracker.quickButton("Done"));
-		await days.expectLines("chest", 0, [["log", "1·10·20"]]);
+		await days.expectLines("Chest", 0, [["log", "3·10·20"]]);
 		await expect(tracker.undoButton).toBeVisible();
 		const { toast } = await tracker.bottomBoxes();
 		expect(toast.bottom).toBeLessThan(bar.top);
@@ -47,8 +47,8 @@ for (const viewport of [
 		expect(toast.bottom).toBeGreaterThanOrEqual(sync.bottom);
 
 		await tracker.undoButton.click();
-		await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
-		await tracker.expectSelected("chest");
+		await days.expectLines("Chest", 0, [["plan", "3·10·20"]]);
+		await tracker.expectSelected("Chest");
 	});
 }
 
@@ -64,7 +64,7 @@ for (const [width, height, cellHeight] of [
 		await page.setViewportSize({ width, height });
 		await new Appearance(page).saveBeforeLoad({ cellHeight });
 		await openAsGuest(page);
-		await tracker.selectToday("calves");
+		await tracker.selectToday("Stretching");
 		const { bar } = await tracker.bottomBoxes();
 		const pillBottom = async () => {
 			const pill = await tracker.selectedPill.boundingBox();
@@ -78,9 +78,9 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await openAsGuest(page);
-	await tracker.keyToToday("arms");
+	await tracker.keyToToday("Shoulders");
 	await page.keyboard.press("Enter");
-	await tracker.expectSelected("arms");
+	await tracker.expectSelected("Shoulders");
 
 	// Tab goes from the cell to the bar
 	await expect(tracker.quickButton("Move")).toBeVisible();
@@ -95,7 +95,7 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await expect(tracker.quickButton("Back")).toBeFocused();
 	await tracker.tabTo(tracker.quickLevel("Medium"));
 	await page.keyboard.press("Enter");
-	await days.expectLevel("arms", 0, "done");
+	await days.expectLevel("Shoulders", 0, "done");
 	await expect(tracker.quickButton("Level")).toBeFocused();
 
 	await page.keyboard.press("Tab");
@@ -104,7 +104,7 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await tracker.tabTo(tracker.quickInput("reps"));
 	await page.keyboard.type("12");
 	await page.keyboard.press("Enter");
-	await days.expectLines("arms", 0, [["plan", "1·12·20"]]);
+	await days.expectLines("Shoulders", 0, [["plan", "3·12·20"]]);
 	await expect(tracker.quickButton("Log/Plan")).toBeFocused();
 
 	// Escape leaves the new line first, and then the selection
@@ -115,20 +115,20 @@ test("T-12, Q-6 to Q-10: the quick actions work by keyboard", async ({ page }) =
 	await page.keyboard.press("Escape");
 	await tracker.expectNoneSelected();
 	await expect(tracker.quickBar).toHaveCount(0);
-	await expect(tracker.todayCell("arms")).toBeFocused();
+	await expect(tracker.todayCell("Shoulders")).toBeFocused();
 });
 
 test("Q-6, Q-9: a double press on Log/Plan only opens it", async ({ page }) => {
 	const tracker = new TrackerPage(page);
 	await page.setViewportSize({ width: 360, height: 640 });
 	await openAsGuest(page);
-	await tracker.selectToday("chest");
+	await tracker.selectToday("Chest");
 	await tracker.pressQuick(tracker.quickButton("Level"));
 	await tracker.pressQuick(tracker.quickButton("Back"));
 	await page.waitForTimeout(450);
 	await tracker.quickButton("Log/Plan").dblclick();
 	await expect(tracker.quickButton("Save line")).toBeVisible();
-	await new TrackerDays(page).expectEmpty("chest", 0);
+	await new TrackerDays(page).expectEmpty("Chest", 0);
 });
 
 test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within its row, and Undo brings it back", async ({
@@ -137,18 +137,18 @@ test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within it
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await openAsGuest(page);
-	await tracker.addEntry({ target: "chest", level: "Medium" });
-	await days.expectLevel("chest", 0, "done");
-	await expect(tracker.todayCell("chest")).toBeFocused();
+	await tracker.addEntry({ target: "Chest", level: "Medium" });
+	await days.expectLevel("Chest", 0, "done");
+	await expect(tracker.todayCell("Chest")).toBeFocused();
 
 	await page.keyboard.press("Enter");
-	await tracker.expectSelected("chest");
+	await tracker.expectSelected("Chest");
 	await tracker.tabTo(tracker.quickButton("Move"));
 	await page.keyboard.press("Enter");
 	await expect(tracker.pickBanner).toContainText("Pick a day to move to");
-	await expect(tracker.todayCell("chest")).toBeFocused();
-	expect(await tracker.opacity(days.cell("back", 1))).toBeLessThan(0.5);
-	expect(await tracker.opacity(days.cell("chest", 1))).toBe(1);
+	await expect(tracker.todayCell("Chest")).toBeFocused();
+	expect(await tracker.opacity(days.cell("Back", 1))).toBeLessThan(0.5);
+	expect(await tracker.opacity(days.cell("Chest", 1))).toBe(1);
 
 	// A press in another row does nothing
 	await page.keyboard.press("ArrowDown");
@@ -157,15 +157,15 @@ test("D-8, T-10, T-15: an entry moves to another day by keyboard, only within it
 	await page.keyboard.press("ArrowUp");
 	await page.keyboard.press("ArrowRight");
 	await page.keyboard.press("Enter");
-	await days.expectLevel("chest", 1, "planned");
-	await days.expectEmpty("chest", 0);
+	await days.expectLevel("Chest", 1, "planned");
+	await days.expectEmpty("Chest", 0);
 	await expect(tracker.pickBanner).toHaveCount(0);
-	await tracker.expectSelected("chest");
-	await expect(days.cell("chest", 1)).toBeFocused();
+	await tracker.expectSelected("Chest");
+	await expect(days.cell("Chest", 1)).toBeFocused();
 
 	await tracker.undoButton.click();
-	await days.expectLevel("chest", 0, "done");
-	await days.expectEmpty("chest", 1);
+	await days.expectLevel("Chest", 0, "done");
+	await days.expectEmpty("Chest", 1);
 });
 
 test("#390, D-7: a double tap on Duplicate only starts the pick, also with a cell under the bar", async ({
@@ -175,8 +175,8 @@ test("#390, D-7: a double tap on Duplicate only starts the pick, also with a cel
 	await page.setViewportSize({ width: 360, height: 500 });
 	await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
 	await openAsGuest(page);
-	await tracker.addEntry({ target: "chest", level: "Medium" });
-	await tracker.selectToday("chest");
+	await tracker.addEntry({ target: "Chest", level: "Medium" });
+	await tracker.selectToday("Chest");
 	await page.waitForTimeout(700); // the bar takes presses by then
 	await tracker.pressQuick(tracker.quickButton("More"));
 	await page.waitForTimeout(450);
@@ -197,22 +197,22 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
-	await tracker.addEntry({ target: "chest", level: "Medium" });
-	await days.open("chest", -1);
+	await tracker.addEntry({ target: "Chest", level: "Medium" });
+	await days.open("Chest", -1);
 	await modal.notes.fill("There");
 	await modal.close();
 	await modal.expectClosed();
 
 	const ask = async () => {
-		await tracker.selectToday("chest");
+		await tracker.selectToday("Chest");
 		await tracker.quickButton("Duplicate").click();
-		await days.press("chest", -1);
+		await days.press("Chest", -1);
 		await expect(modal.confirm).toBeVisible();
 	};
 	await ask();
 	await modal.replaceButton.click();
-	await days.expectLevel("chest", -1, "done");
-	await expect(days.cell("chest", -1)).toBeFocused();
+	await days.expectLevel("Chest", -1, "done");
+	await expect(days.cell("Chest", -1)).toBeFocused();
 
 	// The source is deleted in another tab meanwhile, so nothing is written
 	await ask();
@@ -221,12 +221,12 @@ test("D-7, T-10: after the question about a filled day, the focus goes to the ce
 	const days2 = new TrackerDays(page2);
 	await page2.goto("/");
 	await new TrackerPage(page2).expectVisible();
-	await days2.clear("chest", 0);
-	await days2.expectEmpty("chest", 0);
+	await days2.clear("Chest", 0);
+	await days2.expectEmpty("Chest", 0);
 	await modal.replaceButton.click();
 	await expect(modal.confirm).toHaveCount(0);
-	await tracker.expectSelected("chest");
-	await expect(tracker.todayCell("chest")).toBeFocused();
+	await tracker.expectSelected("Chest");
+	await expect(tracker.todayCell("Chest")).toBeFocused();
 });
 
 for (const [width, count, fits] of [
@@ -241,7 +241,7 @@ for (const [width, count, fits] of [
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 640 });
 		await openAsGuest(page);
-		await tracker.selectToday("chest");
+		await tracker.selectToday("Chest");
 		await expect(tracker.quickActions).toHaveCount(count);
 		expect(await tracker.quickRow()).toEqual({ isOneRow: true, fits, cut: [] });
 		if (fits) return;
@@ -268,7 +268,7 @@ for (const [width, name, fromRight] of [
 		await page.setViewportSize({ width, height: 600 });
 		await new Appearance(page).saveBeforeLoad({ cellHeight: 3 });
 		await openAsGuest(page);
-		await tracker.selectToday("chest");
+		await tracker.selectToday("Chest");
 		await page.waitForTimeout(700); // the bar takes presses by then
 		const close = await tracker.quickButton("Close").boundingBox();
 		const x = fromRight ? width - fromRight : close.x + close.width / 2;
@@ -279,7 +279,7 @@ for (const [width, name, fromRight] of [
 		await expect(tracker.quickBar).toHaveCount(0);
 		await tracker.expectNoneSelected();
 		await expect(tracker.syncPanel).toBeHidden();
-		await expect(tracker.todayCell("chest")).toBeFocused();
+		await expect(tracker.todayCell("Chest")).toBeFocused();
 		// It is only for a moment
 		await page.mouse.click(x, y);
 		await expect(fromRight ? tracker.syncPanel : tracker.quickBar).toBeVisible();
@@ -290,23 +290,23 @@ test("Q-14: on a phone, Close is where the finger is after a quick action", asyn
 	const days = new TrackerDays(page);
 	await page.setViewportSize({ width: 390, height: 760 });
 	await openAsGuest(page);
-	await tracker.selectToday("chest");
+	await tracker.selectToday("Chest");
 	await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 	const ok = await tracker.quickButton("Save line").boundingBox();
 	const point = [ok.x + ok.width / 2, ok.y + ok.height / 2];
 	await page.waitForTimeout(450);
 	// A double tap on the tick, and then a tap at the same place
 	await page.mouse.dblclick(...point);
-	await days.expectLines("chest", 0, [["plan", "1·10·20"]]);
-	await tracker.expectSelected("chest");
+	await days.expectLines("Chest", 0, [["plan", "3·10·20"]]);
+	await tracker.expectSelected("Chest");
 	await page.waitForTimeout(450);
 	await page.mouse.click(...point);
 	await tracker.expectNoneSelected();
 	await expect(tracker.quickBar).toHaveCount(0);
 
-	await tracker.selectToday("chest");
+	await tracker.selectToday("Chest");
 	await tracker.pressMore("Clear");
-	await days.expectEmpty("chest", 0);
+	await days.expectEmpty("Chest", 0);
 	await expect(tracker.quickButton("Close")).toBeVisible();
 });
 
@@ -318,7 +318,7 @@ test("Q-13, T-22: a long press set to Note opens the note over the page's end, b
 	await page.setViewportSize({ width: 360, height: 640 });
 	await new Appearance(page).saveBeforeLoad({ longPress: "note", longPressSelected: "note" });
 	await openAsGuest(page);
-	await days.longPressKey("calves", 0);
+	await days.longPressKey("Calves", 0);
 	await expect(tracker.noteBox).toBeFocused();
 	await page.keyboard.type("Slow\nand steady");
 
@@ -327,7 +327,7 @@ test("Q-13, T-22: a long press set to Note opens the note over the page's end, b
 	expect(sync.bottom).toBeLessThan(bar.top);
 	await expect
 		.poll(async () => {
-			const cell = await tracker.todayCell("calves").boundingBox();
+			const cell = await tracker.todayCell("Calves").boundingBox();
 			return cell.y + cell.height;
 		})
 		.toBeLessThanOrEqual(bar.top);
@@ -335,7 +335,7 @@ test("Q-13, T-22: a long press set to Note opens the note over the page's end, b
 	await tracker.tabTo(tracker.quickButton("Save note"));
 	await page.keyboard.press("Enter");
 	await expect(tracker.noteBox).toHaveCount(0);
-	await expect(tracker.todayCell("calves")).toBeFocused();
+	await expect(tracker.todayCell("Calves")).toBeFocused();
 	await page.keyboard.press("Shift+Enter");
 	await expect(tracker.noteBox).toHaveValue("Slow\nand steady");
 });
@@ -354,7 +354,7 @@ test("Q-13, T-14: the note keeps the focus as the finger or the mouse button tha
 		const page = await context.newPage();
 		watch(page);
 		const tracker = new TrackerPage(page);
-		const cell = new TrackerDays(page).cell("calves", 0);
+		const cell = new TrackerDays(page).cell("Calves", 0);
 		await new Appearance(page).saveBeforeLoad({ longPress: "note" });
 		await openAsGuest(page);
 		if (options.hasTouch) await tracker.longTouch(cell);
@@ -381,7 +381,7 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await openAsGuest(page);
-	await days.cell("chest", 0).tap();
+	await days.cell("Chest", 0).tap();
 	await page.waitForTimeout(700); // the bar takes presses by then
 	await tracker.quickButton("Log/Plan").tap();
 	await page.waitForTimeout(450);
@@ -408,8 +408,8 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 
 	// The tick takes the first tap, although the row goes
 	await tracker.quickButton("Save line").tap();
-	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(1);
-	expect((await days.lineTexts("chest", 0))[0]).toContain("15");
+	await expect.poll(() => days.lineTexts("Chest", 0)).toHaveLength(1);
+	expect((await days.lineTexts("Chest", 0))[0]).toContain("15");
 
 	// After the first tap, Enter stores the line too, and Escape goes back
 	await page.waitForTimeout(450);
@@ -418,7 +418,7 @@ test("M-31, T-11: on a phone, a number's step buttons are above the inputs, and 
 	await reps.tap();
 	await expect(plus).toBeVisible();
 	await page.keyboard.press("Enter");
-	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(2);
+	await expect.poll(() => days.lineTexts("Chest", 0)).toHaveLength(2);
 	await page.waitForTimeout(450);
 	await tracker.quickButton("Log/Plan").tap();
 	await page.waitForTimeout(450);
@@ -445,7 +445,7 @@ for (const lines of [1, 2])
 		watch(page);
 		const modal = new EntryModal(page);
 		await openAsGuest(page);
-		await new TrackerDays(page).open("chest", 0);
+		await new TrackerDays(page).open("Chest", 0);
 		for (let i = 0; i < lines; i++) await modal.addPlan();
 		const box = modal.metric(lines - 1, "reps");
 		const { x, y, width, height } = await box.boundingBox();
@@ -470,7 +470,7 @@ test("M-31: the entry's dialog and lines stay in place as the step buttons come 
 	const modal = new EntryModal(page);
 	await page.setViewportSize({ width: 390, height: 760 });
 	await openAsGuest(page);
-	await new TrackerDays(page).open("chest", 0);
+	await new TrackerDays(page).open("Chest", 0);
 	await modal.addPlan();
 	const plus = modal.stepButton("+1 reps");
 	const { y } = await modal.dialog.boundingBox();
@@ -513,7 +513,7 @@ test.describe("on a touch screen", () => {
 		// Vivid's higher rows leave too little room for it here (#442)
 		await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
 		await openAsGuest(page);
-		await tracker.selectToday("calves");
+		await tracker.selectToday("Stretching");
 		const room = async () => {
 			const { bar } = await tracker.bottomBoxes();
 			const pill = await tracker.selectedPill.boundingBox();
@@ -537,7 +537,7 @@ test.describe("on a touch screen", () => {
 		await tracker.quickButton("Log/Plan").click();
 		await page.waitForTimeout(700);
 		const { bar: before } = await tracker.bottomBoxes();
-		await tracker.quickInput("reps").tap();
+		await tracker.quickInput("mins").tap();
 		await expect.poll(async () => (await tracker.bottomBoxes()).bar.top).toBeLessThan(before.top);
 		await expect.poll(room).toBeGreaterThanOrEqual(0);
 	});
@@ -549,7 +549,7 @@ test("#423: on a phone on its side the form scrolls inside the entry's dialog, a
 	const modal = new EntryModal(page);
 	await page.setViewportSize({ width: 667, height: 331 });
 	await openAsGuest(page);
-	await new TrackerDays(page).open("chest", 0);
+	await new TrackerDays(page).open("Chest", 0);
 	await modal.addPlan();
 	await expect(modal.doneButton).toBeInViewport({ ratio: 1 });
 });
@@ -573,7 +573,7 @@ for (const [width, height] of [
 		watch(page);
 		const modal = new EntryModal(page);
 		await openAsGuest(page);
-		await new TrackerDays(page).open("chest", 0);
+		await new TrackerDays(page).open("Chest", 0);
 		for (let i = 0; i < 3; i++) await modal.addPlan();
 		await modal.metric(0, "reps").tap();
 		await expect(modal.stepButton("+1 reps")).toBeVisible();
@@ -598,14 +598,14 @@ for (const width of [360, 1000])
 		const days = new TrackerDays(page);
 		await page.setViewportSize({ width, height: 740 });
 		await openAsGuest(page);
-		await days.press("chest", 0);
+		await days.press("Chest", 0);
 		await tracker.pressQuick(tracker.quickButton("Level"));
 		await tracker.pressQuick(tracker.quickButton("Custom"));
 		await tracker.expectCustomRow();
 		await tracker.pressQuick(tracker.quickButton("+1 Intensity"));
 		await tracker.pressQuick(tracker.quickButton("Save level"));
 		await expect(tracker.quickButton("Level")).toBeVisible();
-		await days.expectLevel("chest", 0, "done");
+		await days.expectLevel("Chest", 0, "done");
 	});
 
 for (const width of [360, 1000])
@@ -615,7 +615,7 @@ for (const width of [360, 1000])
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width, height: 740 });
 		await openAsGuest(page);
-		await tracker.selectToday("chest");
+		await tracker.selectToday("Chest");
 		await tracker.pressQuick(tracker.quickButton("Log/Plan"));
 		await tracker.expectLineRow();
 		await tracker.expectLabelCut("reps", false);

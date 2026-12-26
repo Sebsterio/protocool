@@ -20,11 +20,15 @@ for (const cellHeight of [1, 3]) {
 	}) => {
 		const tracker = new TrackerPage(page);
 		await page.setViewportSize({ width: 690, height: 800 });
-		await new Appearance(page).saveBeforeLoad({ cellHeight, trackerScale: 150 });
+		await new Appearance(page).saveBeforeLoad({
+			cellHeight,
+			trackerScale: 150,
+			targetsExpanded: false,
+		});
 		await openAsGuest(page);
 		const height = (cellHeight * 18 + 36) * 1.5;
 		const width = 153;
-		for (const target of ["cardio", "chest", "calves"]) {
+		for (const target of ["Cardio", "Chest", "Calves"]) {
 			await tracker.selectToday(target);
 			const { pill, header, date, icon } = await tracker.selectedSizes();
 			expect(pill.width).toBeCloseTo(width * 1.12, 0);
@@ -32,7 +36,7 @@ for (const cellHeight of [1, 3]) {
 			// The rows have a line under them
 			expect(Math.abs(header.height - height * (cellHeight === 1 ? 4 / 3 : 1.15))).toBeLessThan(2);
 			expect(date.width).toBeCloseTo(width * 1.12, 0);
-			expect(icon.width).toBeGreaterThan(await tracker.iconWidth("back"));
+			expect(icon.width).toBeGreaterThan(await tracker.iconWidth("Back"));
 			await tracker.expectHeaderFits();
 			await tracker.expectSelectedInView();
 		}
@@ -50,14 +54,14 @@ test("T-16: in Vivid at cell height 1, the selected pill grows as far as three l
 	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid", cellHeight: 1 });
 	await page.setViewportSize({ width: 390, height: 760 });
 	await openAsGuest(page);
-	await days.open("chest", 0);
+	await days.open("Chest", 0);
 	for (let i = 0; i < 3; i++) await modal.addPlan();
 	await modal.close();
 	await modal.expectClosed();
-	await tracker.selectToday("chest");
-	await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(3);
+	await tracker.selectToday("Chest");
+	await expect.poll(() => days.lineTexts("Chest", 0)).toHaveLength(3);
 	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(3 * 22 + 18, 0);
-	await days.expectTextFits("chest", 0);
+	await days.expectTextFits("Chest", 0);
 });
 
 test("T-16: on a phone the pill grows for its lines and scrolls into view, clear of the sidebar", async ({
@@ -68,21 +72,21 @@ test("T-16: on a phone the pill grows for its lines and scrolls into view, clear
 	const modal = new EntryModal(page);
 	await page.setViewportSize({ width: 360, height: 640 });
 	await openAsGuest(page);
-	await days.open("calves", 1);
+	await days.open("Calves", 1);
 	for (let i = 0; i < 9; i++) await modal.addPlan();
 	await modal.close();
 	await modal.expectClosed();
 	await modal.dismiss(); // the Saved toast is over this row on a phone (M-28)
 
-	await days.press("calves", 1);
+	await days.press("Calves", 1);
 	// (25% of 640 px - 18 px of padding) / 22 px a line
-	await expect.poll(() => days.lineTexts("calves", 1)).toHaveLength(6);
-	await days.expectHidden("calves", 1, 3);
-	await days.expectTextFits("calves", 1);
+	await expect.poll(() => days.lineTexts("Calves", 1)).toHaveLength(6);
+	await days.expectHidden("Calves", 1, 3);
+	await days.expectTextFits("Calves", 1);
 	await tracker.expectSelectedInView();
 	expect((await tracker.selectedSizes()).pill.height).toBeCloseTo(6 * 22 + 18, 0);
 
-	await days.press("calves", -1);
+	await days.press("Calves", -1);
 	await tracker.expectSelectedInView();
 });
 
@@ -95,11 +99,11 @@ for (const direction of ["future", "past"]) {
 		const modal = new EntryModal(page);
 		await page.setViewportSize({ width: 390, height: 760 });
 		await openAsGuest(page);
-		await days.open("chest", 0);
+		await days.open("Chest", 0);
 		for (let i = 0; i < 4; i++) await modal.addLog();
 		await modal.close();
 		await modal.expectClosed();
-		await tracker.selectToday("chest");
+		await tracker.selectToday("Chest");
 		await tracker.expectSelectedInView();
 		await page.waitForTimeout(500); // past the scroll into view
 
@@ -108,8 +112,8 @@ for (const direction of ["future", "past"]) {
 		await tracker.scrollToGaps(6, step);
 		await tracker.expectNoneSelected();
 		await tracker.scrollToGaps(5, -step);
-		await tracker.expectSelected("chest");
-		await expect.poll(() => days.lineTexts("chest", 0)).toHaveLength(4);
+		await tracker.expectSelected("Chest");
+		await expect.poll(() => days.lineTexts("Chest", 0)).toHaveLength(4);
 		await page.waitForTimeout(500);
 		expect(await tracker.todayOffset()).toBeCloseTo(200, -1);
 	});
@@ -149,7 +153,7 @@ test("T-14: lifting the finger after a long touch presses nothing in the modal u
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
 	// The backdrop is under the first, and Add log or Add plan under some of the others
-	for (const target of ["cardio", "glutes", "quads", "calves"]) {
+	for (const target of ["Cardio", "Glutes", "Quads", "Calves"]) {
 		await tracker.longTouch(days.cell(target, 0));
 		await page.waitForTimeout(400); // for the click that must not come
 		await modal.expectOpen("Add entry");
@@ -177,7 +181,7 @@ test("T-10, M-12, Q-8: lifting the finger after a long touch on a level moves th
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
-	for (const target of ["cardio", "quads"]) {
+	for (const target of ["Cardio", "Quads"]) {
 		await tracker.longTouch(days.cell(target, 0));
 		await modal.expectOpen("Add entry");
 		await page.waitForTimeout(400); // until a touch counts again
@@ -189,7 +193,7 @@ test("T-10, M-12, Q-8: lifting the finger after a long touch on a level moves th
 	}
 
 	// The same for the tick in the quick bar, whose place another action takes
-	await days.cell("chest", 0).tap();
+	await days.cell("Chest", 0).tap();
 	await tracker.quickButton("Level").tap();
 	await page.waitForTimeout(400); // the second tap of a double tap does nothing
 	await tracker.quickButton("Custom").tap();
@@ -197,7 +201,7 @@ test("T-10, M-12, Q-8: lifting the finger after a long touch on a level moves th
 	await tracker.quickIntensity.fill("4");
 	await tracker.longTouch(tracker.quickButton("Save level"));
 	await page.waitForTimeout(400);
-	await days.expectLevel("chest", 0, "planned");
+	await days.expectLevel("Chest", 0, "planned");
 	await expect(tracker.quickButton("Level")).toBeFocused();
 	await context.close();
 });
@@ -219,16 +223,16 @@ test("T-14, T-15: a touch selects, a second deselects, and a long touch opens th
 	const days = new TrackerDays(page);
 	const modal = new EntryModal(page);
 	await openAsGuest(page);
-	await days.cell("chest", 0).tap();
-	await tracker.expectSelected("chest");
-	await tracker.longTouch(days.cell("back", 0));
+	await days.cell("Chest", 0).tap();
+	await tracker.expectSelected("Chest");
+	await tracker.longTouch(days.cell("Back", 0));
 	await modal.expectOpen("Add entry");
-	await expect(modal.dialog).toContainText("back");
+	await expect(modal.dialog).toContainText("Back");
 	await modal.doneButton.tap();
 	await tracker.expectNoneSelected();
-	await days.cell("chest", 0).tap();
-	await tracker.expectSelected("chest");
-	await days.cell("chest", 0).tap();
+	await days.cell("Chest", 0).tap();
+	await tracker.expectSelected("Chest");
+	await days.cell("Chest", 0).tap();
 	await tracker.expectNoneSelected();
 	await context.close();
 });
@@ -249,11 +253,11 @@ test("T-14: a cell deselected by touch looks like any other again", async ({
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await openAsGuest(page);
-	await days.cell("chest", 0).tap();
-	await tracker.expectSelected("chest");
-	await days.cell("chest", 0).tap();
+	await days.cell("Chest", 0).tap();
+	await tracker.expectSelected("Chest");
+	await days.cell("Chest", 0).tap();
 	await tracker.expectNoneSelected();
-	expect(await days.look("chest", 0)).toEqual(await days.look("back", 0));
+	expect(await days.look("Chest", 0)).toEqual(await days.look("Back", 0));
 	await context.close();
 });
 
@@ -264,24 +268,24 @@ test("T-23, D-1, D-8: in Vivid every empty cell that can be picked shows a tile,
 	const days = new TrackerDays(page);
 	await new Appearance(page).saveBeforeLoad({ trackerSkin: "vivid" });
 	await openAsGuest(page);
-	await tracker.addEntry({ target: "chest", level: "Hard" });
+	await tracker.addEntry({ target: "Chest", level: "Hard" });
 	const background = async (target, offset) => (await days.look(target, offset)).background;
-	const none = await background("back", -1);
-	expect(await background("chest", -1)).toBe(none);
+	const none = await background("Back", -1);
+	expect(await background("Chest", -1)).toBe(none);
 
-	await tracker.selectToday("chest");
+	await tracker.selectToday("Chest");
 	await tracker.pressQuick(tracker.quickButton("Duplicate"));
 	await page.mouse.move(0, 0);
-	const tile = await background("back", -1);
+	const tile = await background("Back", -1);
 	expect(tile).not.toBe(none);
-	expect(await background("chest", -1)).toBe(tile);
+	expect(await background("Chest", -1)).toBe(tile);
 	// The tail's two days
-	await days.expectTail("chest", 1, "done");
-	expect(await background("chest", 1)).toContain("gradient");
+	await days.expectTail("Chest", 1, "done");
+	expect(await background("Chest", 1)).toContain("gradient");
 	await page.keyboard.press("Escape");
 
 	await tracker.pressQuick(tracker.quickButton("Move"));
 	await page.mouse.move(0, 0);
-	expect(await background("chest", -1)).toBe(tile);
-	expect(await background("back", -1)).toBe(none);
+	expect(await background("Chest", -1)).toBe(tile);
+	expect(await background("Back", -1)).toBe(none);
 });
