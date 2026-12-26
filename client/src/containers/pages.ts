@@ -26,8 +26,14 @@ export const recoverEdits = () =>
 		() => undefined
 	);
 
-/** The Silhouette icons (A-32), by body. Only the chosen set is loaded (`icon-set.ts`). */
-export const loadSilhouettes = {
-	male: () => import("@/assets/icons/silhouette-male"),
-	female: () => import("@/assets/icons/silhouette-female"),
+/** Only the chosen style and body load into the app (A-32). The service worker caches all four for offline use. */
+export const loadTargetIcons = {
+	silhouette: {
+		male: () => import("@/assets/icons/silhouette-male"),
+		female: () => import("@/assets/icons/silhouette-female"),
+	},
+	anatomic: {
+		male: () => import("@/assets/icons/anatomic-male"),
+		female: () => import("@/assets/icons/anatomic-female"),
+	},
 };

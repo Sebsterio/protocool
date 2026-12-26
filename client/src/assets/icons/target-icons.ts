@@ -3,7 +3,7 @@
 // that the set has no drawing for gets a question mark, so nothing breaks: Contour has only a few icons, and a key can
 // also come from a newer app version or a hand-made protocol.
 //
-// Contour is part of the app's code. A Silhouette set is one lazy file instead of 121 images: the service worker would
+// Contour is part of the app's code. Each full set is one lazy file instead of separate images: the service worker would
 // fetch those one after another, and their addresses alone would exceed the budget of the first load (ADR 0031).
 import femaleBackIcon from "./target/contour/female/back.svg";
 import femaleChestIcon from "./target/contour/female/chest.svg";
@@ -71,7 +71,7 @@ const BLANK_ICON: TargetIcon = {
 export const LOADING_SET: IconSet = { keys: [], get: () => BLANK_ICON };
 
 /** The set of a lazy file's icons (`silhouette-male.ts`): SVG text by path. */
-export function toSilhouetteSet(files: Record<string, string>): IconSet {
+export function toSvgSet(files: Record<string, string>): IconSet {
 	const icons = Object.entries(files).map(([path, svg]): [string, TargetIcon] => [
 		path.slice(path.lastIndexOf("/") + 1, -".svg".length),
 		{ url: `data:image/svg+xml,${encodeURIComponent(svg)}` },

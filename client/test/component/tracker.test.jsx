@@ -91,11 +91,17 @@ describe("Tracker page", () => {
 		act(() => saveAppearance({ targetIcons: "female" }));
 		// The choice loads its set, which nothing has loaded before
 		expect(chest("silhouette", "female")).toBe(LOADING_SET.get("chest").url);
-		await waitFor(() => expect(urls()).not.toContain(LOADING_SET.get("chest").url));
+		await act(() => vi.dynamicImportSettled());
+		expect(urls()).not.toContain(LOADING_SET.get("chest").url);
 		const female = urls();
 		expect(female).toHaveLength(male.length);
 		expect(female).toContain(chest("silhouette", "female"));
 		expect(female).not.toContain(chest("silhouette", "male"));
+		act(() => saveAppearance({ iconStyle: "anatomic" }));
+		await act(() => vi.dynamicImportSettled());
+		expect(urls()).toContain(chest("anatomic", "female"));
+		expect(urls()).not.toContain(LOADING_SET.get("chest").url);
+		expect(urls()).not.toContain(chest("silhouette", "female"));
 		act(() => saveAppearance({ iconStyle: "contour" }));
 		expect(urls()).toContain(chest("contour", "female"));
 		act(() => saveAppearance({ iconStyle: "silhouette", targetIcons: "male" }));
@@ -134,6 +140,7 @@ describe("Tracker page", () => {
 		await renderAt(Tracker, { url: "/" });
 
 		await userEvent.click(await screen.findByText("arms"));
+		await act(() => vi.dynamicImportSettled());
 		expect(await screen.findByRole("heading", { name: "Edit Target" })).toBeVisible();
 		expect(screen.getByLabelText("name")).toHaveValue("arms");
 	});

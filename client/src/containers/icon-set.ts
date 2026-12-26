@@ -1,42 +1,41 @@
-// The target icons that Settings chose (A-26, A-32). A Silhouette set loads apart from the app's code, when it is chosen.
+// The target icons that Settings chose (A-26, A-32). Each full set loads apart from the app's code, when it is chosen.
 import { type Appearance, useAppearance } from "@/data/appearance";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { loadSilhouettes } from "@/containers/pages";
+import { loadTargetIcons } from "@/containers/pages";
 
-import {
-	CONTOUR_SETS,
-	type IconSet,
-	LOADING_SET,
-	toSilhouetteSet,
-} from "@/assets/icons/target-icons";
+import { CONTOUR_SETS, type IconSet, LOADING_SET, toSvgSet } from "@/assets/icons/target-icons";
 
 type IconChoice = Pick<Appearance, "iconStyle" | "targetIcons">;
 type Body = Appearance["targetIcons"];
 
-const silhouettes: Partial<Record<Body, IconSet>> = {};
-const loading: Partial<Record<Body, Promise<void>>> = {};
+type SetKey = `${keyof typeof loadTargetIcons}-${Body}`;
+const sets: Partial<Record<SetKey, IconSet>> = {};
+const loading: Partial<Record<SetKey, Promise<void>>> = {};
 const listeners = new Set<() => void>();
 
-function setSilhouettes(body: Body, set: IconSet) {
-	silhouettes[body] = set;
+function setIcons(key: SetKey, set: IconSet) {
+	sets[key] = set;
 	for (const listener of listeners) listener();
 }
 
 /** Loads the chosen set, unless it is here already. After a failure Contour stands in, until a later call succeeds. */
 export function loadIconSet({ iconStyle, targetIcons: body }: IconChoice): Promise<void> {
 	if (iconStyle === "contour") return Promise.resolve();
-	return (loading[body] ??= loadSilhouettes[body]().then(
-		({ default: files }) => setSilhouettes(body, toSilhouetteSet(files)),
+	const key: SetKey = `${iconStyle}-${body}`;
+	return (loading[key] ??= loadTargetIcons[iconStyle][body]().then(
+		({ default: files }) => setIcons(key, toSvgSet(files)),
 		() => {
-			loading[body] = undefined;
-			setSilhouettes(body, CONTOUR_SETS[body]);
+			loading[key] = undefined;
+			setIcons(key, CONTOUR_SETS[body]);
 		}
 	));
 }
 
 export function getIconSet({ iconStyle, targetIcons: body }: IconChoice): IconSet {
-	return iconStyle === "contour" ? CONTOUR_SETS[body] : (silhouettes[body] ?? LOADING_SET);
+	return iconStyle === "contour"
+		? CONTOUR_SETS[body]
+		: (sets[`${iconStyle}-${body}`] ?? LOADING_SET);
 }
 
 function subscribe(listener: () => void) {

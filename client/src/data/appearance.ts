@@ -10,7 +10,7 @@ export const COLOR_MODES = ["system", "light", "dark"] as const;
 /** The looks of the tracker's grid (A-24). */
 export const TRACKER_SKINS = ["classic", "vivid"] as const;
 /** How the target icons are drawn (A-32). */
-export const ICON_STYLES = ["silhouette", "contour"] as const;
+export const ICON_STYLES = ["silhouette", "contour", "anatomic"] as const;
 /** The body that the target icons show (A-26). */
 export const TARGET_ICON_SETS = ["male", "female"] as const;
 

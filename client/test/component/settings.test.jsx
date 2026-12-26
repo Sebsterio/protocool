@@ -126,20 +126,21 @@ it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved im
 	expect(JSON.parse(localStorage.getItem("appearance")).targetIcons).toBe("female");
 });
 
-it("A-32, A-13: Icon style is Silhouette or Contour, and shows the coming styles disabled", async () => {
+it("A-32, A-13: Icon style saves the choice immediately and only Minimal is disabled", async () => {
 	await renderApp("/settings");
 	const style = within(await screen.findByRole("group", { name: "Icon style" }));
 	expect(style.getAllByRole("radio")).toHaveLength(4);
 	expect(style.getByRole("radio", { name: "Silhouette" })).toBeChecked();
-	for (const name of ["Minimal (coming soon)", "Anatomic (coming soon)"]) {
-		const coming = style.getByRole("radio", { name });
-		expect(coming).toBeDisabled();
-		await userEvent.click(coming);
-		expect(coming).not.toBeChecked();
+	const coming = style.getByRole("radio", { name: "Minimal (coming soon)" });
+	expect(coming).toBeDisabled();
+	await userEvent.click(coming);
+	expect(coming).not.toBeChecked();
+	for (const name of ["Contour", "Anatomic"]) {
+		const option = style.getByRole("radio", { name });
+		await userEvent.click(option);
+		expect(option).toBeChecked();
+		expect(JSON.parse(localStorage.getItem("appearance")).iconStyle).toBe(name.toLowerCase());
 	}
-	await userEvent.click(style.getByRole("radio", { name: "Contour" }));
-	expect(style.getByRole("radio", { name: "Contour" })).toBeChecked();
-	expect(JSON.parse(localStorage.getItem("appearance")).iconStyle).toBe("contour");
 });
 
 it("A-20, A-13: Cell height is 1, 2 or 3 lines, 3 by default, and is saved immediately", async () => {
