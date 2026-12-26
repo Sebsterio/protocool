@@ -6,13 +6,15 @@ import { resetDevice } from "@/data/empty-tables.ts";
 import { partsOf } from "@/data/entry-utils.ts";
 import type { EntryParts } from "@/data/entry-utils.ts";
 import { recoverUnsaved } from "@/data/recover-edits.ts";
+import { applyResponse } from "@/data/sync-store.ts";
 import { keepUnsaved, newUnsavedKey, watchUnsaved } from "@/data/unsaved-edits.ts";
 import { putArchivedTarget, write } from "@/data/write.ts";
-import { parseHlc } from "@app/shared";
+import { formatHlc, parseHlc } from "@app/shared";
+import type { EntryData } from "@app/shared";
 import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { ID_A, TARGET_X, entryData, line, protocolData } from "../support/builders.ts";
+import { ID_A, REMOTE_NODE, TARGET_X, entryData, line, protocolData } from "../support/builders.ts";
 import { getEntry, saveEntry } from "../support/entries.ts";
 import { freshDatabasePerTest } from "../support/fresh-db.ts";
 import { saveProtocol } from "../support/save-protocol.ts";
@@ -91,6 +93,55 @@ describe("recoverUnsaved", () => {
 		await recoverUnsaved();
 		const [entry] = await db.entries.toArray();
 		expect(parseHlc(entry!.hlc).wall).toBe(closedAt);
+	});
+
+	describe("#437, M-26: when a sync has brought another device's version before the edits are stored", () => {
+		const closedAt = Date.now();
+		const bring = async (hlc: string, entry?: EntryData) => {
+			const id = `${DAY}:${TARGET_X}`;
+			const change = entry
+				? { type: "entry" as const, id, hlc, deleted: false as const, data: entry, rev: 1 }
+				: { type: "entry" as const, id, hlc, deleted: true as const, rev: 1 };
+			const response = { accepted: [], ignored: [], changes: [change], cursor: 1, more: false };
+			await applyResponse(await readDevice(), response, [], { cursor: 0, epoch: undefined });
+		};
+		const stampAt = (wall: number) => formatHlc({ wall, counter: 0, node: REMOTE_NODE });
+		const WITHOUT_NOTES = entryData(DAY, TARGET_X, { level: LEVEL });
+
+		it.each([
+			["edit", WITHOUT_NOTES],
+			["deletion", undefined],
+		])("a later %s wins", async (_, theirs) => {
+			await leave({ notes: "typed" }, partsOf(undefined));
+			await bring(stampAt(closedAt + 60_000), theirs);
+			await recoverUnsaved();
+			expect(await cell()).toEqual(theirs);
+			expect(kept()).toEqual([]);
+		});
+
+		it("an earlier edit keeps its parts, and gets the typed one", async () => {
+			await leave({ notes: "typed" }, partsOf(undefined));
+			await bring(stampAt(closedAt - 60_000), WITHOUT_NOTES);
+			await recoverUnsaved();
+			expect(await cell()).toEqual({ ...WITHOUT_NOTES, notes: "typed" });
+		});
+
+		it("a version that the modal knew is no later edit, although that device's clock is fast", async () => {
+			const seen = stampAt(closedAt + 60_000);
+			await bring(seen, WITHOUT_NOTES);
+			const { generation } = await readDevice();
+			keepUnsaved(newUnsavedKey(), {
+				date: DAY,
+				targetId: TARGET_X,
+				generation,
+				at: closedAt,
+				seen,
+				edits: { notes: "typed" },
+				expected: [partsOf(WITHOUT_NOTES)],
+			});
+			await recoverUnsaved();
+			expect(await cell()).toMatchObject({ notes: "typed" });
+		});
 	});
 
 	it("#437: replaces what the modal itself was writing as the page went away", async () => {

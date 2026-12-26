@@ -14,6 +14,8 @@ export interface UnsavedEdits extends CellId {
 	generation: string;
 	/** When the page went away, in Unix ms. */
 	at: number;
+	/** The stamp of the entry's version that the modal knew, if the cell had one. */
+	seen?: string;
 	/** Only the edited parts. */
 	edits: Partial<EntryParts>;
 	/** The versions that the edits may replace: what the modal knew, and what it was writing just then, if anything. */

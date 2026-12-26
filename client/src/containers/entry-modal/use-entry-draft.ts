@@ -322,6 +322,7 @@ export function useEntryDraft({
 					targetId: target.id,
 					generation,
 					at: Date.now(),
+					seen: stamp.current?.hlc,
 					edits,
 					expected: underWay.current ? [expected, underWay.current] : [expected],
 				});

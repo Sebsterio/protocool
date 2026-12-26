@@ -1,10 +1,12 @@
 // Stores the edits that an earlier page left behind (`unsaved-edits.ts`, #437). Loaded only when there are any
 // (`containers/pages.ts`).
+import { parseHlc } from "@app/shared";
 import Dexie from "dexie";
 
 import { db } from "./db.ts";
 import type { AppDatabase } from "./db.ts";
-import { replaceParts } from "./entries.ts";
+import { readEntry, replaceParts } from "./entries.ts";
+import type { CellId } from "./entries.ts";
 import { getMeta } from "./meta.ts";
 import { listSavedProtocols } from "./protocols.ts";
 import { forgetUnsaved, unsavedKeys } from "./unsaved-edits.ts";
@@ -17,7 +19,7 @@ import { write } from "./write.ts";
  * Does nothing when the device holds other data by now, or the target is gone with its data (P-21).
  */
 const recoverEntryParts = (
-	{ generation, at, edits, expected, ...cell }: UnsavedEdits,
+	{ generation, at, seen, edits, expected, ...cell }: UnsavedEdits,
 	database: AppDatabase
 ): Promise<void> =>
 	write(
@@ -25,10 +27,22 @@ const recoverEntryParts = (
 		async () => {
 			if ((await getMeta("node", database)) !== generation) return;
 			if (!(await isTargetKept(database, cell.targetId))) return;
+			if (await isOvertaken(database, cell, at, seen)) return;
 			await replaceParts(database, cell, edits, expected, { at });
 		},
 		null
 	);
+
+/**
+ * Whether the cell holds a version that another device made after the page went away, which a sync has brought by now
+ * (M-26). A version that the modal knew is none, whatever its time: that device's clock may be fast.
+ */
+async function isOvertaken(database: AppDatabase, cell: CellId, at: number, seen?: string) {
+	const { stamp } = await readEntry(cell.date, cell.targetId, database);
+	if (!stamp || stamp.hlc === seen) return false;
+	const { wall, node } = parseHlc(stamp.hlc);
+	return wall > at && node !== (await getMeta("node", database));
+}
 
 /** Whether a saved protocol holds the target, or it was archived with its entries (ADR 0039). */
 async function isTargetKept(database: AppDatabase, targetId: string): Promise<boolean> {
@@ -58,7 +72,8 @@ export async function recoverUnsaved(database: AppDatabase = db): Promise<void> 
 		try {
 			if (unsaved) await recoverEntryParts(unsaved, database);
 		} catch (error) {
-			if (error instanceof Dexie.DexieError) continue;
+			// Dexie passes on the browser's errors that it doesn't know
+			if (error instanceof Dexie.DexieError || error instanceof DOMException) continue;
 		}
 		forgetUnsaved(key);
 	}
