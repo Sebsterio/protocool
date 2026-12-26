@@ -47,4 +47,4 @@ reverse a decision. Instead, add a new record and mark the old one `Superseded b
 | [0039](0039-archived-targets.md) | Archived targets keep their definition in a record of their own | Accepted |
 | [0040](0040-tracker-skins.md) | Two skins for the tracker's grid, as an attribute on `<html>` | Accepted (amended 2026-12-25) |
 | [0041](0041-emergency-switches.md) | Switches in the database that turn off publishing or sign-ups without a release | Accepted (design provisional) |
-| [0042](0042-a-log-makes-the-level-done.md) | A log makes the level done, worked out from the lines and not stored | Accepted (which log does it is open) |
+| [0042](0042-last-tick-makes-the-level-done.md) | The last tick makes the level done, worked out from the lines | Accepted |

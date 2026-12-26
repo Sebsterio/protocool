@@ -37,8 +37,8 @@ spec; before it, the code said program, field, param and log entry).
 | Entry | What one tracker cell holds: one target on one day. It has details, a level and notes, each optional. | `EntryData`, `entries` |
 | Details | An entry's lines. | `details` |
 | Line | One line of an entry's details: a value for each of the target's metrics (one can be missing, [M-4](tracker.md)), and a Done box. A *log* when Done is ticked; a *plan* otherwise. | `Line` (`values`, `done`) |
-| Planned / done level | An entry's level is either planned (intended) or done (performed). A log makes it done ([M-32](tracker.md)). | `EntryLevel` (`done`) |
-| Level 0 | A done level with intensity 0 and no recovery: the effort wasn't rated. An entry with a log and no level set has it ([M-32](tracker.md)). | `UNRATED` |
+| Planned / done level | An entry's level is either planned (intended) or done (performed). It is also done when all of the entry's lines are logs ([M-32](tracker.md)). | `EntryLevel` (`done`) |
+| Level 0 | A done level with intensity 0 and no recovery: the effort wasn't rated. An entry whose lines are all logs has it when no level is set ([M-32](tracker.md)). | `UNRATED` |
 | Recovery tail | The shading after a level, across the days of recovery it requires. | `recoveryTailDays`, `getRecoveryLevel` |
 | Library | The public collection of published protocols ([P-9](protocols.md)). | `library`, `PublicProtocol` |
 | Target library | The ready-made targets that come with the app, by category ([P-39](protocols.md)). Not the Library, which holds protocols. | `target-library.ts` |
@@ -53,9 +53,10 @@ spec; before it, the code said program, field, param and log entry).
 ## Lines and level
 An entry records two things: its **details** and its **level**. Each has its own section below. They were independent
 until 2026-12-26; now one rule connects them, in one direction (user, 2026-12-26):
-- **A log makes the level done** ([M-32](tracker.md)): the planned level, or level 0 (not rated) if there is none.
+- **The last tick makes the level done** ([M-32](tracker.md)): the planned level, or level 0 (not rated) if there is
+  none. While a plan is open, the level stays as it was.
 - A level never changes a line, whether it is planned or done.
-- A cell can hold plans and no level, a level and no lines, or both. Tracking only levels, for their recovery, is a use
+- A cell can hold open plans and no level, a level and no lines, or both. Tracking only levels, for their recovery, is a use
   of its own.
 
 ### Details

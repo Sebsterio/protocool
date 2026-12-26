@@ -1,0 +1,41 @@
+# 0042. The last tick makes the level done
+
+- Date: 2026-12-26
+- Status: Accepted (user)
+- Supersedes in part: [0032](0032-entry-model.md) ("Details and level are independent")
+- Spec: [M-12, M-13, M-32, Q-7](../spec/tracker.md), [Lines and level](../spec/general.md#lines-and-level)
+
+## Context
+Lines and the level were independent, so a workout with every line logged could still look planned, or have no colour at
+all. Only the quick bar's Done set both. Planning a level for today needed a switch in the Entry modal. The user mostly
+logs levels without lines, to track recovery, so that has to stay one tap.
+
+## Decision
+- **An entry whose lines are all logs has a done level:** the one that was set, or level 0 (intensity 0, no recovery, not
+  rated). While a plan is open, the level stays as it was, so pale means that the workout isn't finished.
+- **It is worked out, not stored.** One function in the data layer returns the entry's level from `level` and `details`,
+  and everything that shows, counts or copies a level uses it. `level` keeps what the user set. So unticking a line by
+  mistake costs nothing, and two devices can't leave an entry that breaks the rule.
+- **One write stores it:** a plan added to a cell that is done through its lines stores the level as done, in the same
+  write as the line. Otherwise the new plan would make the cell planned again, which the user doesn't want.
+- **The link goes one way.** A level never changes a line.
+- **A press sets a done level, a long press a planned one,** on today and past days. On future days both plan it. The
+  switch goes.
+- **Done on an empty cell stores level 0.**
+
+## Not chosen
+- **The first log makes it done** (Claude's recommendation). A skipped set couldn't leave a real workout planned, and the
+  lines alone would decide (12 states, not 14). The user chose the last tick.
+- **Writing the done state into the level at every last tick.** Unticking couldn't bring the plan back.
+- **A second tap on the level to plan it,** or a Done box on the level: the user chose the long press.
+- **Storing the planned and the done intensity:** more data and more states, and nothing needs it.
+
+## Consequences
+- The stored shapes don't change: no migration, no new Dexie version, and the server isn't touched.
+- Existing entries follow the rule at once. Cells with only logs fill in, and their planned levels count as done, with
+  their recovery days, so past streaks can get longer.
+- After a skipped set, the cell stays planned, without recovery, until the user presses the level, presses Done or
+  removes the open plan.
+- Cells with the same lines can look planned or done, depending on how the level was set.
+- A device that still runs an older version of the app shows such entries by the old rule until it updates.
+- A long press isn't visible, so the modal has a note about it, and assistive technology gets a description.
