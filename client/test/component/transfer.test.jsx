@@ -162,7 +162,10 @@ describe("The quick bar's Duplicate and Move", () => {
 		await pick(PAST);
 		await user.click(await undo());
 		await waitFor(() => expectSelected(cellButton(container, NOW, ROW.squats)));
-		expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026");
+		// The bar shows once it has read the protocol
+		await waitFor(() =>
+			expect(bar()).toHaveAccessibleName("Quick actions: squats, Thu Dec 10 2026")
+		);
 	});
 
 	it("D-7: Undo selects no cell when the source's day isn't drawn any more", async () => {
@@ -419,6 +422,74 @@ describe("The quick bar's Duplicate and Move", () => {
 		expect(screen.getByText("Pick a day to move to")).toBeVisible();
 		expect(await entryRecords()).toEqual(before);
 		expect(await stored(PAST, STRETCH.id)).toBeFalsy();
+	});
+
+	const preview = (cell) => cell.querySelector(".pill--preview");
+	const previewLines = (cell) =>
+		[...preview(cell).querySelectorAll("[data-line]")].map((el) => [
+			el.dataset.line,
+			el.textContent,
+		]);
+
+	it.each(KINDS)(
+		"D-1, D-4: %s shows the entry in the empty cell under the mouse, as it would be there",
+		async (kind) => {
+			const { container, user, source } = await start(kind);
+			const future = cellButton(container, FUTURE, ROW.squats);
+			await user.hover(future);
+			expect(future).toHaveClass("pill--aimed");
+			await waitFor(() => expect(preview(future)).toBeInTheDocument()); // the source is read
+			expect(previewLines(future)).toEqual([
+				["plan", "3·10·20"],
+				["plan", "3·10·20"],
+			]);
+			expect(preview(future)).toHaveClass("pill--planned");
+			expect(future).toHaveAccessibleName(/, empty, recovering$/);
+
+			const past = cellButton(container, PAST, ROW.squats);
+			await user.hover(past);
+			expect(preview(future)).toBeNull();
+			expect(future).not.toHaveClass("pill--aimed");
+			expect(preview(past)).toHaveClass("pill--done");
+			expect(previewLines(past)).toEqual([
+				["log", "3·10·20"],
+				["plan", "3·10·20"],
+			]);
+
+			await user.hover(source);
+			expect(source).not.toHaveClass("pill--aimed");
+			expect(source).not.toHaveClass("pill--picking");
+		}
+	);
+
+	it("D-1: no preview in a cell with an entry, for a copy that holds nothing, or outside the pick mode", async () => {
+		const { container, user } = await start("Duplicate", [
+			[NOW, SQUATS.id, { details: [LOG] }],
+			[PAST, SQUATS.id, OTHER],
+		]);
+		const filled = cellButton(container, PAST, ROW.squats);
+		await user.hover(filled);
+		expect(filled).toHaveClass("pill--aimed");
+		expect(preview(filled)).toBeNull();
+		const yoga = cellButton(container, NOW, ROW.yoga);
+		const plain = cellButton(container, NOW, ROW.plain);
+		await user.hover(plain);
+		await waitFor(() => expect(preview(plain)).toBeInTheDocument()); // the source is read
+		await user.hover(yoga);
+		expect(yoga).toHaveClass("pill--aimed");
+		expect(preview(yoga)).toBeNull();
+
+		await user.keyboard("{Escape}");
+		await user.hover(cellButton(container, FUTURE, ROW.squats));
+		expect(container.querySelector(".pill--aimed, .pill--preview")).toBeNull();
+	});
+
+	it("D-8: while Move picks, a cell of another row doesn't answer the mouse", async () => {
+		const { container, user } = await start("Move");
+		const other = cellButton(container, PAST, ROW.stretch);
+		await user.hover(other);
+		expect(other).not.toHaveClass("pill--aimed");
+		expect(preview(other)).toBeNull();
 	});
 
 	it("D-7: Duplicate disables no row", async () => {

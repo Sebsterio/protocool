@@ -1,20 +1,20 @@
 import type { CellRef } from "@/contexts/modal";
-import { SEPARATOR } from "@/data/entry-utils";
 import type { RecoveryLevel } from "@/data/entry-utils";
 import type { Target } from "@/data/protocol-targets";
 import type { EntryData } from "@app/shared";
-import { Fragment, memo, useRef } from "react";
-import type { CSSProperties } from "react";
+import { memo, useRef, useState } from "react";
+import type { CSSProperties, FocusEvent, PointerEvent } from "react";
 
 import { levelState } from "@/containers/entry-modal/entry-modal.utils";
 import { trackerCellId } from "@/utils/tracker-cell";
 
 import { useLongPress } from "../../use-long-press";
 import { useRevealSelected } from "../../use-reveal-selected";
+import type { PreviewOf } from "../../use-transfer";
 
+import { PillContent } from "./pill-content";
 import {
 	cellName,
-	getIntensity,
 	getRecoveryLevelStyles,
 	isSamePill,
 	linesStateOf,
@@ -37,6 +37,10 @@ export interface PillProps {
 	/** The pill is larger, over its neighbours (T-16). */
 	isSelected: boolean;
 	isPickingDate: boolean;
+	/** Its entry is the one that is copied or moved. */
+	isPickSource: boolean;
+	/** What a press would leave here while the user picks. */
+	previewOf: PreviewOf;
 	/** It can't be picked (D-8). The arrow keys still cross it. */
 	isDisabled: boolean;
 	/** How many lines there is room for (A-20). */
@@ -60,6 +64,8 @@ const Pill = ({
 	longPressCell,
 	isSelected,
 	isPickingDate,
+	isPickSource,
+	previewOf,
 	isDisabled,
 	lineCount,
 	isTabStop,
@@ -70,11 +76,17 @@ const Pill = ({
 	// A cell with its own level shows no tail (T-9)
 	const tail = level ? null : recoveryLevel;
 
+	// In the pick mode: a mouse is over it, or the keyboard's focus is on it (D-1). A finger has nothing to hover with
+	const [isAimed, setIsAimed] = useState(false);
+	const isTarget = isAimed && isPickingDate && !isPickSource && !isDisabled;
+	const preview = isTarget && !entry ? previewOf(target, date) : null;
+
 	let pillClass = "pill";
 	let pillStyles: CSSProperties = {};
 	if (isSelected) pillClass += " pill--selected";
 	if (isDisabled) pillClass += " pill--disabled";
-	else if (isPickingDate) pillClass += " pill--picking";
+	else if (isPickingDate && !isPickSource) pillClass += " pill--picking";
+	if (isTarget) pillClass += " pill--aimed";
 	if (state) pillClass += ` pill--activity pill--${state}`;
 	else if (tail) {
 		pillClass += ` pill--recovery pill--recovery-${tail.done ? "done" : "planned"}`;
@@ -83,11 +95,7 @@ const Pill = ({
 	}
 
 	const lines = shownLines(target, entry, lineCount);
-	const hasNote = !!entry?.notes;
 	const linesState = entry && !level ? linesStateOf(entry) : undefined;
-	const detailsStyles: CSSProperties & Record<`--${string}`, number> = {
-		"--count-digits": lines.more > 9 ? 2 : 1,
-	};
 
 	const pressHandlers = useLongPress(
 		() => pressCell({ date, targetId: target.id }),
@@ -106,8 +114,21 @@ const Pill = ({
 			tabIndex={isTabStop ? 0 : -1}
 			className={pillClass}
 			style={pillStyles}
-			onFocus={() => onFocus({ date, targetId: target.id })}
 			{...pressHandlers}
+			onFocus={(e: FocusEvent) => {
+				if (isPickingDate && e.currentTarget.matches(":focus-visible")) setIsAimed(true);
+				onFocus({ date, targetId: target.id });
+			}}
+			onBlur={() => setIsAimed(false)}
+			onPointerMove={(e: PointerEvent) => {
+				// Not onPointerEnter: the pick mode can start with the mouse on the cell
+				if (isPickingDate && e.pointerType !== "touch") setIsAimed(true);
+				pressHandlers.onPointerMove(e);
+			}}
+			onPointerLeave={() => {
+				setIsAimed(false);
+				pressHandlers.onPointerLeave();
+			}}
 			aria-disabled={isDisabled || undefined}
 			data-level={state ?? undefined}
 			data-intensity={level?.intensity}
@@ -116,48 +137,29 @@ const Pill = ({
 		>
 			<span className="sr-only">{cellName(target, date, entry, { isToday, tail })}</span>
 
-			{/* Intensity marker */}
-			{level && (
-				<span
-					className={`pill__exercise pill__exercise--intensity-${getIntensity(level.intensity)}`}
-				/>
-			)}
-
-			{lines.shown.length > 0 && (
-				<span
-					className={`pill__details ${hasNote || lines.more ? "pill__details--signed" : ""}`}
-					style={detailsStyles}
-					aria-hidden="true"
-				>
-					<span className="pill__lines">
-						{lines.shown.map((line, i) => (
-							<span
-								key={i}
-								className={`pill__line pill__line--${line.kind} pill__line--length-${line.length}`}
-								data-line={line.kind}
-							>
-								{line.text.split(SEPARATOR).map((value, j) => (
-									<Fragment key={j}>
-										{j > 0 && <span className="pill__separator">{SEPARATOR}</span>}
-										{value}
-									</Fragment>
-								))}
-							</span>
-						))}
-					</span>
-				</span>
-			)}
-			{hasNote && (
-				<svg className="pill__note" viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
-				</svg>
-			)}
-			{lines.more > 0 && (
-				<span className="pill__more" aria-hidden="true">
-					+{lines.more}
-				</span>
-			)}
+			<PillContent target={target} entry={entry} lineCount={lineCount} />
+			{preview && <Preview target={target} entry={preview} lineCount={lineCount} />}
 		</button>
+	);
+};
+
+interface PreviewProps {
+	target: Target;
+	entry: EntryData;
+	lineCount: number;
+}
+
+// The copy as it would be in the cell, faded: a pill in the pill (D-1). The cell's name doesn't tell of it
+const Preview = ({ target, entry, lineCount }: PreviewProps) => {
+	const state = levelState(entry.level);
+	return (
+		<span
+			className={`pill pill--preview ${state ? `pill--activity pill--${state}` : ""}`}
+			data-lines={state ? undefined : linesStateOf(entry)}
+			aria-hidden="true"
+		>
+			<PillContent target={target} entry={entry} lineCount={lineCount} />
+		</span>
 	);
 };
 

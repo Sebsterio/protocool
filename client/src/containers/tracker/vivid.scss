@@ -1,3 +1,4 @@
+@use "sass:math";
 @use "@/style/library" as *;
 
 // The Vivid skin of the tracker's grid (A-24, T-23, ADR 0040): everything that differs from Classic, whose rules are in the
@@ -100,20 +101,21 @@
 	}
 
 	.pill {
-		--sign-inset: calc(4px * var(--tracker-scale));
-
 		background: none;
-		box-shadow: none;
 		overflow: visible; // for its tail
 
-		&:not(.pill--selected) {
+		&:where(:not(.pill--aimed)) {
+			box-shadow: none;
+		}
+
+		&:not(.pill--selected, .pill--preview) {
 			height: calc(100% - $row-gap);
 			width: calc(100% - $gap);
 		}
 	}
 
 	@media (hover: hover) {
-		.pill:not([data-level], [data-lines], .pill--selected):hover {
+		.pill:not([data-level], [data-lines], .pill--selected, .pill--disabled, .pill--aimed):hover {
 			transform: none;
 			background: var(--color-accent-soft);
 		}
@@ -233,41 +235,93 @@
 		color: inherit;
 	}
 
-	.pill__note,
-	.pill__more {
-		right: var(--sign-inset);
+	// The signs are at the same distances from the edges in every pill, so that they stay in place when the level changes
+	// (T-13). The two exceptions are below
+	.pill:not(.pill--selected) {
+		--sign-side: 4.5px;
+		// The text stays clear of them. It counts from the inside of a border too
+		--signs-inset: calc(var(--sign-side) - var(--pill-border, 0px));
+
+		:is(.pill__note, .pill__more) {
+			right: calc(var(--sign-side) * var(--tracker-scale) - var(--pill-border, 0px));
+		}
+
+		.pill__note {
+			top: calc(4px * var(--tracker-scale) - var(--pill-border, 0px));
+		}
+
+		.pill__more {
+			bottom: calc(4px * var(--tracker-scale) - var(--pill-border, 0px));
+		}
 	}
 
-	.pill__note {
-		top: var(--sign-inset);
+	// Insets count from the inside of its border. In a phone's narrow days the signs are 1px nearer the side, where
+	// 12·10·100 just fits beside them
+	.pill[data-lines]:not(.pill--selected) {
+		--pill-border: 1px;
+		--sign-side: 3.5px;
+
+		@include min-width("s") {
+			--sign-side: 4.5px;
+		}
 	}
 
-	.pill__more {
-		bottom: var(--sign-inset);
+	// The speech bubble is nearer the corner, on the dashed border
+	.pill--planned:not(.pill--selected) .pill__note {
+		right: calc(3.5px * var(--tracker-scale));
+		top: calc(2.5px * var(--tracker-scale));
 	}
 
-	// Clear of its signs, which are further in than Classic's
-	.pill--done .pill__details--signed {
-		--signs-inset: 4px;
+	// The dashed border stops a little before the signs. The corners follow the pill's
+	.pill--planned:not(.pill--selected) :is(.pill__note, .pill__more) {
+		overflow: visible;
+		border-radius: 2px;
+		box-shadow: 0 0 0 calc(2px * var(--tracker-scale)) var(--color-vivid-planned);
 	}
 
-	// As near the pill's edge as Classic's, border included: 12·10·100 just fits beside them in a phone's narrow days
-	.pill[data-lines]:not(.pill--selected) :is(.pill__note, .pill__more) {
-		right: calc(2.5px * var(--tracker-scale) - 1px);
+	.pill--planned:not(.pill--selected) .pill__note {
+		border-top-right-radius: 7px;
 	}
 
-	.pill--planned {
-		--sign-inset: calc(2.5px * var(--tracker-scale)); // over the dashed border
+	.pill--planned:not(.pill--selected) .pill__more {
+		border-bottom-right-radius: 5px;
+	}
+
+	// The selected pill's signs are larger, as its text is (T-16), at the same visible distance from the edges
+	.pill--selected {
+		$note-size: 1.2 * 13px;
+		// The drawing leaves a twelfth of its box empty on each side, which grows too
+		$note-growth: math.div($note-size - 13px, 12);
+
+		--sign-inset: 4px;
+
+		&.pill--planned {
+			--sign-inset: 2.5px; // over the dashed border
+		}
+
+		.pill__note {
+			right: calc((var(--sign-inset) - #{$note-growth}) * var(--tracker-scale));
+			top: calc((var(--sign-inset) - #{$note-growth}) * var(--tracker-scale));
+			width: calc($note-size * var(--tracker-scale));
+			height: calc($note-size * var(--tracker-scale));
+		}
+
+		.pill__more {
+			right: calc(var(--sign-inset) * var(--tracker-scale));
+			bottom: calc(var(--sign-inset) * var(--tracker-scale));
+			height: calc(13.8px * var(--tracker-scale));
+			font-size: calc(1.1 * 11px * var(--tracker-scale));
+			line-height: calc(13.8px * var(--tracker-scale)); // as much space under the digits as at 11px
+		}
+
+		.pill__details--signed {
+			padding-right: calc(($note-size + 6px) * var(--tracker-scale));
+		}
 	}
 
 	.pill--planned :is(.pill__note, .pill__more),
 	.pill--planned:not(.pill--selected) .pill__details--signed .pill__line {
 		background: var(--color-vivid-planned);
-	}
-
-	// Clear of the signs. A line can need the border's room on the left, so there the border stops at the text
-	.pill--planned .pill__details--signed {
-		--signs-inset: 4px;
 	}
 
 	// ---------------- Recovery tails (T-7) ----------------
@@ -357,6 +411,11 @@
 		}
 	}
 
+	// The one that a press would pick (D-1). A done tail stays on its tile, so there only the ring shows it
+	.pill--aimed:not([data-level], [data-lines]) {
+		background-color: var(--color-vivid-aimed);
+	}
+
 	// In a cell with lines the tail is the pill's own background, and a planned one's line stops at the pill
 	.pill--recovery-done[data-lines]:not(.pill--selected) {
 		@include tail(calc($gap / 2));
@@ -394,7 +453,7 @@
 
 	// Hovered, it grows over the gaps
 	@media (hover: hover) {
-		.pill--recovery[data-lines]:hover::before {
+		.pill--recovery[data-lines]:not(.pill--disabled):hover::before {
 			display: none;
 		}
 	}

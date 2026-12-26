@@ -241,6 +241,24 @@ interface TransferOptions {
 	copy: (source: CellRead & { entry: EntryData }, destination: Target) => EntryCopy;
 }
 
+/**
+ * What a copy of `source` stores in a cell, or null when it would hold nothing: lines that have lost all their values are
+ * worth nothing either (D-7).
+ */
+export function entryFromCopy(
+	source: EntryData,
+	{ skipped: _, ...copied }: EntryCopy,
+	{ date, targetId }: CellId
+): EntryData | null {
+	const entry = storedForm(date, targetId, { ...copied, date, targetId });
+	if (!entry) return null;
+	const hasValues = (line: Line) => Object.keys(line.values).length > 0;
+	const hasLostAll =
+		source.details.some(hasValues) &&
+		isEmptyEntry({ ...entry, details: entry.details.filter(hasValues) });
+	return hasLostAll ? null : entry;
+}
+
 /** Copies or moves the entry of one cell to another, as both cells are now, in one write (D-7, D-8). */
 export const transferEntry = (
 	from: CellId,
@@ -256,18 +274,11 @@ export const transferEntry = (
 		const destination = await readCell(to.date, to.targetId, database);
 		const targets = { source: source.target, destination: destination.target };
 
-		const { skipped, ...copied } = copy({ ...source, entry: moved }, destination.target);
+		const copied = copy({ ...source, entry: moved }, destination.target);
+		const { skipped } = copied;
 		const { date, targetId } = to;
-		const entry = storedForm(date, targetId, { ...copied, date, targetId });
-		// Lines that have lost all their values are worth nothing either
-		const hasValues = (line: Line) => Object.keys(line.values).length > 0;
-		const hasLostAll =
-			!!entry &&
-			moved.details.some(hasValues) &&
-			isEmptyEntry({ ...entry, details: entry.details.filter(hasValues) });
-		if (!entry || hasLostAll) {
-			return { status: "empty", ...targets, hadLines: moved.details.length > 0 };
-		}
+		const entry = entryFromCopy(moved, copied, to);
+		if (!entry) return { status: "empty", ...targets, hadLines: moved.details.length > 0 };
 		if (destination.entry && !isSameVersion(destination.stamp, replacing))
 			return { status: "occupied", destination };
 		const { stamp } = await replaceEntry(database, date, targetId, entry, destination.entry);
@@ -310,6 +321,13 @@ export const useEntryRead = (date: string, targetId: string): EntryRead | undefi
 	useLiveQuery(() => readEntry(date, targetId), [date, targetId]);
 
 /** After its dates change, it returns the earlier dates' entries until the new ones have loaded. */
+/** A cell as `readCell` reads it; undefined while it loads, without a cell, or when its target is gone. */
+export const useCellRead = (cell: CellId | undefined): CellRead | undefined =>
+	useLiveQuery(
+		() => cell && readCell(cell.date, cell.targetId).catch(() => undefined),
+		[cell?.date, cell?.targetId]
+	);
+
 export const useEntries = (fromDate: string, toDate: string) =>
 	useLiveQuery(() => listEntries(fromDate, toDate), [fromDate, toDate]);
 

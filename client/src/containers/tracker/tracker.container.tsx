@@ -75,6 +75,8 @@ const TrackerPageContainer = () => {
 				moveSelection={moveSelection}
 				isPickingDate={!!current}
 				pickRow={current?.kind === "move" ? current.source.targetId : null}
+				pickSource={current?.source ?? null}
+				previewOf={transfer.previewOf}
 			/>
 			{selected && (
 				<QuickBar
