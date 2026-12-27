@@ -2,10 +2,12 @@ import { useCommit, useReport } from "@/contexts/alert";
 import {
 	deleteProtocol,
 	duplicateProtocol,
+	resetStarter,
 	setCurrentProtocol,
 	useCurrentProtocol,
 	useProtocol,
 } from "@/data/protocols";
+import { STARTER_PROTOCOL_ID } from "@/data/starter-protocol";
 import { useState } from "react";
 
 import { AskDialog } from "@/containers/modal/components";
@@ -42,20 +44,43 @@ const ProtocolCardContainer = (props: ProtocolCardParentProps) => {
 				duplicate={() => report(() => duplicateProtocol(protocol.id))}
 				remove={() => setAsking(true)}
 			/>
-			{asking && (
+			{asking && protocol.id === STARTER_PROTOCOL_ID ? (
 				<AskDialog
-					title={`${reset ? "Reset" : "Delete"} ${protocol.name}?`}
+					title={`Reset ${protocol.name}?`}
 					onCancel={() => setAsking(false)}
 					isPending={isPending}
 					choices={[
-						{ label: "Delete protocol, keep data", onChoose: () => remove(false) },
-						{ label: "Delete protocol and data", onChoose: () => remove(true) },
+						{
+							label: "Reset protocol",
+							onChoose: () =>
+								commit(async () => {
+									await resetStarter();
+									setAsking(false);
+								}),
+						},
 					]}
 				>
-					{reset && <p>The starter protocol replaces it.</p>}
-					<p>Keep data keeps the entries of its targets, for statistics.</p>
-					<p>And data deletes them.</p>
+					<p>
+						This brings back the latest version of the starter protocol. Your changes to it are
+						lost. Your entries are kept.
+					</p>
 				</AskDialog>
+			) : (
+				asking && (
+					<AskDialog
+						title={`${reset ? "Reset" : "Delete"} ${protocol.name}?`}
+						onCancel={() => setAsking(false)}
+						isPending={isPending}
+						choices={[
+							{ label: "Delete protocol, keep data", onChoose: () => remove(false) },
+							{ label: "Delete protocol and data", onChoose: () => remove(true) },
+						]}
+					>
+						{reset && <p>The starter protocol replaces it.</p>}
+						<p>Keep data keeps the entries of its targets, for statistics.</p>
+						<p>And data deletes them.</p>
+					</AskDialog>
+				)
 			)}
 		</>
 	);

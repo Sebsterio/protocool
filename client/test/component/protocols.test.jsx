@@ -47,7 +47,8 @@ describe("Protocols page, private list", () => {
 		expect(screen.getByRole("button", { name: "Private", pressed: true })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Public", pressed: false })).toBeVisible();
 		expect(await screen.findByText("Standard protocol")).toBeVisible();
-		expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+		expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Duplicate" })).toBeEnabled();
 		expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
 		await waitFor(() => expect(screen.getByRole("button", { name: "Active" })).toBeDisabled());

@@ -111,3 +111,16 @@ describe("Protocol preview", () => {
 		expect(region).toHaveFocus();
 	});
 });
+
+it("P-41: the public preview keeps line breaks, renders lists and treats HTML as text", async () => {
+	const description = "Five sets of five\n\n- <b>plain</b>\n12. Reset\nNotes\n**literal**";
+	server.use(
+		http.get(`*/api/library/${LIBRARY_ID}`, () => HttpResponse.json({ ...protocol, description }))
+	);
+	await renderPreview();
+	const item = screen.getByText("<b>plain</b>");
+	expect(item.closest("ul")).toBeVisible();
+	expect(item.querySelector("b")).toBeNull();
+	expect(screen.getByText("Reset").closest("li")).toHaveAttribute("value", "12");
+	expect(screen.getByText(/literal/).textContent).toBe("Notes\n**literal**");
+});

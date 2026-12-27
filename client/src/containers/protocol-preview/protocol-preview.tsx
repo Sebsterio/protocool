@@ -12,6 +12,7 @@ import {
 	Stack,
 	Text,
 } from "@/components";
+import { ProtocolDescription } from "@/containers/protocol-description";
 import { ProtocolSources } from "@/containers/protocol-sources";
 
 import { TargetPreview } from "./components";
@@ -91,7 +92,7 @@ const ProtocolPreview = ({
 					</Text>
 					{protocol ? (
 						<>
-							<Text>{protocol.description}</Text>
+							<ProtocolDescription text={protocol.description} />
 							<ProtocolSources sources={protocol.sources} />
 
 							<Separator text="Targets" />

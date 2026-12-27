@@ -154,7 +154,7 @@ async function openLibrary(page, items = [libraryItem]) {
 
 test.describe("Guest", () => {
 	test.beforeEach(async ({ page }) => {
-		await new AccountPage(page).continueAsGuest();
+		await new AccountPage(page).continueAsGuest({ keepWelcome: true });
 		const tracker = new TrackerPage(page);
 		await tracker.expectVisible();
 		await expect(tracker.todayCell("Shoulders")).toBeInViewport();

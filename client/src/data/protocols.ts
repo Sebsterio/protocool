@@ -102,6 +102,20 @@ export const deleteProtocol = (
 		if (wasCurrent) await putSettings(database, { currentProtocolId: first.id });
 	});
 
+/** P-42: an explicit user edit, unlike the default written on first start. */
+export const resetStarter = (database: AppDatabase = db) =>
+	write(database, async () => {
+		const saved = await getProtocol(STARTER_PROTOCOL_ID, database);
+		if (!saved) throw new Error("The starter protocol is no longer saved.");
+		const ids = new Set(starterProtocol.targets.map((target) => target.id));
+		await archiveTargets(
+			database,
+			saved,
+			saved.targets.filter((target) => !ids.has(target.id))
+		);
+		await putProtocol(database, STARTER_PROTOCOL_ID, starterProtocol);
+	});
+
 /** The targets with new ids, so a copy shares no history with its original (P-5, ADR 0033). */
 const withNewTargetIds = (targets: Target[]): Target[] =>
 	targets.map((target) => ({ ...target, id: crypto.randomUUID() }));
