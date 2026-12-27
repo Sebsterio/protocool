@@ -215,6 +215,7 @@ test("P-38: the desktop description fits on open, edit, Cancel and resize", asyn
 	const editor = new ProtocolEditor(page);
 	await account.goto();
 	await account.continueAsGuest();
+	await new App(page).expectHeaderVisible();
 	await editor.goto("standard");
 	await editor.expectOpen();
 
