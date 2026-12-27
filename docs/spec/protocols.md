@@ -8,13 +8,13 @@ publishing. Everything here works in guest mode except publishing (P-31).
   The active list's button is marked as pressed. *(derived)* The page opens on the Private list. *(today)*
 - **P-2** The Private list shows the saved protocols: the current one first, then the rest by name, A to Z. *(today;
   the 2024 app ordered them by recency)*
-- **P-3** Each protocol shows Activate, Edit, Duplicate and Delete. The current protocol is highlighted, and its
-  Activate is disabled *(today)* and reads "Active" (user, 2026-12-24).
+- **P-3** Each protocol shows Activate, Edit, Duplicate and Delete or Reset (P-7, P-42, user, 2026-12-27). The current
+  protocol is highlighted, and its Activate is disabled *(today)* and reads "Active" (user, 2026-12-24).
 - **P-4** Activate makes the protocol current, and the tracker then shows its targets (T-4).
 - **P-5** Duplicate saves a copy named "<name> (copy)", which doesn't become current. Every target in the copy gets a
   new id, so the copy starts with no history: each protocol's targets are its own, even when they are identical (user,
   2026-12-12; [ADR 0033](../decisions/0033-targets-per-protocol.md)). The copy inherits the sources (P-14).
-- **P-6** Delete asks for confirmation, with three choices:
+- **P-6** Except for the starter (P-42, user, 2026-12-27), Delete asks for confirmation, with three choices:
 
   | Choice | Protocol | Entries of its targets |
   |---|---|---|
@@ -24,10 +24,23 @@ publishing. Everything here works in guest mode except publishing (P-31).
 
 - **P-7** Deleting the current protocol makes the first remaining protocol (by name) current. When none is left, the
   starter protocol (P-8) is saved again and made current. When the only saved protocol isn't the starter, Delete reads
-  "Reset"; when it is the starter, Delete is disabled. *(today)* Reset has its own dialog, "Reset <name>?", which says
-  that the starter protocol replaces it (user, 2026-12-12). It offers P-6's choices. *(derived)* Deleting a protocol
+  "Reset". The starter always has its own enabled Reset (P-42, user, 2026-12-27). For the only saved non-starter,
+  Reset has its own dialog, "Reset <name>?", which says that the starter protocol replaces it (user, 2026-12-12). It offers P-6's choices. *(derived)* Deleting a protocol
   that isn't current leaves the current one as it is. *(today)*
 - **P-37** The lists show one card per protocol: in one column on a phone, and in two on a wide screen. (user, 2026-12-24)
+- **P-40** Under the title of a Private card, show the description's first line as typed, with an ellipsis
+  if it overflows. Empty descriptions and Public cards show nothing. Only when another line or more text at
+  the rendered width is hidden, including after resizing, offer a button to expand and collapse the whole
+  description, without a height limit or disturbing neighbouring cards. Its name includes the protocol's
+  name and it exposes `aria-expanded` (user, 2026-12-27). The labels are **Show more** and **Show less**. *(derived)*
+- **P-41** The expanded card and the library preview share one renderer. Consecutive lines beginning with
+  `- ` form a bulleted list and those beginning with digits, a full stop and a space form a numbered list.
+  Use real `ul`, `ol` and `li` elements. Keep each number as typed, even across intervening bullets or text.
+  Markers start at the text margin, with space for two digits. Wrapped lines align with the item text.
+  Use the spacing tokens for about half a line around lists and a smaller gap between items. A blank line
+  gives one paragraph gap instead of adding to list spacing. No space above the first or below the last block.
+  Keep other line breaks. One level only, no other formatting. Treat even HTML as plain text. The editor
+  and storage keep plain text (user, 2026-12-27). Adjacent blank lines share a gap. *(derived)*
 
 ## Starter protocol
 - **P-8** On first start, and after local data is cleared, the app saves the starter protocol (id `standard`) and makes
@@ -53,8 +66,17 @@ publishing. Everything here works in guest mode except publishing (P-31).
   on screens up to 440 x 956 and 412 x 1004; Classic's rows are lower, so there only small phones scroll*). There is one starter: other
   ready-made protocols go into the public library (user, 2026-12-26).
 
-  Its description says what it is for and how to change it, and each target's names what to do, such as a few
-  exercises. *(derived)*
+  New starters explain the Tracker in five steps, then describe the routine and invite the user to adapt
+  it or browse the library. Keep the line breaks in the editor and previews (P-41). Never migrate an existing
+  copy to change its description (user, 2026-12-27). Each target's description names what to do. *(derived)*
+
+- **P-42** The Private card for `standard` always shows enabled **Reset** instead of Delete, even with other
+  protocols saved. Ask “Reset <name>?” with “This brings back the latest version of the starter protocol.
+  Your changes to it are lost. Your entries are kept.” Offer **Cancel** (change nothing) and **Reset protocol**.
+  Restore the running app's starter, including name, description, targets in order, visibility, levels and
+  metrics. Keep every entry, matching history by target id and archiving removed targets (P-21). Leave the
+  current protocol unchanged. Commit in one transaction as a user edit that syncs over the older copy,
+  without the default stamp (user, 2026-12-27).
 
 ## Public library
 - **P-9** The Public list shows published protocols, newest first, 20 at a time. Each shows its name, its author and a
@@ -126,7 +148,8 @@ publishing. Everything here works in guest mode except publishing (P-31).
   - It works without a network (A-16).
 
 ## Deleting a target
-- **P-21** Delete asks for confirmation, with four choices:
+- **P-21** Resetting the starter archives every target absent from the current starter, keeping its entries
+  in statistics (P-42, user, 2026-12-27). Delete asks for confirmation, with four choices:
 
   | Choice | The target | Its entries |
   |---|---|---|

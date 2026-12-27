@@ -115,6 +115,8 @@ export async function putEntry(
 		throw new Error(`An entry for ${data.date}:${data.targetId} can't be stored as ${id}.`);
 	const checked = data ? valid<EntryData>(EntryData, data) : null;
 	const hlc = await stamp(database, at);
+	if (checked && !(await getMeta("welcomeEnded", database)))
+		await setMeta("welcomeEnded", true, database);
 	await database.entries.put(
 		checked
 			? { id, hlc, deleted: false, data: checked, date, targetId }

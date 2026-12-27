@@ -73,6 +73,8 @@ export interface MetaValues {
 	/** The account whose data this device holds (set when joining an account; absent for a guest device). */
 	accountId: string;
 	persistAsked: boolean;
+	welcomeEnded: boolean;
+	firstSyncComplete: boolean;
 	/** A guest's data has joined the account and hasn't met the account's own yet (guest-data.ts). */
 	isJoining: boolean;
 }

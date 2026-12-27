@@ -1,0 +1,20 @@
+@use "@/style/library" as *;
+
+.toast.welcome-toast {
+	border: 1px solid var(--color-border-weak);
+	bottom: 5rem;
+	align-items: start;
+	max-height: 45dvh;
+	overflow: auto;
+	line-height: 1.4;
+
+	a {
+		color: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+	}
+
+	body:has(.modal, .sync-status [role="status"]) & {
+		display: none;
+	}
+}
