@@ -1,7 +1,7 @@
 # 0040. Two skins for the tracker's grid
 
 - Date: 2026-12-24
-- Status: Accepted, amended 2026-12-25 (see the amendment)
+- Status: Accepted, amended 2026-12-25 and 2026-12-27 (see the amendments)
 - Builds on: [0036](0036-theming-tokens-and-first-paint.md) (design tokens, themes and modes)
 
 ## Context
@@ -49,3 +49,10 @@ changes go on and before a new skin comes.
   empty cell's (A-14).
 - 2026-12-26: the user removed the dashed line of Classic's planned tails. Their colour alone tells them from done ones,
   which misses A-14. That is accepted, because the skin goes.
+
+## Amendment (2026-12-27): Classic is deprecated
+The user keeps Classic in v1, but without spending anything on it. This replaces what the amendment above keeps for it.
+- **No test, contrast check, screenshot or review is about Classic.** The tests that used it for its narrower columns or
+  lower rows use Vivid. What stays is the test that the setting switches between the skins.
+- **A change to the tracker is made for Vivid.** Classic may look worse after it, and nobody has to check that.
+- To drop it later: see "One file for Vivid" above.

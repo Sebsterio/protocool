@@ -68,7 +68,7 @@ Epic: #31.
 - Password reset by email, moved from M6 (user, 2026-12-23), with a free email provider that the user sets up
   ([ADR 0024](decisions/0024-auth-better-auth.md)). After the domain, which the provider needs to send to users.
 - A privacy policy, moved from M6 (user, 2026-12-24), because it names the email provider.
-- Retire the Tracker's Classic skin (user, 2026-12-25; *doing it before v1 is Claude's proposal*).
+- The Tracker's Classic skin stays in v1, deprecated and without support (user, 2026-12-27).
 - README with a demo link and screenshots.
 - CHANGELOG and a v1.0.0 tag.
 - A portfolio case study.

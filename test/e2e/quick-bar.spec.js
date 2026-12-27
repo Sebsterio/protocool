@@ -509,9 +509,9 @@ test.describe("on a touch screen", () => {
 		page,
 	}) => {
 		const tracker = new TrackerPage(page);
-		await page.setViewportSize({ width: 844, height: 390 });
-		// Vivid's higher rows leave too little room for it here (#442)
-		await new Appearance(page).saveBeforeLoad({ cellHeight: 3, trackerSkin: "classic" });
+		await page.setViewportSize({ width: 932, height: 430 });
+		// A smaller phone, or higher rows, leave too little room for it (#442)
+		await new Appearance(page).saveBeforeLoad({ cellHeight: 2 });
 		await openAsGuest(page);
 		await tracker.selectToday("Stretching");
 		const room = async () => {

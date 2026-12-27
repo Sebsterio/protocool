@@ -48,7 +48,6 @@ function mix(from, to, share) {
 	return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
-const CELLS = ["done", "planned", "cell-empty", "cell-empty-end"];
 const SURFACES = [
 	"background",
 	"accent-soft",
@@ -62,9 +61,7 @@ const SURFACES = [
 // [foreground, backgrounds, minimum ratio]
 const PAIRS = [
 	// Text
-	["cell-log", CELLS, 4.5],
-	["cell-plan", CELLS, 4.5],
-	["text", [...SURFACES, ...CELLS], 4.5],
+	["text", SURFACES, 4.5],
 	["text-strong", ["background"], 4.5],
 	["text-weak", SURFACES, 4.5],
 	["on-accent", ["accent"], 4.5],
@@ -82,8 +79,7 @@ const PAIRS = [
 	],
 	["focus", [...SURFACES, "error-surface"], 3],
 	["spinner-indicator", ["background"], 3],
-	// A planned pill's dashed border (T-6), and a planned tail's line in Vivid (T-7)
-	["cell-plan", ["planned"], 3],
+	// A planned pill's dashed border (T-6), and a planned tail's line (T-7). Not Classic's: it is deprecated (ADR 0040)
 	["on-vivid-planned", ["vivid-planned", "background"], 3],
 	["border", ["vivid-planned"], 3],
 	["error-border", ["background", "error-surface"], 3],
@@ -122,17 +118,10 @@ describe.each(THEMES)("A-14: %s", (theme) => {
 		);
 		expect(tooLow).toEqual([]);
 
-		// A recovery tail runs from its state's colour to the empty cell's (T-7): the text on it, at every tenth
-		for (const text of ["cell-log", "cell-plan"])
-			for (const state of ["done", "planned"])
-				for (let step = 0; step <= 10; step++) {
-					const at = mix(colour(state), colour("cell-empty"), step / 10);
-					expect(contrast(colour(text), at), `${text}, ${state} tail`).toBeGreaterThanOrEqual(4.5);
-				}
-		// In Vivid it runs from its own colour to the page's
+		// A done tail runs from its own colour to the page's (T-7): the text on it, at every tenth
 		for (let step = 0; step <= 10; step++) {
 			const at = mix(colour("vivid-tail"), colour("background"), step / 10);
-			expect(contrast(colour("text"), at), "Vivid's done tail").toBeGreaterThanOrEqual(4.5);
+			expect(contrast(colour("text"), at), "done tail").toBeGreaterThanOrEqual(4.5);
 		}
 	});
 });

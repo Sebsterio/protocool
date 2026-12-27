@@ -72,7 +72,7 @@
 - **T-7** Recovery tail: a level with a recovery of N days shades the same row's next N days. The tail starts at the
   entry's cell, in its colour, and fades with distance to the colour of an empty cell; in Vivid (A-24), where empty
   cells have no box, to the page's background. In Classic, a planned level's tail differs from a done level's in colour
-  only (user, 2026-12-26: the skin will be retired, so it may miss A-14 here).
+  only (user, 2026-12-26: the skin is deprecated, so it may miss A-14 here).
   In Vivid a planned level's tail isn't shading but a single dashed line through its days (user, 2026-12-24), and a tail
   starts at the entry's pill, without a gap (user, 2026-12-24). In Vivid, a done level's tail that a pill with its own
   level cuts off also fills the gap before that pill; a planned level's line stops at the edge of its last cell.
