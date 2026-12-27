@@ -415,6 +415,27 @@ describe("setting a new password with the link", () => {
 		expect((await signIn(user, NEW)).status).toBe(200);
 	});
 
+	it("#472: logs who replaced a password, by the id only, so that a restore doesn't bring back the old one", async () => {
+		const user = await confirmedUser();
+		const token = await resetToken(user);
+		log = "";
+		const refused = await post("/reset-password", { newPassword: NEW, token: `${token}x` });
+		expect(refused.status).toBe(400);
+		expect(log).not.toContain("Password replaced");
+		expect((await post("/reset-password", { newPassword: NEW, token })).status).toBe(200);
+		const session = cookieHeader(await signIn(user, NEW));
+		const change = await post(
+			"/change-password",
+			{ currentPassword: NEW, newPassword: "another-new-password", revokeOtherSessions: true },
+			{ user: { ...user, token: session } }
+		);
+		expect(change.status).toBe(200);
+		const lines = log.split("\n").filter(Boolean).map(JSON.parse);
+		const replaced = lines.filter(({ msg }) => msg === "Password replaced");
+		expect(replaced.map(({ userId }) => userId)).toEqual([user.id, user.id]);
+		expect(log).not.toContain(user.email);
+	});
+
 	it("#468: of several links, the others stop working once one was used", async () => {
 		const user = await confirmedUser();
 		const first = await resetToken(user);

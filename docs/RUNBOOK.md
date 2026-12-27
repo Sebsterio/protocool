@@ -98,8 +98,10 @@ Requests come to the address in the [privacy policy](../client/src/containers/pr
 - **A published protocol:** see "Take down a published protocol" above.
 - **"I can't log in since the restore":** look for their address, in lower case, in the database:
   `db.user.findOne({ email: "<address>" })`.
-  - **It is there, with a `createdAt` from before the backup:** the restore has brought back the password they had then.
-    That one works.
+  - **It is there, with a `createdAt` from before the backup:** their newest password works if the restore kept the
+    accounts (step 4 of [restore-test.sh](../scripts/restore-test.sh)). Otherwise the one from the backup does, or none, if
+    they have replaced it since. With `emailVerified: true` they set a new one with **Forgot your password?**. Without it
+    there is no way in, and only a device that still has the data helps, as below.
   - **It isn't, or its `createdAt` is after the restore** (they have signed up again): the account they had was made after
     the backup, so it is gone. A device on which they haven't logged out still has the data. On its Account page,
     **Continue as guest** makes it usable there. They must not agree to delete it, which signing up or logging in to a new

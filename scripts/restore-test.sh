@@ -19,17 +19,22 @@
 #      folder=$(mktemp -d) && nano "$folder/config.yaml"
 #      gcloud storage cp gs://<production project id>-backups/<backup> "$folder/backup"
 #      chmod 755 "$folder" && chmod 644 "$folder"/*
+#    If the accounts in the database are still right, keep what the backup would undo: passwords that people have
+#    replaced since, and names and addresses. As the temporary user, in mongosh, which asks for the password
+#    (`docker run --rm -it mongo:8 mongosh "mongodb+srv://<host>/protocool" --username <temporary user>`):
+#      db.account.aggregate([{ $project: { password: 1 } }, { $out: "keptAccounts" }]);
+#      db.user.aggregate([{ $project: { email: 1, emailVerified: 1, name: 1 } }, { $out: "keptUsers" }]);
+#    The restore leaves these two alone, because the backup doesn't have them. Then restore:
 #      docker run --rm --volume="$folder:/backup:ro" protocool-backup mongorestore --config=/backup/config.yaml \
 #        --archive=/backup/backup --gzip --drop --stopOnError
 #      rm -r "$folder"
 #    Step 1 has built the image; if Cloud Shell has forgotten it, run step 1 again. Without --stopOnError, mongorestore
 #    reports success even when documents fail. While the app's user is read-only, the app answers with errors.
-# 5. As the temporary user, in mongosh. This asks for the password:
-#      docker run --rm -it mongo:8 mongosh "mongodb+srv://<host>/protocool" --username <temporary user>
-#    Then, in this order:
+# 5. In mongosh, as in step 4, in this order:
 #    - `db.session.deleteMany({})`: the backup brings back sessions that have been ended since, such as one on a lost
 #      phone. Everyone has to log in again. What a device hasn't sent yet stays on it. (Not `drop()`: the indexes would go
 #      too, and the app makes them only when it starts.)
+#    - `db.verification.deleteMany({})`: the backup brings back links for a new password that have been used since.
 #    - Raise each account's counter to its newest record. A backup made while someone synced can hold records that are
 #      newer than the counter, and devices would then miss changes:
 #        const synced = ["protocols", "entries", "settings", "archivedTargets"];
@@ -46,6 +51,15 @@
 #          db[name].deleteMany({ userId });
 #        db.publicProtocols.deleteMany({ authorId: userId });
 #        db.user.deleteOne({ _id: userId });
+#    - Give people back the password they had last. Otherwise the backup's opens the account again, also for someone who
+#      knows it and was the reason to replace it. If you kept the accounts in step 4:
+#        db.keptAccounts.find().forEach(({ _id, password }) => db.account.updateOne({ _id }, { $set: { password } }));
+#        db.keptUsers.find().forEach(({ _id, ...kept }) => db.user.updateOne({ _id }, { $set: kept }));
+#        db.keptAccounts.drop(); db.keptUsers.drop();
+#      If you couldn't, find who has replaced theirs since the backup, with the command above and "Password replaced" for
+#      "Account deleted". Then, for each id, end the password that came back. They set a new one with "Forgot your
+#      password?", if their address was confirmed at the backup (docs/RUNBOOK.md has the rest):
+#        db.account.updateMany({ userId: ObjectId("<id>") }, { $unset: { password: "" } });
 #    - Take down again the published protocols that you have taken down since the backup (docs/RUNBOOK.md).
 #    - Look at the switches, which are as they were at the backup: `db.switches.find()` (docs/RUNBOOK.md).
 #    - `db.syncEpochs.drop()`, last. That tells every device that the server was restored, so that it sends all its data
@@ -53,8 +67,8 @@
 #      stays lost.
 # 6. Check the numbers against those of step 1, delete the temporary user, and give the app its rights back.
 # Synced records that were written since the backup come back from the devices that still hold them, at their next sync. So
-# a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies,
-# password changes, and the changes of a device that has never got an epoch.
+# a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies, and
+# the changes of a device that has never got an epoch.
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
