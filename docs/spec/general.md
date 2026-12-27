@@ -142,8 +142,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   an exception.
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has three
   sections, whose titles stand out from those of the single settings: **Appearance**, **Tracker presses** for A-21
-  (user, 2026-12-24) and **Messages** for A-36. *(the names are derived)* Within Appearance the order is **Tracker scale**, **Cell height**, **Target icons**
-  (Male, Female), **Icon style**, **Theme**, **Mode**, and **Tracker skin**. (user, 2026-12-27)
+  (user, 2026-12-24) and **Messages** for A-36. *(the names are derived)* Within Appearance the order is **Target icons**
+  (Male, Female), **Icon style**, **Tracker scale**, **Cell height**, **Theme**, **Mode**, and **Tracker skin**.
+  (user, 2026-12-27)
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
   0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with

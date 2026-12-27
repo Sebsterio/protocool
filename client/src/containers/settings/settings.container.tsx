@@ -70,6 +70,21 @@ export const Settings = () => {
 		<div className="settings">
 			<section className="settings__section" aria-labelledby="settings-appearance">
 				<h3 id="settings-appearance">Appearance</h3>
+				<Picker
+					legend="Target icons"
+					options={TARGET_ICON_SETS}
+					value={targetIcons}
+					onChange={(targetIcons) => saveAppearance({ targetIcons })}
+					label={(id) => iconSetNames[id]}
+				/>
+				<Picker
+					legend="Icon style"
+					options={ICON_STYLES}
+					value={iconStyle}
+					onChange={(iconStyle) => saveAppearance({ iconStyle })}
+					label={(id) => iconStyleNames[id]}
+					upcoming={["Minimal"]}
+				/>
 				<AppearanceSlider
 					id="tracker-scale"
 					label="Tracker scale"
@@ -92,21 +107,6 @@ export const Settings = () => {
 						const lines = CELL_HEIGHTS.find((height) => height === value);
 						if (lines !== undefined) saveAppearance({ cellHeight: lines });
 					}}
-				/>
-				<Picker
-					legend="Target icons"
-					options={TARGET_ICON_SETS}
-					value={targetIcons}
-					onChange={(targetIcons) => saveAppearance({ targetIcons })}
-					label={(id) => iconSetNames[id]}
-				/>
-				<Picker
-					legend="Icon style"
-					options={ICON_STYLES}
-					value={iconStyle}
-					onChange={(iconStyle) => saveAppearance({ iconStyle })}
-					label={(id) => iconStyleNames[id]}
-					upcoming={["Minimal"]}
 				/>
 				<Picker
 					legend="Theme"

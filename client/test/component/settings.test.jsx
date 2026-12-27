@@ -45,10 +45,10 @@ it("A-15: has the sections Appearance, Tracker presses and Messages", async () =
 			.getAllByText(/./, { selector: "legend, .settings-size label" })
 			.map((label) => label.textContent)
 	).toEqual([
-		"Tracker scale",
-		"Cell height",
 		"Target icons",
 		"Icon style",
+		"Tracker scale",
+		"Cell height",
 		"Theme",
 		"Mode",
 		"Tracker skin",
