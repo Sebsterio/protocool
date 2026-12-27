@@ -226,6 +226,7 @@ test("P-38: the desktop description fits on open, edit, Cancel and resize", asyn
 	expect(wide.clientHeight).toBeGreaterThan(fourRows);
 	expect(wide.scrollHeight).toBe(wide.clientHeight);
 	await editor.save();
+	await expect(editor.descriptionInput).toBeEnabled();
 	await expect(editor.saveButton).toBeDisabled();
 	await page.reload();
 	await expect(editor.descriptionInput).toHaveValue(text);
