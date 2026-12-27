@@ -1,14 +1,13 @@
 // The "Edit Target" modal (opened from the tracker or the protocol editor; container: containers/protocol-target-menu).
 import { useCommit } from "@/contexts/alert";
 import { saveAppearance } from "@/data/appearance.ts";
+import { libraryIconKeys } from "@/data/target-library";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { getIconSet, loadIconSet } from "@/containers/icon-set";
 import ProtocolTargetMenu from "@/containers/protocol-target-menu";
-
-import { UNKNOWN_ICON } from "@/assets/icons/target-icons";
 
 import { renderAt } from "./render.jsx";
 import { savedProtocol, startGuest, target, withProtocol } from "./seed.js";
@@ -46,21 +45,21 @@ describe("Edit Target modal", () => {
 		const user = userEvent.setup();
 		await user.click(screen.getByRole("button", { name: "Icon" }));
 		const icons = screen.getByRole("group", { name: "Icon" });
-		const chest = screen.getByRole("button", { name: "Chest" });
-		const back = screen.getByRole("button", { name: "Back" });
+		const fullBody = screen.getByRole("button", { name: "Full body" });
+		const upperBody = screen.getByRole("button", { name: "Upper body" });
 		const arms = screen.getByRole("button", { name: "Arms", pressed: true });
-		expect(icons).toContainElement(chest);
+		expect(icons).toContainElement(fullBody);
 		await user.tab();
 		await user.tab();
 		await user.tab();
-		expect(chest).toHaveFocus();
+		expect(fullBody).toHaveFocus();
 		await user.keyboard("{Enter}");
-		expect(chest).toHaveAttribute("aria-pressed", "true");
+		expect(fullBody).toHaveAttribute("aria-pressed", "true");
 		expect(arms).toHaveAttribute("aria-pressed", "false");
 		await user.tab();
-		expect(back).toHaveFocus();
+		expect(upperBody).toHaveFocus();
 		await user.keyboard(" ");
-		expect(back).toHaveAttribute("aria-pressed", "true");
+		expect(upperBody).toHaveAttribute("aria-pressed", "true");
 	});
 
 	it("#374: a screen reader hears which tab is open", async () => {
@@ -102,15 +101,21 @@ describe("Edit Target modal", () => {
 		expect(sports.getByRole("button", { name: "Tennis" })).toBeVisible();
 	});
 
-	it("P-26, A-32: Contour offers its own icons, and shows the target's as a question mark if it lacks it", async () => {
+	it("P-26, A-32: Contour offers the full library and selects an existing non-starter icon", async () => {
 		onTestFinished(() => act(() => saveAppearance({ iconStyle: "silhouette" })));
 		act(() => saveAppearance({ iconStyle: "contour" }));
 		await renderMenu(target("standard-squat", "squat", { icon: "squat" }));
 		await userEvent.click(screen.getByRole("button", { name: "Icon" }));
 		const icons = within(screen.getByRole("group", { name: "Icon" }));
-		expect(icons.getAllByRole("button")).toHaveLength(9);
+		expect(icons.getAllByRole("button")).toHaveLength(libraryIconKeys().length);
 		expect(icons.getByRole("button", { pressed: true })).toHaveAccessibleName("Squat");
-		expect(icons.getByRole("img", { name: "Squat" })).toHaveAttribute("src", UNKNOWN_ICON.url);
+		await waitFor(() =>
+			expect(getIconSet({ iconStyle: "contour", targetIcons: "male" }).isPartial).toBeFalsy()
+		);
+		expect(icons.getByRole("img", { name: "Squat" })).toHaveAttribute(
+			"src",
+			getIconSet({ iconStyle: "contour", targetIcons: "male" }).get("squat").url
+		);
 		// It can be picked again after another one
 		await userEvent.click(icons.getByRole("button", { name: "Arms" }));
 		await userEvent.click(icons.getByRole("button", { name: "Squat", pressed: false }));

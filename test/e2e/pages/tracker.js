@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 import { TrackerDays } from "./tracker-days.js";
 
@@ -36,7 +37,7 @@ export class TrackerPage {
 	}
 
 	/** The icon picker has a different image for every icon: none is a placeholder, a question mark or a stand-in (A-32). */
-	async expectWholeIconSet() {
+	async expectWholeIconSet(style, body) {
 		await this.target("Shoulders").click();
 		await this.page.getByRole("button", { name: "Icon", exact: true }).click();
 		const icons = this.page.getByRole("group", { name: "Icon", exact: true }).locator("img");
@@ -48,6 +49,22 @@ export class TrackerPage {
 				})
 			)
 			.toEqual({ repeated: 0, isWhole: true });
+		// A complete fallback would also pass the count. Check one starter and one lazy drawing against the chosen set.
+		for (const key of ["shoulders", "squat"]) {
+			const svg = await readFile(
+				new URL(
+					`../../../client/src/assets/icons/target/${style.toLowerCase()}/${body}/${key}.svg`,
+					import.meta.url
+				),
+				"utf8"
+			);
+
+			await expect(
+				icons.and(
+					this.page.getByAltText(key === "shoulders" ? "Shoulders" : "Squat", { exact: true })
+				)
+			).toHaveAttribute("src", `data:image/svg+xml,${encodeURIComponent(svg)}`);
+		}
 		await this.page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(icons).toHaveCount(0);
 	}
