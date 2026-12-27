@@ -97,7 +97,8 @@ Requests come to the address in the [privacy policy](../client/src/containers/pr
   confirm it on the Account page.
 - **A published protocol:** see "Take down a published protocol" above.
 - **"I can't log in since the restore":** look for their address, in lower case, in the database:
-  `db.user.findOne({ email: "<address>" })`.
+  `db.user.findOne({ email: "<address>" })`. If you have changed their address by hand since the backup, and the restore
+  didn't keep the accounts, look for the old one and change it again.
   - **It is there, with a `createdAt` from before the backup:** their newest password works if the restore kept the
     accounts (step 4 of [restore-test.sh](../scripts/restore-test.sh)). Otherwise the one from the backup does, or none, if
     they have replaced it since. With `emailVerified: true` they set a new one with **Forgot your password?**. Without it

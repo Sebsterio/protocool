@@ -424,12 +424,14 @@ describe("setting a new password with the link", () => {
 		expect(log).not.toContain("Password replaced");
 		expect((await post("/reset-password", { newPassword: NEW, token })).status).toBe(200);
 		const session = cookieHeader(await signIn(user, NEW));
-		const change = await post(
-			"/change-password",
-			{ currentPassword: NEW, newPassword: "another-new-password", revokeOtherSessions: true },
-			{ user: { ...user, token: session } }
-		);
-		expect(change.status).toBe(200);
+		const change = (currentPassword) =>
+			post(
+				"/change-password",
+				{ currentPassword, newPassword: "another-new-password", revokeOtherSessions: true },
+				{ user: { ...user, token: session } }
+			);
+		expect((await change("not-the-password")).status).toBe(400);
+		expect((await change(NEW)).status).toBe(200);
 		const lines = log.split("\n").filter(Boolean).map(JSON.parse);
 		const replaced = lines.filter(({ msg }) => msg === "Password replaced");
 		expect(replaced.map(({ userId }) => userId)).toEqual([user.id, user.id]);

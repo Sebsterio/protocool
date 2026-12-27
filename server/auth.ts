@@ -618,9 +618,10 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 					await endOtherSessions(ctx.context.session.session);
 				const { user, session } = ctx.context.newSession ?? {};
 				if (!user || !session) return;
+				// First: the password is replaced already, also when the rest fails
+				if (ctx.path === "/change-password") logReplacedPassword(user.id);
 				const known = await knownValue(ctx.context, user.id);
 				if (ctx.path === "/change-password") {
-					logReplacedPassword(user.id);
 					// A sign-in with the old password can have stored its session while the transaction ran
 					await endOtherSessions(session);
 					// Whoever could read the user's mail could otherwise still undo the change
