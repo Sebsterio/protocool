@@ -43,8 +43,22 @@ export class AccountPage {
 		await expect(this.continueAsGuestButton).toBeVisible();
 	}
 
-	async continueAsGuest() {
+	get welcome() {
+		return this.page.locator(".welcome-toast");
+	}
+
+	async followWelcomeLink(name) {
+		await this.welcome.getByRole("link", { name }).click();
+	}
+
+	async dismissWelcome() {
+		await this.welcome.getByRole("button", { name: "Dismiss" }).click();
+		await expect(this.welcome).toHaveCount(0);
+	}
+
+	async continueAsGuest({ keepWelcome = false } = {}) {
 		await this.continueAsGuestButton.click();
+		if (!keepWelcome) await this.dismissWelcome();
 	}
 
 	// Fills and submits the register form; the caller waits for whatever responses it cares about

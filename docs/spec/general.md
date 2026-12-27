@@ -275,9 +275,23 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-39** The privacy policy has its own page, `/privacy`, which opens without an account and before the start page's
   choice. The Account page links to it, also under the form for a new account, and so does Settings. It says what the
   service does today, so a change to what is stored, to how long, or to a provider changes the policy too. *(derived)*
-- **A-40** The navigation order is **Tracker**, **Protocols**, **Statistics**, **Settings**, **Account**.
+- **A-40** On the Tracker, a device without entries shows a welcome toast until **Dismiss** or the first
+  entry ends it for good. There is no timer. Store this locally with the data in meta, outside device
+  settings and sync. Reset settings leaves it ended. A new guest after Leave guest mode sees it again.
+  On sign-in, wait for the first sync to finish before showing it. Give way to Undo and never cover a quick
+  bar or dialog. Use a separate component styled like the existing toast, announce it once without taking
+  focus, and make Settings and Protocols router links. Following them leaves the welcome on return
+  (user, 2026-12-27).
+
+  **Welcome to Protocool!**
+  Go to **Settings** to choose male or female icons and customize your experience.
+  Go to **Protocols** to customize your training or download new ones.
+
+  Hide it while a cell is selected or a transfer is in progress. Announce it once per Tracker visit,
+  even when the quick bar opens and closes. *(derived)*
+- **A-41** The navigation order is **Tracker**, **Protocols**, **Statistics**, **Settings**, **Account**.
   (user, 2026-12-27)
-- **A-41** The app's message bar defaults to red and uses the alert role for errors, warnings and session messages.
+- **A-42** The app's message bar defaults to red and uses the alert role for errors, warnings and session messages.
   It uses a neutral colour in every theme and mode and announces politely with the status role for these successes:
   confirming an email address, sending a confirmation email, accepting a password reset request, changing a password,
   setting a new password from the reset link, and logging out other devices. (user, 2026-12-27)

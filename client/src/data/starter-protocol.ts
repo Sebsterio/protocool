@@ -52,11 +52,20 @@ const gentle = (name: string, description: string, defaults: Record<string, numb
 
 export const starterProtocol: ProtocolData = {
 	name: "Standard protocol",
-	description:
-		"A start for the whole body, at home or in a gym. Each time you train a target, choose how hard it was: Light, " +
-		"Medium or Hard. The Tracker then shows how long that target may need to recover. The targets follow a day: steps " +
-		"first, then a morning and an evening workout, and stretching at the end. Add, hide or change targets, levels and " +
-		"metrics to fit your own training.",
+	description: `How this app works, in 5 steps:
+
+1. In the TRACKER, press a cell to select it, or long-press to edit it by default.
+2. In a cell, add the details of your workouts - LOG them on "today" or past days, or PLAN on "today" or future days.
+3. Set a LEVEL of intensity with recovery days, so the Tracker will mark those following days as a REST period.
+4. Customize anything: the metrics used for logs and plans, the levels along with their rest time, etc.
+5. You can have as many PROTOCOLS as you want, browse the PUBLIC library, and sign in to share yours with others.
+
+About "Standard Protocol":
+
+- This is a starter protocol, for the whole body, at home or in a gym.
+- The TARGETS follow a day: "steps" first, then a morning and an evening workout, and "stretching" at the end.
+- Although it's a sensible routine for most people, it is meant to be adapted to your individual needs.
+- Once you're familiar with the app, go ahead and make it your own, or browse the library to get inspired!`,
 	targets: [
 		gentle("Walking", "All your steps of the day, or one walk.", { steps: 5000, mins: 45 }),
 		gentle("Mobility", "Moving joints through their full range, also as a warm-up.", { mins: 15 }),

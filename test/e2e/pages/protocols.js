@@ -43,6 +43,32 @@ export class ProtocolsPage {
 		await expect(this.row(name)).toHaveCount(times);
 	}
 
+	async resetStarter(name) {
+		await this.row(name).getByRole("button", { name: "Reset" }).click();
+		const dialog = this.page.getByRole("alertdialog", { name: `Reset ${name}?` });
+		await dialog.getByRole("button", { name: "Reset protocol" }).click();
+		await expect(dialog).toHaveCount(0);
+	}
+
+	descriptionToggle(name) {
+		return this.row(name).getByRole("button", { name: /^Show (more|less)/ });
+	}
+
+	async expectWrappedItem(name) {
+		const item = this.row(name).locator("ol li").first();
+		await expect(item).toBeVisible();
+		const layout = await item.evaluate((li) => {
+			const [marker, text] = li.children;
+			return {
+				left: marker.getBoundingClientRect().left === li.getBoundingClientRect().left,
+				wrapped: text.clientHeight > parseFloat(globalThis.getComputedStyle(text).lineHeight),
+				fits: li.scrollWidth <= li.clientWidth,
+				markerFits: marker.scrollWidth <= marker.clientWidth,
+			};
+		});
+		expect(layout).toEqual({ left: true, wrapped: true, fits: true, markerFits: true });
+	}
+
 	async duplicate(name) {
 		await this.row(name).getByRole("button", { name: "Duplicate" }).click();
 	}

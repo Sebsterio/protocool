@@ -160,6 +160,13 @@ export async function applyResponse(
 		}
 		const isAnswered = new Set(answered.keys());
 		await applyPulledChanges(changes, isAnswered);
+		if (
+			changes.some((change) => change.type === "entry" && !change.deleted) &&
+			!(await getMeta("welcomeEnded"))
+		)
+			await setMeta("welcomeEnded", true);
+		if (!response.more && !(await getMeta("firstSyncComplete")))
+			await setMeta("firstSyncComplete", true);
 		for (const { type, id } of changes) answered.delete(outboxKey(type, id));
 		// Pages go by revision, so what is missing here comes after this cursor. Without a later page there is nothing to
 		// wait for: the device has the server's version already

@@ -1,15 +1,18 @@
 import type { SavedProtocol } from "@/data/protocols";
+import { STARTER_PROTOCOL_ID } from "@/data/starter-protocol";
 import type { ProtocolSummary } from "@app/shared";
 import type { Ref } from "react";
 
 import { Button, Card, IconTile, Text } from "@/components";
 import { useIconSet } from "@/containers/icon-set";
 
+import { CardDescription } from "./card-description";
+
 import "./protocol-card.scss";
 
-/** Delete of the only saved protocol brings the starter back, so it reads Reset, unless it is the starter (P-7). */
+/** Delete of the only saved protocol brings the starter back, so it reads Reset, as does the starter (P-7). */
 export const isReset = (id: string, protocolsLength?: number) =>
-	id !== "standard" && protocolsLength === 1;
+	id === STARTER_PROTOCOL_ID || protocolsLength === 1;
 
 /** What the list passes to a card. */
 export interface ProtocolCardParentProps {
@@ -52,7 +55,6 @@ export const ProtocolCard = ({
 	const iconSet = useIconSet(targets.map(({ icon }) => icon));
 
 	const reset = isReset(id, protocolsLength);
-	const noSavedProtocols = id === "standard" && protocolsLength === 1;
 
 	return (
 		<Card label={name} highlight={isActivated} greyedOut={isFetched && (isSaved || isActivated)}>
@@ -74,6 +76,9 @@ export const ProtocolCard = ({
 				)}
 			</div>
 
+			{!isFetched && "description" in protocol && !!protocol.description.trim() && (
+				<CardDescription key={protocol.description} name={name} text={protocol.description} />
+			)}
 			{!!targets.length && (
 				<div
 					className="protocol-card__targets"
@@ -94,13 +99,7 @@ export const ProtocolCard = ({
 				<div className="protocol-card__actions">
 					<Button plain glyph="edit" text="Edit" handler={open} />
 					<Button plain glyph="duplicate" text="Duplicate" handler={duplicate} />
-					<Button
-						plain
-						glyph="clear"
-						text={reset ? "Reset" : "Delete"}
-						handler={remove}
-						disabled={noSavedProtocols}
-					/>
+					<Button plain glyph="clear" text={reset ? "Reset" : "Delete"} handler={remove} />
 				</div>
 			)}
 		</Card>

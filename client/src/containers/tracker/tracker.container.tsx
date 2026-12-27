@@ -9,6 +9,7 @@ import { trackerSizes, useIsWide, useSelectedLines } from "./tracker.sizes";
 import { usePressFunctions } from "./use-press-functions";
 import { useSelection } from "./use-selection";
 import { useTransfer } from "./use-transfer";
+import { WelcomeToast } from "./welcome-toast";
 
 // The container renders on every change of the modal and the toast; the grid needn't
 const Page = memo(TrackerPage);
@@ -30,7 +31,7 @@ const TrackerPageContainer = () => {
 	);
 	const selectedLines = useSelectedLines(sizes);
 	// While a quick write runs, the cell stays selected, as an editor stays open (ADR 0034, section 4)
-	const { cancelOpening, isUndoing, quickWrite } = useModal();
+	const { cancelOpening, isUndoing, quickWrite, view, toast } = useModal();
 	const {
 		selected,
 		isSelected,
@@ -90,6 +91,7 @@ const TrackerPageContainer = () => {
 				/>
 			)}
 			<SyncStatus />
+			<WelcomeToast blocked={!!selected || !!current || !!toast || view.mode !== "closed"} />
 			{current && !current.confirming && (
 				<PickBanner
 					text={current.kind === "move" ? "Pick a day to move to" : "Pick a day to copy to"}

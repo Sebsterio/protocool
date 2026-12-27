@@ -63,7 +63,7 @@ describe("Account page: an address that isn't confirmed", () => {
 		await waitFor(() => expect(screen.queryByText(/isn't confirmed/)).toBeNull());
 	});
 
-	it("A-41, A-37: a failed request is an alert and a successful retry is a dismissible status", async () => {
+	it("A-42, A-37: a failed request is an alert and a successful retry is a dismissible status", async () => {
 		const error = { code: "unavailable", message: "The email couldn't be sent." };
 		answer("/send-verification-email", 503, { error });
 		await renderApp("/account", { user: unconfirmed });

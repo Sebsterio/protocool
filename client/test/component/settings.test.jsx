@@ -21,7 +21,7 @@ beforeEach(async () => {
 	await startGuest();
 });
 
-it("A-40: Settings is immediately before Account in the navigation", () => {
+it("A-41: Settings is immediately before Account in the navigation", () => {
 	expect(routes.map(({ name }) => name)).toEqual([
 		"Tracker",
 		"Protocols",

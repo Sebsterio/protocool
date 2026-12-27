@@ -417,9 +417,17 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 	watch,
 }) => {
 	const { a, b } = await twoDevices({ page, newContext, watch });
+	// P-42: only a non-starter can be deleted. Train a copy on both devices.
+	await a.app.goTo("Protocols");
+	await a.protocols.duplicate("Standard protocol");
+	await a.protocols.activate("Standard protocol (copy)");
+	await a.protocols.expectActivated("Standard protocol (copy)");
+	await a.app.goTo("Tracker");
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
 	await goOffline(a, b);
 	await a.app.goTo("Protocols");
-	await a.protocols.edit("Standard protocol");
+	await a.protocols.edit("Standard protocol (copy)");
 	await a.editor.expectOpen();
 	await a.editor.archiveTarget("Shoulders");
 	await a.editor.done();
@@ -442,10 +450,9 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 	// Another protocol becomes the current one, and the old one goes without its data: every target of it that has
 	// entries is archived, "Shoulders" still once
 	await a.app.goTo("Protocols");
-	await a.protocols.duplicate("Standard protocol");
-	await a.protocols.activate("Standard protocol (copy)");
-	await a.protocols.expectActivated("Standard protocol (copy)");
-	await a.protocols.deleteKeepingData("Standard protocol");
+	await a.protocols.activate("Standard protocol");
+	await a.protocols.expectActivated("Standard protocol");
+	await a.protocols.deleteKeepingData("Standard protocol (copy)");
 	await a.app.goTo("Tracker");
 	await a.account.expectSynced();
 	await b.app.goTo("Tracker");
@@ -453,11 +460,11 @@ test("S-7, S-8: what a device archives stays in the statistics of both, with ent
 	for (const { statistics } of [a, b]) {
 		await statistics.open();
 		await expect(statistics.archived()).toHaveText([
-			"Chest (Standard protocol)",
-			"Shoulders (Standard protocol)",
+			"Chest (Standard protocol (copy))",
+			"Shoulders (Standard protocol (copy))",
 		]);
-		await statistics.expectStreak(0); // the copy has no entries yet
-		await statistics.pickTarget("Shoulders (Standard protocol)");
+		await statistics.expectStreak(0); // the starter has no entries yet
+		await statistics.pickTarget("Shoulders (Standard protocol (copy))");
 		await statistics.expectVolumeThisWeek("1,400");
 	}
 });
@@ -507,4 +514,26 @@ test("#423: a guest who edited the starter protocol and logs in keeps both, on e
 		await device.protocols.expectListed("My training");
 		await device.protocols.expectListed("Guest plan");
 	}
+});
+
+test("P-42: resetting an edited starter replaces the old copy on another device", async ({
+	page,
+	newContext,
+	watch,
+}) => {
+	const { a, b } = await twoDevices({ page, newContext, watch });
+	await a.editor.goto("standard");
+	await a.editor.rename("My old starter");
+	await a.editor.save();
+	await a.editor.done();
+	await a.account.expectSynced();
+	await b.tracker.syncByHand();
+	await b.app.goTo("Protocols");
+	await b.protocols.expectListed("My old starter");
+	await a.protocols.resetStarter("My old starter");
+	await a.account.expectSynced();
+	await b.app.goTo("Tracker");
+	await b.tracker.syncByHand();
+	await b.app.goTo("Protocols");
+	await b.protocols.expectActivated("Standard protocol");
 });
