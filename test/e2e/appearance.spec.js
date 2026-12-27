@@ -116,7 +116,7 @@ for (const guest of [true, false]) {
 		await settings.setCellHeight(2);
 		await page.reload();
 		await expect(settings.trackerScale).toHaveValue("70");
-		await expect(settings.radio("2 lines")).toBeChecked();
+		await expect(settings.cellHeight).toHaveValue("2");
 		await expect(settings.radio("Ember")).toBeChecked();
 		await expect(settings.radio("Dark")).toBeChecked();
 		await appearance.expectBackground(BACKGROUNDS.ember.dark);
@@ -139,7 +139,7 @@ for (const guest of [true, false]) {
 		await account.continueAsGuest();
 		await settings.open();
 		await expect(settings.trackerScale).toHaveValue("70");
-		await expect(settings.radio("2 lines")).toBeChecked();
+		await expect(settings.cellHeight).toHaveValue("2");
 	});
 }
 
@@ -619,4 +619,21 @@ test("T-7, A-24: in the Vivid skin, a tail starts at the pill, also after anothe
 	await add("Chest", -1, "Light");
 	await days.expectTail("Chest", 0, "done");
 	await days.expectTailAtPill("Chest", 0);
+});
+
+test("A-20: the Cell height slider advances one line at a time with the keyboard", async ({
+	page,
+}) => {
+	const account = new AccountPage(page);
+	const settings = new SettingsPage(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await settings.open();
+	await expect(settings.cellHeight).toHaveAttribute("aria-valuetext", "1 line");
+	for (const text of ["2 lines", "3 lines", "3 lines"]) {
+		await settings.cellHeight.press("ArrowRight");
+		await expect(settings.cellHeight).toHaveAttribute("aria-valuetext", text);
+	}
+	await settings.cellHeight.press("Home");
+	await expect(settings.cellHeight).toHaveAttribute("aria-valuetext", "1 line");
 });

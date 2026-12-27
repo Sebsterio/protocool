@@ -55,7 +55,10 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 			register={join(signUp)}
 			password={act(async (data) => {
 				await changePassword(data);
-				showAlert("Your password is changed, and you're logged out on all other devices.");
+				showAlert(
+					"Your password is changed, and you're logged out on all other devices.",
+					"confirmation"
+				);
 			})}
 			forgot={act(async ({ email }) => {
 				announce(TAKES_SECONDS);
@@ -66,7 +69,8 @@ const AuthFormContainer = ({ onDone, ...props }: AuthFormContainerProps) => {
 				}
 				if (isClosed.current) return; // what they do by now has alerts of its own
 				showAlert(
-					"If this address belongs to an account and is confirmed, an email with a link is on its way. The link works for 1 hour."
+					"If this address belongs to an account and is confirmed, an email with a link is on its way. The link works for 1 hour.",
+					"confirmation"
 				);
 			})}
 			remove={act(({ password }) => deleteAccount(password))}

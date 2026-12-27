@@ -7,6 +7,7 @@ export class SettingsPage {
 	constructor(page) {
 		this.page = page;
 		this.trackerScale = page.getByRole("slider", { name: "Tracker scale" });
+		this.cellHeight = page.getByRole("slider", { name: "Cell height" });
 	}
 
 	async open() {
@@ -18,9 +19,8 @@ export class SettingsPage {
 		await expectColumns(this.page.locator(".settings"), count);
 	}
 
-	// The cell height's options are named by their lines (A-20)
 	async setCellHeight(lines) {
-		await this.radio(lines === 1 ? "1 line" : `${lines} lines`).check();
+		await this.cellHeight.fill(String(lines));
 	}
 
 	radio(name) {

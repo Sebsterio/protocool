@@ -142,7 +142,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   an exception.
 - **A-15** The Settings page is at `/settings`. The old `/options` URL leads there. (user, 2026-12-14) It has three
   sections, whose titles stand out from those of the single settings: **Appearance**, **Tracker presses** for A-21
-  (user, 2026-12-24) and **Messages** for A-36. *(the names are derived)*
+  (user, 2026-12-24) and **Messages** for A-36. *(the names are derived)* Within Appearance the order is **Tracker scale**, **Cell height**, **Target icons**
+  (Male, Female), **Icon style**, **Theme**, **Mode**, and **Tracker skin**. (user, 2026-12-27)
 - **A-16** The app can be installed. After the first visit it opens and works without a network, on every page, with the
   data on the device. Only the library, publishing and accounts need the network. *(derived from PRODUCT.md and [ADR
   0026](../decisions/0026-pwa-vite-plugin-pwa.md))* When the server doesn't answer within 3 seconds, the app opens with
@@ -161,9 +162,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
   their content, the timeline and the sidebar. It is meant mainly for accessibility. At 100%, the default, a column is
   90 px wide in the Classic skin ([T-23](tracker.md) has the widths in Vivid), a single value in the code. Everyone
   starts at 100%, whatever cell size they had. (user, 2026-12-24) The range is 70% to 150% in steps of 10. *(derived)*
-- **A-20** Settings offers the **cell height** as a choice of 1, 2 or 3: how many lines a cell has room for
-  ([T-8](tracker.md)). The default is 1 (user, 2026-12-24; in use since the starter protocol fills a phone's screen,
-  P-8).
+- **A-20** Settings has a slider for **Cell height**, the number of lines a cell has room for ([T-8](tracker.md)).
+  Like Tracker scale, it shows its current value next to its label. It runs from 1 to 3 in steps of 1 and shows
+  and announces "1 line", "2 lines" or "3 lines". (user, 2026-12-27) The default is 1 (user, 2026-12-24).
 - **A-21** Settings offers what three presses on a tracker cell do: a press on the selected cell, a long press on a cell
   that isn't selected and a long press on the selected cell. The choices and defaults are in [T-19](tracker.md). (user,
   2026-12-24) They are device settings (A-13), because a phone and a computer can need different ones. *(derived)*
@@ -232,9 +233,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-31** The app shows its version, such as 0.9.14, immediately beneath the logo, tiny and greyer than the logo, and at
   the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
   [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).
-- **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures,
-  **Contour**, line illustrations, or **Anatomic**, shaded anatomical drawings that highlight the
-  worked muscles. All three cover every target in the library for both bodies. **Minimal** (simple stick figures)
+- **A-32** Settings offers the **icon style** of the target icons: **Contour**, line illustrations, **Silhouette**,
+  the default, two-tone figures, or **Anatomic**, shaded anatomical drawings that highlight the worked muscles.
+  The options appear in that order. (user, 2026-12-27) All three cover every target in the library for both bodies. **Minimal** (simple stick figures)
   stays disabled until it exists. (user, 2026-12-26; *the
   name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
   for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). The start doesn't wait
@@ -273,3 +274,9 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-39** The privacy policy has its own page, `/privacy`, which opens without an account and before the start page's
   choice. The Account page links to it, also under the form for a new account, and so does Settings. It says what the
   service does today, so a change to what is stored, to how long, or to a provider changes the policy too. *(derived)*
+- **A-40** The navigation order is **Tracker**, **Protocols**, **Statistics**, **Settings**, **Account**.
+  (user, 2026-12-27)
+- **A-41** The app's message bar defaults to red and uses the alert role for errors, warnings and session messages.
+  It uses a neutral colour in every theme and mode and announces politely with the status role for these successes:
+  confirming an email address, sending a confirmation email, accepting a password reset request, changing a password,
+  setting a new password from the reset link, and logging out other devices. (user, 2026-12-27)

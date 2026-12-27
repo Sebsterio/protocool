@@ -46,6 +46,14 @@
 		gap: $spacing-s;
 	}
 
+	@include min-width("s") {
+		textarea[name="description"] {
+			height: var(--description-height, auto);
+			overflow: hidden;
+			resize: none;
+		}
+	}
+
 	&__published {
 		display: flex;
 		flex-wrap: wrap;

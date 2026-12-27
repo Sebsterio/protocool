@@ -9,9 +9,23 @@
 	justify-content: space-between;
 
 	// theme
+	--alert-border: var(--color-error-border);
+
 	color: var(--color-error-text);
-	border: 2px solid var(--color-error-border);
+	border: 2px solid var(--alert-border);
 	background-color: var(--color-error-surface);
+
+	&--confirmation {
+		--alert-border: var(--color-border);
+
+		color: var(--color-text);
+		background-color: var(--color-surface-button);
+	}
+
+	&__status {
+		// The empty live region stays out of the layout.
+		position: absolute;
+	}
 
 	&__message {
 		min-height: 1em;
@@ -29,7 +43,7 @@
 		padding: 0;
 		width: 2rem;
 		height: 2rem;
-		border: 1px solid var(--color-error-border);
+		border: 1px solid var(--alert-border);
 		border-radius: 50%;
 		color: inherit;
 		background: none;

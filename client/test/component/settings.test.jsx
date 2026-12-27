@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import Header from "@/components/header";
+import { routes } from "@/routes";
 
 import { getPath, renderApp } from "./render.jsx";
 import { startGuest } from "./seed.js";
@@ -20,6 +21,16 @@ beforeEach(async () => {
 	await startGuest();
 });
 
+it("A-40: Settings is immediately before Account in the navigation", () => {
+	expect(routes.map(({ name }) => name)).toEqual([
+		"Tracker",
+		"Protocols",
+		"Statistics",
+		"Settings",
+		"Account",
+	]);
+});
+
 it("A-15: redirects /options to Settings", async () => {
 	await renderApp("/options");
 	expect(await screen.findByRole("heading", { name: "Settings" })).toBeVisible();
@@ -31,10 +42,17 @@ it("A-15: has the sections Appearance, Tracker presses and Messages", async () =
 	const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
 	expect(
 		appearance
-			.getAllByRole("group")
-			.map((group) => within(group).getByText(/./, { selector: "legend" }).textContent)
-	).toEqual(["Theme", "Mode", "Tracker skin", "Icon style", "Target icons", "Cell height"]);
-	expect(appearance.getByRole("slider", { name: "Tracker scale" })).toBeVisible();
+			.getAllByText(/./, { selector: "legend, .settings-size label" })
+			.map((label) => label.textContent)
+	).toEqual([
+		"Tracker scale",
+		"Cell height",
+		"Target icons",
+		"Icon style",
+		"Theme",
+		"Mode",
+		"Tracker skin",
+	]);
 	const presses = within(screen.getByRole("region", { name: "Tracker presses" }));
 	expect(presses.getAllByRole("combobox")).toHaveLength(3);
 	const messages = within(screen.getByRole("region", { name: "Messages" }));
@@ -133,7 +151,11 @@ it("A-26, A-13: Target icons is Male or Female, Male by default, and is saved im
 it("A-32, A-13: Icon style saves the choice immediately and only Minimal is disabled", async () => {
 	await renderApp("/settings");
 	const style = within(await screen.findByRole("group", { name: "Icon style" }));
-	expect(style.getAllByRole("radio")).toHaveLength(4);
+	expect(style.getAllByRole("radio")).toEqual(
+		["Contour", "Silhouette", "Anatomic", "Minimal (coming soon)"].map((name) =>
+			style.getByRole("radio", { name, exact: true })
+		)
+	);
 	expect(style.getByRole("radio", { name: "Silhouette" })).toBeChecked();
 	const coming = style.getByRole("radio", { name: "Minimal (coming soon)" });
 	expect(coming).toBeDisabled();
@@ -149,12 +171,20 @@ it("A-32, A-13: Icon style saves the choice immediately and only Minimal is disa
 
 it("A-20, A-13: Cell height is 1, 2 or 3 lines, 1 by default, and is saved immediately", async () => {
 	await renderApp("/settings");
-	const height = within(await screen.findByRole("group", { name: "Cell height" }));
-	expect(height.getAllByRole("radio")).toHaveLength(3);
-	expect(height.getByRole("radio", { name: "1 line" })).toBeChecked();
-	await userEvent.click(height.getByRole("radio", { name: "3 lines" }));
-	expect(height.getByRole("radio", { name: "3 lines" })).toBeChecked();
-	expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(3);
+	const height = await screen.findByRole("slider", { name: "Cell height" });
+	expect(height).toHaveAttribute("min", "1");
+	expect(height).toHaveAttribute("max", "3");
+	expect(height).toHaveAttribute("step", "1");
+	expect(height).toHaveValue("1");
+	expect(height).toHaveAttribute("aria-valuetext", "1 line");
+	expect(screen.getByText("1 line")).toBeVisible();
+	for (const lines of [2, 3, 1]) {
+		fireEvent.input(height, { target: { value: String(lines) } });
+		const text = lines === 1 ? "1 line" : `${lines} lines`;
+		expect(height).toHaveAttribute("aria-valuetext", text);
+		expect(screen.getByText(text)).toBeVisible();
+		expect(JSON.parse(localStorage.getItem("appearance")).cellHeight).toBe(lines);
+	}
 });
 
 it("A-21, T-19: what three presses do can be chosen, each from its own list, and is saved at once", async () => {

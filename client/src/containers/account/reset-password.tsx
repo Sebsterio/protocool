@@ -28,7 +28,8 @@ const ResetPassword = () => {
 			showAlert(
 				userId()
 					? "The new password is set. The account that the link was for is logged out on all devices."
-					: "Your new password is set, and you're logged out on all devices. Log in with it."
+					: "Your new password is set, and you're logged out on all devices. Log in with it.",
+				"confirmation"
 			);
 			goToAccount();
 		});

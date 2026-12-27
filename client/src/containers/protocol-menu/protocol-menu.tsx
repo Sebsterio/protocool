@@ -7,7 +7,7 @@ import type { Target } from "@/data/protocol-targets";
 import type { SavedProtocol } from "@/data/protocols";
 import { DATA_LIMITS, isTooLargeToPublish } from "@app/shared";
 import type { OwnPublished } from "@app/shared";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 
@@ -128,6 +128,38 @@ const ProtocolMenu = ({
 	const name = draft.name?.text ?? saved.name;
 	const description = draft.description?.text ?? saved.description;
 	const isDirty = name !== saved.name || description !== saved.description;
+	const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+	useLayoutEffect(() => {
+		const input = descriptionRef.current;
+		if (!input) return;
+
+		const fitDescription = () => {
+			// Measure from the native four rows so a shorter draft can shrink back to that height.
+			input.style.removeProperty("--description-height");
+			if (getComputedStyle(input).resize !== "none") return;
+			const border = input.offsetHeight - input.clientHeight;
+			input.style.setProperty("--description-height", `${input.scrollHeight + border}px`);
+		};
+
+		fitDescription();
+		if (typeof ResizeObserver === "undefined") return;
+		let width = input.getBoundingClientRect().width;
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			const nextWidth = input.getBoundingClientRect().width;
+			if (nextWidth === width) return;
+			width = nextWidth;
+			cancelAnimationFrame(frame);
+			// Resize outside the observer callback, since sizing the textarea also changes its observed height.
+			frame = requestAnimationFrame(fitDescription);
+		});
+		observer.observe(input);
+		return () => {
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [description]);
 
 	// The target whose Delete asks Hide, Archive or Delete (P-21; a hidden one has no Hide, P-20), and whether the
 	// Hidden section is open (P-20)
@@ -260,6 +292,7 @@ const ProtocolMenu = ({
 							<TextArea
 								name="description"
 								label="Description"
+								textareaRef={descriptionRef}
 								rows={4}
 								value={description}
 								handler={(text) => handleEdit("description", cleanInput(text, { multiline: true }))}

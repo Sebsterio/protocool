@@ -105,7 +105,9 @@ publishing. Everything here works in guest mode except publishing (P-31).
   derived)*
 - **P-38** On a phone the editor is one column, with one target per row. On a wide screen the name and the description
   are on the left, and the targets on the right in three columns. Each target shows all of P-16's buttons, and Edit is
-  an icon that always shows. (user, 2026-12-24)
+  an icon that always shows. (user, 2026-12-24) In the two-column layout, the description box fits its text without
+  an inner scrollbar and is at least four rows tall. It fits on opening, while editing, after Cancel and when the
+  window is resized. On a phone it stays at four rows by default. (user, 2026-12-27)
 
 ## Target library
 - **P-39** The app comes with a library of ready-made targets, each with a name, an icon, a description, metrics and

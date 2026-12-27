@@ -28,8 +28,8 @@ export const routes: NavRoute[] = [
 	{ path: "/", name: "Tracker", icon: trackerIcon },
 	{ path: "/protocols", name: "Protocols", icon: protocolsIcon },
 	{ path: "/statistics", name: "Statistics", icon: statisticsIcon },
-	{ path: "/account", name: "Account", icon: accountIcon },
 	{ path: "/settings", name: "Settings", icon: settingsIcon },
+	{ path: "/account", name: "Account", icon: accountIcon },
 ];
 
 const page = (element: ReactNode) => <Guarded>{element}</Guarded>;

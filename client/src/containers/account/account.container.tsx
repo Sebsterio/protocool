@@ -77,7 +77,10 @@ const AccountPageContainer = () => {
 		void commit(async () => {
 			clearAlert();
 			await signOutElsewhere();
-			showAlert("You're logged out on all other devices. They keep their copy of your data.");
+			showAlert(
+				"You're logged out on all other devices. They keep their copy of your data.",
+				"confirmation"
+			);
 		});
 	const confirmEmail = () => {
 		const email = user?.unconfirmedEmail;
@@ -93,7 +96,10 @@ const AccountPageContainer = () => {
 					? new Error(SIGNED_OUT, { cause: error })
 					: error;
 			}
-			showAlert(`An email with a link is on its way to ${email}. The link works for 24 hours.`);
+			showAlert(
+				`An email with a link is on its way to ${email}. The link works for 24 hours.`,
+				"confirmation"
+			);
 		});
 	};
 
