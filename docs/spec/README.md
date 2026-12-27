@@ -12,8 +12,8 @@ make a provisional choice, flagged on the task issue and in the PR (see CLAUDE.m
 | Statistics | [statistics.md](statistics.md) | S |
 
 Sign-in and accounts are out of scope, except what happens to the device's data (A-6, A-9, A-27), two actions of the
-Account page (A-29), where logging in leads (A-30), confirming the email address (A-37), a forgotten password (A-38)
-and the privacy policy (A-39). The spec applies equally to a signed-in user and to a guest, who
+Account page (A-29), where logging in leads (A-30), confirming the email address (A-37), a forgotten password (A-38),
+the privacy policy (A-39) and confirmation messages (A-42). The spec applies equally to a signed-in user and to a guest, who
 uses the app without an account ("Continue as guest").
 
 Conventions:

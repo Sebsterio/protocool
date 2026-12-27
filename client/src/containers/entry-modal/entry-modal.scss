@@ -41,7 +41,7 @@
 				font-size: 1rem;
 			}
 
-			&:disabled {
+			&.button--plain:disabled {
 				background: transparent;
 			}
 		}

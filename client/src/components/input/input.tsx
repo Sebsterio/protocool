@@ -1,5 +1,12 @@
 import { useId, useState } from "react";
-import type { ChangeEvent, CompositionEvent, InputEvent, KeyboardEvent, ReactNode } from "react";
+import type {
+	ChangeEvent,
+	CompositionEvent,
+	InputEvent,
+	KeyboardEvent,
+	ReactNode,
+	Ref,
+} from "react";
 
 import { getAttributesFromProps, getClassNamesFromProps } from "@/utils/component";
 import { cleanNumberText, readNumberText } from "@/utils/number-text";
@@ -42,6 +49,7 @@ export interface InputProps {
 	checked?: boolean;
 	cols?: number;
 	rows?: number;
+	textareaRef?: Ref<HTMLTextAreaElement>;
 	// classNames
 	column?: boolean;
 	narrow?: boolean;
@@ -161,7 +169,7 @@ export const Input = (props: InputProps) => {
 				</label>
 			)}
 			{type === "textarea" ? (
-				<textarea {...attributes}></textarea>
+				<textarea {...attributes} ref={props.textareaRef} />
 			) : type === "select" ? (
 				<select {...attributes}>
 					{options &&

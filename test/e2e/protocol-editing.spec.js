@@ -209,3 +209,50 @@ test("P-17, P-39, A-22: on a phone, adds ready-made targets from two categories,
 	await editor.expectLibraryClosed();
 	await editor.expectOpen();
 });
+
+test("P-38: the desktop description fits on open, edit, Cancel and resize", async ({ page }) => {
+	const account = new AccountPage(page);
+	const editor = new ProtocolEditor(page);
+	await account.goto();
+	await account.continueAsGuest();
+	await new App(page).expectHeaderVisible();
+	await editor.goto("standard");
+	await editor.expectOpen();
+
+	const text = "Keep a steady pace and rest after each set. ".repeat(14).trim();
+	await editor.describe("");
+	const { clientHeight: fourRows } = await editor.descriptionSize();
+	await editor.describe(text);
+	const wide = await editor.descriptionSize();
+	expect(wide.clientHeight).toBeGreaterThan(fourRows);
+	expect(wide.scrollHeight).toBe(wide.clientHeight);
+	await editor.save();
+	await expect(editor.descriptionInput).toBeEnabled();
+	await expect(editor.saveButton).toBeDisabled();
+	await page.reload();
+	await expect(editor.descriptionInput).toHaveValue(text);
+	expect(await editor.descriptionSize()).toEqual(wide);
+
+	await editor.describe("Brief");
+	expect(await editor.descriptionSize()).toEqual({
+		clientHeight: fourRows,
+		scrollHeight: fourRows,
+	});
+	await editor.cancelButton.click();
+	expect(await editor.descriptionSize()).toEqual(wide);
+
+	await page.setViewportSize({ width: 850, height: 800 });
+	await expect
+		.poll(async () => (await editor.descriptionSize()).clientHeight)
+		.toBeGreaterThan(wide.clientHeight);
+	const narrower = await editor.descriptionSize();
+	expect(narrower.scrollHeight).toBe(narrower.clientHeight);
+
+	await page.setViewportSize({ width: 390, height: 800 });
+	const phone = await editor.descriptionSize();
+	expect(phone.clientHeight).toBe(fourRows);
+	expect(phone.scrollHeight).toBeGreaterThan(phone.clientHeight);
+
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect.poll(() => editor.descriptionSize()).toEqual(wide);
+});

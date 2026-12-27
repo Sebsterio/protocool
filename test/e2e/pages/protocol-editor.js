@@ -58,6 +58,13 @@ export class ProtocolEditor {
 		await this.descriptionInput.fill(text);
 	}
 
+	async descriptionSize() {
+		return this.descriptionInput.evaluate(({ clientHeight, scrollHeight }) => ({
+			clientHeight,
+			scrollHeight,
+		}));
+	}
+
 	async save() {
 		await this.saveButton.click();
 	}
@@ -117,7 +124,7 @@ export class ProtocolEditor {
 	async expectDoneKeepsScroll() {
 		const scroller = this.page.locator(".page");
 		await scroller.evaluate((el) => (el.scrollTop = 300));
-		await this.page.getByRole("link", { name: "Settings" }).focus();
+		await this.page.getByRole("link", { name: "Account" }).focus();
 		await this.page.keyboard.press("Tab");
 		await expect(this.doneButton).toBeFocused();
 		expect(await scroller.evaluate((el) => el.scrollTop)).toBe(300);

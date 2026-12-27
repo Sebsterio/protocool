@@ -287,7 +287,7 @@ describe("Change password, and Log out other devices", () => {
 			"u1",
 			{ currentPassword: "old-pw-1", newPassword: "new-pw-22", revokeOtherSessions: true },
 		]);
-		expect(await screen.findByText(/Your password is changed/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(/Your password is changed/);
 		expect(screen.getByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
 
@@ -416,7 +416,7 @@ describe("Change password, and Log out other devices", () => {
 		await syncNow();
 		const seen = record();
 		await fillIn();
-		expect(await screen.findByText(/Your password is changed/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(/Your password is changed/);
 		await waitFor(() => expect(seen).toContain("POST /api/sync"));
 	});
 
@@ -464,7 +464,9 @@ describe("Change password, and Log out other devices", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: "Log out other devices" }));
 		expect(await account.promise).toBe("u1");
-		expect(await screen.findByText(/You're logged out on all other devices/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(
+			/You're logged out on all other devices/
+		);
 		expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
 	});
 });

@@ -345,7 +345,8 @@ Buttons:
   the entry was already deleted elsewhere, it
   writes nothing and there is no toast. *(the last two sentences are derived)*
 - **M-18** **Duplicate** and **Move** copy or move the entry to another cell (see Duplicate and Move). They are disabled
-  while the modal holds nothing. (user, 2026-12-24; *the last part is derived*)
+  while the modal holds nothing. (user, 2026-12-24; *the last part is derived*) The disabled buttons in the Entry
+  modal have no background and keep the weak text colour. (user, 2026-12-27)
 - **M-19** *(retired: with M-30 there is nothing to cancel)* Cancel (user, 2026-12-24).
 - **M-20** **Done** closes the modal, and so do Escape, a press outside and Back (A-22). At the other end of its row, on
   the left (user, 2026-12-25), a small "Saved" shows once an edit is stored. (user, 2026-12-24) *(everything below is

@@ -43,7 +43,7 @@ describe("Account page: an address that isn't confirmed", () => {
 		await renderApp("/account", { user: unconfirmed });
 		expect(await screen.findByText(/ann@example.test, isn't confirmed/)).toBeVisible();
 		await click("Send confirmation email");
-		expect(await screen.findByText(/on its way to ann@example.test/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(/on its way to ann@example.test/);
 		expect(sent).toEqual([{ body: { email: "ann@example.test" }, account: "u1" }]);
 	});
 
@@ -63,14 +63,20 @@ describe("Account page: an address that isn't confirmed", () => {
 		await waitFor(() => expect(screen.queryByText(/isn't confirmed/)).toBeNull());
 	});
 
-	it("A-37: shows why the email wasn't sent, and can be tried again", async () => {
+	it("A-42, A-37: a failed request is an alert and a successful retry is a dismissible status", async () => {
 		const error = { code: "unavailable", message: "The email couldn't be sent." };
 		answer("/send-verification-email", 503, { error });
 		await renderApp("/account", { user: unconfirmed });
 		await screen.findByText(/isn't confirmed/);
 		await click("Send confirmation email");
-		expect(await screen.findByText("The email couldn't be sent.")).toBeVisible();
+		expect(await screen.findByRole("alert")).toHaveTextContent("The email couldn't be sent.");
 		expect(screen.getByRole("button", { name: "Send confirmation email" })).toBeEnabled();
+		answer("/send-verification-email");
+		await click("Send confirmation email");
+		expect(await screen.findByRole("status")).toHaveTextContent(/on its way to ann@example.test/);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await click("Dismiss message");
+		expect(screen.queryByRole("status")).toBeNull();
 	});
 });
 
@@ -87,7 +93,7 @@ describe("The link that confirms an address", () => {
 		expect(sent).toEqual([]);
 		server.use(session({ ...unconfirmed, emailVerified: true }));
 		await click("Confirm email address");
-		expect(await screen.findByText("Your email address is confirmed.")).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent("Your email address is confirmed.");
 		expect(sent).toEqual([{ body: { token: "t-1" }, account: "u1" }]);
 		expect(getPath()).toBe("/account");
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
@@ -108,7 +114,7 @@ describe("The link that confirms an address", () => {
 		expect(getPath()).toBe("/confirm-email");
 		await click("Confirm email address");
 		// To the end, or its session lookup would reach the next test
-		expect(await screen.findByText("Your email address is confirmed.")).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent("Your email address is confirmed.");
 		expect(sent).toHaveLength(1);
 		expect(await screen.findByRole("heading", { name: "Welcome, Ann" })).toBeVisible();
 	});
@@ -143,7 +149,9 @@ describe("A forgotten password", () => {
 		expect(globalThis.document.title).toBe("Forgot your password? · Protocool");
 		expect(screen.getByLabelText("Email")).toHaveValue("ann@example.test");
 		await click("Send link");
-		expect(await screen.findByText(/If this address belongs to an account/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(
+			/If this address belongs to an account/
+		);
 		expect(sent.map(({ body }) => body)).toEqual([{ email: "ann@example.test" }]);
 		expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
 	});
@@ -155,7 +163,7 @@ describe("A forgotten password", () => {
 		await click("Forgot your password?");
 		await userEvent.type(screen.getByLabelText("Email"), "ann@example.test");
 		await click("Send link");
-		expect(await screen.findByText("Please try again in 1 minute.")).toBeVisible();
+		expect(await screen.findByRole("alert")).toHaveTextContent("Please try again in 1 minute.");
 		expect(screen.getByLabelText("Email")).toHaveValue("ann@example.test");
 	});
 
@@ -178,7 +186,7 @@ describe("A forgotten password", () => {
 		const before = await db.protocols.count();
 		server.use(session(null));
 		await fillIn();
-		expect(await screen.findByText(/Your new password is set/)).toBeVisible();
+		expect(await screen.findByRole("status")).toHaveTextContent(/Your new password is set/);
 		expect(sent.map(({ body }) => body)).toEqual([{ token: "t-2", newPassword: "a-new-password" }]);
 		expect(getPath()).toBe("/account");
 		expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();

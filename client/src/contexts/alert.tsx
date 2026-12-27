@@ -12,9 +12,16 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-interface AlertValue {
+export type AlertKind = "error" | "confirmation";
+
+interface AlertMessage {
 	message: string;
-	showAlert: (message: string) => void;
+	kind: AlertKind;
+}
+
+interface AlertValue {
+	alert: AlertMessage | null;
+	showAlert: (message: string, kind?: AlertKind) => void;
 	/** Takes the message away; with `only`, unless another one has replaced that message. */
 	clearAlert: (only?: string) => void;
 }
@@ -29,17 +36,14 @@ export function errorMessage(error: unknown): string {
 }
 
 export function AlertProvider({ children }: { children: ReactNode }) {
-	const [message, setMessage] = useState("");
-	const showAlert = useCallback((next: string) => setMessage(next), []);
-	const clearAlert = useCallback(
-		(only?: string) =>
-			setMessage((current) => (only === undefined || only === current ? "" : current)),
-		[]
-	);
-	const value = useMemo(
-		() => ({ message, showAlert, clearAlert }),
-		[message, showAlert, clearAlert]
-	);
+	const [alert, setAlert] = useState<AlertMessage | null>(null);
+	const showAlert = useCallback((message: string, kind: AlertKind = "error") => {
+		setAlert({ message, kind });
+	}, []);
+	const clearAlert = useCallback((only?: string) => {
+		setAlert((current) => (only === undefined || only === current?.message ? null : current));
+	}, []);
+	const value = useMemo(() => ({ alert, showAlert, clearAlert }), [alert, showAlert, clearAlert]);
 	return <AlertContext.Provider value={value}>{children}</AlertContext.Provider>;
 }
 

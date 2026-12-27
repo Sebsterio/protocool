@@ -28,7 +28,7 @@ const ConfirmEmail = () => {
 				throw new Error(SIGNED_OUT, { cause: error });
 			}
 			await refresh();
-			showAlert("Your email address is confirmed.");
+			showAlert("Your email address is confirmed.", "confirmation");
 			goToAccount();
 		});
 

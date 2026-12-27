@@ -3,8 +3,8 @@ import { useAlert } from "@/contexts/alert";
 import Alert from "./alert";
 
 const AlertContainer = () => {
-	const { message, clearAlert } = useAlert();
-	return <Alert errorMessage={message} clearError={clearAlert} />;
+	const { alert, clearAlert } = useAlert();
+	return <Alert message={alert?.message} kind={alert?.kind} clearAlert={clearAlert} />;
 };
 
 export default AlertContainer;
