@@ -7,7 +7,7 @@ import "./privacy.scss";
 // The privacy policy (A-39). It has to say what the service does, so change it together with that. Where each fact comes
 // from: the cookies and the counts of attempts, server/sign-in-limit.ts and server/auth.ts; what a deletion removes,
 // server/owner.ts; the logs, server/logger.ts; how long backups stay, scripts/setup-gcp.sh; the emails, server/email.ts.
-const UPDATED = "26 December 2026";
+const UPDATED = "27 December 2026";
 const CONTACT = "privacy@protocool.online";
 
 const PrivacyPage = () => {
@@ -120,9 +120,10 @@ const PrivacyPage = () => {
 					<h3>Logs and backups</h3>
 					<p>
 						The hosting logs each request with its address, time, IP address and browser, for 30
-						days. The app's own log has no names, email addresses or entries. The one line that
-						names an account is written when it is deleted: it has the account's random id, so that
-						a restored backup doesn't bring the account back for good. It stays for 30 days too.
+						days. The app's own log has no names, email addresses or entries. It names an account
+						only when it is deleted or gets a new password: that line has the account's random id,
+						so that a restored backup doesn't bring back the account or the old password. It stays
+						for 30 days too.
 					</p>
 					<p>
 						There is a backup of the database each day. Each is deleted after 30 days, so what is

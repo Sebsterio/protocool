@@ -138,6 +138,7 @@ From the 2026-12-11 audit (A5-05). Code: `server/logger.ts`.
 
 ## Addendum: other bodies, and deleted accounts in the log (2026-12-25, [#423](https://github.com/Sebsterio/protocool/issues/423))
 - **A body that isn't JSON gets 415** from `route()` too, not only from the auth endpoints.
-- **The deletion of an account is logged with its user id** ("Account deleted"). It is the only line that names an account.
-  After a restore, it tells which accounts to delete again (`scripts/restore-test.sh`). M7's privacy policy must name it.
+- **The deletion of an account is logged with its user id** ("Account deleted"). After a restore, it
+  tells which accounts to delete again (`scripts/restore-test.sh`). "Password replaced" (#472) does the same for a new
+  password. No other line names an account. M7's privacy policy must name it.
 - **A request without an answer after 25 seconds gets a 503.** What it was doing may still go through.

@@ -309,6 +309,8 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 			throw emailUnavailable("The email couldn't be sent. Please try again later.");
 		}
 	};
+	/** After a restore, the owner has to end these accounts' old passwords again (scripts/restore-test.sh). */
+	const logReplacedPassword = (userId: string) => logger.info({ userId }, "Password replaced");
 	/** When the requests for a new password that are under way came in. */
 	const resetsSince = new WeakMap<globalThis.Request, number>();
 
@@ -332,6 +334,7 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 				await deliver("reset", resetEmail(user.email, appOrigin, token)).catch(() => undefined);
 			},
 			onPasswordReset: async ({ user }, request) => {
+				logReplacedPassword(user.id);
 				// A sign-in with the old password can have stored its session while the transaction ran, and earlier emails
 				// have links of their own
 				await mongoose.connection
@@ -615,6 +618,8 @@ function buildAuth({ appOrigin, secret, logger, sendEmail, resetAnswerMs }: Auth
 					await endOtherSessions(ctx.context.session.session);
 				const { user, session } = ctx.context.newSession ?? {};
 				if (!user || !session) return;
+				// First: the password is replaced already, also when the rest fails
+				if (ctx.path === "/change-password") logReplacedPassword(user.id);
 				const known = await knownValue(ctx.context, user.id);
 				if (ctx.path === "/change-password") {
 					// A sign-in with the old password can have stored its session while the transaction ran
