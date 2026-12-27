@@ -223,11 +223,11 @@ export const scrollAhead = (container, row) => {
 	vi.spyOn(db.entries, "where").mockReturnValue({
 		between: () => ({ toArray: () => new Promise(() => {}) }),
 	});
-	// jsdom has no layout (every width is 0). The table's real width is 15 cells of 90 px on either side of the 5 days, and
-	// this position is 690 px past the last of them
+	// jsdom has no layout (every width is 0). The table's real width is 15 cells on either side of the 5 days, and this
+	// position is 7.7 cells past the last of them. jsdom's window is a wide screen, where a cell has 146 px (T-23)
 	const table = screen.getByRole("region", { name: "Tracker table" });
-	Object.defineProperty(table, "scrollWidth", { value: 35 * 90, configurable: true });
-	table.scrollLeft = 20 * 90 + 690;
+	Object.defineProperty(table, "scrollWidth", { value: 35 * 146, configurable: true });
+	table.scrollLeft = 27.7 * 146;
 	fireEvent.scroll(table);
 	const column = container.querySelectorAll(".tracker-column:not(.tracker-column--side)")[2];
 	return column.querySelectorAll(".tracker-column__cell")[row].querySelector(".pill");

@@ -48,7 +48,7 @@ export interface TrackerSizes {
 export const trackerSizes = (
 	percent: number,
 	lines: number,
-	skin: Skin = "classic",
+	skin: Skin = "vivid",
 	isWide = false
 ): TrackerSizes => {
 	const look = skin === "vivid" && isWide ? "vividWide" : skin;

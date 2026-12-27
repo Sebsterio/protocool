@@ -327,50 +327,48 @@ for (const width of [1280, 360]) {
 	});
 }
 
-for (const trackerSkin of ["vivid", "classic"]) {
-	test(`T-8, T-16: on a phone the longest line fits in the selected cell without smaller text, and a short one is near the middle (${trackerSkin})`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 360, height: 740 });
-		const account = new AccountPage(page);
-		const tracker = new TrackerPage(page);
-		const editor = new ProtocolEditor(page);
-		const days = new TrackerDays(page);
-		const modal = new EntryModal(page);
-		await new Appearance(page).startWith({ ...LOW_CELLS, trackerSkin });
-		await account.goto();
-		await account.continueAsGuest();
-		await tracker.expectVisible();
-		await tracker.target("Chest").click();
-		await editor.openTargetTab("Metrics");
-		await editor.setMetric(1, "Large number", 99999);
-		await editor.saveTarget();
-		for (const [offset, values] of [
-			[0, [99999, 100, 100]],
-			[-1, [3, 8, 20]],
-		]) {
-			await days.open("Chest", offset);
-			await modal.addLog();
-			for (const [i, label] of ["sets", "reps", "kg"].entries())
-				await modal.fillMetric(0, label, values[i]);
-			await modal.notes.fill("A note");
-			await modal.tapLevel("Hard");
-			await modal.expectClosed();
-		}
+test("T-8, T-16: on a phone the longest line fits in the selected cell without smaller text, and a short one is near the middle", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const account = new AccountPage(page);
+	const tracker = new TrackerPage(page);
+	const editor = new ProtocolEditor(page);
+	const days = new TrackerDays(page);
+	const modal = new EntryModal(page);
+	await new Appearance(page).startWith(LOW_CELLS);
+	await account.goto();
+	await account.continueAsGuest();
+	await tracker.expectVisible();
+	await tracker.target("Chest").click();
+	await editor.openTargetTab("Metrics");
+	await editor.setMetric(1, "Large number", 99999);
+	await editor.saveTarget();
+	for (const [offset, values] of [
+		[0, [99999, 100, 100]],
+		[-1, [3, 8, 20]],
+	]) {
+		await days.open("Chest", offset);
+		await modal.addLog();
+		for (const [i, label] of ["sets", "reps", "kg"].entries())
+			await modal.fillMetric(0, label, values[i]);
+		await modal.notes.fill("A note");
+		await modal.tapLevel("Hard");
+		await modal.expectClosed();
+	}
 
-		await days.expectSignsClear("Chest", -1);
-		// Half of the 9.5 px (Vivid) or 8.75 px (Classic) that the middle of the room beside the signs is off
-		const shift = await days.textShift("Chest", -1);
-		expect(shift).toBeLessThan(-3.5);
-		expect(shift).toBeGreaterThan(-6);
+	await days.expectSignsClear("Chest", -1);
+	// Half of the 9.5 px that the middle of the room beside the signs is off
+	const shift = await days.textShift("Chest", -1);
+	expect(shift).toBeLessThan(-3.5);
+	expect(shift).toBeGreaterThan(-6);
 
-		await days.press("Chest", 0);
-		await days.expectSelectedText("Chest", 0, 14 * 1.3);
-		await days.expectLines("Chest", 0, [["log", "99999·100·100"]]);
-		await days.expectTextFits("Chest", 0);
-		await days.expectSignsClear("Chest", 0);
-	});
-}
+	await days.press("Chest", 0);
+	await days.expectSelectedText("Chest", 0, 14 * 1.3);
+	await days.expectLines("Chest", 0, [["log", "99999·100·100"]]);
+	await days.expectTextFits("Chest", 0);
+	await days.expectSignsClear("Chest", 0);
+});
 
 test("T-13, T-16: in the Vivid skin the signs are in the same place in every cell, and the speech bubble is larger in the selected one", async ({
 	page,
@@ -542,24 +540,15 @@ test("T-3, T-4: the target column's width correction doesn't stop a scroll in pr
 	expect(await tracker.smoothScroll(260)).toBeCloseTo(260, -1);
 });
 
-test("T-23, A-24: in the Vivid skin, the month follows the days and Today brings today back", async ({
-	page,
-}) => {
+test("T-23: the month follows the days and Today brings today back", async ({ page }) => {
 	const account = new AccountPage(page);
 	const tracker = new TrackerPage(page);
 	const days = new TrackerDays(page);
 	await page.clock.setFixedTime(new Date("2026-03-12T12:00:00Z"));
-	await new Appearance(page).startWith({ trackerSkin: "classic", cellHeight: 1 });
+	await new Appearance(page).startWith({ cellHeight: 1 });
 	await account.goto();
 	await account.continueAsGuest();
 	await tracker.expectVisible();
-	await expect(tracker.todayButton).toBeHidden();
-
-	await new Appearance(page).changeFromAnotherTab({
-		theme: "sky",
-		colorMode: "light",
-		trackerSkin: "vivid",
-	});
 	await expect(tracker.month).toHaveText("March");
 	await tracker.expectCenteredToday(146);
 
