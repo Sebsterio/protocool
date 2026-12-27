@@ -32,6 +32,12 @@
 		@include min-width("s") {
 			grid-template-columns: clamp(14rem, 30%, 22.5rem) minmax(0, 1fr);
 			align-items: start;
+
+			textarea[name="description"] {
+				height: var(--description-height, auto);
+				overflow: hidden;
+				resize: none;
+			}
 		}
 	}
 
@@ -44,14 +50,6 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: $spacing-s;
-	}
-
-	@include min-width("s") {
-		textarea[name="description"] {
-			height: var(--description-height, auto);
-			overflow: hidden;
-			resize: none;
-		}
 	}
 
 	&__published {
