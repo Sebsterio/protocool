@@ -105,7 +105,12 @@ describe("Tracker page", () => {
 		expect(urls()).not.toContain(LOADING_SET.get("chest").url);
 		expect(urls()).not.toContain(chest("silhouette", "female"));
 		act(() => saveAppearance({ iconStyle: "contour" }));
+		await act(() => vi.dynamicImportSettled());
 		expect(urls()).toContain(chest("contour", "female"));
+		act(() => saveAppearance({ targetIcons: "male" }));
+		await act(() => vi.dynamicImportSettled());
+		expect(urls()).toContain(chest("contour", "male"));
+		expect(urls()).not.toContain(chest("contour", "female"));
 		act(() => saveAppearance({ iconStyle: "silhouette", targetIcons: "male" }));
 		expect(urls()).toEqual(male);
 	});

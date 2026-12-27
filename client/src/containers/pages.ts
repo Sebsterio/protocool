@@ -45,6 +45,16 @@ export const recoverEdits = () =>
 
 /** The icons of the lazy styles (A-32), by body: the starter protocol's, and the rest. `icon-set.ts` loads what is needed. */
 export const loadTargetIcons = {
+	contour: {
+		male: {
+			starter: () => import("@/assets/icons/contour-male-starter"),
+			rest: () => import("@/assets/icons/contour-male"),
+		},
+		female: {
+			starter: () => import("@/assets/icons/contour-female-starter"),
+			rest: () => import("@/assets/icons/contour-female"),
+		},
+	},
 	silhouette: {
 		male: {
 			starter: () => import("@/assets/icons/silhouette-male-starter"),

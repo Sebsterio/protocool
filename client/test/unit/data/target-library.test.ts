@@ -36,7 +36,7 @@ describe("the target library", () => {
 		expect(new Set(all.map(({ name }) => name.toLowerCase())).size).toBe(all.length);
 	});
 
-	it.each(["silhouette", "anatomic"] as const)(
+	it.each(["silhouette", "anatomic", "contour"] as const)(
 		"P-39, A-32: every target has a %s icon in both bodies, and every icon a target",
 		async (style) => {
 			const keys = all.map(({ key }) => key).sort();

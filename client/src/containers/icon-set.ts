@@ -1,12 +1,11 @@
-// The target icons that Settings chose (A-26, A-32). A Silhouette or Anatomic set loads apart from the app's code, when it is
-// chosen: first the starter protocol's icons, and the rest once a target or a list needs one of them, or the app has started.
+// Target icons (A-26, A-32). Each style and body loads in two parts. Only the starter icons are needed at first.
+// The rest follow as soon as a target or list needs one, or just after startup.
 import { type Appearance, readAppearance, useAppearance } from "@/data/appearance";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { loadTargetIcons } from "@/containers/pages";
 
 import {
-	CONTOUR_SETS,
 	type IconSet,
 	LOADING_ICON,
 	LOADING_SET,
@@ -33,8 +32,11 @@ function setFiles(style: LazyStyle, body: Body, part: Part, loaded: Files) {
 	const key: SetKey = `${style}-${body}`;
 	const { starter, rest } = (files[key] = { ...files[key], [part]: loaded });
 	if (!starter) return;
-	if (starter === "failed") sets[key] = CONTOUR_SETS[body];
-	else if (rest === "failed") sets[key] = toSvgSet(starter, UNKNOWN_ICON, true);
+	if (starter === "failed") {
+		// Contour is the end of the fallback chain. Keep any available drawings and mark the others as unknown.
+		if (style === "contour")
+			sets[key] = toSvgSet(rest && rest !== "failed" ? rest : {}, UNKNOWN_ICON, true);
+	} else if (rest === "failed") sets[key] = toSvgSet(starter, UNKNOWN_ICON, true);
 	else if (rest) sets[key] = toSvgSet({ ...starter, ...rest }, UNKNOWN_ICON);
 	else sets[key] = toSvgSet(starter, LOADING_ICON, true);
 	for (const listener of listeners) listener();
@@ -57,11 +59,17 @@ export async function loadIconSet(
 	{ iconStyle, targetIcons: body }: IconChoice,
 	needsRest = true
 ): Promise<void> {
-	if (iconStyle === "contour") return;
-	await Promise.all([
-		loadPart(iconStyle, body, "starter"),
-		(needsRest || hasStarted) && loadPart(iconStyle, body, "rest"),
-	]);
+	const whole = needsRest || hasStarted;
+	const starter = loadPart(iconStyle, body, "starter");
+	const rest = whole && loadPart(iconStyle, body, "rest");
+	await starter;
+	// A stalled second request mustn't hold up the fallback for a failed starter.
+	if (iconStyle !== "contour" && files[`${iconStyle}-${body}`]?.starter === "failed") {
+		await Promise.all([
+			loadPart("contour", body, "starter"),
+			whole && loadPart("contour", body, "rest"),
+		]);
+	} else await rest;
 }
 
 /**
@@ -71,12 +79,17 @@ export async function loadIconSet(
 export function preloadIcons() {
 	hasStarted = true;
 	void loadIconSet(readAppearance());
+	// Keep a small fallback for either body in this tab, even after its version leaves the server (A-17).
+	for (const body of ["male", "female"] as const) {
+		void loadPart("contour", body, "starter");
+	}
 }
 
 export function getIconSet({ iconStyle, targetIcons: body }: IconChoice): IconSet {
-	return iconStyle === "contour"
-		? CONTOUR_SETS[body]
-		: (sets[`${iconStyle}-${body}`] ?? LOADING_SET);
+	const key: SetKey = `${iconStyle}-${body}`;
+	// Follow the fallback as its files arrive. A successful retry switches back to the chosen style.
+	const active: SetKey = files[key]?.starter === "failed" ? `contour-${body}` : key;
+	return sets[active] ?? LOADING_SET;
 }
 
 function subscribe(listener: () => void) {

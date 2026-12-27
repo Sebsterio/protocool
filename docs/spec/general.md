@@ -200,8 +200,8 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-25** The titles of pages, dialogs and their sections are bold. *(derived: the user leaned towards it and left the
   choice to Claude, 2026-12-24)*
 - **A-26** Settings offers the **target icons** as a choice of **Male** or **Female**. It changes the icons of all targets
-  together, wherever they show, and the saved protocols stay as they are. In the Contour style (A-32), only chest, core,
-  back and glutes have a version for each; arms, quads, calves and cardio look the same in both. (user, 2026-12-24) It is
+  together, wherever they show, and the saved protocols stay as they are. In Contour and Anatomic, drawings of
+  people reflect the selected body. Equipment and symbols without a person look the same in both. It is
   a device setting (A-13), and Male is the default. *(derived)*
 - **A-27** A device holds one account's data at a time. Logging in to another account, or creating one, while the device
   holds an account's data always asks first, also when nothing is unsent, because this may be the last copy
@@ -230,17 +230,18 @@ Navigation, fallbacks and accessibility that no single area owns. Signing in and
 - **A-31** The app shows its version, such as 0.9.14, immediately beneath the logo, tiny and greyer than the logo, and at
   the bottom of Settings too, because narrow screens have no logo (user, 2026-12-25). How it is counted is in
   [ADR 0010](../decisions/0010-cicd-previews-no-staging.md).
-- **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures with an
-  icon for every key, **Contour**, the original line icons, which stay incomplete, or **Anatomic**, shaded anatomical
-  drawings for every Silhouette key. Anatomic highlights the worked muscles and uses the same drawing for both bodies
-  when there is no person. **Minimal** (simple stick figures) stays disabled until it exists. (user, 2026-12-26; *the
+- **A-32** Settings offers the **icon style** of the target icons: **Silhouette**, the default, two-tone figures,
+  **Contour**, line illustrations, or **Anatomic**, shaded anatomical drawings that highlight the
+  worked muscles. All three cover every target in the library for both bodies. **Minimal** (simple stick figures)
+  stays disabled until it exists. (user, 2026-12-26; *the
   name Silhouette is provisional*) A target whose icon the chosen style lacks shows a question mark, in every place and
   for every missing icon alike; its stored icon doesn't change. It is a device setting (A-13). The start doesn't wait
   for icons that it doesn't show, and one placeholder, the same for every icon, keeps an icon's place until it has loaded
   (user, 2026-12-26). The start loads the starter protocol's icons; the others follow as soon as one is needed, or
-  else right after the start, for use offline (A-16) and in a tab on an old version (A-17). Contour stands in for a style
-  that can't be loaded, such as one first chosen in such a tab, and the question mark for the other icons when only
-  they can't. *(derived)*
+  else right after the start, for use offline (A-16) and in a tab on an old version (A-17). The app also loads Contour's
+  starter icons for both bodies after startup. If Silhouette or Anatomic can't load its starter icons, Contour stands
+  in for that style. If Contour itself or the remaining icons can't load, the unavailable drawings show question marks.
+  A later successful load restores the chosen icons. *(derived)*
 - **A-33** The text of a button can't be selected (user, 2026-12-26). Nor can the labels of inputs, the words beside a
   switch, the navigation and the tracker's grid. Everything the user may want to copy stays selectable: what is in a
   text box, names and descriptions on pages, statistics, messages and the app's version. *(derived)*

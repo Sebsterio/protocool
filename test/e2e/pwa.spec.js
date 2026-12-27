@@ -59,10 +59,10 @@ test.describe("without a network", () => {
 		await tracker.expectVisible();
 		await tracker.expectIconsLoaded();
 
-		// Both Silhouette sets, not Contour, which stands in for one that doesn't load. Its male icons are PNG files
+		// Both Silhouette sets must have the complete picker.
 		const male = await tracker.iconUrl("Shoulders");
 		expect(male).toMatch(/^data:image\/svg/);
-		await tracker.expectWholeIconSet();
+		await tracker.expectWholeIconSet("Silhouette", "male");
 		const settings = new SettingsPage(page);
 		await settings.open();
 		await settings.radio("Female").check();
@@ -71,41 +71,46 @@ test.describe("without a network", () => {
 		const female = await tracker.iconUrl("Shoulders");
 		expect(female).toMatch(/^data:image\/svg/);
 		expect(female).not.toBe(male);
-		await tracker.expectWholeIconSet();
+		await tracker.expectWholeIconSet("Silhouette", "female");
 	});
 
-	test("A-32, A-16: both Anatomic sets load for the first time offline and survive a reload", async ({
-		page,
-		deployed,
-	}) => {
-		await openAsGuest(page);
-		const tracker = new TrackerPage(page);
-		await tracker.expectIconsLoaded();
-		const original = await tracker.iconUrl("Shoulders");
-		await deployed.goOffline();
+	for (const style of ["Anatomic", "Contour"])
+		test(`A-32, A-16: both ${style} sets load for the first time offline and survive a reload`, async ({
+			page,
+			deployed,
+		}) => {
+			await openAsGuest(page);
+			const tracker = new TrackerPage(page);
+			await tracker.expectIconsLoaded();
+			const original = await tracker.iconUrl("Shoulders");
+			await deployed.goOffline();
 
-		const settings = new SettingsPage(page);
-		await settings.open();
-		await settings.radio("Anatomic").check();
-		await tracker.goto();
-		await tracker.expectIconsLoaded();
-		const male = await tracker.iconUrl("Shoulders");
-		expect(male).toMatch(/^data:image\/svg/);
-		await tracker.expectWholeIconSet();
-		expect(male).not.toBe(original);
+			const settings = new SettingsPage(page);
+			await settings.open();
+			await settings.radio(style).check();
+			await tracker.goto();
+			await tracker.expectIconsLoaded();
+			const male = await tracker.iconUrl("Shoulders");
+			expect(male).toMatch(/^data:image\/svg/);
+			await tracker.expectWholeIconSet(style, "male");
+			expect(male).not.toBe(original);
 
-		await settings.open();
-		await settings.radio("Female").check();
-		await tracker.goto();
-		await tracker.expectIconsLoaded();
-		const female = await tracker.iconUrl("Shoulders");
-		expect(female).toMatch(/^data:image\/svg/);
-		expect(female).not.toBe(male);
-		await tracker.expectWholeIconSet();
-		await page.reload();
-		await tracker.expectIconsLoaded();
-		expect(await tracker.iconUrl("Shoulders")).toBe(female);
-	});
+			await settings.open();
+			await settings.radio("Female").check();
+			await tracker.goto();
+			await tracker.expectIconsLoaded();
+			const female = await tracker.iconUrl("Shoulders");
+			expect(female).toMatch(/^data:image\/svg/);
+			expect(female).not.toBe(male);
+			await tracker.expectWholeIconSet(style, "female");
+			await page.reload();
+			await tracker.expectIconsLoaded();
+			expect(await tracker.iconUrl("Shoulders")).toBe(female);
+			await tracker.expectWholeIconSet(style, "female");
+			await settings.open();
+			await expect(settings.radio(style)).toBeChecked();
+			await expect(settings.radio("Female")).toBeChecked();
+		});
 });
 
 test("ADR 0026: an API address goes to the server, also when the service worker answers for the pages", async ({
