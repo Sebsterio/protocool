@@ -26,8 +26,9 @@
 #      db.keptAccounts.insertMany(db.account.find({}, { password: 1 }).toArray());
 #      db.keptUsers.insertMany(db.user.find({}, { email: 1, emailVerified: 1, name: 1 }).toArray());
 #    The restore leaves these two alone, because the backup doesn't have them. Do this once, before the first try: after a
-#    restore that broke off, repeat only the `docker run` below. (A duplicate key error means that they are kept already.)
-#    Then restore:
+#    restore that broke off, repeat only the `docker run` below. A duplicate key error means that they are kept already. If that was for an
+#    earlier restore, and this one hasn't begun, delete them (`db.keptAccounts.drop(); db.keptUsers.drop();`) and keep
+#    them again: old ones would bring back old passwords. Then restore, and delete the folder only once that has succeeded:
 #      docker run --rm --volume="$folder:/backup:ro" protocool-backup mongorestore --config=/backup/config.yaml \
 #        --archive=/backup/backup --gzip --drop --stopOnError
 #      rm -r "$folder"
@@ -73,9 +74,9 @@
 #    - `db.syncEpochs.drop()`, last. That tells every device that the server was restored, so that it sends all its data
 #      again and fetches everything (#338). Without this step, devices miss changes, and what they sent after the backup
 #      stays lost.
-# 6. Check the numbers against those of step 1, delete the temporary user, give the app its rights back, and
-#    start the nightly backup again: `gcloud scheduler jobs resume backup --project=<production project id>
-#    --location=europe-west1`
+# 6. Check the numbers against those of step 1. Also if you give up on the restore: make sure that keptAccounts and
+#    keptUsers are deleted, delete the temporary user, give the app its rights back, and start the nightly backup again:
+#    `gcloud scheduler jobs resume backup --project=<production project id> --location=europe-west1`
 # Synced records that were written since the backup come back from the devices that still hold them, at their next sync. So
 # a restore can't undo a change that a device still has. The rest is lost: accounts made since then, published copies, and
 # the changes of a device that has never got an epoch.
