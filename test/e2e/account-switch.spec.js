@@ -36,7 +36,7 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 
 	// The tab says why it stopped, and keeps the entry and its place in the outbox
 	await expect(app.alertText()).toContainText("signed in to another account now");
-	expect(api.entries.filter((e) => e.path === "/api/sync").at(-1).status).toBe(409);
+	expect(api.last("POST", "/api/sync")?.status).toBe(409);
 	await tracker.expectEntry("Chest");
 	const { tables } = await account.localData();
 	expect(tables.outbox.map((row) => row.type)).toEqual(["entry"]);
@@ -53,6 +53,16 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	await accountB.expectSynced();
 	expect(await accountB.localCounts()).toMatchObject({ entries: 0 });
 
+	// A pull may be refused while the editor still holds the entry (M-29). No stale push can have accepted it.
+	const entrySyncs = () =>
+		api.entries
+			.filter(
+				(e) =>
+					e.method === "POST" && e.path === "/api/sync" && JSON.parse(e.body).changes.some(isEntry)
+			)
+			.map((e) => e.status);
+	expect(entrySyncs().filter((status) => status !== 409)).toEqual([]);
+
 	// Ann signs in again: her entry is sent, to her account
 	await app.goTo("Account");
 	await account.login(ann);
@@ -60,10 +70,7 @@ test("#222: a stale tab's sync is refused: the new session's account gets nothin
 	await app.goTo("Account");
 	await account.expectWelcome(ann.name);
 	await expect.poll(async () => (await account.localData()).tables.outbox).toEqual([]);
-	const answers = api.entries
-		.filter((e) => e.path === "/api/sync" && JSON.parse(e.body).changes.some(isEntry))
-		.map((e) => e.status);
-	expect(answers).toEqual([409, 200]);
+	expect(entrySyncs().filter((status) => status !== 409)).toEqual([200]);
 });
 
 test("#222: a stale tab can't publish under the new session's name", async ({
