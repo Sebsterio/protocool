@@ -1,6 +1,31 @@
 # Protocool
 
-Exercise Tracker PWA: an Express + MongoDB API and a React single-page app.
+Protocool is a workout tracker that saves your training on your device. See what you trained, what you planned
+and where you scheduled recovery days, all on one grid.
+
+[**Try it**](https://protocool.online) and choose **Continue as guest**. You don’t need an account.
+
+- **Plan and log workouts.** Copy a workout to another day. Check off each line as you go.
+- **See recovery days.** Choose an intensity level after a workout. The Tracker shades the days you set aside for recovery.
+- **Choose what to track.** A protocol groups the exercises or activities you track. Adapt the starter protocol or
+  save a copy from the public library. Track steps on walks and sets, reps and weight on bench presses.
+- **Review your progress.** See your streak, completed plans, training volume and highest values in Statistics.
+- **Train offline.** After the first visit, you can log workouts without a connection. Sign in to sync across devices.
+
+## Screenshots
+
+![Wide Tracker showing workouts by day, with shaded recovery days and upcoming plans](docs/images/tracker-wide.png)
+
+| Tracker on a phone | Entry dialog | Statistics |
+| --- | --- | --- |
+| ![Phone Tracker with walking, cardio and strength workouts](docs/images/tracker-phone.png) | ![Bench press entry with two logged lines and one planned line](docs/images/entry.png) | ![Training streak calendar and a chart showing 91% of lines completed over 14 days](docs/images/statistics.png) |
+
+## Tech stack
+
+Protocool is an installable web app built with React, TypeScript and Vite. Dexie stores workouts in IndexedDB.
+The Express API uses MongoDB. The client and server share Zod schemas.
+
+Read the [product overview](docs/PRODUCT.md), [architecture decisions](docs/decisions/) and [changelog](CHANGELOG.md).
 
 It runs in browsers from 2023 or later (on an iPhone, iOS 16.4) that let a site store data on the device.
 
